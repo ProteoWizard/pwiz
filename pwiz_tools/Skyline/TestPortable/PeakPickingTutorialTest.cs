@@ -59,6 +59,8 @@ namespace pwiz.SkylineTestPortable
         private const string PEAK_SCORING_MODEL = "Peak scoring model";
         private const string IRT_CALCULATOR = "iRT_SRMAtlas_20121202_noLGG";
         private const string PEPTIDE_HIGHLIGHT = "LPDGNGIELCR";
+        private const string SCREENSHOT_REPLICATE = "006_StC-DosR_B2";
+        private const double INTERFERENCE_MZ = 622.3086;
         private const string MODEL_SRM = "test1";
         private const string MODEL_DIA = "testDIA";
         private const string ENABLED = "Enabled";
@@ -88,6 +90,8 @@ namespace pwiz.SkylineTestPortable
             TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/PeakPickingMzml_2.zip" };
             RunSkylineAppTest();
         }
+
+        private IUiWindow MainWindow => App.MainWindow;
 
         private string GetTestPath(string relativePath)
         {
@@ -123,13 +127,14 @@ namespace pwiz.SkylineTestPortable
             var generateDecoys = Opened(App.ClickMainMenuItem("Refine > Add Decoys..."), "GenerateDecoysDlg");
             Completed(generateDecoys.SetValue("Decoy generation method", DecoyGeneration.REVERSE_SEQUENCE));
             Completed(generateDecoys.SetValue("Number of decoy peptides", 29.ToString(CultureInfo.CurrentCulture)));
-            TakeScreenshot(generateDecoys, 2);
+            TakeScreenshot(generateDecoys, 1);
             Completed(generateDecoys.DismissWithAcceptButton());
             WaitForCondition(() => App.Document.Molecules.Any(peptide => peptide.IsDecoy), message: @"Expecting decoys");
             Assert.AreEqual(29, App.Document.Molecules.Count(peptide => peptide.IsDecoy));
             // The first decoy protein is selected
             var decoyGroup = App.Document.MoleculeGroups.First(group => group.IsDecoy);
             Assert.AreEqual(decoyGroup.PeptideGroup, App.SelectedPath.Child);
+            TakeScreenshot(App.GetWindow(TargetsFormId), 2, 297, 444);
         }
 
         // Importing Data, p. 4: the five runs, each a replicate, named without the start they share but its last 0
@@ -146,7 +151,7 @@ namespace pwiz.SkylineTestPortable
             CollectionAssert.IsSubsetOf(runs, openDataSource.GetOptions(LIST_BOX));
             Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
             var importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
-            TakeScreenshot(importResultsName, 4);
+            TakeScreenshot(importResultsName, 3);
             string prefix = importResultsName.GetValue("Common prefix");
             Completed(importResultsName.SetValue("Common prefix", prefix.Substring(0, prefix.Length - 1)));
             importResultsName.DismissWithAcceptButton();
@@ -158,6 +163,17 @@ namespace pwiz.SkylineTestPortable
                 App.Document.Settings.MeasuredResults.Chromatograms.Select(chromatograms => chromatograms.Name).ToArray());
             // The default scoring now picks this peak right, which the tutorial says it gets wrong
             AssertRetentionTime(71, 18.0);
+
+            SelectPrecursor(71);
+            ShowReplicateChromatogram(SCREENSHOT_REPLICATE);
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            TakeScreenshot(MainWindow, 4, 1086, 650);
+            TakeCoverScreenshot();
+        }
+
+        private void SelectPrecursor(int precursorIndex)
+        {
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.TransitionGroups, precursorIndex);
         }
 
         private void AssertRetentionTime(int precursorIndex, double expectedTime)
@@ -212,10 +228,15 @@ namespace pwiz.SkylineTestPortable
         private void TrainModel()
         {
             var reintegrate = Opened(App.ClickMainMenuItem("Refine > Reintegrate..."), "ReintegrateDlg");
-            TakeScreenshot(reintegrate, 8);
+            TakeScreenshot(reintegrate, 5);
             var editModel = Opened(reintegrate.SetValue(PEAK_SCORING_MODEL, @"<Add...>"), "EditPeakScoringModelDlg");
             Completed(editModel.ClickButton("Train Model"));
-            TakeScreenshot(editModel, 9);
+            TakeScreenshot(editModel, 6);
+            Completed(editModel.ClickButton("P Values"));
+            TakeScreenshot(editModel, 7);
+            Completed(editModel.ClickButton("Q Values"));
+            TakeScreenshot(editModel, 8);
+            Completed(editModel.ClickButton("Model Scores"));
             var rows = Rows(editModel);
             Assert.AreEqual(18, rows.Length);
             Assert.AreEqual(0.5893, PercentContributions(editModel)[3] ?? 0, 0.005);
@@ -224,6 +245,7 @@ namespace pwiz.SkylineTestPortable
             // The library dot product feature score, on the Feature Scores tab, is missing for some targets
             Completed(editModel.ClickButton("Feature Scores"));
             Completed(editModel.SetCurrentCellAddress(null, 1, 2));
+            TakeScreenshot(editModel, 9);
             Completed(editModel.ClickButton("Find Unknown Peptides"));
             Completed(editModel.SetValue("Name", MODEL_SRM));
             Completed(editModel.DismissWithAcceptButton());
@@ -241,7 +263,7 @@ namespace pwiz.SkylineTestPortable
             };
             var isDecoys = new[] { false, false, false, false, false, true };
             var findResults = FindWindow("FindResultsForm");
-            TakeScreenshot(findResults, 13);
+            TakeScreenshot(findResults, 10);
             var items = findResults.GetOptions(LIST_BOX);
             Assert.AreEqual(missingPeptides.Length, items.Length, string.Join(@", ", items));
             for (int i = 0; i < items.Length; i++)
@@ -291,7 +313,9 @@ namespace pwiz.SkylineTestPortable
                 SetEnabled(editModel, row, true);
             }
             Completed(editModel.ClickButton("Train Model"));
-            TakeScreenshot(editModel, 14);
+            TakeScreenshot(editModel, 11);
+            Completed(editModel.ClickButton("Q Values"));
+            TakeScreenshot(editModel, 12);
             Completed(editModel.DismissWithAcceptButton());
 
             // p. 15: second best peaks used too, without the two scores the tutorial disables
@@ -324,7 +348,7 @@ namespace pwiz.SkylineTestPortable
             SetEnabled(editModel, 4, false);
             SetEnabled(editModel, 2, false);
             Completed(editModel.ClickButton("Train Model"));
-            TakeScreenshot(editModel, 16);
+            TakeScreenshot(editModel, 13);
             // The enabled check box of a score training left out can still be changed
             bool enabled = bool.Parse(Rows(editModel)[6][0]);
             SetEnabled(editModel, 6, !enabled);
@@ -340,12 +364,14 @@ namespace pwiz.SkylineTestPortable
             Completed(reintegrate.SetValue(PEAK_SCORING_MODEL, MODEL_SRM));
             Completed(reintegrate.SetValue("Integrate all peaks", true.ToString()));
             Completed(reintegrate.SetValue("Overwrite manual integration", true.ToString()));
-            TakeScreenshot(reintegrate, 17);
+            TakeScreenshot(reintegrate, 14);
             Completed(reintegrate.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the peaks reintegrated");
             Assert.AreEqual(MODEL_SRM, App.Document.Settings.PeptideSettings.Integration.PeakScoringModel.Name);
             // One target fewer comes before it, the first of the missing peptides deleted
             AssertRetentionTime(70, 18.0);
+            SelectPrecursor(70);
+            TakeScreenshot(ShowReplicateChromatogram(SCREENSHOT_REPLICATE), 15, 375, 418);
         }
 
         // p. 18: only the peaks with a q value under 0.001 kept
@@ -358,6 +384,15 @@ namespace pwiz.SkylineTestPortable
             Completed(reintegrate.SetValue("Overwrite manual integration", true.ToString()));
             Completed(reintegrate.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the peaks reintegrated");
+            TakeScreenshot(App.GetWindow(TargetsFormId), 16, 302, 160);
+            TakeScreenshot(ShowReplicateChromatogram(SCREENSHOT_REPLICATE), 17, 375, 418);
+
+            // The precursor with interference on one of its transitions
+            var interference = App.Document.MoleculeTransitionGroups.ToList();
+            SelectPrecursor(interference.FindIndex(nodeGroup => Math.Abs(nodeGroup.PrecursorMz - INTERFERENCE_MZ) < 0.0001));
+            var chromatogram = ShowReplicateChromatogram(SCREENSHOT_REPLICATE);
+            Completed(chromatogram.ZoomGraphX(17.5, 18.4));
+            TakeScreenshot(MainWindow, 18, 849, 546);
         }
 
         // Exporting mProphet features, p. 21: the dialog shown with the best peaks only checked, and cancelled
@@ -365,7 +400,7 @@ namespace pwiz.SkylineTestPortable
         {
             var mProphetFeatures = Opened(App.ClickMainMenuItem("File > Export > mProphet Features..."), "MProphetFeaturesDlg");
             Completed(mProphetFeatures.SetValue("Best scoring peaks only", true.ToString()));
-            TakeScreenshot(mProphetFeatures, 22);
+            TakeScreenshot(mProphetFeatures, 19);
             Completed(mProphetFeatures.DismissWithCancelButton());
         }
 
@@ -379,11 +414,12 @@ namespace pwiz.SkylineTestPortable
             var exportReport = Opened(App.ClickMainMenuItem("File > Export > Report..."), "ExportLiveReportDlg");
             var manageReports = Opened(exportReport.ClickButton("Edit list..."), "ManageViewsForm");
             Completed(manageReports.SetValue(LIST_BOX, reportName));
-            TakeScreenshot(manageReports, 23);
+            TakeScreenshot(manageReports, 20);
             var viewEditor = Opened(manageReports.ClickButton("Edit..."), "ViewEditor");
+            TakeScreenshot(viewEditor, 21);
             Completed(viewEditor.CheckItem("TreeView", TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides,
                 ColumnCaptions.Precursors, ColumnCaptions.PrecursorResults, qvalueHeader), true));
-            TakeScreenshot(viewEditor, 25);
+            TakeScreenshot(viewEditor, 22);
             Completed(viewEditor.DismissWithAcceptButton());
             Completed(manageReports.DismissWithAcceptButton());
 
@@ -412,9 +448,9 @@ namespace pwiz.SkylineTestPortable
             App.OpenDocument(GetTestPath(@"AQUA4_Human_picked_napedro2-mod2.sky"));
             WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
             var manageResults = Opened(App.ClickMainMenuItem("Edit > Manage Results..."), "ManageResultsDlg");
-            TakeScreenshot(manageResults, 26);
+            TakeScreenshot(manageResults, 23);
             var rescoreResults = Opened(manageResults.ClickButton("Re-score..."), "RescoreResultsDlg");
-            TakeScreenshot(rescoreResults, 27);
+            TakeScreenshot(rescoreResults, 24);
             rescoreResults.ClickButton("Re-score in place");
             WaitForCondition(() => !App.OpenWindows.Any(window => window.FormId.StartsWith("RescoreResultsDlg:") ||
                                                                   window.FormId.StartsWith("ManageResultsDlg:")),
@@ -428,7 +464,7 @@ namespace pwiz.SkylineTestPortable
             _reintegrate = Opened(App.ClickMainMenuItem("Refine > Reintegrate..."), "ReintegrateDlg");
             var editList = Opened(_reintegrate.SetValue(PEAK_SCORING_MODEL, @"<Edit list...>"), "EditListDlg");
             var editModel = Opened(ReopenModel(editList), "EditPeakScoringModelDlg");
-            TakeScreenshot(editModel, 28);
+            TakeScreenshot(editModel, 25);
             ValidateCoefficients(editModel, 0);
             Assert.IsTrue(PercentContributions(editModel).All(contribution => contribution == null));
             AssertDisabledScores(editModel, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17);
@@ -445,7 +481,7 @@ namespace pwiz.SkylineTestPortable
             Completed(editModel.SetValue("Use second best peaks", true.ToString()));
             Completed(editModel.ClickButton("Train Model"));
             ValidateCoefficients(editModel, 1);
-            TakeScreenshot(editModel, 29);
+            TakeScreenshot(editModel, 26);
             Completed(editModel.ClickButton("Feature Scores"));
             Completed(editModel.SetCurrentCellAddress(null, 1, 2));
             Completed(editModel.ClickButton("Find Unknown Peptides"));

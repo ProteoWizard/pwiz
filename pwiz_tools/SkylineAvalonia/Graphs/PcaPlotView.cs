@@ -36,7 +36,7 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// components its axes show. A point's first header value picks its symbol and its second its color. It follows the
 /// grid, and a click on a point selects its target and replicate.
 /// </summary>
-internal sealed class PcaPlotView : DockPanel, ILiveReport, IDisposable
+internal sealed class PcaPlotView : DockPanel, ILiveReport, IGraphHost, IDisposable
 {
     private static readonly MarkerShape[] MARKER_SHAPES =
     {

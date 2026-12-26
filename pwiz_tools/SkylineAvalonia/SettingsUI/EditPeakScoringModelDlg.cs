@@ -23,6 +23,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Pwiz.Graph;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
@@ -39,15 +40,18 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// document cannot score (all its values the same) cannot be checked. The Find buttons list the targets a
 /// score is missing for in Find Results. Closes with the model, or null when cancelled.
 /// </summary>
-/// <remarks>
-/// Skyline's histograms of the scores are not drawn here yet; the tabs hold only their Find buttons.
-/// </remarks>
 internal sealed class EditPeakScoringModelDlg : Window
 {
     private const string UNNAMED = "<UNNAMED>";
     private const int MPROPHET_MODEL_INDEX = 0;
     private const int SKYLINE_LEGACY_MODEL_INDEX = 1;
     private const int COLUMN_ENABLED = 0;
+    // How much of the width of a bin its bars take
+    private const double BAR_CLUSTER_FRACTION = 0.8;
+    private static readonly ScottPlot.Color TARGET_COLOR = ScottPlot.Colors.DarkBlue;
+    private static readonly ScottPlot.Color DECOY_COLOR = ScottPlot.Colors.OrangeRed;
+    private static readonly ScottPlot.Color SECOND_BEST_COLOR = ScottPlot.Colors.Gold;
+    private const string NOT_APPLICABLE = "Trained model is not applicable to current dataset.";
 
     private readonly MainWindow _mainWindow;
     private readonly SrmDocument _document;
@@ -65,7 +69,10 @@ internal sealed class EditPeakScoringModelDlg : Window
     private readonly EditableGrid _calculators;
     private readonly Button _findUnknownPeptides = new() { Content = "Find Unknown Peptides", IsVisible = false };
     private readonly Button _findUnknownModelScores = new() { Content = "Find peptides missing model scores", IsVisible = false };
-    private readonly TextBlock _selectedCalculatorName = new();
+    private readonly PlotView _modelGraph = new();
+    private readonly PlotView _calculatorGraph = new();
+    private readonly PlotView _pValueGraph = new();
+    private readonly PlotView _qValueGraph = new();
 
     private IPeakScoringModel _peakScoringModel = null!;
     private IPeakScoringModel? _lastTrainedScoringModel;
@@ -83,7 +90,7 @@ internal sealed class EditPeakScoringModelDlg : Window
         _existing = existing.ToList();
         Title = "Edit Peak Scoring Model";
         Width = 640;
-        Height = 640;
+        Height = 860;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
@@ -95,10 +102,12 @@ internal sealed class EditPeakScoringModelDlg : Window
             new EditableGridColumn("Percentage Contribution", "*", IsReadOnly: true),
         }, false);
         _calculators.CellsChanged += (_, _) => ReadEnabled();
-        _calculators.CurrentCellChanged += (_, _) => UpdateCalculatorFind();
+        _calculators.CurrentCellChanged += (_, _) => UpdateCalculatorGraph();
 
         _model.ItemsSource = new[] { MProphetPeakScoringModel.NAME, LegacyScoringModel.DEFAULT_NAME };
         _model.SelectionChanged += (_, _) => ModelChanged();
+        _decoys.IsCheckedChanged += (_, _) => UpdateGraphs();
+        _secondBest.IsCheckedChanged += (_, _) => UpdateGraphs();
         var train = new Button { Content = "Train Model" };
         train.Click += (_, _) => TrainModelClick();
         _findUnknownPeptides.Click += (_, _) => FindMissingValues(_calculators.CurrentCell.Row);
@@ -125,20 +134,15 @@ internal sealed class EditPeakScoringModelDlg : Window
         top.Children.Add(_colinearWarning);
         top.Children.Add(new TextBlock { Text = "Available feature scores:", Margin = new Thickness(0, 6, 0, 0) });
 
-        var modelScores = new StackPanel { Spacing = 4, Margin = new Thickness(6) };
-        modelScores.Children.Add(_findUnknownModelScores);
-        var featureScores = new StackPanel { Spacing = 4, Margin = new Thickness(6) };
-        featureScores.Children.Add(_selectedCalculatorName);
-        featureScores.Children.Add(_findUnknownPeptides);
         var tabs = new TabControl
         {
-            Height = 120,
+            Height = 340,
             ItemsSource = new[]
             {
-                new TabItem { Header = "Model Scores", Content = modelScores },
-                new TabItem { Header = "Feature Scores", Content = featureScores },
-                new TabItem { Header = "P Values", Content = new Panel() },
-                new TabItem { Header = "Q Values", Content = new Panel() },
+                new TabItem { Header = "Model Scores", Content = GraphPage(_findUnknownModelScores, _modelGraph) },
+                new TabItem { Header = "Feature Scores", Content = GraphPage(_findUnknownPeptides, _calculatorGraph) },
+                new TabItem { Header = "P Values", Content = _pValueGraph },
+                new TabItem { Header = "Q Values", Content = _qValueGraph },
             },
         };
 
@@ -219,8 +223,15 @@ internal sealed class EditPeakScoringModelDlg : Window
             _updating = false;
         }
         _colinearWarning.IsVisible = _peakScoringModel is MProphetPeakScoringModel { ColinearWarning: true };
-        UpdateCalculatorFind();
-        UpdateModelFind();
+        UpdateGraphs();
+    }
+
+    private void UpdateGraphs()
+    {
+        if (_updating)
+            return;
+        UpdateCalculatorGraph();
+        UpdateModelGraphs();
     }
 
     // A check the user changed, or a paste, is what the next training leaves out
@@ -324,15 +335,121 @@ internal sealed class EditPeakScoringModelDlg : Window
         ShowWeights();
     }
 
-    // Skyline's Find buttons show when some, but not all, of the scores are unknown
-    private static bool HasSomeUnknownScores(params List<double>[] scoreGroups)
+    private static Control GraphPage(Button find, PlotView graph)
     {
-        bool hasUnknown = scoreGroups.Any(group => group.Any(TargetDecoyGenerator.IsUnknown));
-        bool allUnknown = scoreGroups.All(group => group.All(TargetDecoyGenerator.IsUnknown));
-        return hasUnknown && !allUnknown;
+        find.Margin = new Thickness(6);
+        var page = new DockPanel();
+        DockPanel.SetDock(find, PanelDock.Top);
+        page.Children.Add(find);
+        page.Children.Add(graph);
+        return page;
     }
 
-    private void UpdateCalculatorFind()
+    // Skyline's Find buttons show when some, but not all, of the scores are unknown
+    private static bool HasSomeUnknownScores(ScoreHistogramGroup histograms) =>
+        histograms.HasUnknownScores && !histograms.AllUnknownScores;
+
+    /// <summary>
+    /// Draws a histogram for each kind of peak, a bin's bars side by side, and marks the bin at the right that counts
+    /// unknown scores.
+    /// </summary>
+    private void DrawHistograms(PlotView graph, ScoreHistogramGroup histograms, string title, string xTitle, bool targetsOnly = false)
+    {
+        var plot = graph.Plot;
+        plot.Clear();
+        var groups = new List<(string Name, int Index, ScottPlot.Color Color)>();
+        if (!targetsOnly && _decoys.IsChecked == true)
+            groups.Add(("Decoys", PeakScoreHistograms.DECOYS, DECOY_COLOR));
+        if (!targetsOnly && _secondBest.IsChecked == true)
+            groups.Add(("Second best peaks", PeakScoreHistograms.SECOND_BEST, SECOND_BEST_COLOR));
+        groups.Add(("Targets", PeakScoreHistograms.TARGETS, TARGET_COLOR));
+
+        var bins = histograms.BinGroups[PeakScoreHistograms.TARGETS];
+        double binWidth = bins.Count > 1 ? bins[1].Center - bins[0].Center : 1;
+        double barWidth = binWidth * BAR_CLUSTER_FRACTION / groups.Count;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            double offset = (i - (groups.Count - 1) / 2.0) * barWidth;
+            var color = groups[i].Color;
+            var bars = histograms.BinGroups[groups[i].Index].Select(bin => new ScottPlot.Bar
+            {
+                Position = bin.Center + offset,
+                Value = bin.Count,
+                Size = barWidth,
+                FillColor = color,
+                LineWidth = 0,
+            }).ToList();
+            plot.Add.Plottable(new BarsPlot(bars));
+            plot.Legend.ManualItems.RemoveAll(item => item.LabelText == groups[i].Name);
+            plot.Legend.ManualItems.Add(new ScottPlot.LegendItem { LabelText = groups[i].Name, FillColor = color });
+        }
+        if (histograms.HasUnknownScores)
+        {
+            var unknown = plot.Add.Text("unknown", bins[^1].Center, 0);
+            unknown.LabelAlignment = ScottPlot.Alignment.UpperCenter;
+            unknown.LabelItalic = true;
+        }
+        plot.Title(title);
+        plot.XLabel(xTitle);
+        plot.YLabel("Peak count");
+        plot.Axes.Margins(bottom: histograms.HasUnknownScores ? 0.08 : 0);
+        plot.ShowLegend(ScottPlot.Alignment.UpperRight);
+    }
+
+    private static void ShowMessage(PlotView graph, string message, string xTitle)
+    {
+        graph.Plot.Clear();
+        graph.Plot.Title(message);
+        graph.Plot.XLabel(xTitle);
+        graph.Plot.YLabel("Peak count");
+        graph.ShowPlot();
+    }
+
+    /// <summary>As EditPeakScoringModelDlg.UpdateModelGraph: the composite scores of the model, with their p values and q values.</summary>
+    private void UpdateModelGraphs()
+    {
+        if (_peakScoringModel.Parameters?.Weights == null)
+        {
+            ShowMessage(_modelGraph, "Train a model to see composite score", "Score");
+            ShowMessage(_pValueGraph, "Train a model to see P value distribution", "P Value");
+            ShowMessage(_qValueGraph, "Train a model to see Q value distribution", "Q value");
+            _findUnknownModelScores.IsVisible = false;
+            return;
+        }
+        var histograms = new PeakScoreHistograms(_peakScoringModel, _targetDecoyGenerator, null);
+        bool isApplicable = !histograms.Scores.HasUnknownScores;
+        _findUnknownModelScores.IsVisible = HasSomeUnknownScores(histograms.Scores);
+
+        DrawHistograms(_modelGraph, histograms.Scores, isApplicable ? "Composite Score (Normalized)" : NOT_APPLICABLE, "Score");
+        var normalCurve = histograms.GetNormalCurve(_peakScoringModel);
+        if (normalCurve.Count > 0)
+        {
+            var (name, color) = (_peakScoringModel.UsesDecoys, _peakScoringModel.UsesSecondBest) switch
+            {
+                (true, true) => ("Combined normal distribution", DECOY_COLOR.MixedWith(SECOND_BEST_COLOR, 0.5)),
+                (false, true) => ("Second best peaks normal distribution", SECOND_BEST_COLOR),
+                _ => ("Decoy normal distribution", DECOY_COLOR),
+            };
+            var curve = _modelGraph.Plot.Add.ScatterLine(normalCurve.Select(bin => bin.Center).ToArray(),
+                normalCurve.Select(bin => bin.Count).ToArray(), ScottPlot.Colors.DarkGray);
+            curve.LineWidth = 2;
+            curve.FillY = true;
+            curve.FillYColor = color.WithAlpha(50);
+            curve.LegendText = name;
+            _modelGraph.Plot.MoveToBack(curve);
+        }
+        _modelGraph.ShowPlot();
+
+        DrawHistograms(_pValueGraph, histograms.PValues, isApplicable ? "P values of target peptides" : NOT_APPLICABLE, "P Value");
+        var expectedNulls = _pValueGraph.Plot.Add.HorizontalLine(histograms.ExpectedNulls, 3, ScottPlot.Colors.Black);
+        expectedNulls.LegendText = "Pi zero (expected nulls)";
+        _pValueGraph.ShowPlot();
+
+        DrawHistograms(_qValueGraph, histograms.QValues, isApplicable ? "Q values of target peptides" : NOT_APPLICABLE, "Q value", true);
+        _qValueGraph.ShowPlot();
+    }
+
+    private void UpdateCalculatorGraph()
     {
         int row = _calculators.CurrentCell.Row;
         if (row < 0 || row >= _weights.Length)
@@ -340,24 +457,10 @@ internal sealed class EditPeakScoringModelDlg : Window
             _findUnknownPeptides.IsVisible = false;
             return;
         }
-        _selectedCalculatorName.Text = _weights[row].Name;
-        var targetScores = new List<double>();
-        var decoyScores = new List<double>();
-        var secondBestScores = new List<double>();
-        _targetDecoyGenerator.GetScoresForCalculator(row, targetScores, decoyScores, secondBestScores);
-        _findUnknownPeptides.IsVisible = HasSomeUnknownScores(targetScores, decoyScores, secondBestScores);
-    }
-
-    private void UpdateModelFind()
-    {
-        var modelParameters = _peakScoringModel.IsTrained
-            ? _peakScoringModel.Parameters
-            : new LinearModelParams(_peakScoringModel.PeakFeatureCalculators.Count);
-        var targetScores = new List<double>();
-        var decoyScores = new List<double>();
-        var secondBestScores = new List<double>();
-        _targetDecoyGenerator.GetScores(modelParameters, targetScores, decoyScores, secondBestScores);
-        _findUnknownModelScores.IsVisible = HasSomeUnknownScores(targetScores, decoyScores, secondBestScores);
+        var histograms = new PeakScoreHistograms(_peakScoringModel, _targetDecoyGenerator, row).Scores;
+        _findUnknownPeptides.IsVisible = HasSomeUnknownScores(histograms);
+        DrawHistograms(_calculatorGraph, histograms, _weights[row].Name, "Score");
+        _calculatorGraph.ShowPlot();
     }
 
     private void FindMissingValues(int calculatorIndex)

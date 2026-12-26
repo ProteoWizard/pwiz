@@ -98,10 +98,10 @@ internal abstract class MassErrorHistogramBase : GraphView
         var transitions = new MenuItem { Header = "Transitions" };
         transitions.Items.Add(ChoiceItem("All", TransitionChoice == ALL, () => Settings.Default.MassErrorHistogramTransition = ALL));
         transitions.Items.Add(ChoiceItem("Best", TransitionChoice == BEST, () => Settings.Default.MassErrorHistogramTransition = BEST));
+        transitions.Items.Add(new Separator());
+        transitions.Items.Add(ChoiceItem("Precursors", DisplayType == PRECURSORS, () => Settings.Default.MassErrorHistogramDisplayType = PRECURSORS));
+        transitions.Items.Add(ChoiceItem("Products", DisplayType == PRODUCTS, () => Settings.Default.MassErrorHistogramDisplayType = PRODUCTS));
         options.Add(transitions);
-
-        options.Add(ChoiceItem("Precursors", DisplayType == PRECURSORS, () => Settings.Default.MassErrorHistogramDisplayType = PRECURSORS));
-        options.Add(ChoiceItem("Products", DisplayType == PRODUCTS, () => Settings.Default.MassErrorHistogramDisplayType = PRODUCTS));
     }
 }
 

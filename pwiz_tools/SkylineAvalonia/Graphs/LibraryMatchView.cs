@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Util;
 using System.Globalization;
 using Avalonia.Controls;
 using Pwiz.Graph;
@@ -51,7 +52,22 @@ internal sealed class LibraryMatchView : GraphView
     // As GraphSpectrum: the text size and line width of Spectrum Graph Properties
     protected override float FontSizeSetting => Settings.Default.SpectrumFontSize;
 
-    protected override object? SettingsKey => (FontSizeSetting, Settings.Default.SpectrumLineWidth);
+    protected override object? SettingsKey => (FontSizeSetting, Settings.Default.SpectrumLineWidth, ChosenAdduct, ChosenSpectrum);
+
+    /// <summary>The precursor chosen for a peptide with several, or null for its first.</summary>
+    public Adduct? ChosenAdduct { get; set; }
+
+    /// <summary>The spectrum chosen, by its SpectrumDisplayInfo.Identity, or null for the best.</summary>
+    public string? ChosenSpectrum { get; set; }
+
+    /// <summary>The spectrum shown and those it could be, or null before there is a document.</summary>
+    public LibraryMatchSpectrum? Spectrum => _spectrum;
+
+    /// <summary>Raised when the graph has looked up the spectra of another selection or choice.</summary>
+    public event Action? SpectrumChanged;
+
+    /// <summary>Draws the graphs again once another precursor or spectrum is chosen.</summary>
+    public void OnChoiceChanged() => OnOptionsChanged();
 
     protected override Window CreatePropertiesDlg() => new SpectrumChartPropertyDlg();
 
@@ -70,8 +86,9 @@ internal sealed class LibraryMatchView : GraphView
 
     protected override void Offer(LiveReportState state)
     {
-        _spectrum = new LibraryMatchSpectrum(state.Document);
+        _spectrum = new LibraryMatchSpectrum(state.Document) { ChosenAdduct = ChosenAdduct, ChosenSpectrum = ChosenSpectrum };
         _spectrum.Calculate(state.Selection.FirstOrDefault());
+        SpectrumChanged?.Invoke();
         switch (_spectrum.Status)
         {
             case LibraryMatchSpectrum.GraphStatus.NoLibraries:

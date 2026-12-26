@@ -121,6 +121,12 @@ internal sealed class TextGrid : UserControl
         PlaceHeaders(scrollViewer.Offset.Y);
     }
 
+    /// <summary>Clicks a cell, as a link in it that opens a form.</summary>
+    public void ClickCell(int column, int row)
+    {
+        CellTapped?.Invoke(column, row);
+    }
+
     /// <summary>The column headers and the rows, as tab-separated columns and newline-separated rows.</summary>
     public string GetText()
     {

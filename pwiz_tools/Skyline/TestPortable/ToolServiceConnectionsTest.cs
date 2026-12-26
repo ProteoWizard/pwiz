@@ -140,7 +140,7 @@ namespace pwiz.SkylineTestPortable
             WaitForCondition(() => client.GetRunningJobs().Length == 0);
         }
 
-        private static JobInfo WaitForJob(IJsonToolService client)
+        private JobInfo WaitForJob(IJsonToolService client)
         {
             JobInfo job = null;
             WaitForCondition(() => (job = client.GetRunningJobs().SingleOrDefault()) != null);

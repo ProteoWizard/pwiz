@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.SkylineAvalonia.Tools;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -26,6 +27,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.Chemistry;
+using pwiz.SkylineAvalonia.SettingsUI.IonMobility;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
@@ -37,19 +39,19 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
 /// The transition settings, as Skyline's TransitionSettingsUI (Transition Settings). Its Prediction, Filter,
-/// Instrument and Full-Scan tabs are here. The Filter tab has the fields for peptides in the proteomics
+/// Library, Instrument, Full-Scan and Ion Mobility tabs are here. The Filter tab has the fields for peptides in the proteomics
 /// interface, the fields for molecules in the molecule interface, and a page of each in the mixed interface;
 /// the fields the interface leaves out stay as the document has them. The Full-Scan tab chooses isotope
 /// enrichments from the saved list without editing it, and isolation schemes from the saved list, which its
 /// "<Add...>", "<Edit current...>" and "<Edit list...>" items edit with an <see cref="EditIsolationSchemeDlg"/>
-/// and an <see cref="EditListDlg{TList,TItem}"/>. The library, ion mobility and
-/// integration settings and the spectrum filter stay as the document has them. Closing with OK gives the
+/// and an <see cref="EditListDlg{TList,TItem}"/>. The integration
+/// settings and the spectrum filter stay as the document has them. Closing with OK gives the
 /// transition settings as chosen, which <see cref="ChangeDocument"/> puts into a document; Cancel gives null.
 /// </summary>
 internal sealed class TransitionSettingsUI : Window
 {
     /// <summary>The tabs this dialog has, of Skyline's.</summary>
-    public enum TABS { Prediction, Filter, Library, Instrument, FullScan }
+    public enum TABS { Prediction, Filter, Library, Instrument, FullScan, IonMobility }
 
     private const double SURE_QUANT_MZ_MATCH_TOLERANCE = 0.007;
 
@@ -61,16 +63,12 @@ internal sealed class TransitionSettingsUI : Window
     private readonly SrmDocument _document;
     private readonly TransitionSettings _transitionSettings;
     private readonly TabControl _tabs = new();
+    private readonly IonMobilityFilteringUserControl _ionMobility;
     // The collision energy chosen before one of the editing items, which choosing it goes back to
     private string? _collisionEnergyLast;
     // True once the user has edited the collision energy regressions, after which a name means the list's regression
     private bool _collisionEnergyEdited;
-    // The isolation scheme chosen before one of the editing items, which choosing it goes back to
-    private string? _isolationSchemeLast;
-    // True once the user has edited the isolation schemes, after which a name means the list's scheme
-    private bool _isolationSchemeEdited;
-    // True while choosing an editing item goes back to the scheme chosen before it, which is no change
-    private bool _isolationSchemeReverting;
+    private readonly IsolationSchemeComboDriver _isolationSchemeDriver;
     private readonly IList<IonType> _initialIonTypes;
     // While the document's settings load, the changes they make are not the user's
     private bool _loading = true;
@@ -160,8 +158,16 @@ internal sealed class TransitionSettingsUI : Window
     private readonly RadioButton _timeAroundMs2Ids = new() { Content = "Use only scans near MS/MS IDs, within", GroupName = "RetentionTime" };
     private readonly TextBox _timeAroundMs2IdsText = new() { Width = 50 };
 
+    /// <summary>Asks for the files the Ion Mobility tab's libraries are in.</summary>
+    public FileDialogs FileDialogs
+    {
+        get => _ionMobility.FileDialogs;
+        set => _ionMobility.FileDialogs = value;
+    }
+
     public TransitionSettingsUI(SrmDocument document,
-        SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.proteomic, TABS? tab = null)
+        SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.proteomic, TABS? tab = null,
+        string? documentFilePath = null)
     {
         _transitionSettings = document.Settings.TransitionSettings;
         Title = "Transition Settings";
@@ -172,6 +178,7 @@ internal sealed class TransitionSettingsUI : Window
         ShowInTaskbar = false;
 
         _document = document;
+        _isolationSchemeDriver = new IsolationSchemeComboDriver(this, _isolationScheme, _transitionSettings.FullScan.IsolationScheme);
         _initialIonTypes = _transitionSettings.Filter.PeptideIonTypes;
         LoadPrediction(_transitionSettings.Prediction);
         _collisionEnergy.SelectionChanged += (_, _) => CollisionEnergyChosen();
@@ -183,6 +190,7 @@ internal sealed class TransitionSettingsUI : Window
         _useOptimized.IsCheckedChanged += (_, _) => UpdateOptimizeType();
         LoadInstrument(_transitionSettings.Instrument);
         LoadFullScan();
+        _ionMobility = new IonMobilityFilteringUserControl(document, documentFilePath, modeUI);
         _loading = false;
 
         _tabs.ItemsSource = new[]
@@ -192,6 +200,7 @@ internal sealed class TransitionSettingsUI : Window
             new TabItem { Header = "Library", Content = CreateLibraryTab() },
             new TabItem { Header = "Instrument", Content = CreateInstrumentTab() },
             new TabItem { Header = "Full-Scan", Content = CreateFullScanTab() },
+            new TabItem { Header = "Ion Mobility", Content = _ionMobility },
         };
         if (tab.HasValue)
             _tabs.SelectedIndex = (int)tab.Value;
@@ -237,6 +246,14 @@ internal sealed class TransitionSettingsUI : Window
         var fullScan = GetFullScan(prediction, instrument);
         if (fullScan == null)
             return null;
+        var ionMobility = _ionMobility.GetIonMobilityFiltering(out var message, out var control);
+        if (ionMobility == null)
+        {
+            ShowError(TABS.IonMobility, message!, control!);
+            return null;
+        }
+        if (Equals(ionMobility, _transitionSettings.IonMobilityFiltering))
+            ionMobility = _transitionSettings.IonMobilityFiltering;
         if (Equals(prediction, _transitionSettings.Prediction))
             prediction = _transitionSettings.Prediction;
         if (Equals(filter, _transitionSettings.Filter))
@@ -248,7 +265,7 @@ internal sealed class TransitionSettingsUI : Window
         if (Equals(fullScan, _transitionSettings.FullScan))
             fullScan = _transitionSettings.FullScan;
         return new TransitionSettings(prediction, filter, libraries,
-            _transitionSettings.Integration, instrument, fullScan, _transitionSettings.IonMobilityFiltering);
+            _transitionSettings.Integration, instrument, fullScan, ionMobility);
     }
 
     /// <summary>The document with the transition settings as chosen, as TransitionSettingsUI.OkDialog changes it.</summary>
@@ -945,17 +962,7 @@ internal sealed class TransitionSettingsUI : Window
     }
 
     /// <summary>The isolation scheme chosen: the document's own when its name is chosen, else the saved one.</summary>
-    private IsolationScheme? IsolationScheme
-    {
-        get
-        {
-            if (_isolationScheme.SelectedItem is not string name)
-                return null;
-            if (!_isolationSchemeEdited && Equals(name, FullScan.IsolationScheme?.Name))
-                return FullScan.IsolationScheme;
-            return Settings.Default.IsolationSchemeList.TryGetValue(name, out var scheme) ? scheme : null;
-        }
-    }
+    private IsolationScheme? IsolationScheme => _isolationSchemeDriver.Selected;
 
     /// <summary>
     /// As FullScanSettingsControl.Initialize: the lists, then the choices the document has, each change
@@ -974,7 +981,7 @@ internal sealed class TransitionSettingsUI : Window
         _productAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
         _enrichments.ItemsSource = WithName(Settings.Default.IsotopeEnrichmentsList.Select(item => item.Name),
             fullScan.IsotopeEnrichments?.Name);
-        LoadIsolationSchemes(fullScan.IsolationScheme?.Name, false);
+        _isolationSchemeDriver.LoadList(fullScan.IsolationScheme?.Name, false);
         _acquisitionMethods.AddRange(FullScanAcquisitionMethod.AVAILABLE);
         if (!_acquisitionMethods.Contains(fullScan.AcquisitionMethod))
             _acquisitionMethods.Add(fullScan.AcquisitionMethod);
@@ -989,7 +996,7 @@ internal sealed class TransitionSettingsUI : Window
         _precursorAnalyzer.SelectionChanged += (_, _) => UpdatePrecursorAnalyzerType();
         _acquisitionMethod.SelectionChanged += (_, _) => OnAcquisitionMethodChanged();
         _productAnalyzer.SelectionChanged += (_, _) => UpdateProductAnalyzerType();
-        _isolationScheme.SelectionChanged += (_, _) => IsolationSchemeChosen();
+        _isolationSchemeDriver.SelectionChanged += OnIsolationSchemeChanged;
 
         _precursorIsotopes.SelectedItem = fullScan.PrecursorIsotopes.GetLocalizedString();
         _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(fullScan.PrecursorMassAnalyzer);
@@ -1287,113 +1294,6 @@ internal sealed class TransitionSettingsUI : Window
         SetAnalyzerType(ProductMassAnalyzer, FullScan.ProductMassAnalyzer, FullScan.ProductRes,
             FullScan.ProductResMz, _productResLabel, _productRes, _productAtLabel, _productAt, _productUnits);
         UpdateSelectivityOption();
-    }
-
-    /// <summary>
-    /// The isolation schemes, with <paramref name="selected"/> chosen when <paramref name="select"/> is true, then the
-    /// items that add or edit them, as SettingsListComboDriver.LoadList. A name the document uses which the list
-    /// lacks is added.
-    /// </summary>
-    private void LoadIsolationSchemes(string? selected, bool select)
-    {
-        var names = WithName(Settings.Default.IsolationSchemeList.Select(item => item.Name), _isolationSchemeEdited ? null : FullScan.IsolationScheme?.Name);
-        _isolationSchemeLast = selected;
-        _isolationScheme.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT, EDIT_LIST }).ToList();
-        if (select)
-            _isolationScheme.SelectedItem = selected;
-    }
-
-    /// <summary>
-    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the isolation scheme chosen
-    /// before it, and opens its editor.
-    /// </summary>
-    private void IsolationSchemeChosen()
-    {
-        if (_isolationSchemeReverting)
-            return;
-        var chosen = _isolationScheme.SelectedItem as string;
-        if (chosen != ADD_ITEM && chosen != EDIT_CURRENT && chosen != EDIT_LIST)
-        {
-            _isolationSchemeLast = chosen;
-            OnIsolationSchemeChanged();
-            return;
-        }
-        _isolationSchemeReverting = true;
-        _isolationScheme.SelectedItem = _isolationSchemeLast;
-        _isolationSchemeReverting = false;
-        // After the drop-down has closed, as Skyline's editor opens once the choice is made
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            if (chosen == ADD_ITEM)
-                EditIsolationScheme(null);
-            else if (chosen == EDIT_CURRENT)
-                EditCurrentIsolationScheme();
-            else
-                EditIsolationSchemeList();
-        });
-    }
-
-    /// <summary>As SettingsListComboDriver.EditCurrent: only a scheme the user saved, not a default, is edited.</summary>
-    private void EditCurrentIsolationScheme()
-    {
-        var list = Settings.Default.IsolationSchemeList;
-        if (_isolationSchemeLast == null || !list.TryGetValue(_isolationSchemeLast, out var scheme) ||
-            list.IndexOf(scheme) < list.ExcludeDefaults)
-        {
-            return;
-        }
-        EditIsolationScheme(scheme);
-    }
-
-    /// <summary>Adds an isolation scheme, or edits one, in an <see cref="EditIsolationSchemeDlg"/>, saves it, and chooses it.</summary>
-    private void EditIsolationScheme(IsolationScheme? isolationScheme)
-    {
-        var list = Settings.Default.IsolationSchemeList;
-        new EditIsolationSchemeDlg(isolationScheme, list.ToList()).ShowDialog<IsolationScheme?>(this).ContinueWith(task =>
-        {
-            if (task.Result is not { } edited)
-                return;
-            Settings.Default.IsolationSchemeList = (IsolationSchemeList)list.ChangeItemsWith(items =>
-            {
-                int i = isolationScheme != null ? items.IndexOf(isolationScheme) : -1;
-                if (i >= 0)
-                    items[i] = edited;
-                else
-                    items.Add(edited);
-            });
-            _isolationSchemeEdited = true;
-            LoadIsolationSchemes(edited.Name, true);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    /// <summary>Edits the isolation schemes in an <see cref="EditListDlg{TList,TItem}"/>, as SettingsListComboDriver.EditList.</summary>
-    private void EditIsolationSchemeList()
-    {
-        var list = Settings.Default.IsolationSchemeList;
-        var dlg = new EditListDlg<SettingsListBase<IsolationScheme>, IsolationScheme>(list)
-        {
-            ItemEditor = (owner, isolationScheme, existing) =>
-                new EditIsolationSchemeDlg(isolationScheme, existing).ShowDialog<IsolationScheme?>(owner),
-            CopyItemFunc = list.CopyItem,
-        };
-        dlg.ShowDialog<IReadOnlyList<IsolationScheme>?>(this).ContinueWith(task =>
-        {
-            var listNew = task.Result;
-            if (listNew == null)
-                return;
-            // The list leaves out its defaults, which stay first
-            Settings.Default.IsolationSchemeList = (IsolationSchemeList)list.ChangeItemsWith(items =>
-            {
-                var excluded = items.Take(list.ExcludeDefaults).ToList();
-                items.Clear();
-                items.AddRange(excluded.Concat(listNew));
-            });
-            _isolationSchemeEdited = true;
-            string? selected = _isolationSchemeLast;
-            if (!Settings.Default.IsolationSchemeList.Any(scheme => Equals(scheme.Name, selected)))
-                selected = null;
-            LoadIsolationSchemes(selected, true);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>As TransitionSettingsUI.IsolationSchemeChanged, for a change the user makes.</summary>

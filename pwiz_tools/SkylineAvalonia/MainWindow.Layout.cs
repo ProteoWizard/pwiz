@@ -80,6 +80,7 @@ internal sealed partial class MainWindow
     private const string FOLD_CHANGE_BAR_GRAPH = "FoldChangeBarGraph:";
     private const string FOLD_CHANGE_VOLCANO_PLOT = "FoldChangeVolcanoPlot:";
     private const string HEAT_MAP_GRAPH = "HeatMapGraph:";
+    private const string FULL_SCAN_GRAPH = "GraphFullScan";
 
     /// <summary>The Targets tree and the Properties pane, which stay open whatever the layout.</summary>
     private readonly Tool _targetsTool;

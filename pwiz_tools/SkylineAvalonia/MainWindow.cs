@@ -27,13 +27,13 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Pwiz.Gui.Dialogs;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia;
 using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
 using Ionic.Zip;
-using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteomeDatabase.Fasta;
@@ -50,16 +50,18 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Tools;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
+using pwiz.SkylineAvalonia.SettingsUI;
 using pwiz.SkylineAvalonia.Tools;
 using DockOrientation = Dock.Model.Core.Orientation;
 using Orientation = Avalonia.Layout.Orientation;
@@ -87,6 +89,8 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>The right-click menu of the Targets tree.</summary>
     internal TargetsContextMenu TargetsMenu { get; }
+
+    internal TargetTree TargetTree => _tree;
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
@@ -117,6 +121,7 @@ internal sealed partial class MainWindow : Window
     // As SkylineWindow._listGraphChrom: the open chromatogram graphs, one to a replicate, the most recently shown last
     private readonly List<Document> _chromatogramGraphs = new();
     private readonly Menus.IntegrationMenu _integrationMenu;
+    private readonly Menus.RefineMenu _refineMenu;
     private readonly MenuItem _chromatogramItem = new() { Header = "C_hromatogram", IsEnabled = false };
     private readonly MenuItem _chromatogramsMenu = new() { Header = "Chr_omatograms", IsEnabled = false };
     private bool _arrangingGraphs;
@@ -147,6 +152,7 @@ internal sealed partial class MainWindow : Window
     public MainWindow(string? startupPath)
     {
         _integrationMenu = new Menus.IntegrationMenu(this);
+        _refineMenu = new Menus.RefineMenu(this);
         _targetsClipboard = new Menus.TargetsClipboard(this, _tree);
         Title = AppName;
         Width = 1400;
@@ -173,6 +179,11 @@ internal sealed partial class MainWindow : Window
         };
         TargetsMenu = new TargetsContextMenu(this, _tree);
         TargetsMenu.Attach(_tree);
+        _tree.NewTarget.GetDocument = () => Document;
+        _tree.NewTarget.Entered += text => _ = AddNewTarget(text);
+        _tree.Renamed += RenameTarget;
+        _tree.Dropped += MoveTargets;
+        _tree.GetTip = path => Document == null ? null : TargetTip.Create(Document, path, _tree.SelectedNode?.Path);
         ApplyTextZoom();
         _tree.SelectionChanged += (_, _) =>
         {
@@ -241,6 +252,9 @@ internal sealed partial class MainWindow : Window
             }
             if (e.Dockable is Document document)
                 _chromatogramGraphs.Remove(document);
+            // The chromatogram graphs no longer mark the spectrum of a Library Match view that has closed
+            if (_state != null)
+                SetState(_state);
             if (e.Dockable != null)
                 _layoutPassengers.Remove(e.Dockable);
         };
@@ -352,6 +366,12 @@ internal sealed partial class MainWindow : Window
         if (startupPath != null)
             Opened += async (_, _) => await OpenAsync(startupPath);
         Closed += (_, _) => _documentContainer?.Dispose();
+        // Views still open let go of what they use, as the file the Full Scan window reads
+        Closed += (_, _) =>
+        {
+            foreach (var view in _liveReports.Values.Select(entry => entry.View).OfType<IDisposable>())
+                view.Dispose();
+        };
         // Keeps the choices made in the graphs' menus for the next session, as Skyline does, though not a test's
         Closed += (_, _) =>
         {
@@ -495,6 +515,11 @@ internal sealed partial class MainWindow : Window
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
+        var runPeptideSearch = new MenuItem { Header = "_Run Peptide Search..." };
+        runPeptideSearch.Click += (_, _) => ShowRunPeptideSearchDlg();
+        var search = new MenuItem { Header = "Searc_h" };
+        search.Items.Add(runPeptideSearch);
+        file.Items.Add(search);
         var importResults = new MenuItem { Header = "_Results..." };
         importResults.Click += (_, _) => ImportResults();
         var import = new MenuItem { Header = "_Import" };
@@ -527,7 +552,11 @@ internal sealed partial class MainWindow : Window
         export.Items.Add(exportMProphetFeatures);
         file.Items.Add(export);
         file.Items.Add(new Separator());
+        var recentFilesSeparator = new Separator();
+        file.Items.Add(recentFilesSeparator);
         file.Items.Add(exit);
+        file.SubmenuOpened += (_, _) => FillRecentFiles(file, recentFilesSeparator);
+        FillRecentFiles(file, recentFilesSeparator);
 
         _undoItem.InputGesture = new KeyGesture(Key.Z, COMMAND_KEY);
         _undoItem.Click += (_, _) => UndoRedo(-1);
@@ -624,7 +653,7 @@ internal sealed partial class MainWindow : Window
         libraries.Items.Add(libraryExplorer);
         view.Items.Add(libraries);
         view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
-                                      () => new LibraryMatchView()));
+                                      () => new GraphSpectrum()));
         // The chromatogram graph of the replicate chosen in the toolbar, which WinForms Skyline shows for every
         // replicate once the document has results
         _chromatogramItem.Click += (_, _) =>
@@ -656,12 +685,13 @@ internal sealed partial class MainWindow : Window
         var menu = new Menu();
         menu.Items.Add(file);
         menu.Items.Add(edit);
-        menu.Items.Add(new Menus.RefineMenu(this).CreateMenu());
+        menu.Items.Add(_refineMenu.CreateMenu());
         menu.Items.Add(view);
         _peptideSettingsItem.Click += (_, _) => ShowPeptideSettingsUI();
         var documentSettings = new MenuItem { Header = "_Document Settings..." };
         documentSettings.Click += (_, _) => ShowDocumentSettingsDialog();
         var settings = new MenuItem { Header = "_Settings" };
+        new Menus.SettingsMenu(this).AddTo(settings);
         settings.Items.Add(_peptideSettingsItem);
         var transitionSettings = new MenuItem { Header = "_Transition Settings..." };
         transitionSettings.Click += (_, _) => ShowTransitionSettingsUI();
@@ -676,6 +706,21 @@ internal sealed partial class MainWindow : Window
         menu.Items.Add(CreateToolsMenu());
         menu.Items.Add(new Menus.HelpMenu(this).CreateMenu());
         return menu;
+    }
+
+    // As SkylineWindow.StoreNewSettings: new documents start with the settings last chosen
+    private void StoreNewSettings()
+    {
+        if (Document?.Settings is not { } settings)
+            return;
+        Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.StoreCurrent(ref settings);
+    }
+
+    // Settings a user has changed are no longer those saved by their name
+    private static SrmDocument WithDefaultName(SrmDocument document, SrmDocument changed)
+    {
+        return ReferenceEquals(document, changed) || changed.Settings.Name == SrmSettingsList.DefaultName ? changed
+            : changed.ChangeSettings((SrmSettings) changed.Settings.ChangeName(SrmSettingsList.DefaultName));
     }
 
     private bool IsIntegrateAll => Document?.Settings.TransitionSettings.Integration.IsIntegrateAll ?? false;
@@ -714,6 +759,7 @@ internal sealed partial class MainWindow : Window
             {
                 _documentWindow.ModifyDocument("Change document settings", dlg.ChangeDocument,
                     pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+                StoreNewSettings();
             }
             catch (Exception e)
             {
@@ -733,7 +779,7 @@ internal sealed partial class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.TransitionSettingsUI(document, ModeUI);
+        var dlg = new SettingsUI.TransitionSettingsUI(document, ModeUI, documentFilePath: DocumentFilePath) { FileDialogs = FileDialogs };
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.TransitionSettings?>(this).ContinueWith(task =>
         {
             var transitionSettings = task.Result;
@@ -742,8 +788,9 @@ internal sealed partial class MainWindow : Window
             try
             {
                 _documentWindow.ModifyDocument("Changing transition settings",
-                    doc => SettingsUI.TransitionSettingsUI.ChangeDocument(doc, transitionSettings),
+                    doc => WithDefaultName(doc, SettingsUI.TransitionSettingsUI.ChangeDocument(doc, transitionSettings)),
                     pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+                StoreNewSettings();
             }
             catch (Exception e)
             {
@@ -844,7 +891,7 @@ internal sealed partial class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.PeptideSettingsUI(document, ModeUI) { FileDialogs = FileDialogs };
+        var dlg = new SettingsUI.PeptideSettingsUI(document, ModeUI) { FileDialogs = FileDialogs, DocumentContainer = DocumentContainer };
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
             var peptideSettings = task.Result;
@@ -862,8 +909,9 @@ internal sealed partial class MainWindow : Window
         try
         {
             _documentWindow.ModifyDocument("Changing peptide settings",
-                doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, peptideSettings),
+                doc => WithDefaultName(doc, SettingsUI.PeptideSettingsUI.ChangeDocument(doc, peptideSettings)),
                 pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+            StoreNewSettings();
         }
         catch (Exception e)
         {
@@ -1030,7 +1078,7 @@ internal sealed partial class MainWindow : Window
     /// replicate added. The results loader then reads the files into the document's results cache, beside its file,
     /// so a document never saved has none yet and is refused.
     /// </summary>
-    private void ImportResults()
+    private async void ImportResults()
     {
         if (Document is not { } document)
             return;
@@ -1044,20 +1092,107 @@ internal sealed partial class MainWindow : Window
             _ = MessageDialog.ShowAsync(this, "You must save this document before importing results.", AppName);
             return;
         }
-        var dlg = new FileUI.ImportResultsDlg(document, documentPath);
-        dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this).ContinueWith(task =>
+        if (await ChooseRetentionTimeFilterReplicates(document) is not { } chooseReplicatesEntries)
+            return;
+        var irtMessage = ResultsImport.CheckIrtStandards(document, out bool canImport);
+        if (!canImport)
         {
-            var namedResults = task.Result;
-            if (namedResults == null || namedResults.Length == 0 || Document is not { } current)
+            await Alerts.MessageDlg.Show(this, irtMessage);
+            return;
+        }
+        if (irtMessage != null && !await Alerts.MultiButtonMsgDlg.ShowYesNo(this, irtMessage))
+            return;
+        if (ResultsImport.CheckDecoysMatch(document) is { } decoysMessage)
+        {
+            switch (await Alerts.MultiButtonMsgDlg.ShowYesNoCancel(this, decoysMessage,
+                        SkylineResources.SkylineWindow_ImportResults_Generate, SkylineResources.SkylineWindow_ImportResults_Continue))
+            {
+                case MessageResult.Yes:
+                    if (!await _refineMenu.ShowGenerateDecoysDlg())
+                        return;
+                    break;
+                case MessageResult.No:
+                    if (!await Alerts.MultiButtonMsgDlg.ShowYesNo(this, SkylineResources.SkylineWindow_ImportResults_Are_you_sure__Peak_scoring_models_trained_with_non_matching_targets_and_decoys_may_produce_incorrect_results_))
+                        return;
+                    break;
+                default:
+                    return;
+            }
+        }
+        else if (ResultsImport.ShouldPromptForDecoys(document))
+        {
+            var addDecoys = await Alerts.MultiButtonMsgDlg.ShowYesNoCancel(this, SkylineResources.SkylineWindow_ImportResults_This_document_does_not_contain_decoy_peptides__Would_you_like_to_add_decoy_peptides_before_extracting_chromatograms__After_chromatogram_extraction_is_finished__Skyline_will_use_the_decoy_and_target_chromatograms_to_train_a_peak_scoring_model_in_order_to_choose_better_peaks_);
+            if (addDecoys != MessageResult.No && !(addDecoys == MessageResult.Yes && await _refineMenu.ShowGenerateDecoysDlg()))
                 return;
-            string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
-            // The audit log entry Skyline makes of the import: the files, and what the user chose
-            _documentWindow.ModifyDocument(description,
-                doc => ResultsImport.AddResults(doc, documentPath, namedResults, dlg.OptimizationName, false),
-                dlg.FormSettings!.EntryCreator.Create);
-            // As the toolbar's replicate choice, which the grids and graphs follow
-            _replicates.SelectedItem = namedResults[0].Key;
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        if (Document == null || !await CheckForExistingResultsBeforeImporting(Document, documentPath))
+            return;
+        var dlg = new FileUI.ImportResultsDlg(Document, documentPath);
+        var namedResults = await dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this);
+        if (namedResults == null || namedResults.Length == 0 || Document == null)
+            return;
+        string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
+        // The audit log entry Skyline makes of the import: the files, and what the user chose
+        _documentWindow.ModifyDocument(description,
+            doc => ResultsImport.AddResults(ResultsImport.ChangeAutoTrain(doc), documentPath, namedResults, dlg.OptimizationName, false),
+            docPair => dlg.FormSettings!.EntryCreator.Create(docPair).Merge(docPair, chooseReplicatesEntries));
+        // As the toolbar's replicate choice, which the grids and graphs follow
+        _replicates.SelectedItem = namedResults[0].Key;
+    }
+
+    /// <summary>
+    /// As SkylineWindow.CheckForExistingResultsBeforeImporting: offers to save the document when its results cache
+    /// has results it does not. False when the import should not go on.
+    /// </summary>
+    private async Task<bool> CheckForExistingResultsBeforeImporting(SrmDocument document, string documentPath)
+    {
+        if (!ResultsImport.HasOtherCachedResults(document, documentPath))
+            return true;
+        switch (await Alerts.MultiButtonMsgDlg.ShowYesNoCancel(this, SkylineResources.SkylineWindow_SaveDocumentBeforeImportingResults))
+        {
+            case MessageResult.Yes:
+                try
+                {
+                    SaveDocument(documentPath);
+                }
+                catch (Exception e)
+                {
+                    await Alerts.MessageDlg.Show(this, e.Message);
+                    return false;
+                }
+                return true;
+            case MessageResult.No:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// As SkylineWindow.CheckRetentionTimeFilter: asks which replicates to predict retention times from when
+    /// chromatograms are extracted around predicted times. What the audit log is to say of the choice, or null when
+    /// the import cannot go on.
+    /// </summary>
+    private async Task<AuditLogEntryCreatorList?> ChooseRetentionTimeFilterReplicates(SrmDocument document)
+    {
+        var entries = new AuditLogEntryCreatorList();
+        switch (ResultsImport.CheckRetentionTimeFilter(document))
+        {
+            case RetentionTimeFilterCheck.no_prediction_algorithm:
+                await Alerts.MessageDlg.Show(this, pwiz.Skyline.Properties.Resources.SkylineWindow_CheckRetentionTimeFilter_NoPredictionAlgorithm);
+                return null;
+            case RetentionTimeFilterCheck.not_calibrated:
+                return await Alerts.MultiButtonMsgDlg.ShowOkCancel(this, SkylineResources.SkylineWindow_CheckRetentionTimeFilter_NoReplicatesAvailableForPrediction)
+                    ? entries : null;
+            case RetentionTimeFilterCheck.choose_replicates:
+                var replicateNames = await new FileUI.ChooseSchedulingReplicatesDlg(document).ShowDialog<List<string>?>(this);
+                if (replicateNames == null || Document?.Settings.MeasuredResults == null)
+                    return null;
+                ModifyDocumentNoUndo(ResultsImport.ChangeRetentionTimeFilterReplicates(Document, replicateNames));
+                entries.Add(new ChooseSchedulingReplicatesSettings(replicateNames).EntryCreator);
+                return entries;
+        }
+        return entries;
     }
 
     /// <summary>
@@ -1077,35 +1212,84 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// File > Search > Run Peptide Search, as SkylineWindow.ShowRunPeptideSearchDlg: the search, its library and its
+    /// results go beside the saved document's file.
+    /// </summary>
+    private void ShowRunPeptideSearchDlg()
+    {
+        if (Document == null || DocumentContainer is not { } container)
+            return;
+        if (DocumentFilePath is not { } documentPath)
+            _ = MessageDialog.ShowAsync(this, "You must save this document before running a peptide search.", AppName);
+        else if (!Document.IsLoaded)
+            _ = MessageDialog.ShowAsync(this, "The document must be fully loaded before running a peptide search.", AppName);
+        else
+            new FileUI.RunPeptideSearchDlg(this, container, documentPath) { FileDialogs = FileDialogs }.ShowDialog(this);
+    }
+
+    /// <summary>
     /// Edit > Manage Results, as SkylineWindow.ManageResults for the replicates: on OK the document keeps the
     /// replicates left, in their new order, or none.
     /// </summary>
-    private void ShowManageResultsDlg()
+    private async void ShowManageResultsDlg()
     {
         if (Document is not { } document || !document.Settings.HasResults)
         {
             _ = MessageDialog.ShowAsync(this, "The document must contain mass spec data to manage results.", AppName);
             return;
         }
-        var dlg = new FileUI.ManageResultsDlg(document.Settings.MeasuredResults.Chromatograms)
+        var dlg = new FileUI.ManageResultsDlg(document, DocumentFilePath)
         {
             ShowRescore = ShowRescoreResultsDlg,
+            ShowMinimize = owner => new FileUI.MinimizeResultsDlg(this).ShowDialog<bool>(owner),
         };
-        dlg.ShowDialog<List<ChromatogramSet>?>(this).ContinueWith(task =>
+        var chromatograms = await dlg.ShowDialog<List<ChromatogramSet>?>(this);
+        if (chromatograms == null || Document == null)
+            return;
+        // Before anything else changes the results, which would change the cache before the document is saved
+        var reimport = dlg.ReimportChromatograms;
+        if (reimport.Count > 0 && !await ReimportChromatograms(document, reimport))
+            return;
+        _documentWindow.ModifyDocument("Manage results", doc =>
         {
-            var chromatograms = task.Result;
-            if (chromatograms == null || Document == null)
-                return;
-            _documentWindow.ModifyDocument("Manage results", doc =>
-            {
-                var results = doc.Settings.MeasuredResults;
-                if (results == null || ArrayUtil.ReferencesEqual(results.Chromatograms, chromatograms))
-                    return doc;
-                doc = doc.ChangeMeasuredResults(chromatograms.Count > 0 ? results.ChangeChromatograms(chromatograms) : null);
-                doc.ValidateResults();
+            var results = doc.Settings.MeasuredResults;
+            if (results == null || ArrayUtil.ReferencesEqual(results.Chromatograms, chromatograms))
                 return doc;
-            }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType));
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            doc = doc.ChangeMeasuredResults(chromatograms.Count > 0 ? results.ChangeChromatograms(chromatograms) : null);
+            doc.ValidateResults();
+            return doc;
+        }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType));
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ReimportChromatograms: has the replicates imported again, a change Edit > Undo does not
+    /// know of. False when the user cancelled it, or their old chromatograms could not be removed.
+    /// </summary>
+    private async Task<bool> ReimportChromatograms(SrmDocument document, IReadOnlyList<ChromatogramSet> reimport)
+    {
+        if (_documentContainer is not { } container || DocumentFilePath is not { } documentPath)
+            return false;
+        MeasuredResults? results = null;
+        try
+        {
+            if (!await Controls.LongWaitDlg.PerformWork(this, AppName, SkylineResources.SkylineWindow_ReimportChromatograms_Reimporting_chromatograms,
+                    broker => results = ResultsImport.RemoveFromCache(document.Settings.MeasuredResults, reimport.ToList(), documentPath,
+                        container.ChromatogramManager.StreamManager, broker)))
+            {
+                return false;
+            }
+        }
+        catch (Exception e)
+        {
+            await Alerts.MessageDlg.Show(this, string.Join(Environment.NewLine,
+                string.Format(SkylineResources.SkylineWindow_ReimportChromatograms_Error_updating_file___0___,
+                    ChromatogramCache.FinalPathForName(documentPath, null)), e.Message));
+            return false;
+        }
+        if (Document == null)
+            return false;
+        ModifyDocumentNoUndo(ResultsImport.ChangeToReimport(Document, results!, reimport.ToList()));
+        return true;
     }
 
     /// <summary>
@@ -1539,6 +1723,9 @@ internal sealed partial class MainWindow : Window
                 _importWindowHidden = !importWindow.Finished;
                 if (ReferenceEquals(_importWindow, importWindow))
                     _importWindow = null;
+                // The loader never tries a file that failed again until it forgets it
+                if (importWindow.Finished && importWindow.HasErrors)
+                    container.ChromatogramManager.ResetProgress(container.Document);
             };
             if (_pendingImportFreeze != null)
             {
@@ -1550,14 +1737,15 @@ internal sealed partial class MainWindow : Window
         }
         _importWindow.UpdateStatus(status);
         if (status.IsFinal)
-            FinishImport();
+            FinishImport(status.IsError);
     }
 
     // The import has finished: the window says so, and closes unless the user's settings keep it open
-    private void FinishImport()
+    private void FinishImport(bool failed = false)
     {
         _importWindowHidden = false;
-        if (_importWindow == null || _documentContainer?.Document.IsLoaded == false)
+        // A document whose files all failed to import never finishes loading
+        if (_importWindow == null || !failed && _documentContainer?.Document.IsLoaded == false)
             return;
         _importWindow.Finish();
         // As Skyline, a window that shows an error stays open
@@ -1659,6 +1847,69 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Adds what the user typed after the last target, as SkylineWindow.sequenceTree_AfterNodeEdit (see
+    /// <see cref="NewTargetText"/>), and leaves the box empty for the next one.
+    /// </summary>
+    private async Task AddNewTarget(string text)
+    {
+        if (Document == null)
+            return;
+        bool isProteomic = ModeUI != SrmDocument.DOCUMENT_TYPE.small_molecules;
+        string? question = null;
+        var newTarget = NewTargetText.Parse(Document, text, isProteomic, message =>
+        {
+            question = message;
+            return false;
+        });
+        if (question != null && await Alerts.MultiButtonMsgDlg.ShowOkCancel(this, question) && Document != null)
+            newTarget = NewTargetText.Parse(Document, text, isProteomic, _ => true);
+        if (newTarget != null)
+        {
+            _documentWindow.ModifyDocument(newTarget.Description, newTarget.AddTo, newTarget.CreateAuditLogEntry);
+            _tree.ScrollToEnd();
+        }
+        _tree.NewTarget.Text = string.Empty;
+    }
+
+    // As SkylineWindow.sequenceTree_DragDrop
+    private void MoveTargets(IReadOnlyList<TargetNode> nodes, IdentityPath targetPath)
+    {
+        if (Document is not { } document)
+            return;
+        string GetNodeName(SrmDocument doc, DocNode node) => AuditLogEntry.GetNodeName(doc, node).ToString();
+        string dropName = targetPath.IsRoot ? PropertyNames.DocumentNodeCounts : GetNodeName(document, document.FindNode(targetPath));
+        var movedPaths = new List<IdentityPath>();
+        _documentWindow.ModifyDocument(SkylineResources.SkylineWindow_sequenceTree_DragDrop_Drag_and_drop, doc =>
+        {
+            movedPaths.Clear();
+            foreach (var node in nodes)
+            {
+                doc = doc.MoveNode(node.Path, targetPath, out var movedPath);
+                movedPaths.Add(movedPath);
+            }
+            return doc;
+        }, docPair =>
+        {
+            var entry = AuditLogEntry.CreateCountChangeEntry(MessageType.drag_and_dropped_node, MessageType.drag_and_dropped_nodes, docPair.NewDocumentType,
+                nodes.Select(node => GetNodeName(docPair.OldDoc, node.DocNode)), nodes.Count,
+                str => MessageArgs.Create(str, dropName), MessageArgs.Create(nodes.Count, dropName));
+            return nodes.Count == 1 ? entry : entry.ChangeAllInfo(nodes.Select(node =>
+                new MessageInfo(MessageType.drag_and_dropped_node, docPair.NewDocumentType, GetNodeName(docPair.OldDoc, node.DocNode), dropName)).ToList());
+        });
+        Select(movedPaths);
+    }
+
+    // As SkylineWindow.sequenceTree_AfterNodeEdit, for a protein or peptide list
+    private void RenameTarget(TargetNode node, string name)
+    {
+        string oldName = node.Text;
+        _documentWindow.ModifyDocument(
+            string.Format(SkylineResources.SkylineWindow_sequenceTree_AfterNodeEdit_Edit_name__0__, name),
+            doc => doc.FindNode(node.Path) is PeptideGroupDocNode nodeGroup ? (SrmDocument)doc.ReplaceChild(nodeGroup.ChangeName(name)) : doc,
+            docPair => AuditLogEntry.CreateSimpleEntry(MessageType.renamed_node, docPair.NewDocumentType, oldName, name));
+    }
+
     /// <summary>Edit > Delete, as SkylineWindow.EditDelete: removes the targets selected in the tree, as one change.</summary>
     internal void DeleteSelectedTargets()
     {
@@ -1666,7 +1917,8 @@ internal sealed partial class MainWindow : Window
         if (Document == null || paths.Count == 0)
             return;
         var selectAfter = NodeAfterDelete(Document, _tree.SelectedNode?.Path, paths);
-        DocNodeDeleter.DeleteIdentityPaths(_documentWindow, "Delete", paths);
+        string description = string.Format(CultureInfo.CurrentCulture, "Delete {0}", paths.Count == 1 ? _tree.SelectedNode?.Text : "items");
+        DocNodeDeleter.DeleteSelectedNodes(_documentWindow, description, paths);
         if (selectAfter != null && Document?.FindNode(selectAfter) != null)
             Select(new[] { selectAfter });
     }
@@ -1908,7 +2160,12 @@ internal sealed partial class MainWindow : Window
             return;
         PopupPickList popup;
         DocNodeParent nodeParent;
-        if (document.FindNode(path) is PeptideDocNode nodePep)
+        if (document.FindNode(path) is PeptideGroupDocNode nodeProtein)
+        {
+            popup = new PopupPickList(document.Settings, nodeProtein);
+            nodeParent = nodeProtein;
+        }
+        else if (document.FindNode(path) is PeptideDocNode nodePep)
         {
             popup = new PopupPickList(document.Settings, nodePep);
             nodeParent = nodePep;
@@ -1928,9 +2185,14 @@ internal sealed partial class MainWindow : Window
             if (task.Result is not { } picked || Document is not { } docCurrent)
                 return;
             // As SrmTreeNode.Pick: nothing to do when the pick is what the node has
-            if (ArrayUtil.EqualsDeep(picked.Chosen.ToArray(), nodeParent.Children.ToArray()) && nodeParent.AutoManageChildren == picked.AutoManageChildren)
+            if (ArrayUtil.EqualsDeep(picked.Chosen.ToArray(), nodeParent.Children.ToArray()) && nodeParent.AutoManageChildren == picked.AutoManageChildren &&
+                popup.IsSynchSiblings == popup.WasSynchSiblings)
+            {
                 return;
-            ModifyDocument("Pick children", (SrmDocument)docCurrent.PickChildren(docCurrent.Settings, path, picked, false));
+            }
+            if (popup.IsSynchSiblings != popup.WasSynchSiblings)
+                Settings.Default.SynchronizeIsotopeTypes = popup.IsSynchSiblings;
+            ModifyDocument("Pick children", (SrmDocument)docCurrent.PickChildren(docCurrent.Settings, path, picked, popup.IsSynchSiblings));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -2126,7 +2388,19 @@ internal sealed partial class MainWindow : Window
                                                 "Retention Times - Peptide Comparison", () => new RetentionTimePeptideView()));
         retentionTimes.Items.Add(LiveReportItem("_Scheduling", "GraphSummary:RetentionTimeScheduling",
                                                 "Retention Times - Scheduling", () => new RetentionTimeSchedulingView()));
+        var alignment = new MenuItem { Header = "Ali_gnment" };
+        alignment.Click += (_, _) => ShowAlignmentForm();
+        retentionTimes.Items.Add(alignment);
         return retentionTimes;
+    }
+
+    // As SkylineWindow.ShowRetentionTimeAlignmentForm: the one already open, or a new one
+    private void ShowAlignmentForm()
+    {
+        if (OwnedWindows.OfType<AlignmentForm>().FirstOrDefault() is { } open)
+            open.Activate();
+        else
+            new AlignmentForm(this).Show(this);
     }
 
     /// <summary>View > Auto-Zoom, as ViewMenu's: whether the chromatogram graphs show all of each chromatogram or zoom to its peak.</summary>
@@ -2381,7 +2655,12 @@ internal sealed partial class MainWindow : Window
             if (view is ChromatogramView chromatogram)
             {
                 chromatogram.PeakChangeRequested += ChangePeak;
+                chromatogram.PeakPicked += PickPeak;
+                chromatogram.Zoomed += SynchronizeZoom;
                 chromatogram.ApplyPeakRequested += subsequent => _integrationMenu.ApplyPeak(subsequent);
+                chromatogram.ScanClicked += ShowGraphFullScan;
+                chromatogram.SpectrumPicked += PickSpectrum;
+                chromatogram.SelectedSpectrum = SelectedSpectrum;
                 _chromatogramGraphs.Add(dockable);
             }
             if (view is GroupComparisonView groupComparison)
@@ -2389,7 +2668,7 @@ internal sealed partial class MainWindow : Window
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
                 groupComparison.ShowVolcanoPlotRequested += ShowFoldChangeVolcanoPlot;
             }
-            if ((view as GraphView ?? (view as PcaPlotView)?.Graph) is { } graph)
+            if ((view as GraphView ?? (view as IGraphHost)?.Graph) is { } graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
                 graph.DialogOwner = this;
@@ -2458,6 +2737,48 @@ internal sealed partial class MainWindow : Window
     {
         ShowLiveReport(ChromatogramGraphId(replicate), replicate, () => new ChromatogramView { ReplicateName = replicate });
         MoveToMostRecent(_liveReports[ChromatogramGraphId(replicate)].Dockable);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.graphChromatogram_ClickedChromatogram: shows the scan a point of a chromatogram was extracted
+    /// from in the Full Scan window, opening it. UI thread only.
+    /// </summary>
+    public void ShowGraphFullScan(ChromatogramScan scan)
+    {
+        if (scan.ScanIndex < 0)
+        {
+            _ = Alerts.MessageDlg.Show(this, string.Format("The raw file must be re-imported in order to show full scans: {0}",
+                scan.ScanProvider.DataFilePath));
+            return;
+        }
+        ShowLiveReport(FULL_SCAN_GRAPH, "Full Scan", () => new GraphFullScan());
+        FullScanGraph?.ShowScan(scan);
+    }
+
+    /// <summary>As SkylineWindow.DestroyGraphFullScan.</summary>
+    private void CloseFullScanGraph()
+    {
+        if (_liveReports.TryGetValue(FULL_SCAN_GRAPH, out var entry))
+            _factory.CloseDockable(entry.Dockable);
+    }
+
+    /// <summary>The Full Scan window, or null when it is not open.</summary>
+    public GraphFullScan? FullScanGraph =>
+        _liveReports.TryGetValue(FULL_SCAN_GRAPH, out var entry) ? entry.View as GraphFullScan : null;
+
+    /// <summary>
+    /// Shows the scan of a time on a chromatogram of the replicate chosen, as clicking it there does: that of a
+    /// transition, or, for none, of the transition most intense then. False when no chromatogram shown can show it.
+    /// UI thread only.
+    /// </summary>
+    public bool ShowFullScan(double retentionTime, Identity? transitionId)
+    {
+        var chromatograms = _state?.Document.Settings.MeasuredResults?.Chromatograms;
+        if (chromatograms == null || _state!.ReplicateIndex < 0 || _state.ReplicateIndex >= chromatograms.Count)
+            return false;
+        string replicate = chromatograms[_state.ReplicateIndex].Name;
+        ShowChromatogramGraph(replicate);
+        return _liveReports[ChromatogramGraphId(replicate)].View is ChromatogramView view && view.ClickTime(retentionTime, transitionId);
     }
 
     /// <summary>
@@ -2614,6 +2935,8 @@ internal sealed partial class MainWindow : Window
         foreach (var graph in _chromatogramGraphs.Where(graph => !replicates.Contains(graph.Title)).ToList())
             _factory.CloseDockable(graph);
         _chromatogramItem.IsEnabled = _chromatogramsMenu.IsEnabled = replicates.Count > 0;
+        if (replicates.Count == 0)
+            CloseFullScanGraph();
     }
 
     /// <summary>
@@ -2675,6 +2998,35 @@ internal sealed partial class MainWindow : Window
                         .ChangeAllInfo(PeakBoundsMessages(docPair.OldDoc, change))
                     : pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_bounds,
                         docPair.OldDocumentType));
+    }
+
+    /// <summary>
+    /// As SkylineWindow's change of a peak chosen by its label in a chromatogram graph: that peak integrated in the
+    /// replicate's file, with the synchronized replicates and the precursors of matching retention time.
+    /// </summary>
+    private void PickPeak(ChromatogramView.PeakPick pick)
+    {
+        _documentWindow.ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Pick peak {0:F01}", pick.Time),
+            doc => PeakBoundsChange.PickPeak(doc, pick.PrecursorPath, pick.ReplicateName, pick.FilePath, pick.TransitionId, pick.Time, null),
+            docPair =>
+            {
+                var precursor = (TransitionGroupDocNode)docPair.OldDoc.FindNode(pick.PrecursorPath);
+                DocNode node = pick.TransitionId == null ? precursor : precursor.FindNode(pick.TransitionId);
+                return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.picked_peak,
+                    docPair.OldDocumentType, pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(docPair.OldDoc, node),
+                    pick.ReplicateName, pick.Time.ToString("#.0", CultureInfo.CurrentCulture));
+            });
+    }
+
+    private void SynchronizeZoom(ChromatogramView source, Pwiz.Graph.XRangeChangedEventArgs e)
+    {
+        if (!Settings.Default.AutoZoomAllChromatograms)
+            return;
+        foreach (var view in _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
+                     .Where(view => !ReferenceEquals(view, source)))
+        {
+            view.SynchronizeZoom(source, e);
+        }
     }
 
     /// <summary>
@@ -2909,10 +3261,52 @@ internal sealed partial class MainWindow : Window
     {
         _state = state;
         UpdateNodeCounts(state.Document, state.Selection.FirstOrDefault());
+        // The chromatogram graphs mark the spectrum the Library Match view shows, so it is updated first
+        _liveReports.Values.Select(entry => entry.View).OfType<GraphSpectrum>().FirstOrDefault()?.Update(state);
+        var selectedSpectrum = SelectedSpectrum;
         foreach (var (_, view) in _liveReports.Values)
+        {
+            if (view is ChromatogramView chromatogram)
+                chromatogram.SelectedSpectrum = selectedSpectrum;
             view.Update(state);
+        }
     }
 
+    // As StateProvider.SelectedSpectrum: the spectrum the Library Match view shows, or null when it is not open
+    private SpectrumDisplayInfo? SelectedSpectrum =>
+        _liveReports.Values.Select(entry => entry.View).OfType<GraphSpectrum>().FirstOrDefault()?.SelectedSpectrum;
+
+    // As SkylineWindow.graphChromatogram_PickedSpectrum
+    private void PickSpectrum(MsDataFileUri filePath, double retentionTime)
+    {
+        const string id = "GraphSpectrum:LibraryMatch";
+        ShowLiveReport(id, "Library Match", () => new GraphSpectrum());
+        ((GraphSpectrum)_liveReports[id].View).SelectSpectrum(filePath, retentionTime);
+    }
+
+
+    // The documents opened or saved most recently, in front of the separator before Exit, as
+    // SkylineWindow.fileMenu_DropDownOpening
+    private void FillRecentFiles(MenuItem file, Separator separatorAfter)
+    {
+        foreach (var item in file.Items.OfType<MenuItem>().Where(item => item.Tag is RecentFile).ToList())
+            file.Items.Remove(item);
+        var recentFiles = Settings.Default.GetMruMenuItems();
+        foreach (var (path, text) in recentFiles)
+        {
+            var item = new MenuItem { Header = text.Replace(@"_", @"__").Replace('&', '_'), Tag = new RecentFile(path) };
+            ToolTip.SetTip(item, path);
+            item.Click += async (_, _) =>
+            {
+                if (await ConfirmDiscardChangesAsync())
+                    await OpenAsync(path);
+            };
+            file.Items.Insert(file.Items.IndexOf(separatorAfter), item);
+        }
+        separatorAfter.IsVisible = recentFiles.Count > 0;
+    }
+
+    private sealed record RecentFile(string Path);
 
     private async Task OpenWithDialogAsync()
     {
@@ -3017,10 +3411,14 @@ internal sealed partial class MainWindow : Window
         ShowProperties(null);
         SetReplicates(document);
         CloseRemovedChromatogramGraphs(document);
+        CloseFullScanGraph();
         SetState(LiveReportState.Create(document, path, _documentWindow));
         ShowDocumentDetails(document, path);
         if (path != null)
+        {
+            Settings.Default.AddToMruList(path);
             ShowOpenedDocumentLayout(document, path);
+        }
     }
 
     /// <summary>Raised on the UI thread once a change to the open document, or another document, shows.</summary>
@@ -3206,20 +3604,58 @@ internal sealed partial class MainWindow : Window
     private void OnContainerDocumentChanged(object? sender, DocumentChangedEventArgs e)
     {
         var container = (ResultsMemoryDocumentContainer)sender!;
+        var trainedType = AutoTrainManager.CompletedType(container.Document, e.DocumentPrevious);
         Dispatcher.UIThread.Post(() =>
         {
             // A change posted as the window closed has no window left to show it in
-            if (_closed.Task.IsCompleted)
+            if (_closed.Task.IsCompleted || !ReferenceEquals(container, _documentContainer))
                 return;
             var document = container.Document;
-            if (!ReferenceEquals(container, _documentContainer) || !document.IsLoaded ||
-                ReferenceEquals(document, _state?.Document))
+            if (document.IsLoaded && !ReferenceEquals(document, _state?.Document))
             {
-                return;
+                ShowChangedDocument(document, DocumentFilePath);
+                FinishImport();
             }
-            ShowChangedDocument(document, DocumentFilePath);
-            FinishImport();
+            if (trainedType != PeptideIntegration.AutoTrainType.none)
+                _ = ShowTrainedModel(trainedType);
         });
+    }
+
+    /// <summary>
+    /// As SkylineWindow.AutoTrainCompleted: the peak scoring model just trained for the document goes into the user's
+    /// list of models, and an mProphet model is shown for the user to change, which picks the peaks again with it.
+    /// </summary>
+    private async Task ShowTrainedModel(PeptideIntegration.AutoTrainType trainedType)
+    {
+        if (Document is not { } document)
+            return;
+        var model = document.Settings.PeptideSettings.Integration.PeakScoringModel;
+        Settings.Default.PeakScoringModelList = Settings.Default.PeakScoringModelList.ChangeAdd(model);
+        if (trainedType == PeptideIntegration.AutoTrainType.default_model)
+            return;
+
+        var dlg = new EditPeakScoringModelDlg(this, document, model, Settings.Default.PeakScoringModelList);
+        var modelNew = await dlg.ShowDialog<PeakScoringModelSpec?>(this);
+        if (modelNew == null || Equals(model, modelNew))
+            return;
+        Settings.Default.PeakScoringModelList = (PeakScoringModelList)Settings.Default.PeakScoringModelList.ChangeItemsWith(items =>
+        {
+            items[items.IndexOf(model)] = modelNew;
+        });
+        var before = Document;
+        SrmDocument? changed = null;
+        var broker = new ProgressWaitBroker(monitor => changed = AutoTrainManager.ReintegrateWithModel(before, modelNew, monitor));
+        try
+        {
+            await LongWaitDlg.PerformWork(this, "Reintegrating", string.Empty, broker.PerformWork);
+        }
+        catch (Exception e)
+        {
+            await MessageDialog.ShowAsync(this, string.Join(Environment.NewLine, "Failed attempting to reintegrate peaks.", e.Message), AppName);
+            return;
+        }
+        if (changed != null && ReferenceEquals(before, Document))
+            ModifyDocumentNoUndo(changed);
     }
 
     /// <summary>Shows the document again once the libraries and results a change added have loaded.</summary>
@@ -3265,7 +3701,8 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>
     /// A container for a document, with its loaders: those of ResultsMemoryDocumentContainer and, as
-    /// SkylineWindow has, the background proteome's, without which a document with one never loads.
+    /// SkylineWindow has, the background proteome's, without which a document with one never loads, and the one
+    /// that trains a peak scoring model once the results of a document that asks for one have loaded.
     /// </summary>
     private ResultsMemoryDocumentContainer NewDocumentContainer(string? path)
     {
@@ -3275,6 +3712,9 @@ internal sealed partial class MainWindow : Window
             backgroundProteomeManager.FastaImporter = _fastaImporter;
         backgroundProteomeManager.Register(container);
         container.Register(backgroundProteomeManager);
+        var autoTrainManager = new AutoTrainManager();
+        autoTrainManager.Register(container);
+        container.Register(autoTrainManager);
         return container;
     }
 
@@ -3343,26 +3783,42 @@ internal sealed partial class MainWindow : Window
         var output = new StringWriter();
         SrmDocument saved;
         using (var commandLine = new CommandLine(new CommandStatusWriter(output), document, oldPath))
-            saved = commandLine.SaveDocument(document, path, output);
+            saved = commandLine.SaveDocument(document, path, output, _documentContainer?.ChromatogramManager.StreamManager);
         Dispatcher.UIThread.Invoke(() =>
         {
             _savedRevisionIndex = saved.UserRevisionIndex;
             if (_documentContainer != null)
             {
                 _documentContainer.DocumentFilePath = path;
-                // A Save As renamed the document library for the new file: show the document as saved,
-                // or, if it changed while it was saved, the change with its library renamed too
+                // A Save As renamed the document library for the new file, or saving left out of the results cache
+                // what the document no longer has: show the document as saved, or, if it changed while it was saved,
+                // the change with its library renamed and its results read from the new cache too
                 if (!ReferenceEquals(saved, document))
                 {
                     var current = _documentContainer.Document;
-                    SetDocument(ReferenceEquals(current, document) ? saved : RenamedDocumentLibrary.ChangeDocumentLibraryName(current, path), current);
+                    SetDocument(ReferenceEquals(current, document) ? saved : ChangeToSaved(current, document, saved, path), current);
                 }
             }
             if (_state != null)
                 SetState(_state with { DocumentPath = path });
+            Settings.Default.AddToMruList(path);
             ShowDocumentDetails(_documentContainer?.Document ?? document, path);
             SaveWindowLayout(path);
         });
+    }
+
+    private static SrmDocument ChangeToSaved(SrmDocument current, SrmDocument document, SrmDocument saved, string path)
+    {
+        if (document.Settings.PeptideSettings.Libraries.HasDocumentLibrary &&
+            !ReferenceEquals(document.Settings.PeptideSettings.Libraries, saved.Settings.PeptideSettings.Libraries))
+        {
+            current = RenamedDocumentLibrary.ChangeDocumentLibraryName(current, path);
+        }
+        var resultsSaved = saved.Settings.MeasuredResults;
+        var resultsCurrent = current.Settings.MeasuredResults;
+        if (resultsSaved == null || resultsCurrent is not { IsLoaded: true } || ReferenceEquals(resultsSaved, document.Settings.MeasuredResults))
+            return current;
+        return current.ChangeMeasuredResults(resultsSaved.ChangeChromatograms(resultsCurrent.Chromatograms));
     }
 
     /// <summary>Asks whether to save unsaved changes before they would be lost; false to keep them open.</summary>

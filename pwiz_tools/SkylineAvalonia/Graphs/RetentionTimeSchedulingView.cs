@@ -19,9 +19,11 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -35,20 +37,7 @@ internal sealed class RetentionTimeSchedulingView : GraphView
 {
     private RetentionTimeScheduling? _scheduling;
 
-    // The windows to compare, in minutes, as Skyline keeps them: comma separated, invariant culture
-    private static ImmutableList<double> OtherWindows()
-    {
-        var windows = new List<double>();
-        foreach (var value in (Settings.Default.RTScheduleWindows ?? string.Empty).Split(','))
-        {
-            if (double.TryParse(value.Trim(), NumberStyles.Float | NumberStyles.AllowThousands,
-                                NumberFormatInfo.InvariantInfo, out double window))
-            {
-                windows.Add(window);
-            }
-        }
-        return ImmutableList.ValueOf(windows);
-    }
+    protected override Window CreatePropertiesDlg() => new SchedulingGraphPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, Settings.Default.RTScheduleWindows, Settings.Default.PrimaryTransitionCountGraph);
@@ -58,7 +47,7 @@ internal sealed class RetentionTimeSchedulingView : GraphView
         _scheduling = null;
         var scheduling = new RetentionTimeScheduling(state.Document)
         {
-            OtherWindows = OtherWindows(),
+            OtherWindows = ImmutableList.ValueOf(SchedulingGraphPropertyDlg.ScheduleWindows),
             PrimaryTransitionCount = Settings.Default.PrimaryTransitionCountGraph,
         };
         scheduling.Calculate();

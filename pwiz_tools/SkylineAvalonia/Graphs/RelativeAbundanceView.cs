@@ -138,8 +138,10 @@ internal sealed class RelativeAbundanceView : GraphView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
-        options.Add(ChoiceItem("Proteins", Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = true));
-        options.Add(ChoiceItem("Peptides", !Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = false));
+        var targets = new MenuItem { Header = "Targets" };
+        targets.Items.Add(ChoiceItem("Peptides", !Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = false));
+        targets.Items.Add(ChoiceItem("Proteins", Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = true));
+        options.Add(targets);
 
         options.Add(ReplicatesMenu());
 

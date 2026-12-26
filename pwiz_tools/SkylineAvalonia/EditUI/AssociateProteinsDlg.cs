@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Irt;
 using System.Globalization;
 using System.Threading;
 using Avalonia;
@@ -42,24 +43,21 @@ namespace pwiz.SkylineAvalonia.EditUI;
 /// will hold, and OK once they are computed. The association is computed again, on another thread, whenever an
 /// option changes. The Import Peptide Search wizard shows it for the FASTA file it imported; Refine > Associate
 /// Proteins shows it with a choice of FASTA file or background proteome and without the minimum peptides per
-/// protein. Closes with the document that results, or null when cancelled. Decoys and iRT standards are not
-/// here yet.
+/// protein. Closes with the document that results, or null when cancelled.
 /// </summary>
 internal sealed class AssociateProteinsDlg : Window
 {
     private readonly SrmDocument _document;
     private readonly string? _fastaPath;
+    private readonly IrtStandard? _irtStandard;
+    private readonly string? _decoyGenerationMethod;
+    private readonly double _decoysPerTarget;
     private readonly RadioButton _useFasta = new() { Content = "_FASTA file", GroupName = "ProteinSource", IsChecked = true };
     private readonly RadioButton _useBackgroundProteome = new() { Content = "_Background proteome", GroupName = "ProteinSource" };
     private readonly TextBox _fastaFile = new() { Width = 340 };
     private readonly Button _browse = new() { Content = "Bro_wse..." };
     private readonly ComboBox _backgroundProteome = new() { Width = 340, IsEnabled = false };
-    private readonly CheckBox _groupProteins = new() { Content = "Create protein _groups" };
-    private readonly CheckBox _geneLevel = new() { Content = "Group at g_ene level" };
-    private readonly CheckBox _minimalProteinList = new() { Content = "Find _minimal protein list that explains all peptides" };
-    private readonly CheckBox _removeSubsetProteins = new() { Content = "_Remove subset proteins" };
-    private readonly ComboBox _sharedPeptides = new() { MinWidth = 220 };
-    private readonly TextBox _minPeptides = new() { Width = 60 };
+    private readonly ProteinAssociationOptionsControl _options;
     private readonly Grid _results = new() { ColumnDefinitions = new ColumnDefinitions("Auto,80,80,80"), Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _statusBarResult = new();
     private readonly Button _ok = new() { Content = "OK", IsDefault = true, MinWidth = 80, IsEnabled = false };
@@ -71,12 +69,17 @@ internal sealed class AssociateProteinsDlg : Window
     /// <summary>
     /// With a FASTA file, as the Import Peptide Search wizard shows it, the peptides associated with that file's
     /// proteins; without one, as Refine > Associate Proteins shows it, a choice of FASTA file, the one last used
-    /// at first, or background proteome.
+    /// at first, or background proteome. The wizard also has the iRT standard whose peptides stay first in the
+    /// document, and the decoys to generate for the targets which result.
     /// </summary>
-    public AssociateProteinsDlg(SrmDocument document, string? fastaPath = null)
+    public AssociateProteinsDlg(SrmDocument document, string? fastaPath = null, IrtStandard? irtStandard = null,
+        string? decoyGenerationMethod = null, double decoysPerTarget = 0)
     {
         _document = document;
         _fastaPath = fastaPath;
+        _irtStandard = irtStandard;
+        _decoyGenerationMethod = decoyGenerationMethod;
+        _decoysPerTarget = decoysPerTarget;
         Title = "Associate Proteins";
         Width = 520;
         SizeToContent = SizeToContent.Height;
@@ -84,21 +87,9 @@ internal sealed class AssociateProteinsDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var associationSettings = document.Settings.PeptideSettings.ProteinAssociationSettings;
-        _groupProteins.IsChecked = associationSettings?.GroupProteins ?? false;
-        _geneLevel.IsChecked = associationSettings?.GeneLevelParsimony ?? false;
-        _minimalProteinList.IsChecked = associationSettings?.FindMinimalProteinList ?? false;
-        _removeSubsetProteins.IsChecked = associationSettings?.RemoveSubsetProteins ?? false;
-        _sharedPeptides.ItemsSource = Enum.GetValues<ProteinAssociation.SharedPeptides>()
-            .Select(sharedPeptides => EnumNames.ResourceManager.GetString(@"SharedPeptides_" + sharedPeptides) ?? sharedPeptides.ToString())
-            .ToList();
-        _sharedPeptides.SelectedIndex = (int)(associationSettings?.SharedPeptides ?? ProteinAssociation.SharedPeptides.DuplicatedBetweenProteins);
-        _minPeptides.Text = Math.Max(1, associationSettings?.MinPeptidesPerProtein ?? 1).ToString(CultureInfo.CurrentCulture);
-
-        foreach (var checkBox in new[] { _groupProteins, _geneLevel, _minimalProteinList, _removeSubsetProteins })
-            checkBox.IsCheckedChanged += (_, _) => UpdateResults();
-        _sharedPeptides.SelectionChanged += (_, _) => UpdateResults();
-        _minPeptides.LostFocus += (_, _) => UpdateResults();
+        // As AssociateProteinsDlg.OnShown: the minimum peptides per protein only for the wizard
+        _options = new ProteinAssociationOptionsControl(document.Settings.PeptideSettings.ProteinAssociationSettings, fastaPath != null);
+        _options.OptionsChanged += (_, _) => UpdateResults();
         if (fastaPath == null)
         {
             _fastaFile.Text = Settings.Default.LastProteinAssociationFastaFilepath ?? string.Empty;
@@ -146,17 +137,7 @@ internal sealed class AssociateProteinsDlg : Window
             source.Children.Add(_backgroundProteome);
             panel.Children.Add(source);
         }
-        var options = new StackPanel { Spacing = 4 };
-        options.Children.Add(new TextBlock { Text = "Protein parsimony options", FontWeight = FontWeight.SemiBold });
-        options.Children.Add(_groupProteins);
-        options.Children.Add(_geneLevel);
-        options.Children.Add(_minimalProteinList);
-        options.Children.Add(_removeSubsetProteins);
-        options.Children.Add(Labeled("Shared peptides are:", _sharedPeptides));
-        // As AssociateProteinsDlg.OnShown: the minimum peptides per protein only for the wizard
-        if (fastaPath != null)
-            options.Children.Add(Labeled("Min peptides per protein:", _minPeptides));
-        panel.Children.Add(options);
+        panel.Children.Add(_options);
         panel.Children.Add(new TextBlock { Text = "Protein association results:", Margin = new Thickness(0, 6, 0, 0) });
         panel.Children.Add(_results);
         panel.Children.Add(_statusBarResult);
@@ -168,14 +149,6 @@ internal sealed class AssociateProteinsDlg : Window
 
         Closed += (_, _) => _cancellation?.Cancel();
         Opened += (_, _) => UpdateResults();
-    }
-
-    private static Control Labeled(string label, Control control)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(control);
-        return row;
     }
 
     /// <summary>What the audit log records of the association, as AssociateProteinsDlg.FormSettings.</summary>
@@ -203,17 +176,13 @@ internal sealed class AssociateProteinsDlg : Window
     // As AssociateProteinsDlg.GetParameters: null when no FASTA file or background proteome is chosen
     private AssociateProteinsResults.Parameters? GetParameters()
     {
-        if (!int.TryParse(_minPeptides.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int minPeptides) || minPeptides < 1)
-        {
-            _ = MessageDlg.Show(this, "Min peptides per protein must be an integer greater than or equal to 1.");
+        if (_options.GetSettings(this) is not { } parsimonySettings)
             return null;
-        }
-        var sharedPeptides = (ProteinAssociation.SharedPeptides)Math.Max(0, _sharedPeptides.SelectedIndex);
-        var parsimonySettings = new ProteinAssociation.ParsimonySettings(_groupProteins.IsChecked == true,
-            _geneLevel.IsChecked == true, _minimalProteinList.IsChecked == true, _removeSubsetProteins.IsChecked == true,
-            sharedPeptides, minPeptides);
         var parameters = new AssociateProteinsResults.Parameters(_document)
-            .ChangeSharedPeptides(sharedPeptides)
+            .ChangeIrtStandard(_irtStandard)
+            .ChangeDecoyGenerationMethod(_decoyGenerationMethod)
+            .ChangeDecoysPerTarget(_decoysPerTarget)
+            .ChangeSharedPeptides(parsimonySettings.SharedPeptides)
             .ChangeParsimonySettings(parsimonySettings);
         if (_fastaPath != null)
             return parameters.ChangeFastaFilePath(_fastaPath);

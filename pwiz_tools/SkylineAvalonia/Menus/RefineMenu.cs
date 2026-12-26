@@ -354,47 +354,41 @@ internal sealed class RefineMenu
                 MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
             {
                 if (task.Result == MessageResult.Ok)
-                    ShowGenerateDecoysDlg();
+                    _ = ShowGenerateDecoysDlg();
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
         }
-        ShowGenerateDecoysDlg();
+        _ = ShowGenerateDecoysDlg();
     }
 
-    private void ShowGenerateDecoysDlg()
+    /// <summary>
+    /// As RefineMenu.ShowGenerateDecoysDlg: asks how to make decoys and adds them. The task gives true once they
+    /// are added, false when the user has cancelled.
+    /// </summary>
+    public async Task<bool> ShowGenerateDecoysDlg()
     {
         if (_mainWindow.Document is not { } document)
-            return;
-        if (document.Settings.PeptideSettings.Libraries.AnyExplicitPeakBounds())
-        {
-            MessageDialog.ShowAsync(_mainWindow,
+            return false;
+        if (document.Settings.PeptideSettings.Libraries.AnyExplicitPeakBounds() &&
+            await MessageDialog.ShowAsync(_mainWindow,
                 "Are you sure you want to add decoys to this document? Decoys added now will not have the peak boundaries of the document's libraries.",
-                MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
-            {
-                if (task.Result == MessageResult.Ok)
-                    ShowGenerateDecoysDlg(document);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-            return;
-        }
-        ShowGenerateDecoysDlg(document);
-    }
-
-    private void ShowGenerateDecoysDlg(SrmDocument document)
-    {
-        new EditUI.GenerateDecoysDlg(document).ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+                MainWindow.AppName, MessageButtons.OkCancel) != MessageResult.Ok)
         {
-            if (task.Result is not { } refinementSettings)
-                return;
-            Modify("Generate decoys", DocumentModifier.Create(refinementSettings.ModifyDocumentByGeneratingDecoys));
-            if (_mainWindow.Document is { } current &&
-                current.PeptideGroups.FirstOrDefault(nodePeptideGroup => nodePeptideGroup.IsDecoy) is { } nodePepGroup)
-            {
-                _mainWindow.Select(new[]
-                {
-                    current.GetPathTo((int)SrmDocument.Level.MoleculeGroups, current.FindNodeIndex(nodePepGroup.Id)),
-                });
-            }
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            return false;
+        }
+        if (await new EditUI.GenerateDecoysDlg(document).ShowDialog<RefinementSettings?>(_mainWindow) is not { } refinementSettings)
+            return false;
+        Modify("Generate decoys", DocumentModifier.Create(refinementSettings.ModifyDocumentByGeneratingDecoys));
+        if (_mainWindow.Document is not { } current || ReferenceEquals(current, document) ||
+            current.PeptideGroups.FirstOrDefault(nodePeptideGroup => nodePeptideGroup.IsDecoy) is not { } nodePepGroup)
+        {
+            return false;
+        }
+        _mainWindow.Select(new[]
+        {
+            current.GetPathTo((int)SrmDocument.Level.MoleculeGroups, current.FindNodeIndex(nodePepGroup.Id)),
+        });
+        return true;
     }
 
     private void Modify(string description, IDocumentModifier modifier)

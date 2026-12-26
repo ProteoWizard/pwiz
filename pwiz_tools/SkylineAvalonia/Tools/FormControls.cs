@@ -238,6 +238,15 @@ internal sealed class FormControls
         }
     }
 
+    /// <summary>Types text on the control, as the keyboard does on the control that has the focus.</summary>
+    public static void TypeText(Control control, string text)
+    {
+        if (!control.IsEffectivelyEnabled)
+            throw new InvalidOperationException(@"The control " + TextOf(control) + @" is disabled.");
+        control.Focus();
+        control.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text, Source = control });
+    }
+
     /// <summary>
     /// The control's value as text: its text, the selected item, the checked items of a checked list one
     /// per line, or "True" or "False".

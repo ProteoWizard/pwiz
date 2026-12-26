@@ -162,21 +162,26 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// What the graph shows a user: its titles, its curves with their legend labels and points, and the text on
     /// its plot; nothing when it shows a message.
     /// </summary>
-    public virtual IList<GraphPaneInfo> DescribePanes()
+    public virtual IList<GraphPaneInfo> DescribePanes() => DescribePlot(this, HasPlot ? DescribeCurves() : new List<GraphCurveInfo>());
+
+    /// <summary>What a plot shows a user, with <paramref name="curves"/> as its curves; nothing when it shows a message.</summary>
+    public static IList<GraphPaneInfo> DescribePlot(PlotView plotView, IList<GraphCurveInfo> curves)
     {
-        if (!HasPlot)
+        if (!plotView.HasPlot)
             return new List<GraphPaneInfo>();
-        var annotations = Plot.GetPlottables().OfType<AnnotationPlot>().SelectMany(plot => plot.Annotations);
+        var plot = plotView.Plot;
+        var annotations = plot.GetPlottables().OfType<AnnotationPlot>().SelectMany(annotationPlot => annotationPlot.Annotations);
         return new List<GraphPaneInfo>
         {
             new GraphPaneInfo
             {
-                Title = Plot.Axes.Title.Label.Text ?? string.Empty,
-                XAxisTitle = Plot.Axes.Bottom.Label.Text ?? string.Empty,
-                YAxisTitle = Plot.Axes.Left.Label.Text ?? string.Empty,
-                Curves = DescribeCurves(),
-                Labels = Plot.GetPlottables().OfType<PointLabelPlot>().SelectMany(plot => plot.Labels)
-                    .Concat(annotations.OfType<GraphText>().Select(text => text.Text)).ToList()
+                Title = plot.Axes.Title.Label.Text ?? string.Empty,
+                XAxisTitle = plot.Axes.Bottom.Label.Text ?? string.Empty,
+                YAxisTitle = plot.Axes.Left.Label.Text ?? string.Empty,
+                Curves = curves,
+                Labels = plot.GetPlottables().OfType<PointLabelPlot>().SelectMany(labelPlot => labelPlot.Labels)
+                    .Concat(annotations.OfType<GraphText>().Select(text => text.Text))
+                    .Concat(plot.GetPlottables().OfType<ScottPlot.Plottables.Annotation>().Select(annotation => annotation.Text)).ToList()
             }
         };
     }
@@ -185,10 +190,15 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// The curves the graph draws, in the order its legend lists them: by default its scatter plots and curves, as
     /// labelled in the legend. A graph whose legend does not come from its plottables says what it draws itself.
     /// </summary>
-    protected virtual IList<GraphCurveInfo> DescribeCurves()
+    protected virtual IList<GraphCurveInfo> DescribeCurves() => DescribePlotCurves(this);
+
+    /// <summary>The scatter plots and curves of a plot, as labelled in its legend.</summary>
+    public static IList<GraphCurveInfo> DescribePlotCurves(PlotView plotView)
     {
         var curves = new List<GraphCurveInfo>();
-        foreach (var plottable in Plot.GetPlottables())
+        if (!plotView.HasPlot)
+            return curves;
+        foreach (var plottable in plotView.Plot.GetPlottables())
         {
             switch (plottable)
             {

@@ -54,6 +54,8 @@ namespace pwiz.SkylineTestPortable
         private const string LIST_BOX = "ListBox";
         private const string MZML = ".mzML";
         private const int IMPORT_WAIT_MILLIS = 15 * 60 * 1000;
+        private const string IMPORT_PROGRESS_WINDOW = "AllChromatogramsGraph";
+        private const int CHROMATOGRAM_WIDTH = 749, CHROMATOGRAM_HEIGHT = 601;
         private static readonly string[] UNSCHEDULED_FOLDERS = { "Unscheduled01", "Unscheduled02" };
 
         [TestMethod]
@@ -112,7 +114,20 @@ namespace pwiz.SkylineTestPortable
             WaitForDocumentLoaded();
             Assert.AreEqual(@"YLGAYLLATLGGNASPSAQDVLK", App.Document.Molecules.First().Peptide.Sequence);
             Assert.IsTrue(App.Document.Settings.HasResults);
+            if (!IsTakingScreenshots)
+                return;
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            var chromatogram = ShowReplicateChromatogram(UNREFINED);
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            Completed(App.ClickMainMenuItem("View > Library Match"));
+            Completed(LibraryMatch.ClickMenuItem(null, "Ion Types > B"));
+            Completed(LibraryMatch.DockBeside(chromatogram.FormId, "Right"));
+            TakeScreenshot(App.MainWindow, 1, 1252, 729);
         }
+
+        private IUiWindow LibraryMatch => App.OpenWindows.Single(window => window.FormId.Contains("Library Match"));
+
+        private IUiWindow Targets => App.OpenWindows.Single(window => window.FormId.StartsWith("SequenceTreeForm"));
 
         // Unrefined Methods, p. 4: the method split into lists of at most 59 transitions
         private void ExportUnrefinedMethods()
@@ -121,6 +136,7 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
             Completed(exportDlg.SetValue("Max transitions per sample injection", 59.ToString(CultureInfo.CurrentCulture)));
             Completed(exportDlg.SetValue("Method type", ExportMethodType.Standard.GetLocalizedString()));
+            TakeScreenshot(exportDlg, 2);
             ExportTo(exportDlg, Path.Combine(DataFolder, @"worm"), Path.Combine(DataFolder, @"worm_0039.csv"));
             for (int i = 1; i <= 39; i++)
             {
@@ -159,9 +175,27 @@ namespace pwiz.SkylineTestPortable
         // p. 4: the first 15 runs imported as a new replicate, and the other 24 added to it
         private void ImportUnrefinedRuns()
         {
+            // The progress window holds still at the progress the WinForms test shows
+            if (IsTakingScreenshots)
+            {
+                App.FreezeImportProgress(new ImportProgressFreeze(19, "00:00:01", 2.19e7f,
+                    new Dictionary<string, int> { { "worm_0001", 96 }, { "worm_0002", 98 }, { "worm_0003", 98 } }));
+            }
             var runs = ImportRuns(dialog => Completed(dialog.SetValue("Add one new replicate", true.ToString())),
                 dialog => Completed(dialog.SetValue("Name", UNREFINED)), SupplementFolder, names => names.Take(15));
             Assert.AreEqual(15, runs.Count);
+            if (IsTakingScreenshots)
+            {
+                try
+                {
+                    WaitForCondition(() => App.IsImportProgressFrozen, message: @"Expecting the import progress to hold still");
+                    TakeScreenshot(FindWindow(IMPORT_PROGRESS_WINDOW), 3);
+                }
+                finally
+                {
+                    App.ReleaseImportProgress();
+                }
+            }
             WaitForImport(15);
 
             runs = ImportRuns(dialog => Completed(dialog.SetValue("Add files to an existing replicate", true.ToString())),
@@ -216,14 +250,19 @@ namespace pwiz.SkylineTestPortable
             int peptideCount = App.Document.MoleculeCount;
             App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
             AssertPeptideSelected(@"YLGAYLLATLGGNASPSAQDVLK");
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > None"));
+            TakeScreenshot(ShowReplicateChromatogram(UNREFINED), 4, CHROMATOGRAM_WIDTH, CHROMATOGRAM_HEIGHT);
             Completed(App.ClickMainMenuItem("Edit > Delete"));
             Assert.AreEqual(peptideCount - 1, App.Document.MoleculeCount);
             Assert.AreEqual(@"VLEAGGLDCDMENANSVVDALK", App.Document.Molecules.First().Peptide.Sequence);
 
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
             var regression = ShowRegressionGraph();
+            TakeScreenshot(regression, 5, 718, 460);
             var threshold = Opened(regression.ClickMenuItem(null, "Set Threshold..."), "RegressionRTThresholdDlg");
             Completed(threshold.SetValue("Threshold", 0.95.ToString(CultureInfo.CurrentCulture)));
             Completed(threshold.DismissWithAcceptButton());
+            TakeScreenshot(regression, 6, 718, 460);
             Completed(regression.ClickMenuItem(null, "Plot > Residuals"));
             Completed(regression.ClickMenuItem(null, "Plot > Correlation"));
 
@@ -234,6 +273,7 @@ namespace pwiz.SkylineTestPortable
             var predictor = App.Document.Settings.PeptideSettings.Prediction.RetentionTime;
             Assert.AreEqual(146, predictor.PeptideTimes.Count);
             Assert.AreEqual(15.76, predictor.TimeWindow, 0.05);
+            TakeScreenshot(ShowReplicateChromatogram(UNREFINED), 7, CHROMATOGRAM_WIDTH, CHROMATOGRAM_HEIGHT);
         }
 
         // View > Retention Times > Regression > Score To Run, shown or brought forward
@@ -256,8 +296,11 @@ namespace pwiz.SkylineTestPortable
             AssertPeptideSelected(@"YLAEVASEDR");
             var peptide = (PeptideDocNode)App.Document.FindNode(App.SelectedPath);
             Assert.IsNull(peptide.GetPeakCountRatio(0));
+            TakeScreenshot(Targets, 8, 342, 338);
             App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 157);
             AssertPeptideSelected(@"VTVVDDQSVILK");
+            TakeScreenshot(ShowReplicateChromatogram(UNREFINED), 9, 751, 627);
+            Completed(ShowRegressionGraph().DismissWithCancelButton());
         }
 
         // Picking Measurable Peptides and Transitions, p. 12: the first two peptides, whose library dot products
@@ -265,6 +308,19 @@ namespace pwiz.SkylineTestPortable
         // for the third, are not y11, y13 or y14, deleted one by one
         private void PickTransitions()
         {
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            Completed(App.ClickMainMenuItem("Edit > Expand All > Peptides"));
+            TakeScreenshot(Targets, 10, 340, 279);
+            TakeScreenshot(ShowReplicateChromatogram(UNREFINED), 11, CHROMATOGRAM_WIDTH, CHROMATOGRAM_HEIGHT);
+            if (IsTakingScreenshots)
+            {
+                TakeScreenshot(LibraryMatch, 12, 626, 360);
+                // The precursor expanded, with the peptide still selected
+                App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Transitions, 0);
+                App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+                TakeScreenshot(Targets, 13, 353, 341);
+            }
             foreach (double dotpExpected in new[] { 0.57, 0.53 })
             {
                 var firstPeptide = App.Document.Molecules.First();
@@ -298,6 +354,10 @@ namespace pwiz.SkylineTestPortable
                 Completed(App.ClickMainMenuItem("Edit > Delete"));
             }
             Assert.IsTrue(App.Document.Molecules.Take(3).All(peptide => peptide.TransitionGroups.First().TransitionCount == 3));
+            // The last transition of the second peptide
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Transitions, 5);
+            TakeScreenshot(Targets, 14, 340, 261);
+            TakeScreenshot(ShowReplicateChromatogram(UNREFINED), 15, 375, 314);
         }
 
         // Automated Refinement, p. 16: Refine > Advanced on the results, once with the tutorial's loose settings and
@@ -358,7 +418,17 @@ namespace pwiz.SkylineTestPortable
             var exportDlg = Opened(App.ClickMainMenuItem("File > Export > Transition List..."), "ExportMethodDlg");
             Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
             Completed(exportDlg.SetValue("Max transitions per sample injection", 130.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(exportDlg, 16);
             ExportTo(exportDlg, Path.Combine(DataFolder, @"unscheduled"), Path.Combine(DataFolder, @"unscheduled_0001.csv"));
+            if (IsTakingScreenshots)
+            {
+                Completed(LibraryMatch.DismissWithCancelButton());
+                Completed(App.ClickMainMenuItem("Edit > Collapse All > Peptides"));
+                SelectPeptide("FWEVISDEHGIQPDGTFK");
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+                Completed(App.ClickMainMenuItem("View > Arrange Graphs > Tiled"));
+                TakeScreenshot(App.MainWindow, 17, 1046, 543);
+            }
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Scheduling")));
             // As the WinForms test: the most transitions measured at once for each of the 3 windows the graph shows
             var scheduling = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Scheduling"));
@@ -367,6 +437,16 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(33, (int)curves[0].Y.Max());
             Assert.AreEqual(57, (int)curves[1].Y.Max());
             Assert.AreEqual(93, (int)curves[2].Y.Max());
+            TakeScreenshot(scheduling, 18, 582, 400);
+            Completed(scheduling.DismissWithCancelButton());
+        }
+
+        private void SelectPeptide(string sequence)
+        {
+            var document = App.Document;
+            int index = document.Molecules.ToList().FindIndex(peptide => peptide.Peptide.Sequence == sequence);
+            App.SelectedPath = document.GetPathTo((int)SrmDocument.Level.Molecules, index);
+            AssertPeptideSelected(sequence);
         }
 
         // Creating a Scheduled Transition List, p. 22: a 4 minute window around each measured retention time
@@ -376,6 +456,7 @@ namespace pwiz.SkylineTestPortable
             Completed(peptideSettings.ClickButton("Prediction"));
             Completed(peptideSettings.SetValue("Use measured retention times when present", true.ToString()));
             Completed(peptideSettings.SetValue("Time window", 4.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(peptideSettings, 19);
             Completed(peptideSettings.DismissWithAcceptButton());
             var prediction = App.Document.Settings.PeptideSettings.Prediction;
             Assert.IsTrue(prediction.UseMeasuredRTs);
@@ -389,6 +470,7 @@ namespace pwiz.SkylineTestPortable
             var exportDlg = Opened(App.ClickMainMenuItem("File > Export > Transition List..."), "ExportMethodDlg");
             Completed(exportDlg.SetValue("Single method", true.ToString()));
             Completed(exportDlg.SetValue("Method type", ExportMethodType.Scheduled.GetLocalizedString()));
+            TakeScreenshot(exportDlg, 20);
             var schedulingOptions = Opened(exportDlg.ClickButton("OK"), "SchedulingOptionsDlg");
             Completed(schedulingOptions.SetValue("Use retention time average", true.ToString()));
             var saveDialog = OpenedNext(schedulingOptions.DismissWithAcceptButton(), "Dialog");
@@ -419,8 +501,19 @@ namespace pwiz.SkylineTestPortable
             Completed(App.ClickMainMenuItem("Refine > Remove Missing Results"));
             App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Replicate Comparison")));
-            ShowPeakAreaReplicateComparison();
+            var peakAreas = ShowPeakAreaReplicateComparison();
             App.SaveDocument(DocumentPath);
+            if (!IsTakingScreenshots)
+                return;
+            var chromatogram = ShowReplicateChromatogram(@"REP01");
+            var retentionTimes = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times"));
+            Completed(retentionTimes.DockBeside(chromatogram.FormId, "Bottom"));
+            Completed(peakAreas.DockBeside(chromatogram.FormId, "Right"));
+            Completed(App.ClickMainMenuItem("View > Arrange Graphs > Tiled"));
+            Completed(App.GetWindow(chromatogram.FormId).ClickMenuItem(null, "Legend"));
+            SelectPeptide("VTLDSLYAPHAGK");
+            TakeScreenshot(App.MainWindow, 21, 1010, 761);
+            TakeCoverScreenshot();
         }
     }
 }

@@ -57,6 +57,14 @@
     <ProjectReference Include="..\Shared\PwizGraph\PwizGraph.csproj" />
     <!-- Message and text input dialogs, shared with SeeMS -->
     <ProjectReference Include="..\Shared\PwizGui\PwizGui.csproj" />
+    <!-- msconvert, which a peptide search runs to convert the files its engine cannot read. It is
+         found next to the app, where the _DeployBundledToolOutputs target puts it. -->
+    <ProjectReference Include="..\Commandline\MsConvert\src\MsConvert.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      DeployOutput="true" />
   </ItemGroup>
+
+  <Import Project="..\Skyline\BundledTools.targets" />
 
 </Project>

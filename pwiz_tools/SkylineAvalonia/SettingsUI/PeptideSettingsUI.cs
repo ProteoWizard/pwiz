@@ -18,6 +18,8 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Util.Extensions;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -40,11 +42,13 @@ using pwiz.SkylineAvalonia.Alerts;
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Digestion, Prediction, Library,
+/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Digestion, Prediction, Filter, Library,
 /// Modifications and Quantification tabs are here. Digestion has the enzyme, the max missed cleavages, the
 /// background proteome, chosen from the saved ones without building one, and the peptide uniqueness it
 /// enforces. Prediction has the retention time predictor, chosen from the saved ones, and whether measured
-/// retention times are used, in what window; ion mobility and imputation are not here. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
+/// retention times are used, in what window; ion mobility and imputation are not here. Filter has the lengths of
+/// the peptides, how many are left out at the N-terminal end, and the exclusions, a checked list of the saved
+/// ones which can be edited. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
 /// peptides are picked and ranked with them; building, exploring and filtering libraries are not here.
 /// Modifications has the structural and isotope modifications, each a checked
 /// list of the modifications of the user's settings which can be edited, the isotope label type whose
@@ -58,7 +62,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 internal sealed class PeptideSettingsUI : Window
 {
     /// <summary>The tabs this dialog has, of Skyline's.</summary>
-    public enum TABS { Digest, Prediction, Library, Modifications, Quantification }
+    public enum TABS { Digest, Prediction, Filter, Library, Modifications, Quantification }
 
     // As PeptideSettingsUI._quantMsLevels, which the MS level choices All, 1 and 2 stand for
     private static readonly int?[] QUANT_MS_LEVELS = { null, 1, 2 };
@@ -92,6 +96,15 @@ internal sealed class PeptideSettingsUI : Window
     private List<AlignmentTargetSpec> _alignmentOptions = new();
     private readonly TextBox _maxRtShift = new() { Width = 70 };
     private readonly TextBox _maxPeakWidthVariation = new() { Width = 70 };
+
+    // Filter
+    private readonly TextBox _minLength = new() { Width = 70 };
+    private readonly TextBox _maxLength = new() { Width = 70 };
+    private readonly TextBox _excludeNTermAAs = new() { Width = 70 };
+    private readonly CheckBox _raggedEnds = new() { Content = "Exclude potential ragged ends" };
+    private readonly CheckedSettingsList<PeptideExcludeRegex> _exclusions =
+        new(() => Settings.Default.PeptideExcludeList, list => Settings.Default.PeptideExcludeList = (PeptideExcludeList)list);
+    private readonly CheckBox _autoSelect = new() { Content = "Auto-select all matching peptides" };
 
     // Library
     private readonly CheckedListBox _libraries = new() { Height = 110 };
@@ -157,6 +170,7 @@ internal sealed class PeptideSettingsUI : Window
         {
             LoadDigestion();
             LoadPrediction();
+            LoadFilter();
             LoadLibraries();
             LoadModifications(modifications);
 
@@ -191,11 +205,18 @@ internal sealed class PeptideSettingsUI : Window
         {
             new TabItem { Header = "Digestion", Content = CreateDigestionTab() },
             new TabItem { Header = "Prediction", Content = CreatePredictionTab() },
+            new TabItem { Header = "Filter", Content = CreateFilterTab() },
             new TabItem { Header = "Library", Content = CreateLibraryTab() },
             new TabItem { Header = "Modifications", Content = CreateModificationsTab() },
             new TabItem { Header = "Quantification", Content = CreateQuantificationTab() },
         };
         _tabs.SelectedIndex = (int)(tab ?? TABS.Quantification);
+        _tabs.SelectionChanged += (_, e) =>
+        {
+            // The drop-down lists within the tabs raise the event through the tabs too
+            if (ReferenceEquals(e.Source, _tabs) && SelectedTab == TABS.Quantification)
+                UpdateNormalizationMethods();
+        };
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -216,6 +237,9 @@ internal sealed class PeptideSettingsUI : Window
 
     /// <summary>Asks for files, for the Browse button of the libraries' editor.</summary>
     public FileDialogs FileDialogs { get; set; } = new();
+
+    /// <summary>The container of the document, whose library manager builds a library.</summary>
+    public ResultsMemoryDocumentContainer? DocumentContainer { get; init; }
 
     private void LoadDigestion()
     {
@@ -356,10 +380,10 @@ internal sealed class PeptideSettingsUI : Window
 
     /// <summary>
     /// As PeptideSettingsUI.ValidateNewSettings for the Digestion tab: the enzyme, digestion, background
-    /// proteome and peptide filter as chosen, or false after saying what is wrong.
+    /// proteome and peptide uniqueness as chosen, or false after saying what is wrong.
     /// </summary>
     private bool TryGetDigestion(out Enzyme enzyme, out DigestSettings digest, out BackgroundProteome backgroundProteome,
-        out PeptideFilter filter)
+        out PeptideFilter.PeptideUniquenessConstraint uniqueness)
     {
         var current = _peptideSettings;
         var enzymeName = SelectedName(_enzyme);
@@ -367,7 +391,7 @@ internal sealed class PeptideSettingsUI : Window
             ? current.Enzyme
             : Settings.Default.GetEnzymeByName(enzymeName) ?? current.Enzyme;
         int maxMissedCleavages = _missedCleavages.SelectedItem as int? ?? current.DigestSettings.MaxMissedCleavages;
-        digest = new DigestSettings(maxMissedCleavages, current.DigestSettings.ExcludeRaggedEnds);
+        digest = new DigestSettings(maxMissedCleavages, _raggedEnds.IsChecked == true);
         if (Equals(digest, current.DigestSettings))
             digest = current.DigestSettings;
 
@@ -385,7 +409,7 @@ internal sealed class PeptideSettingsUI : Window
                                  string.Format(CultureInfo.CurrentCulture, File.Exists(backgroundProteomeSpec.DatabasePath)
                                      ? "The file {0} may not be a valid proteome file."
                                      : "The file {0} is missing.", backgroundProteomeSpec.DatabasePath);
-                filter = current.Filter;
+                uniqueness = current.Filter.PeptideUniqueness;
                 ShowError(TABS.Digest, message, _backgroundProteome);
                 return false;
             }
@@ -393,13 +417,90 @@ internal sealed class PeptideSettingsUI : Window
         if (Equals(backgroundProteome, current.BackgroundProteome))
             backgroundProteome = current.BackgroundProteome;
 
-        var uniqueness = backgroundProteome.IsNone
+        uniqueness = backgroundProteome.IsNone
             ? PeptideFilter.PeptideUniquenessConstraint.none
             : (PeptideFilter.PeptideUniquenessConstraint)Math.Max(0, _uniqueness.SelectedIndex);
-        filter = current.Filter.ChangePeptideUniqueness(uniqueness);
-        if (Equals(filter, current.Filter))
-            filter = current.Filter;
         return true;
+    }
+
+    private void LoadFilter()
+    {
+        var filter = _peptideSettings.Filter;
+        _minLength.Text = filter.MinPeptideLength.ToString(CultureInfo.CurrentCulture);
+        _maxLength.Text = filter.MaxPeptideLength.ToString(CultureInfo.CurrentCulture);
+        _excludeNTermAAs.Text = filter.ExcludeNTermAAs.ToString(CultureInfo.CurrentCulture);
+        _raggedEnds.IsChecked = _peptideSettings.DigestSettings.ExcludeRaggedEnds;
+        _exclusions.LoadList(filter.Exclusions);
+        _autoSelect.IsChecked = filter.AutoSelect;
+    }
+
+    private Control CreateFilterTab()
+    {
+        _exclusions.ListBox.Height = 110;
+        var editExclusions = new Button { Content = "Edit list...", HorizontalAlignment = HorizontalAlignment.Left };
+        editExclusions.Click += (_, _) => _exclusions.EditList(this, (owner, exclusion, existing) =>
+            new EditExclusionDlg(exclusion, existing).ShowDialog<PeptideExcludeRegex?>(owner), Settings.Default.PeptideExcludeList.CopyItem);
+
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        var lengths = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24 };
+        foreach (var (label, textBox) in new[] { ("Min length:", _minLength), ("Max length:", _maxLength) })
+        {
+            var length = new StackPanel { Spacing = 3 };
+            AddField(length, label, textBox);
+            lengths.Children.Add(length);
+        }
+        panel.Children.Add(lengths);
+        AddField(panel, "Exclude N-terminal AAs:", _excludeNTermAAs);
+        panel.Children.Add(_raggedEnds);
+        panel.Children.Add(new TextBlock { Text = "Exclude peptides containing:", Margin = new Thickness(0, 6, 0, 0) });
+        panel.Children.Add(_exclusions.ListBox);
+        panel.Children.Add(editExclusions);
+        _autoSelect.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(_autoSelect);
+        return panel;
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.ValidateNewSettings for the Filter tab: the peptide filter as chosen, or null after
+    /// saying what is wrong.
+    /// </summary>
+    private PeptideFilter? GetPeptideFilter(PeptideFilter.PeptideUniquenessConstraint uniqueness)
+    {
+        if (!TryGetInteger(TABS.Filter, _excludeNTermAAs, "Exclude N-terminal AAs",
+                PeptideFilter.MIN_EXCLUDE_NTERM_AA, PeptideFilter.MAX_EXCLUDE_NTERM_AA, out int excludeNTermAAs) ||
+            !TryGetInteger(TABS.Filter, _minLength, "Min length",
+                PeptideFilter.MIN_MIN_LENGTH, PeptideFilter.MAX_MIN_LENGTH, out int minLength) ||
+            !TryGetInteger(TABS.Filter, _maxLength, "Max length",
+                Math.Max(PeptideFilter.MIN_MAX_LENGTH, minLength), PeptideFilter.MAX_MAX_LENGTH, out int maxLength))
+        {
+            return null;
+        }
+        try
+        {
+            var filter = new PeptideFilter(excludeNTermAAs, minLength, maxLength, _exclusions.Chosen, _autoSelect.IsChecked == true, uniqueness);
+            return Equals(filter, _peptideSettings.Filter) ? _peptideSettings.Filter : filter;
+        }
+        catch (InvalidDataException x)
+        {
+            ShowError(TABS.Filter, x.Message, _minLength);
+            return null;
+        }
+    }
+
+    /// <summary>As MessageBoxHelper.ValidateNumberTextBox: the integer in the box, or false after saying what is wrong with it.</summary>
+    private bool TryGetInteger(TABS tab, TextBox textBox, string name, int min, int max, out int value)
+    {
+        string? error = null;
+        if (!int.TryParse(textBox.Text?.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out value))
+            error = string.Format(CultureInfo.CurrentCulture, "{0} must contain an integer.", name);
+        else if (value < min)
+            error = string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, min);
+        else if (value > max)
+            error = string.Format(CultureInfo.CurrentCulture, "{0} must be less than or equal to {1}.", name, max);
+        if (error == null)
+            return true;
+        ShowError(tab, error, textBox);
+        return false;
     }
 
     private static string NoneName => pwiz.Skyline.Properties.Resources.SettingsList_ELEMENT_NONE_None;
@@ -537,10 +638,65 @@ internal sealed class PeptideSettingsUI : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    // As PeptideSettingsUI.btnUpdateCalculator: the retention time calculators, apart from the predictors that use them
+    private Button CreateCalculatorsButton()
+    {
+        var add = new MenuItem { Header = "_Add..." };
+        add.Click += async (_, _) => await AddCalculator();
+        var editCurrent = new MenuItem { Header = "Edit _Current..." };
+        editCurrent.Click += async (_, _) =>
+        {
+            if (SelectedRetentionTime?.Calculator is RCalcIrt calculator)
+                await EditRTDlg.EditCalculator(this, _document, calculator, FileDialogs);
+        };
+        var editList = new MenuItem { Header = "_Edit List..." };
+        editList.Click += async (_, _) => await EditCalculatorList();
+        var menu = new MenuFlyout { Items = { add, editCurrent, editList } };
+        menu.Opening += (_, _) => editCurrent.IsVisible = SelectedRetentionTime?.Calculator is RCalcIrt;
+        return new Button { Content = "Retention time calculators", Flyout = menu, Margin = new Thickness(0, 4, 0, 0) };
+    }
+
+    // A new calculator comes with a predictor that uses it, named for it
+    private async Task AddCalculator()
+    {
+        if (await EditRTDlg.EditCalculator(this, _document, null, FileDialogs) is not { } calculator)
+            return;
+        var predictors = Settings.Default.RetentionTimeList;
+        var name = Helpers.GetUniqueName(calculator.Name, unique => !predictors.Contains(predictor => Equals(predictor.Name, unique)));
+        var regression = new RetentionTimeRegression(name, calculator, null, null, ImportPeptideSearch.DEFAULT_RT_WINDOW,
+            new List<MeasuredRetentionTime>());
+        Settings.Default.RetentionTimeList = (RetentionTimeList)predictors.ChangeItemsWith(items => items.Add(regression));
+        _retentionTimeEdited.Add(name);
+        LoadRetentionTimes(name);
+    }
+
+    private async Task EditCalculatorList()
+    {
+        var list = Settings.Default.RTScoreCalculatorList;
+        var listNew = await new EditListDlg<SettingsListBase<RetentionScoreCalculatorSpec>, RetentionScoreCalculatorSpec>(list)
+        {
+            // Only an iRT calculator can be edited
+            ItemEditor = async (owner, calculator, existing) => calculator != null && calculator is not RCalcIrt
+                ? calculator
+                : await new EditIrtCalcDlg(_document, (RCalcIrt?)calculator, existing) { FileDialogs = FileDialogs }.ShowDialog<RCalcIrt?>(owner),
+            CopyItemFunc = list.CopyItem,
+        }.ShowDialog<IReadOnlyList<RetentionScoreCalculatorSpec>?>(this);
+        if (listNew == null)
+            return;
+        // The list leaves out the calculators that cannot be edited, which stay first
+        Settings.Default.RTScoreCalculatorList = (RTScoreCalculatorList)list.ChangeItemsWith(items =>
+        {
+            var excluded = items.Take(list.ExcludeDefaults).ToList();
+            items.Clear();
+            items.AddRange(excluded.Concat(listNew));
+        });
+    }
+
     private Control CreatePredictionTab()
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
         AddField(panel, "Retention time predictor:", _retentionTime);
+        panel.Children.Add(CreateCalculatorsButton());
         _useMeasuredRT.Margin = new Thickness(0, 8, 0, 0);
         panel.Children.Add(_useMeasuredRT);
         var window = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(18, 0, 0, 0) };
@@ -698,10 +854,13 @@ internal sealed class PeptideSettingsUI : Window
         panel.Children.Add(_libraries);
         var editLibraries = new Button { Content = "Edit list...", HorizontalAlignment = HorizontalAlignment.Left };
         editLibraries.Click += (_, _) => EditLibraryList();
+        var build = new Button { Content = "Build..." };
+        build.Click += (_, _) => _ = ShowBuildLibraryDlg();
         var explore = new Button { Content = "Explore..." };
         explore.Click += (_, _) => _ = ShowViewLibraryDlg();
         var libraryButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         libraryButtons.Children.Add(editLibraries);
+        libraryButtons.Children.Add(build);
         libraryButtons.Children.Add(explore);
         panel.Children.Add(libraryButtons);
 
@@ -896,6 +1055,83 @@ internal sealed class PeptideSettingsUI : Window
     }
 
     /// <summary>
+    /// As PeptideSettingsUI.ShowBuildLibraryDlg: a library built from search results, or one the user has already, joins
+    /// the settings list, checked.
+    /// </summary>
+    private async Task ShowBuildLibraryDlg()
+    {
+        // Libraries built for full-scan filtering can have important retention time information, and the redundant
+        // libraries are more likely to be desirable for showing spectra
+        var dlg = new BuildLibraryDlg(_document)
+        {
+            FileDialogs = FileDialogs,
+            KeepRedundant = _document.Settings.TransitionSettings.FullScan.IsEnabled,
+        };
+        if (!await dlg.ShowDialog<bool>(this))
+            return;
+        LibrarySpec? librarySpec;
+        if (dlg.AddLibraryFile != null)
+        {
+            var spec = LibrarySpec.CreateFromPath(Path.GetFileNameWithoutExtension(dlg.AddLibraryFile), dlg.AddLibraryFile);
+            librarySpec = await new EditLibraryDlg(spec, Settings.Default.SpectralLibraryList) { FileDialogs = FileDialogs }.ShowDialog<LibrarySpec?>(this);
+        }
+        else
+        {
+            librarySpec = await BuildLibrary(dlg.Builder!) ? dlg.Builder!.LibrarySpec : null;
+        }
+        if (librarySpec == null)
+            return;
+        var chosenNames = _libraries.CheckedTexts.Append(librarySpec.Name).ToHashSet();
+        Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(librarySpec);
+        _libraries.SetItems(Settings.Default.SpectralLibraryList.Select(spec => spec.Name).Union(chosenNames).ToList(), chosenNames, librarySpec.Name);
+        LibrariesChanged();
+    }
+
+    /// <summary>As PeptideSettingsUI.BuildLibrary. Returns false when canceled or, after saying why, when it failed.</summary>
+    private async Task<bool> BuildLibrary(BiblioSpecLiteBuilder builder)
+    {
+        var container = DocumentContainer!;
+        var libraryManager = container.LibraryManager;
+        while (true)
+        {
+            var buildState = new LibraryManager.BuildState(builder.LibrarySpec, libraryManager.BuildLibraryBackground);
+            var broker = new ProgressWaitBroker(monitor => libraryManager.BuildLibraryBackground(container, builder, monitor, buildState));
+            Exception? error;
+            try
+            {
+                if (!await LongWaitDlg.PerformWork(this, MainWindow.AppName, string.Empty, broker.PerformWork, 500))
+                    return false;
+                error = broker.Status.IsError ? broker.Status.ErrorException : null;
+            }
+            catch (Exception x)
+            {
+                error = x;
+            }
+            if (error == null)
+            {
+                if (!string.IsNullOrEmpty(buildState.ExtraMessage))
+                    await MessageDlg.Show(this, buildState.ExtraMessage);
+                return true;
+            }
+            if (!BiblioSpecLiteBuilder.IsLibraryMissingExternalSpectraError(error, out var spectrumFiles, out var directories, out var resultsFile))
+            {
+                await MessageDlg.Show(this, error.Message);
+                return false;
+            }
+            string message = string.Format(CultureInfo.CurrentCulture, spectrumFiles.Count > 1
+                    ? pwiz.Skyline.Properties.Resources.VendorIssueHelper_ShowLibraryMissingExternalSpectrumFilesError
+                    : pwiz.Skyline.Properties.Resources.VendorIssueHelper_ShowLibraryMissingExternalSpectrumFileError,
+                resultsFile, TextUtil.LineSeparate(spectrumFiles), TextUtil.LineSeparate(directories), BiblioSpecLiteBuilder.BiblioSpecSupportedFileExtensions);
+            var answer = await MultiButtonMsgDlg.ShowYesNoCancel(this, TextUtil.LineSeparate(message,
+                "Click 'Embedded' to use embedded spectra.", "Click 'Retry' to try building again after placing the original spectrum files in one of the directories listed above."),
+                "Embedded", "Retry");
+            if (answer == MessageResult.Cancel)
+                return false;
+            builder.PreferEmbeddedSpectra = answer == MessageResult.Yes;
+        }
+    }
+
+    /// <summary>
     /// As PeptideSettingsUI.GetPeptideLibraries: the libraries as chosen, or null after saying what is wrong.
     /// The document's loaded libraries are kept when the same libraries are chosen; otherwise the library
     /// manager loads them.
@@ -909,19 +1145,8 @@ internal sealed class PeptideSettingsUI : Window
         int? peptideCount = null;
         if (_limitPeptides.IsChecked == true)
         {
-            if (!int.TryParse(_peptideCount.Text?.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int count))
-            {
-                ShowError(TABS.Library, "Peptides must contain an integer.", _peptideCount);
+            if (!TryGetInteger(TABS.Library, _peptideCount, "Peptides", PeptideLibraries.MIN_PEPTIDE_COUNT, PeptideLibraries.MAX_PEPTIDE_COUNT, out int count))
                 return null;
-            }
-            if (count < PeptideLibraries.MIN_PEPTIDE_COUNT || count > PeptideLibraries.MAX_PEPTIDE_COUNT)
-            {
-                ShowError(TABS.Library, string.Format(CultureInfo.CurrentCulture, count < PeptideLibraries.MIN_PEPTIDE_COUNT
-                        ? "Peptides must be greater than or equal to {0}."
-                        : "Peptides must be less than or equal to {0}.",
-                    count < PeptideLibraries.MIN_PEPTIDE_COUNT ? PeptideLibraries.MIN_PEPTIDE_COUNT : PeptideLibraries.MAX_PEPTIDE_COUNT), _peptideCount);
-                return null;
-            }
             peptideCount = count;
         }
         var pick = (PeptidePick)Math.Max(0, _pick.SelectedIndex);
@@ -1091,26 +1316,26 @@ internal sealed class PeptideSettingsUI : Window
         int maxVariableMods = _maxVariableMods.SelectedItem as int? ?? current.MaxVariableMods;
         int maxNeutralLosses = _maxNeutralLosses.SelectedItem as int? ?? current.MaxNeutralLosses;
 
-        // The internal standard types stay as the document has them, of which there may be several,
-        // unless another type is chosen.
-        IList<IsotopeLabelType> standardTypes = current.InternalStandardTypes;
-        var standardTypeName = _standardType.SelectedItem as string ?? _standardTypeLoaded;
-        if (!Equals(standardTypeName, _standardTypeLoaded))
-        {
-            if (Equals(standardTypeName, IsotopeLabelType.NONE_NAME))
-                standardTypes = new IsotopeLabelType[0];
-            else if (Equals(standardTypeName, IsotopeLabelType.LIGHT_NAME))
-                standardTypes = new[] { IsotopeLabelType.light };
-            else
-                standardTypes = new[] { _typedHeavyMods.First(typedMods => Equals(typedMods.LabelType.Name, standardTypeName)).LabelType };
-        }
-
         var modifications = new PeptideModifications(staticMods, maxVariableMods, maxNeutralLosses,
-            _typedHeavyMods, standardTypes);
+            _typedHeavyMods, ChosenStandardTypes());
         // Should not be possible to change explicit modifications in the background,
         // so this should be safe.  CONSIDER: Document structure because of a library load?
         modifications = modifications.DeclareExplicitMods(_document, Settings.Default.StaticModList, Settings.Default.HeavyModList);
         return Equals(modifications, current) ? current : modifications;
+    }
+
+    // The internal standard types stay as the document has them, of which there may be several,
+    // unless another type is chosen.
+    private IList<IsotopeLabelType> ChosenStandardTypes()
+    {
+        var standardTypeName = _standardType.SelectedItem as string ?? _standardTypeLoaded;
+        if (Equals(standardTypeName, _standardTypeLoaded))
+            return _peptideSettings.Modifications.InternalStandardTypes;
+        if (Equals(standardTypeName, IsotopeLabelType.NONE_NAME))
+            return Array.Empty<IsotopeLabelType>();
+        if (Equals(standardTypeName, IsotopeLabelType.LIGHT_NAME))
+            return new[] { IsotopeLabelType.light };
+        return new[] { _typedHeavyMods.First(typedMods => Equals(typedMods.LabelType.Name, standardTypeName)).LabelType };
     }
 
     private Control CreateQuantificationTab()
@@ -1151,16 +1376,35 @@ internal sealed class PeptideSettingsUI : Window
     }
 
     /// <summary>
-    /// As PeptideSettingsUI.UpdateComboNormalizationMethod: the methods the document can use, and the one
-    /// it uses, by their names, as "Ratio to Global Standards".
+    /// As PeptideSettingsUI.UpdateComboNormalizationMethod: the methods the document can use or could use with
+    /// the isotope modifications now checked, and the one it uses, by their names, as "Ratio to Global Standards".
     /// </summary>
     private List<NormalizationMethod> NormalizationMethods(NormalizationMethod? current)
     {
-        var methods = NormalizationMethod.ListNormalizationMethods(_document).Distinct().ToList();
+        var methods = NormalizationMethod.ListNormalizationMethods(_document)
+            .Concat(RatioLabelTypes().Select(NormalizationMethod.GetNormalizationMethod)).Distinct().ToList();
         current ??= NormalizationMethod.NONE;
         if (!methods.Contains(current))
             methods.Add(current);
         return methods;
+    }
+
+    private void UpdateNormalizationMethods()
+    {
+        var current = QuantNormalizationMethod;
+        _normalizationMethod.ItemsSource = NormalizationMethods(current);
+        _normalizationMethod.SelectedItem = current;
+    }
+
+    // The label types a ratio can be to, with the modifications now checked: as
+    // PeptideModifications.RatioInternalStandardTypes, every heavy type when none is an internal standard
+    private IEnumerable<IsotopeLabelType> RatioLabelTypes()
+    {
+        StoreHeavyMods();
+        if (_typedHeavyMods.All(typedMods => typedMods.Modifications.Count == 0))
+            return Array.Empty<IsotopeLabelType>();
+        var standardTypes = ChosenStandardTypes();
+        return standardTypes.Count > 0 ? standardTypes : _typedHeavyMods.Select(typedMods => typedMods.LabelType);
     }
 
     public NormalizationMethod QuantNormalizationMethod
@@ -1257,13 +1501,16 @@ internal sealed class PeptideSettingsUI : Window
     /// </summary>
     public PeptideSettings? GetPeptideSettings()
     {
-        if (!TryGetDigestion(out var enzyme, out var digest, out var backgroundProteome, out var filter))
+        if (!TryGetDigestion(out var enzyme, out var digest, out var backgroundProteome, out var uniqueness))
             return null;
         var prediction = GetPrediction();
         if (prediction == null)
             return null;
         var imputation = GetImputation();
         if (imputation == null)
+            return null;
+        var filter = GetPeptideFilter(uniqueness);
+        if (filter == null)
             return null;
         var libraries = GetPeptideLibraries();
         if (libraries == null)

@@ -30,8 +30,8 @@ namespace pwiz.SkylineAvalonia.Tools;
 /// as the WinForms Skyline's native file dialogs: form id "Dialog:" and its caption, sub-type OpenFileDialog
 /// or SaveFileDialog, a "File name" field, and Open or Save and Cancel. A name typed without an extension
 /// gets the chosen file type's, else the default one; a relative name is in the folder shown, and a folder
-/// typed and accepted becomes the folder shown, as in the native dialog. Closes with the full path chosen,
-/// or null when cancelled.
+/// typed and accepted becomes the folder shown, as in the native dialog. With <see cref="Multiselect"/>, several
+/// names are typed each in quotes. Closes with the full path chosen, or null when cancelled.
 /// </summary>
 internal sealed class FileDialogWindow : Window, IFormType
 {
@@ -101,6 +101,12 @@ internal sealed class FileDialogWindow : Window, IFormType
 
     public string? FormSubType => _isSave ? @"SaveFileDialog" : @"OpenFileDialog";
 
+    /// <summary>True to let the user open several files.</summary>
+    public bool Multiselect { get; init; }
+
+    /// <summary>The full paths of the files chosen to open, none when cancelled.</summary>
+    public IReadOnlyList<string> FileNames { get; private set; } = Array.Empty<string>();
+
     private void ShowFolder()
     {
         _folderText.Text = @"Folder: " + _folder;
@@ -111,16 +117,19 @@ internal sealed class FileDialogWindow : Window, IFormType
         string name = (_fileName.Text ?? string.Empty).Trim();
         if (name.Length == 0)
             return;
-        string path;
-        try
+        if (Multiselect && name.StartsWith('"'))
         {
-            path = Path.GetFullPath(name, _folder);
-        }
-        catch (Exception e)
-        {
-            ShowMessage(name + Environment.NewLine + e.Message);
+            var paths = name.Split('"', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(GetPath).ToList();
+            if (paths.All(p => p != null && CheckExists(p)))
+            {
+                FileNames = paths.OfType<string>().ToList();
+                Close(FileNames[0]);
+            }
             return;
         }
+        var path = GetPath(name);
+        if (path == null)
+            return;
         if (Directory.Exists(path))
         {
             _folder = path;
@@ -132,6 +141,19 @@ internal sealed class FileDialogWindow : Window, IFormType
             AcceptSave(path);
         else
             AcceptOpen(path);
+    }
+
+    private string? GetPath(string name)
+    {
+        try
+        {
+            return Path.GetFullPath(name, _folder);
+        }
+        catch (Exception e)
+        {
+            ShowMessage(name + Environment.NewLine + e.Message);
+            return null;
+        }
     }
 
     private void AcceptSave(string path)
@@ -159,12 +181,18 @@ internal sealed class FileDialogWindow : Window, IFormType
     {
         if (!File.Exists(path) && string.IsNullOrEmpty(Path.GetExtension(path)))
             path = WithExtension(path);
-        if (_options.CheckFileExists && !File.Exists(path))
-        {
-            ShowMessage(Path.GetFileName(path) + Environment.NewLine + @"File not found." + Environment.NewLine + @"Check the file name and try again.");
+        if (!CheckExists(path))
             return;
-        }
+        FileNames = new[] { path };
         Close(path);
+    }
+
+    private bool CheckExists(string path)
+    {
+        if (!_options.CheckFileExists || File.Exists(path))
+            return true;
+        ShowMessage(Path.GetFileName(path) + Environment.NewLine + @"File not found." + Environment.NewLine + @"Check the file name and try again.");
+        return false;
     }
 
     /// <summary>The path with the chosen file type's extension, else the default one, when it has none.</summary>

@@ -98,6 +98,7 @@ namespace pwiz.SkylineTestPortable
             FindUnintegratedTransitions();
             AddHumanIrtValues();
             Recalibrate90MinuteGradient();
+            CompareSchedulingWindows();
             ExportScheduledList();
             ImportScheduledRun();
             ReviewPredictedPeak();
@@ -123,7 +124,7 @@ namespace pwiz.SkylineTestPortable
             CollectionAssert.IsSubsetOf(runs, openDataSource.GetOptions(LIST_BOX));
             Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
             var importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
-            TakeScreenshot(importResultsName, 2);
+            TakeScreenshot(importResultsName, 1);
             string suffix = importResultsName.GetValue("Common suffix");
             Completed(importResultsName.SetValue("Common suffix", suffix.Substring(suffix.Length - 5)));
             importResultsName.DismissWithAcceptButton();
@@ -148,8 +149,12 @@ namespace pwiz.SkylineTestPortable
         private List<double> CheckPeakTimes()
         {
             var document = App.Document;
+            Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Peptide Comparison")));
+            TakeScreenshot(App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times")), 2, 582, 400);
+            Completed(App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times")).DismissWithCancelButton());
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Replicate Comparison")));
             App.SelectedPath = document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            TakeScreenshot(App.MainWindow, 3, 1086, 650);
             // As the WinForms test's GraphSummary.CurveCount and Categories: 3 curves, over the 2 replicates
             var rtCurves = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times"))
                 .GetGraphPanes().SelectMany(pane => pane.Curves).ToList();
@@ -211,7 +216,7 @@ namespace pwiz.SkylineTestPortable
             int timeColumn = ColumnIndex(calibrate, null, "Retention time (min)");
             for (int i = 0; i < PEPTIDE_COUNT; i++)
                 Assert.AreEqual(listTimes[i], ParseDouble(calibrationRows[i][timeColumn]), 0.2);
-            TakeScreenshot(calibrate, 7);
+            TakeScreenshot(calibrate, 4);
             Completed(calibrate.DismissWithAcceptButton());
 
             // Check iRT values and update to defined values, p. 7-8
@@ -221,7 +226,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(0, standardIrts[1], DISPLAY_TOLERANCE);
             Assert.AreEqual(100, standardIrts[10], DISPLAY_TOLERANCE);
             CheckIrtStandardPeptides(standardIrts, irtDefText, 6);
-            TakeScreenshot(editIrtCalc, 8);
+            TakeScreenshot(editIrtCalc, 5);
 
             Completed(editIrtCalc.SetCurrentCellAddress(GRID_STANDARD, 0, 0));
             Completed(editIrtCalc.SetGridText(GRID_STANDARD, irtDefText));
@@ -294,7 +299,7 @@ namespace pwiz.SkylineTestPortable
         {
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
             WaitForCondition(() => App.OpenWindows.Any(IsRegressionGraph), message: @"Expecting the regression graph");
-            TakeScreenshot(App.OpenWindows.Single(IsRegressionGraph), 9);
+            TakeScreenshot(App.OpenWindows.Single(IsRegressionGraph), 6, 612, 402);
             VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
             App.SelectedResultsIndex = 0;
             VerifyRTRegression(0, 0.15, 15.15, 0.9991);
@@ -318,6 +323,7 @@ namespace pwiz.SkylineTestPortable
             var selected = App.Document.FindNode(App.SelectedPath) as PeptideGroupDocNode;
             Assert.IsNotNull(selected, App.SelectedPath.ToString());
             Assert.AreEqual("iRT-C18 Standard Peptides", selected.Name);
+            TakeScreenshot(App.OpenWindows.First(window => window.FormId.StartsWith(@"SequenceTreeForm")), 7, 294, 451);
             App.SaveDocument(GetTestPath("iRT Human+Standard.sky"));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
 
@@ -339,7 +345,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(IRT_CALC_NAME, editRT.GetValue("Calculator"));
             Completed(editRT.SetValue("Auto-calculate regression", true.ToString()));
             Completed(editRT.SetValue("Time window", 5.ToString(CultureInfo.CurrentCulture)));
-            TakeScreenshot(editRT, 11);
+            TakeScreenshot(editRT, 8);
             Completed(editRT.DismissWithAcceptButton());
             Completed(peptideSettings.DismissWithAcceptButton());
             WaitForCondition(() => App.Document.Settings.PeptideSettings.Prediction.RetentionTime?.Name == IRT_PREDICTOR_NAME,
@@ -359,7 +365,7 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
             Completed(exportDlg.SetValue("Ignore proteins", true.ToString()));
             Completed(exportDlg.SetValue("Max transitions per sample injection", 335.ToString(CultureInfo.CurrentCulture)));
-            TakeScreenshot(exportDlg, 12);
+            TakeScreenshot(exportDlg, 9);
             string lastPath = GetTestPath(calibrateBasename + "_0002.csv");
             var saveDialog = OpenedNext(exportDlg.ClickButton("OK"), "Dialog");
             Completed(saveDialog.SetValue("File name", GetTestPath(calibrateBasename + TextUtil.EXT_CSV)));
@@ -393,7 +399,7 @@ namespace pwiz.SkylineTestPortable
 
             var regression = App.OpenWindows.Single(IsRegressionGraph);
             Completed(regression.ClickMenuItem(null, TreePath("Calculator", IRT_CALC_NAME)));
-            TakeScreenshot(regression, 13);
+            TakeScreenshot(regression, 10, 612, 426);
             VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
             Assert.AreEqual(11, App.Document.PeptideCount - OutlierCount(regression));
         }
@@ -406,13 +412,16 @@ namespace pwiz.SkylineTestPortable
             if (find.GetControls().Any(control => control.Path?.Text == SHOW_ADVANCED))
                 Completed(find.ClickButton(SHOW_ADVANCED));
             Completed(find.CheckItem(ALSO_SEARCH_FOR, FindResources.UnintegratedTransitionFinder_DisplayName_Unintegrated_transitions, true));
-            TakeScreenshot(find, 14);
+            TakeScreenshot(find, 11);
             Completed(find.ClickButton("Find All"));
             Completed(find.DismissWithButton("Close"));
             var findResults = FindWindow(FIND_RESULTS);
             var matches = findResults.GetOptions(LIST_BOX);
             Assert.AreEqual(6, matches.Length);
-            TakeScreenshot(findResults, 15);
+            TakeScreenshot(findResults, 12);
+
+            Completed(App.ClickMainMenuItem("View > Transitions > All"));
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
 
             // Review peaks with missing transitions, p. 16: Enter on each match goes to its transition, which has
             // no peak in the replicate shown
@@ -427,6 +436,9 @@ namespace pwiz.SkylineTestPortable
                 Assert.IsNotNull(transition, @"Expecting a transition selected for " + matches[i]);
                 Assert.AreEqual((float?)0, transition.GetPeakCountRatio(App.SelectedResultsIndex,
                     document.Settings.TransitionSettings.Integration.IsIntegrateAll), matches[i]);
+                // The first and second of the examples the tutorial shows
+                if (i == 1 || i == 2)
+                    TakeChromatogramScreenshot(12 + i, 376, 320);
                 if (i == 3)
                 {
                     // New peak picking picks the correct peak
@@ -453,7 +465,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(0, Rows(editIrtCalc, GRID_LIBRARY).Length);
             Completed(editIrtCalc.ClickButton("Add..."));
             var addPeptides = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Results..."), "AddIrtPeptidesDlg");
-            TakeScreenshot(addPeptides, 18);
+            TakeScreenshot(addPeptides, 15);
             // As the WinForms test's PeptidesCount, RunsConvertedCount and RunsFailedCount, as the dialog tells them
             var texts = addPeptides.GetTexts();
             AssertTextShown(texts, @"148 new peptides will be added");
@@ -467,13 +479,14 @@ namespace pwiz.SkylineTestPortable
             // No, as the WinForms test's Btn1Click answers it: the second of Yes, No and Cancel
             Completed(recalibrate.DismissWithButton("No"));
             Assert.AreEqual(148, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            TakeScreenshot(editIrtCalc, 16);
             var docBefore = App.Document;
             Completed(editIrtCalc.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(docBefore, App.Document), message: @"Expecting the predictor's calculator updated");
             WaitForDocumentLoaded();
 
             Assert.AreEqual(148, IrtDb.GetIrtDb(GetTestPath(IRT_CALC_NAME + IrtDb.EXT)).ReadPeptides().Count(peptide => !peptide.Standard));
-            TakeScreenshot(regression, 19);
+            TakeScreenshot(regression, 17, 612, 426);
             VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
             Assert.AreEqual(0, OutlierCount(regression));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
@@ -504,6 +517,7 @@ namespace pwiz.SkylineTestPortable
             Completed(peptideSettings.SetValue("Retention time predictor", IRT_PREDICTOR_NAME));
             Completed(peptideSettings.SetValue("Use measured retention times when present", true.ToString()));
             Completed(peptideSettings.SetValue("Time window", 5.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(peptideSettings, 18);
             Completed(peptideSettings.DismissWithAcceptButton());
             var prediction = App.Document.Settings.PeptideSettings.Prediction;
             Assert.AreEqual(IRT_PREDICTOR_NAME, prediction.RetentionTime?.Name);
@@ -514,6 +528,28 @@ namespace pwiz.SkylineTestPortable
             var regression = ShowRegressionGraph();
             VerifyRTRegression(-1, 0.40, 24.77, 0.9998);
             Assert.AreEqual(147, OutlierCount(regression));
+            TakeScreenshot(regression, 19, 612, 426);
+        }
+
+        // Check scheduling graph, p. 20: the transitions measured at once with windows of 2, 5 and 10 minutes
+        private void CompareSchedulingWindows()
+        {
+            Completed(App.ClickMainMenuItem("View > Retention Times > Scheduling"));
+            var scheduling = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Scheduling"));
+            var windows = new[] { 2, 5, 10 };
+            var properties = Opened(scheduling.ClickMenuItem(null, "Properties..."), "SchedulingGraphPropertyDlg");
+            Completed(properties.SetValue("Time windows", string.Join(@",", windows)));
+            Completed(properties.DismissWithAcceptButton());
+            WaitForCondition(() => scheduling.GetGraphPanes().Single().Curves.Count == windows.Length,
+                message: @"Expecting a curve for each time window");
+            TakeScreenshot(scheduling, 20, 612, 402);
+            Completed(scheduling.DismissWithCancelButton());
+        }
+
+        private void TakeChromatogramScreenshot(int number, int width, int height)
+        {
+            var replicateName = App.Document.Settings.MeasuredResults.Chromatograms[App.SelectedResultsIndex].Name;
+            TakeScreenshot(ShowReplicateChromatogram(replicateName), number, width, height);
         }
 
         // Export new 90-minute scheduled transition list, p. 22: one scheduled list of at most 265 concurrent transitions
@@ -524,6 +560,7 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
             Completed(exportDlg.SetValue("Method type", ExportMethodType.Scheduled.GetLocalizedString()));
             Completed(exportDlg.SetValue("Max concurrent transitions", 265.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(exportDlg, 21);
             string firstPath = GetTestPath(scheduledBasename + "_0001.csv");
             var saveDialog = OpenedNext(exportDlg.ClickButton("OK"), "Dialog");
             Completed(saveDialog.SetValue("File name", GetTestPath(scheduledBasename + TextUtil.EXT_CSV)));
@@ -548,6 +585,7 @@ namespace pwiz.SkylineTestPortable
 
             var regression = ShowRegressionGraph();
             VerifyRTRegression(-1, 0.358, 25.920, 0.91606);
+            TakeScreenshot(regression, 22, 612, 402);
             Assert.AreEqual(0, OutlierCount(regression));
 
             var threshold = Opened(regression.ClickMenuItem(null, "Set Threshold..."), "RegressionRTThresholdDlg");
@@ -555,6 +593,7 @@ namespace pwiz.SkylineTestPortable
             Completed(threshold.DismissWithAcceptButton());
             Assert.AreEqual(2, OutlierCount(regression));
             VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
+            TakeScreenshot(regression, 23, 612, 402);
 
             int peptideCount = App.Document.PeptideCount;
             Completed(regression.ClickMenuItem(null, "Remove Outliers"));
@@ -562,6 +601,7 @@ namespace pwiz.SkylineTestPortable
             Completed(regression.ClickMenuItem(null, "Plot > Residuals"));
             VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
             Assert.AreEqual(0, OutlierCount(regression));
+            TakeScreenshot(regression, 24, 612, 402);
             Completed(regression.ClickMenuItem(null, "Plot > Correlation"));
         }
 
@@ -584,6 +624,7 @@ namespace pwiz.SkylineTestPortable
             var predictedRT = settings.PeptideSettings.Prediction.RetentionTime.GetRetentionTime(modSeq, fileId);
             Assert.IsTrue(predictedRT.HasValue);
             Assert.AreEqual(47.6, predictedRT.Value, 0.05);
+            TakeChromatogramScreenshot(25, 428, 497);
         }
 
         // Import retention times from a spectral library, p. 31: the yeast library's peptides added to the calculator,
@@ -598,6 +639,7 @@ namespace pwiz.SkylineTestPortable
             var addLibrary = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Spectral Library..."), "AddIrtSpectralLibrary");
             Completed(addLibrary.SetValue("A spectral library file", true.ToString()));
             Completed(addLibrary.SetValue("File path", GetTestPath(Path.Combine("Yeast+Standard", "Yeast_iRT_C18_0_00001.blib"))));
+            TakeScreenshot(addLibrary, 26);
             var addPeptides = OpenedNext(addLibrary.DismissWithAcceptButton(), "AddIrtPeptidesDlg");
             // As the WinForms test's PeptidesCount, RunsConvertedCount and KeepPeptidesCount, as the dialog tells them
             var texts = addPeptides.GetTexts();
@@ -605,6 +647,7 @@ namespace pwiz.SkylineTestPortable
             // Libraries now convert through internal alignment to single RT scale
             AssertTextShown(texts, @"1 run was successfully converted");
             AssertTextShown(texts, @"3 peptide iRT values calculated from chromatogram peaks will be kept");
+            TakeScreenshot(addPeptides, 27);
             var recalibrate = OpenedNext(addPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
             Completed(recalibrate.DismissWithButton("No"));
             Assert.AreEqual(706, Rows(editIrtCalc, GRID_LIBRARY).Length);
@@ -624,6 +667,8 @@ namespace pwiz.SkylineTestPortable
             var nodePep = App.Document.Molecules.First();
             Assert.AreEqual(37.6, BestPeakTime(nodePep, "Velos_2011_1110_RJ_16"), 0.05);
             Assert.AreEqual(37.4, BestPeakTime(nodePep, "Velos_2011_1110_RJ_14"), 0.05);
+            TakeScreenshot(App.MainWindow, 28, 1236, 653);
+            TakeCoverScreenshot();
         }
 
         private double BestPeakTime(PeptideDocNode nodePep, string replicateName)
@@ -650,6 +695,7 @@ namespace pwiz.SkylineTestPortable
             AssertTextShown(texts, @"2 runs were successfully converted");
             AssertTextShown(texts, @"558 peptide iRT values calculated from MS/MS scans will be replaced");
             AssertTextShown(texts, @"3 peptides already have values in the library");
+            TakeScreenshot(addPeptides, 29);
             var recalibrate = OpenedNext(addPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
             Completed(recalibrate.DismissWithButton("No"));
             // As the WinForms test, OK alone: the yeast document's predictor does not change with the calculator

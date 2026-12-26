@@ -22,12 +22,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.LogicalTree;
+using Pwiz.Graph;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
-using pwiz.SkylineAvalonia.Graphs;
 using SkylineTool;
+using pwiz.SkylineAvalonia.Graphs;
 
 namespace pwiz.SkylineAvalonia.Tools;
 
@@ -81,6 +82,16 @@ internal sealed class OpenForms
             return GetGraph(dockable);
         var window = TopLevelWindows().FirstOrDefault(w => DescribeWindow(w).Id == formId);
         return window?.GetLogicalDescendants().OfType<GraphView>().FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The plot of the form with this id, or null when it has none: its graph, or a plot which is not a graph of the
+    /// document, as in a dialog.
+    /// </summary>
+    public PlotView? FindPlot(string formId)
+    {
+        return FindGraph(formId) ?? TopLevelWindows().FirstOrDefault(w => DescribeWindow(w).Id == formId)?
+            .GetLogicalDescendants().OfType<PlotView>().FirstOrDefault();
     }
 
     /// <summary>
@@ -214,7 +225,7 @@ internal sealed class OpenForms
     private static GraphView? GetGraph(IDockable dockable)
     {
         var content = (dockable as Document)?.Content;
-        return content as GraphView ?? (content as PcaPlotView)?.Graph;
+        return content as GraphView ?? (content as IGraphHost)?.Graph;
     }
 
     private static string? GetToolDockState(Alignment alignment)

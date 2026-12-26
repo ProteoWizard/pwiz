@@ -90,7 +90,7 @@ namespace pwiz.SkylineTestPortable
             var editList = Opened(transitionSettings.SetValue(COLLISION_ENERGY, @"<Edit list...>"), "EditListDlg");
             Completed(editList.SetValue(LIST_BOX, @"Thermo"));
             var editCE = Opened(editList.ClickButton("Edit..."), "EditCEDlg");
-            TakeScreenshot(editCE, 2);
+            TakeScreenshot(editCE, 1);
             AssertRegressionLines(editCE, new ChargeRegressionLine(2, 0.034, 3.314), new ChargeRegressionLine(3, 0.044, 3.314));
             Completed(editCE.DismissWithAcceptButton());
             Completed(editList.DismissWithCancelButton());
@@ -116,7 +116,7 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Single method", true.ToString()));
             Completed(exportDlg.SetValue("Optimizing", ExportOptimize.NONE));
             Completed(exportDlg.SetValue("Method type", ExportMethodType.Standard.GetLocalizedString()));
-            TakeScreenshot(exportDlg, 3);
+            TakeScreenshot(exportDlg, 2);
             string path = GetTestPath(@"CE_Vantage_15mTorr_unscheduled.csv");
             ExportTo(exportDlg, path, path);
             AssertTransitionList(path, 120, 6);
@@ -152,7 +152,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(1, chromatograms.Count);
             Assert.AreEqual(UNSCHEDULED, chromatograms[0].Name);
             Assert.IsNull(chromatograms[0].OptimizationFunction);
-            TakeScreenshot(MainWindow, 4);
+            TakeScreenshot(MainWindow, 3);
         }
 
         private string DocumentCounts
@@ -203,7 +203,7 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Ignore proteins", true.ToString()));
             Completed(exportDlg.SetValue("Optimizing", ExportOptimize.CE));
             Completed(exportDlg.SetValue("Method type", ExportMethodType.Scheduled.GetLocalizedString()));
-            TakeScreenshot(exportDlg, 5);
+            TakeScreenshot(exportDlg, 4);
             var lineCounts = new[] { 220, 220, 264, 308, 308 };
             ExportTo(exportDlg, GetTestPath(@"CE_Vantage_15mTorr.csv"), OptimizationListPath(lineCounts.Length));
             for (int i = 0; i < lineCounts.Length; i++)
@@ -247,7 +247,8 @@ namespace pwiz.SkylineTestPortable
             // Each transition has a peak at each of the 11 collision energies of the optimization replicate
             var transition = peptide.TransitionGroups.First().Transitions.First();
             Assert.AreEqual(11, transition.Results[1].Count(chromInfo => chromInfo.Area > 0));
-            TakeScreenshot(MainWindow, 7);
+            TakeScreenshot(MainWindow, 5);
+            TakeCoverScreenshot();
         }
 
         private void SelectPeptide(string sequence)
@@ -275,7 +276,7 @@ namespace pwiz.SkylineTestPortable
             SelectPeptide(@"IDALNENK");
             Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + NormalizeOption.TOTAL.Caption));
             Assert.AreEqual(NormalizeOption.TOTAL, Settings.Default.AreaNormalizeOption);
-            TakeScreenshot(MainWindow, 8);
+            TakeScreenshot(MainWindow, 6);
             DeletePeptide(@"IDALNENK");
             DeletePeptide(@"LICDNTHITK");
         }
@@ -292,7 +293,7 @@ namespace pwiz.SkylineTestPortable
             var expected = new[] { new ChargeRegressionLine(2, 0.0305, 2.5061), new ChargeRegressionLine(3, 0.0397, 1.4217) };
             AssertRegressionLines(editCE, expected);
             var graph = Opened(editCE.ClickButton("Show Graph..."), "GraphRegression");
-            TakeScreenshot(graph, 9);
+            TakeScreenshot(graph, 7);
             Completed(graph.DismissWithButton("Close"));
             Completed(editCE.DismissWithAcceptButton());
             Completed(editList.DismissWithAcceptButton());

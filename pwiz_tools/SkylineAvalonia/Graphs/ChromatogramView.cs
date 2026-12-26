@@ -21,15 +21,19 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Pwiz.Graph;
+using ScottPlot;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Properties;
+using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
-using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
 using AvaloniaColors = Avalonia.Media.Colors;
 
@@ -46,6 +50,13 @@ internal sealed class ChromatogramView : GraphView
     // As GraphChromatogram.DEFAULT_PEAK_RELATIVE_WINDOW: Best Peak shows this many widths of the peak
     private const double DEFAULT_PEAK_RELATIVE_WINDOW = 3.4;
     // The persisted names of the WinForms AutoZoomChrom values that zoom to the best peak
+    private const string RETENTION_TIMES_NONE = "none";
+    private const string RETENTION_TIMES_ALL = "all";
+    private const string RETENTION_TIMES_BEST = "best";
+    private const string RETENTION_TIMES_THRESHOLD = "threshold";
+    // As GraphChromatogram.ShadeGraph: how opaque the shading of a peak and of the background beneath it is
+    private const byte PEAK_SHADE_ALPHA = 50;
+    private const byte BACKGROUND_SHADE_ALPHA = 70;
     public const string AUTO_ZOOM_NONE = "none";
     public const string AUTO_ZOOM_PEAK = "peak";
     public const string AUTO_ZOOM_WINDOW = "window";
@@ -64,7 +75,18 @@ internal sealed class ChromatogramView : GraphView
         Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
         Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram,
         Settings.Default.AllowMultiplePeptideSelection,
-        Settings.Default.ShowTransitionGraphs, Settings.Default.SplitChromatogramGraph);
+        Settings.Default.ShowRetentionTimePred, Settings.Default.ShowRetentionTimesEnum, Settings.Default.ShowRetentionTimesThreshold,
+        Settings.Default.ShowMassError, Settings.Default.ShowPeptideIdTimes,
+        Settings.Default.ShowAlignedPeptideIdTimes, Settings.Default.ShowUnalignedPeptideIdTimes,
+        Settings.Default.ShowChromatogramLegend, Settings.Default.ShowPeakBoundaries,
+        Settings.Default.ShowTransitionGraphs, Settings.Default.SplitChromatogramGraph, Settings.Default.ShowExemplaryPeakBounds,
+        SelectedSpectrum?.FilePath, SelectedSpectrum?.RetentionTime);
+
+    /// <summary>The spectrum the Library Match view shows, whose time is marked on the chromatogram of its file.</summary>
+    public SpectrumDisplayInfo? SelectedSpectrum { get; set; }
+
+    private double? SelectedIdTime =>
+        SelectedSpectrum != null && Equals(SelectedSpectrum.FilePath, _chromatograms?.FilePath) ? SelectedSpectrum.RetentionTime : null;
 
     /// <summary>
     /// As View > Transitions > Split Graph in Skyline: whether the chromatogram graphs show a precursor's MS1 and
@@ -127,7 +149,129 @@ internal sealed class ChromatogramView : GraphView
         FitYToVisibleCurves = true;
         // As GraphChromatogram: a drag beneath the X axis integrates the peak between the times dragged across
         XAxisDragged += (start, end) => RequestPeakChange(GetPrecursorPaths(0), start, end);
-        XRangeChanged += (_, e) => FollowZoom(this, e);
+        XRangeChanged += (_, e) => OnZoomed(this, e);
+        Clicked += (_, e) => ClickPane(0, e);
+    }
+
+    // How near the line of an identification, in pixels, a click must be to show its spectrum, when no chromatogram is as near
+    private const double ID_CLICK_RADIUS = 3;
+    // How near a chromatogram, in pixels, a click must be to show the scan it was extracted from
+    private const double CLICK_RADIUS = 10;
+
+    /// <summary>Raised when the user clicks a point of a chromatogram, with the scan it was extracted from.</summary>
+    public event Action<ChromatogramScan>? ScanClicked;
+
+    /// <summary>Raised when the user clicks the line of an identification, with its file and time.</summary>
+    public event Action<MsDataFileUri, double>? SpectrumPicked;
+
+    /// <summary>
+    /// A peak chosen by its label: the precursor, the transition it is labeled on, the replicate and its file, and
+    /// the time to find the peak at.
+    /// </summary>
+    public sealed record PeakPick(IdentityPath PrecursorPath, Identity? TransitionId, string ReplicateName, MsDataFileUri FilePath,
+                                  double Time);
+
+    /// <summary>Raised when the user clicks the label of a peak, to integrate that peak.</summary>
+    public event Action<PeakPick>? PeakPicked;
+
+    /// <summary>
+    /// Picks the peak labeled nearest a time, as a click on its label would, and returns whether there is one.
+    /// </summary>
+    public bool PickPeak(double time)
+    {
+        if (_chromatograms?.Status != ReplicateChromatograms.GraphStatus.Ok)
+            return false;
+        var nearest = _chromatograms.Curves.SelectMany(curve => curve.PeakLabels.Select(label => new LabeledPeak(curve, label)))
+            .MinBy(peak => Math.Abs(peak.Label.Time - time));
+        if (nearest == null)
+            return false;
+        RequestPick(nearest);
+        return true;
+    }
+
+    // A label of a peak and the curve it is on
+    private sealed record LabeledPeak(ChromatogramCurve Curve, ChromatogramPeakLabel Label);
+
+    private void RequestPick(LabeledPeak peak)
+    {
+        PeakPicked?.Invoke(new PeakPick(peak.Curve.IdentityPath.Parent, peak.Curve.IdentityPath.Child, _chromatograms!.ReplicateName,
+                                        _chromatograms.FilePath, _chromatograms.GetPickTime(peak.Curve, peak.Label)));
+    }
+
+    private void ClickPane(int paneIndex, PlotClickedEventArgs e)
+    {
+        PlotView pane = paneIndex == 0 ? this : _lowerPanes[paneIndex - 1];
+        if (pane.Plot.GetPlottables().OfType<AnnotationPlot>().Select(annotations => annotations.FindTag(e.X, e.Y))
+                .OfType<LabeledPeak>().FirstOrDefault() is { } labeledPeak)
+        {
+            RequestPick(labeledPeak);
+            return;
+        }
+        if (!CanShowScans || paneIndex >= _chromatograms!.Panes.Count)
+            return;
+        ChromatogramCurve? nearest = null;
+        double nearestTime = 0;
+        double nearestDistance = CLICK_RADIUS;
+        foreach (var curve in _chromatograms.Panes[paneIndex].Curves.Where(curve => curve.Chromatogram != null))
+        {
+            // The distance to the line between each two points, as a click between points is on the curve too
+            for (int i = 1; i < curve.Times.Count; i++)
+            {
+                double x1 = (curve.Times[i - 1] - e.X) / e.UnitsPerPixelX, x2 = (curve.Times[i] - e.X) / e.UnitsPerPixelX;
+                if (x2 < -CLICK_RADIUS || x1 > CLICK_RADIUS)
+                    continue;
+                double y1 = (curve.Intensities[i - 1] - e.Y) / e.UnitsPerPixelY, y2 = (curve.Intensities[i] - e.Y) / e.UnitsPerPixelY;
+                double dx = x2 - x1, dy = y2 - y1;
+                double lengthSquared = dx * dx + dy * dy;
+                double fraction = lengthSquared > 0 ? Math.Clamp(-(x1 * dx + y1 * dy) / lengthSquared, 0, 1) : 0;
+                double x = x1 + fraction * dx, y = y1 + fraction * dy;
+                double distance = Math.Sqrt(x * x + y * y);
+                if (distance > nearestDistance)
+                    continue;
+                nearest = curve;
+                nearestDistance = distance;
+                nearestTime = e.X + x * e.UnitsPerPixelX;
+            }
+        }
+        if ((nearest == null || nearestDistance > ID_CLICK_RADIUS) && NearestIdTime(e.X, ID_CLICK_RADIUS * e.UnitsPerPixelX) is { } idTime)
+            SpectrumPicked?.Invoke(_chromatograms.FilePath, idTime);
+        else if (nearest != null)
+            RequestScan(nearest, nearestTime);
+    }
+
+    private double? NearestIdTime(double time, double tolerance) =>
+        _chromatograms?.RetentionTimes?.IdTimes.Select(idTime => (double?)idTime.Time)
+            .Where(idTime => Math.Abs(idTime!.Value - time) <= tolerance)
+            .MinBy(idTime => Math.Abs(idTime!.Value - time));
+
+    private bool CanShowScans => _chromatograms?.Status == ReplicateChromatograms.GraphStatus.Ok &&
+                                 _chromatograms.Document.Settings.TransitionSettings.FullScan.IsEnabled;
+
+    private void RequestScan(ChromatogramCurve curve, double time)
+    {
+        if (_chromatograms!.FindScan(curve, time, DocumentPath ?? string.Empty) is { } scan)
+            ScanClicked?.Invoke(scan);
+    }
+
+    /// <summary>The file of the document shown, beside which its data files are looked for.</summary>
+    private string? DocumentPath { get; set; }
+
+    /// <summary>
+    /// As GraphChromatogram.ShowFullScan: clicks the chromatogram of the transition at a time, or, for no transition,
+    /// that of the transition most intense then. False when none shown spans the time or can show a scan.
+    /// </summary>
+    public bool ClickTime(double time, Identity? transitionId)
+    {
+        if (!CanShowScans)
+            return false;
+        var curve = _chromatograms!.Curves
+            .Where(c => c.Chromatogram != null && (transitionId == null || ReferenceEquals(c.IdentityPath.Child, transitionId)))
+            .Where(c => c.Times.Count > 0 && c.Times[0] <= time && time <= c.Times[^1])
+            .MaxBy(c => IntensityAt(c, time));
+        if (curve == null)
+            return false;
+        RequestScan(curve, time);
+        return true;
     }
 
     /// <summary>
@@ -168,8 +312,39 @@ internal sealed class ChromatogramView : GraphView
         return paneIndex < _chromatograms.Panes.Count ? _chromatograms.Panes[paneIndex].PrecursorPaths : Array.Empty<IdentityPath>();
     }
 
+    private void OnZoomed(PlotView source, XRangeChangedEventArgs e)
+    {
+        FollowZoom(source, e);
+        Zoomed?.Invoke(this, e);
+    }
+
+    /// <summary>Raised when the user zooms the graph, for the graphs whose zooming is synchronized with it.</summary>
+    public event Action<ChromatogramView, XRangeChangedEventArgs>? Zoomed;
+
+    /// <summary>
+    /// Zooms as another graph was zoomed. With Auto-scale Y-axis off, it shows the intensities the other shows too, so
+    /// the heights of their peaks can be compared.
+    /// </summary>
+    public void SynchronizeZoom(ChromatogramView source, XRangeChangedEventArgs e)
+    {
+        _sharedIntensityMax = Settings.Default.LockYChrom ? null : source.GetZoom().Top;
+        SetSharedIntensities();
+        FollowZoom(null, e);
+    }
+
+    // As ChromGraphItem.COLOR_IMPUTED_PEAK_SHADE
+    private static readonly AvaloniaColor IMPUTED_PEAK_COLOR = new(30, 34, 139, 34);
+
+    private double? _sharedIntensityMax;
+
+    private void SetSharedIntensities()
+    {
+        foreach (var pane in new PlotView[] { this }.Concat(_lowerPanes))
+            pane.YAxisMax = _sharedIntensityMax ?? IntensityMaxSetting;
+    }
+
     // As the panes of Skyline's split graph, which zoom together: a zoom in one pane zooms the others the same way
-    private void FollowZoom(PlotView source, XRangeChangedEventArgs e)
+    private void FollowZoom(PlotView? source, XRangeChangedEventArgs e)
     {
         foreach (var pane in new PlotView[] { this }.Concat(_lowerPanes).Where(pane => !ReferenceEquals(pane, source)))
         {
@@ -194,12 +369,14 @@ internal sealed class ChromatogramView : GraphView
 
     protected override void Offer(LiveReportState state)
     {
+        DocumentPath = state.DocumentPath;
         string selection = string.Join(@";", state.Selection);
         if (_shownSelection != null && selection != _shownSelection)
         {
             ForgetZoom();
             foreach (var pane in _lowerPanes)
                 pane.ForgetZoom();
+            _sharedIntensityMax = null;
         }
         _shownSelection = selection;
         _chromatograms = new ReplicateChromatograms(state.Document)
@@ -246,8 +423,48 @@ internal sealed class ChromatogramView : GraphView
                 ShowMessage("No chromatograms of the selection were extracted in " + _chromatograms.ReplicateName + ".");
                 return;
         }
+        FindImputedPeak(state, replicateIndex);
         Draw(_chromatograms);
     }
+
+    private (SrmDocument Document, IdentityPath PeptidePath)? _imputedPeakKey;
+    private ImputedPeak? _imputedPeak;
+
+    /// <summary>
+    /// As GraphChromatogram.ShowImputedPeakBounds: finds where the boundaries of the peptide's best scoring peak would be
+    /// in this file, on another thread because it may align the retention times of a library's runs, and draws them then.
+    /// </summary>
+    private void FindImputedPeak(LiveReportState state, int replicateIndex)
+    {
+        var document = state.Document;
+        var peptidePaths = state.Selection.Where(path => path.Length > (int)SrmDocument.Level.Molecules)
+            .Select(path => path.GetPathTo((int)SrmDocument.Level.Molecules)).Distinct().ToList();
+        if (!ImputedPeak.IsShown(document) || peptidePaths.Count != 1 || _chromatograms!.ShowsPeptides)
+        {
+            _imputedPeakKey = null;
+            _imputedPeak = null;
+            return;
+        }
+        var key = (document, peptidePaths[0]);
+        if (_imputedPeakKey is { } current && ReferenceEquals(current.Document, document) && Equals(current.PeptidePath, key.Item2))
+            return;
+        _imputedPeakKey = key;
+        _imputedPeak = null;
+        var peptide = (PeptideDocNode)document.FindNode(peptidePaths[0]);
+        var chromatogramSet = document.Settings.MeasuredResults.Chromatograms[replicateIndex];
+        var filePath = _chromatograms.FilePath;
+        Task.Run(() => new PeakBoundaryImputer(document).GetImputedPeakBounds(CancellationToken.None, peptide, chromatogramSet, filePath))
+            .ContinueWith(task =>
+            {
+                if (!Equals(_imputedPeakKey, key) || task.Result == null || _chromatograms == null)
+                    return;
+                _imputedPeak = task.Result;
+                _isExemplaryReplicate = _imputedPeak.IsExemplaryReplicate(chromatogramSet, filePath);
+                Draw(_chromatograms);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private bool _isExemplaryReplicate;
 
     /// <summary>
     /// Draws the panes, as GraphChromatogram's: the first in this graph, titled with the replicate, the others
@@ -264,7 +481,9 @@ internal sealed class ChromatogramView : GraphView
         DrawPane(plot, chromatograms, panes[0]);
         if (!chromatograms.ShowsPeptides)
             ShowLegendAbove(plot);
-        plot.Title(chromatograms.ReplicateName);
+        plot.Title(_imputedPeak != null && _isExemplaryReplicate
+            ? TextUtil.LineSeparate(chromatograms.ReplicateName, "Exemplary Replicate")
+            : chromatograms.ReplicateName);
         SetAxes(this, fullXRange);
         ShowPlot();
         for (int i = 0; i < _lowerPanes.Count; i++)
@@ -283,12 +502,15 @@ internal sealed class ChromatogramView : GraphView
     }
 
     // As GraphChromatogram: the intensity limits of Chromatogram Graph Properties, and the range Auto-Zoom shows
-    private static void SetAxes(PlotView pane, Func<(double Min, double Max)>? fullXRange)
+    private void SetAxes(PlotView pane, Func<(double Min, double Max)>? fullXRange)
     {
         pane.FullXRangeProvider = fullXRange;
         pane.YAxisMin = Settings.Default.ChromatogramMinIntensity != 0 ? Settings.Default.ChromatogramMinIntensity : null;
-        pane.YAxisMax = Settings.Default.ChromatogramMaxIntensity != 0 ? Settings.Default.ChromatogramMaxIntensity : null;
+        pane.YAxisMax = _sharedIntensityMax ?? IntensityMaxSetting;
     }
+
+    private static double? IntensityMaxSetting =>
+        Settings.Default.ChromatogramMaxIntensity != 0 ? Settings.Default.ChromatogramMaxIntensity : null;
 
     // Adds or removes panes below this graph's own until there are as many as asked for
     private void SetLowerPaneCount(int count)
@@ -304,8 +526,9 @@ internal sealed class ChromatogramView : GraphView
         {
             var pane = new LowerPane(this, _lowerPanes.Count + 1);
             pane.XAxisDragged += (start, end) => RequestPeakChange(GetPrecursorPaths(pane.PaneIndex), start, end);
-            pane.XRangeChanged += (_, e) => FollowZoom(pane, e);
+            pane.XRangeChanged += (_, e) => OnZoomed(pane, e);
             pane.OptionsChanged += OnOptionsChanged;
+            pane.Clicked += (_, e) => ClickPane(pane.PaneIndex, e);
             _lowerPanes.Add(pane);
             Children.Add(pane);
         }
@@ -329,17 +552,26 @@ internal sealed class ChromatogramView : GraphView
     }
 
     // Draws the pane's curves, its peak's boundaries and the labels at its peaks into the plot
-    private static void DrawPane(Plot plot, ReplicateChromatograms chromatograms, ChromatogramPane pane)
+    private void DrawPane(Plot plot, ReplicateChromatograms chromatograms, ChromatogramPane pane)
     {
         var annotations = new List<GraphAnnotation>();
-        if (!chromatograms.ShowsPeptides && pane.PeakStartTime is { } start && pane.PeakEndTime is { } end)
+        if (Settings.Default.ShowPeakBoundaries && !chromatograms.ShowsPeptides && pane.PeakStartTime is { } start && pane.PeakEndTime is { } end)
         {
             annotations.Add(new GraphLine(start, 0, start, 1, CoordinateFrame.XDataYFraction, AvaloniaColors.Black,
                                           Dash: LineDash.Dash) { BehindData = true });
             annotations.Add(new GraphLine(end, 0, end, 1, CoordinateFrame.XDataYFraction, AvaloniaColors.Black,
                                           Dash: LineDash.Dash) { BehindData = true });
         }
+        if (_imputedPeak?.PeakBounds is { } imputedBounds)
+        {
+            annotations.Add(new GraphBox(imputedBounds.StartTime, 0, imputedBounds.EndTime, 1, CoordinateFrame.XDataYFraction,
+                                         IMPUTED_PEAK_COLOR) { BehindData = true });
+        }
+        if (chromatograms.RetentionTimes is { } retentionTimes)
+            AddRetentionTimes(annotations, retentionTimes, SelectedIdTime);
         plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => a.BehindData)));
+        foreach (var curve in pane.Curves.Where(curve => curve.ShadedPoints != null))
+            ShadePeak(plot, curve);
 
         // The selected curve is drawn on top, but the legend keeps the document's order
         foreach (var curve in pane.Curves.OrderBy(c => c.IsSelected))
@@ -353,7 +585,7 @@ internal sealed class ChromatogramView : GraphView
             });
         }
         // Summed peptides are labeled at their peaks, with no legend, as in Skyline
-        foreach (var curve in pane.Curves.Where(c => !chromatograms.ShowsPeptides))
+        foreach (var curve in pane.Curves.Where(_ => Settings.Default.ShowChromatogramLegend && !chromatograms.ShowsPeptides))
         {
             plot.Legend.ManualItems.Add(new LegendItem
             {
@@ -372,7 +604,9 @@ internal sealed class ChromatogramView : GraphView
                                               ToAvalonia(curve.Color), APEX_LABEL_FONT_SIZE) { OmitIfOverlapping = true });
             }
         }
-        if (!chromatograms.ShowsPeptides && pane.PeakApexTime is { } apex)
+        AddPeakLabels(annotations, pane);
+        // Curves that are sums of transitions have no labels of their own
+        if (!chromatograms.ShowsPeptides && pane.Curves.All(curve => curve.PeakLabels.Count == 0) && pane.PeakApexTime is { } apex)
         {
             double apexHeight = pane.Curves.Select(curve => IntensityAt(curve, apex)).DefaultIfEmpty(0).Max();
             // As ChromGraphItem, with the digits of Chromatogram Graph Properties
@@ -385,6 +619,96 @@ internal sealed class ChromatogramView : GraphView
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
+    }
+
+    /// <summary>
+    /// The labels of the peaks, as ChromGraphItem's: the integrated peak's always, and then, as the user chose, the
+    /// others from the tallest down, leaving out those that would cover another.
+    /// </summary>
+    private static void AddPeakLabels(List<GraphAnnotation> annotations, ChromatogramPane pane)
+    {
+        string show = Settings.Default.ShowRetentionTimesEnum;
+        if (show == RETENTION_TIMES_NONE)
+            return;
+        var labels = pane.Curves.SelectMany(curve => curve.PeakLabels.Select(label => new LabeledPeak(curve, label)))
+            .Where(peak => peak.Label.IsIntegrated || show == RETENTION_TIMES_ALL ||
+                           show == RETENTION_TIMES_THRESHOLD && peak.Label.Intensity >= Settings.Default.ShowRetentionTimesThreshold);
+        foreach (var peak in labels.OrderByDescending(peak => peak.Label.IsIntegrated).ThenByDescending(peak => peak.Label.Intensity))
+        {
+            annotations.Add(new GraphText(peak.Label.GetText(), peak.Label.Time, peak.Label.Intensity, CoordinateFrame.Data,
+                                          ToAvalonia(peak.Curve.Color), APEX_LABEL_FONT_SIZE)
+            {
+                OmitIfOverlapping = true, Tag = peak
+            });
+        }
+    }
+
+    // As GraphChromatogram.ShadeGraph: the area of the peak of the curve picked out, and of the background in it
+    private static void ShadePeak(Plot plot, ChromatogramCurve curve)
+    {
+        var times = curve.ShadedPoints.Times.Select(time => (double)time).ToArray();
+        var color = ToAvalonia(curve.Color);
+        plot.Add.Plottable(new CurvePlot(new PlotPoints(times, curve.ShadedPoints.Intensities.Select(intensity => (double)intensity).ToArray()))
+        {
+            Color = color,
+            FillColor = new AvaloniaColor(PEAK_SHADE_ALPHA, color.R, color.G, color.B)
+        });
+        if (curve.BackgroundLevel is { } background)
+        {
+            var intensities = curve.ShadedPoints.Intensities.Select(intensity => (double)Math.Min(intensity, background)).ToArray();
+            plot.Add.Plottable(new CurvePlot(new PlotPoints(times, intensities))
+            {
+                Color = AvaloniaColors.DarkGray,
+                LineWidth = 2,
+                FillColor = new AvaloniaColor(BACKGROUND_SHADE_ALPHA, 0, 0, 0)
+            });
+        }
+    }
+
+    /// <summary>
+    /// As ChromGraphItem.AddAnnotations: the time predicted or given for the peptide, with its window shaded, and the
+    /// times it was identified in this file, in others aligned to it and in others which are not.
+    /// </summary>
+    private static void AddRetentionTimes(List<GraphAnnotation> annotations, RetentionTimeIndicators retentionTimes, double? selectedIdTime)
+    {
+        double? time = retentionTimes.ExplicitTime?.RetentionTime ?? retentionTimes.PredictedTime;
+        if (time is { } expectedTime)
+        {
+            double window = retentionTimes.ExplicitTime != null
+                ? retentionTimes.ExplicitTime.RetentionTimeWindow ?? 0
+                : retentionTimes.PredictedWindow;
+            if (window > 0)
+            {
+                annotations.Add(new GraphBox(expectedTime - window / 2, 0, expectedTime + window / 2, 1,
+                                             CoordinateFrame.XDataYFraction, AvaloniaColors.LightGoldenrodYellow) { BehindData = true });
+            }
+        }
+        foreach (double unalignedTime in retentionTimes.UnalignedIdTimes)
+            annotations.Add(TimeLine(unalignedTime, AvaloniaColors.Cyan));
+        foreach (double alignedTime in retentionTimes.AlignedIdTimes)
+            annotations.Add(TimeLine(alignedTime, AvaloniaColors.LightBlue));
+        foreach (var idTime in retentionTimes.IdTimes)
+        {
+            // As ChromGraphItem.COLOR_MSMSID_TIME, or red for the spectrum the Library Match view shows
+            var color = selectedIdTime is { } selected && Equals((float)selected, (float)idTime.Time) ? AvaloniaColors.Red : AvaloniaColors.Navy;
+            AddLabeledTime(annotations, idTime.Time, ("ID " + idTime.PrecursorDescription).TrimEnd(), color);
+        }
+        if (time.HasValue)
+            AddLabeledTime(annotations, time.Value, retentionTimes.ExplicitTime != null ? "Explicit" : "Predicted", AvaloniaColors.Gray);
+    }
+
+    private static GraphLine TimeLine(double time, AvaloniaColor color) =>
+        new(time, 0, time, 1, CoordinateFrame.XDataYFraction, color) { BehindData = true };
+
+    // The label covers the top of its line, and is left out where it would cover another
+    private static void AddLabeledTime(List<GraphAnnotation> annotations, double time, string label, AvaloniaColor color)
+    {
+        annotations.Add(TimeLine(time, color));
+        if (Settings.Default.ShowRetentionTimesEnum == RETENTION_TIMES_NONE)
+            return;
+        annotations.Add(new GraphText(label + "\n" + time.ToString("F01", CultureInfo.CurrentCulture), time, 0,
+                                      CoordinateFrame.XDataYFraction, color, APEX_LABEL_FONT_SIZE,
+                                      AnchorY: TextAnchorY.Top, WhiteBackground: true) { BehindData = true, OmitIfOverlapping = true });
     }
 
     /// <summary>
@@ -410,27 +734,10 @@ internal sealed class ChromatogramView : GraphView
         return (Math.Min(start, predictedTime - windowHalf), Math.Max(end, predictedTime + windowHalf));
     }
 
-    // As GraphChromatogram.SetRetentionTimePredictedIndicator: the predicted time of the first precursor's peptide
-    // in the file shown, and the predictor's time window, when retention time predictions are shown
+    // The predicted time and the predictor's time window, when retention time predictions are shown
     private static (double Time, double Window)? PredictedRetentionTime(ReplicateChromatograms chromatograms)
     {
-        var settings = chromatograms.Document.Settings;
-        var regression = settings.PeptideSettings.Prediction.RetentionTime;
-        if (regression == null || !Settings.Default.ShowRetentionTimePred || chromatograms.PrecursorPaths.Count == 0 ||
-            !settings.HasResults || chromatograms.FilePath == null)
-        {
-            return null;
-        }
-        if (chromatograms.Document.FindNode(chromatograms.PrecursorPaths[0].Parent) is not PeptideDocNode peptide)
-            return null;
-        if (!settings.MeasuredResults.TryGetChromatogramSet(chromatograms.ReplicateName, out var chromatogramSet, out _))
-            return null;
-        var modifiedSequence = settings.GetModifiedSequence(peptide.SourceUnmodifiedTarget, IsotopeLabelType.light, peptide.ExplicitMods);
-        var fileId = chromatogramSet.FindFile(chromatograms.FilePath);
-        var predictedTime = regression.GetRetentionTime(modifiedSequence, fileId);
-        if (predictedTime == null || regression.TimeWindow <= 0)
-            return null;
-        return (predictedTime.Value, regression.TimeWindow);
+        return chromatograms.RetentionTimes is { PredictedTime: { } time, PredictedWindow: > 0 and var window } ? (time, window) : null;
     }
 
     /// <summary>
@@ -499,6 +806,15 @@ internal sealed class ChromatogramView : GraphView
             removePeak.Click += (_, _) => RequestPeakChange(precursorPaths, null, null);
             options.Add(removePeak);
         }
+        options.Add(OptionItem("Legend", Settings.Default.ShowChromatogramLegend, show => Settings.Default.ShowChromatogramLegend = show));
+        var fullScan = _chromatograms.Document.Settings.TransitionSettings.FullScan;
+        if (fullScan.IsEnabled && (fullScan.IsHighResPrecursor || fullScan.IsHighResProduct))
+            options.Add(OptionItem("Mass Error", Settings.Default.ShowMassError, show => Settings.Default.ShowMassError = show));
+        options.Add(OptionItem("Peak Boundaries", Settings.Default.ShowPeakBoundaries, show => Settings.Default.ShowPeakBoundaries = show));
+        options.Add(OptionItem("Exemplary Peak", ImputedPeak.IsShown(_chromatograms.Document),
+            show => Settings.Default.ShowExemplaryPeakBounds = show));
+        options.Add(PeakTimesMenu());
+        AddRetentionTimeOptions(options, _chromatograms.Document.Settings);
         options.Add(ChromatogramTransitionsMenu(_chromatograms.Document));
         // As ChromatogramContextMenu's transformChromContextMenuItem
         var transform = new MenuItem { Header = "Transform" };
@@ -514,6 +830,70 @@ internal sealed class ChromatogramView : GraphView
                 () => Settings.Default.TransformTypeChromatogram = choice.ToString()));
         }
         options.Add(transform);
+        options.Add(OptionItem("Auto-scale Y-axis", Settings.Default.LockYChrom, locked =>
+        {
+            Settings.Default.LockYChrom = locked;
+            if (locked)
+                _sharedIntensityMax = null;
+        }));
+        options.Add(OptionItem("Synchronize Zooming", Settings.Default.AutoZoomAllChromatograms,
+            synchronize => Settings.Default.AutoZoomAllChromatograms = synchronize));
+    }
+
+    /// <summary>As ChromatogramContextMenu's Retention Times: which peaks are labeled.</summary>
+    private MenuItem PeakTimesMenu()
+    {
+        var peakTimes = new MenuItem { Header = "Retention Times" };
+        foreach (var (header, choice) in new[]
+                 {
+                     ("All", RETENTION_TIMES_ALL),
+                     ("Best Peak", RETENTION_TIMES_BEST),
+                     ("None", RETENTION_TIMES_NONE)
+                 })
+        {
+            peakTimes.Items.Add(ChoiceItem(header, Settings.Default.ShowRetentionTimesEnum == choice,
+                () => Settings.Default.ShowRetentionTimesEnum = choice));
+        }
+        return peakTimes;
+    }
+
+    /// <summary>As ChromatogramContextMenu's Retention Time Prediction and Peptide ID Times, for a document that has them.</summary>
+    private void AddRetentionTimeOptions(IList<MenuItem> options, SrmSettings settings)
+    {
+        if (settings.PeptideSettings.Prediction.RetentionTime != null)
+        {
+            options.Add(OptionItem("Retention Time Prediction", Settings.Default.ShowRetentionTimePred,
+                show => Settings.Default.ShowRetentionTimePred = show));
+        }
+        var choices = new List<MenuItem>();
+        var libraries = settings.PeptideSettings.Libraries;
+        if (libraries.HasLibraries && (settings.TransitionSettings.FullScan.IsEnabled || libraries.HasMidasLibrary))
+        {
+            choices.Add(OptionItem("Matching", Settings.Default.ShowPeptideIdTimes,
+                show => Settings.Default.ShowPeptideIdTimes = show));
+        }
+        if (settings.HasAlignedTimes())
+        {
+            choices.Add(OptionItem("Aligned", Settings.Default.ShowAlignedPeptideIdTimes,
+                show => Settings.Default.ShowAlignedPeptideIdTimes = show));
+        }
+        if (settings.HasUnalignedTimes())
+        {
+            choices.Add(OptionItem("From Other Runs", Settings.Default.ShowUnalignedPeptideIdTimes,
+                show => Settings.Default.ShowUnalignedPeptideIdTimes = show));
+        }
+        if (choices.Count == 0)
+            return;
+        var idTimes = new MenuItem { Header = "Peptide ID Times" };
+        idTimes.Items.Add(OptionItem("None", choices.All(choice => !choice.IsChecked), _ =>
+        {
+            Settings.Default.ShowPeptideIdTimes = false;
+            Settings.Default.ShowAlignedPeptideIdTimes = false;
+            Settings.Default.ShowUnalignedPeptideIdTimes = false;
+        }));
+        foreach (var choice in choices)
+            idTimes.Items.Add(choice);
+        options.Add(idTimes);
     }
 
     /// <summary>
@@ -614,10 +994,10 @@ internal sealed class ChromatogramView : GraphView
         public void Draw(ReplicateChromatograms chromatograms, ChromatogramPane pane, Func<(double Min, double Max)>? fullXRange)
         {
             var plot = BeginPlot();
-            DrawPane(plot, chromatograms, pane);
+            _owner.DrawPane(plot, chromatograms, pane);
             if (!chromatograms.ShowsPeptides)
                 ShowLegendAbove(plot);
-            SetAxes(this, fullXRange);
+            _owner.SetAxes(this, fullXRange);
             ShowPlot();
         }
 

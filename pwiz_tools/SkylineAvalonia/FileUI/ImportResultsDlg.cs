@@ -23,10 +23,14 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia.FileUI;
 
@@ -165,16 +169,60 @@ internal sealed class ImportResultsDlg : Window
                 return;
             }
         }
-        new OpenDataSourceDialog(_documentFolder).ShowDialog<MsDataFileUri[]?>(this).ContinueWith(task =>
+        _ = ChooseFiles(name);
+    }
+
+    // The files, or the samples of those that hold several, all for the replicate named, or each for its own
+    private async Task ChooseFiles(string? replicateName)
+    {
+        var dataSources = await new OpenDataSourceDialog(_documentFolder).ShowDialog<MsDataFileUri[]?>(this);
+        if (dataSources == null || dataSources.Length == 0)
+            return;
+        var samples = new List<MsDataFileUri>();
+        foreach (var dataSource in dataSources)
         {
-            var dataSources = task.Result;
-            if (dataSources == null || dataSources.Length == 0)
-                return;
-            var namedResults = name != null
-                ? new[] { new KeyValuePair<string, MsDataFileUri[]>(name, dataSources) }
-                : ResultsImport.ReplicatePerFile(dataSources);
-            ChooseNames(namedResults);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            // Only .wiff files hold several samples, as ImportResultsDlg.GetDataSourcePathsFileReplicates
+            if (dataSource is MsDataFilePath filePath && DataSourceUtil.IsWiffFile(filePath.FilePath))
+            {
+                var fileSamples = await ChooseSamples(filePath.FilePath);
+                if (fileSamples == null)
+                    return;
+                samples.AddRange(fileSamples);
+            }
+            else
+                samples.Add(dataSource);
+        }
+        if (samples.Count == 0)
+            return;
+        ChooseNames(replicateName != null
+            ? new[] { new KeyValuePair<string, MsDataFileUri[]>(replicateName, samples.ToArray()) }
+            : ResultsImport.ReplicatePerFile(samples));
+    }
+
+    // The samples of a file the user chooses to import, or null after an error or when cancelled
+    private async Task<IEnumerable<MsDataFileUri>?> ChooseSamples(string filePath)
+    {
+        string[]? sampleNames = null;
+        try
+        {
+            if (!await LongWaitDlg.PerformWork(this, "Sample Names", "Reading sample names from " + Path.GetFileName(filePath),
+                    _ => sampleNames = MsDataFileImpl.ReadIds(filePath)))
+                return null;
+        }
+        catch (Exception exception)
+        {
+            await MessageDlg.Show(this, TextUtil.LineSeparate(
+                "An error occurred attempting to read sample information from the file " + filePath + ".",
+                "The file may be corrupted, missing, or the correct libraries may not be installed.",
+                exception.Message));
+            return null;
+        }
+        var samples = DataSourceUtil.GetWiffSubPaths(filePath, sampleNames, null);
+        if (samples == null || samples.Length < 2)
+            return samples;
+        var chosen = await new ImportResultsSamplesDlg(filePath, samples.Select(sample => sample.SampleName).ToList())
+            .ShowDialog<IReadOnlyList<int>?>(this);
+        return chosen?.Select(i => samples[i]);
     }
 
     // Offers to remove the prefix or suffix the names of several replicates share, then closes with them

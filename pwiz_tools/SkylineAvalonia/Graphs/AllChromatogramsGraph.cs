@@ -374,7 +374,7 @@ internal sealed class AllChromatogramsGraph : Window
         _graphBorder.IsVisible = row.Error == null;
         if (row.Error != null)
         {
-            _errorText.Text = row.GetErrorLog(_moreInfo.IsChecked == true);
+            _errorText.Text = row.GetErrorLog(_moreInfo.IsChecked == true, _freeze);
             return;
         }
         DrawGraph(_graphs.GetValueOrDefault(row.FilePath));
@@ -483,18 +483,28 @@ internal sealed class AllChromatogramsGraph : Window
         /// <summary>As FileProgressControl.Error: when the file failed and why, or null.</summary>
         public string? Error { get; private set; }
 
+        private DateTime _errorTime;
         private Exception? _exception;
 
         public void SetError(Exception? exception)
         {
             _exception = exception;
-            Error = string.Format(CultureInfo.CurrentCulture, "At {0}:", DateTime.Now.ToShortTimeString()) + Environment.NewLine +
-                    (exception != null ? ExceptionUtil.GetMessage(exception) : "The file failed to import.");
+            _errorTime = DateTime.Now;
+            Error = FormatError(_errorTime);
         }
 
         /// <summary>As FileProgressControl.GetErrorLog: the error, and with more info, its exception.</summary>
-        public string GetErrorLog(bool showExceptions) =>
-            Error + (showExceptions && _exception != null ? Environment.NewLine + _exception : string.Empty);
+        public string GetErrorLog(bool showExceptions, ImportProgressFreeze? freeze = null)
+        {
+            string error = FormatError(freeze?.ErrorTime ?? _errorTime);
+            if (!string.IsNullOrEmpty(freeze?.ErrorFolder))
+                error = error.Replace(freeze.ErrorFolder + Path.DirectorySeparatorChar, string.Empty);
+            return error + (showExceptions && _exception != null ? Environment.NewLine + _exception : string.Empty);
+        }
+
+        private string FormatError(DateTime time) =>
+            string.Format(CultureInfo.CurrentCulture, "At {0}:", time.ToShortTimeString()) + Environment.NewLine +
+            (_exception != null ? ExceptionUtil.GetMessage(_exception) : "The file failed to import.");
 
         /// <summary>Shows the file chosen or not, at its progress, or at <paramref name="frozenProgress"/> while held still.</summary>
         public void Show(bool selected, int? frozenProgress)

@@ -153,5 +153,6 @@ internal sealed class MainDocumentWindow : ISkylineDocumentWindow
 
     public void ShowGraphFullScan(IScanProvider scanProvider, int transitionIndex, int scanIndex, int? optStep)
     {
+        _mainWindow.ShowGraphFullScan(new ChromatogramScan(scanProvider, transitionIndex, scanIndex, optStep));
     }
 }

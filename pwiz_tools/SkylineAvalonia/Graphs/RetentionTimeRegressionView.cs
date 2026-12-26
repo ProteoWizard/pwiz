@@ -185,11 +185,14 @@ internal sealed class RetentionTimeRegressionView : GraphView
         if (pointsType == PointsTypeRT.decoys && !document.Molecules.Any(peptide => peptide.IsDecoy))
             pointsType = PointsTypeRT.targets;
         var regressionMethod = Helpers.ParseEnum(Settings.Default.RTRegressionMethod, RegressionMethodRT.linear);
-        bool canRefine = regressionMethod == RegressionMethodRT.linear || regressionMethod == RegressionMethodRT.log;
         return new RetentionTimeRegressionSettings(document, replicateIndex, originIndex, false,
-            Settings.Default.RTResidualRThreshold, Settings.Default.RTRefinePeptides && canRefine, pointsType,
+            Settings.Default.RTResidualRThreshold, Settings.Default.RTRefinePeptides && CanRefine(regressionMethod), pointsType,
             regressionMethod, Settings.Default.RtCalculatorOption, originIndex >= 0);
     }
+
+    // As RTGraphController.CanDoRefinementForRegressionMethod
+    private static bool CanRefine(RegressionMethodRT regressionMethod) =>
+        regressionMethod is RegressionMethodRT.linear or RegressionMethodRT.log;
 
     private void Draw(RegressionSnapshot snapshot, RetentionTimeRegressionSettings settings, IdentityPath? selectedPath)
     {
@@ -314,6 +317,20 @@ internal sealed class RetentionTimeRegressionView : GraphView
         var setThreshold = new MenuItem { Header = "Set Threshold..." };
         setThreshold.Click += (_, _) => ShowRegressionRTThresholdDlg();
         options.Add(setThreshold);
+        var regressionMethod = Helpers.ParseEnum(Settings.Default.RTRegressionMethod, RegressionMethodRT.linear);
+        var regressionMethods = new MenuItem { Header = "Regression Method" };
+        foreach (var (header, method) in new[]
+                 {
+                     ("Linear Regression", RegressionMethodRT.linear),
+                     ("Kernel Density Estimation", RegressionMethodRT.kde),
+                     ("Logarithmic Regression", RegressionMethodRT.log),
+                     ("Loess", RegressionMethodRT.loess)
+                 })
+        {
+            regressionMethods.Items.Add(ChoiceItem(header, method == regressionMethod,
+                () => Settings.Default.RTRegressionMethod = method.ToString()));
+        }
+        options.Add(regressionMethods);
         var createRegression = new MenuItem { Header = "Create Regression...", IsEnabled = _snapshot != null && !_runToRun };
         createRegression.Click += (_, _) => CreateRegression();
         options.Add(createRegression);
@@ -326,7 +343,9 @@ internal sealed class RetentionTimeRegressionView : GraphView
             removeOutliers.Click += (_, _) => RemoveOutliers();
             options.Add(removeOutliers);
         }
-        options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
+        var refine = OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value);
+        refine.IsEnabled = CanRefine(regressionMethod);
+        options.Add(refine);
         options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
                                value => Settings.Default.RTPredictorVisible = value));
         if (_runToRun && _replicateNames.Count > 0)

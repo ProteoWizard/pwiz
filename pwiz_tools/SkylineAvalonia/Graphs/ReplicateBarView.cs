@@ -39,11 +39,11 @@ internal abstract class ReplicateBarView : GraphView
     private const double BAR_GROUP_WIDTH = 0.8;
     // The persisted names of the WinForms DotProductDisplayOption values offered
     protected const string DOTP_NONE = "none";
-    /// <summary>Whether the graph shows its legend, as the graph's Legend option chooses.</summary>
-    protected virtual bool ShowsLegend => true;
-
     protected const string DOTP_LABEL = "label";
     protected const string DOTP_LINE = "line";
+
+    /// <summary>Whether the graph shows its legend, as the graph's Legend option chooses.</summary>
+    protected virtual bool ShowsLegend => true;
 
     private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
     private IReadOnlyList<ReplicateSeries> _series = Array.Empty<ReplicateSeries>();
@@ -55,7 +55,7 @@ internal abstract class ReplicateBarView : GraphView
     /// all others start the value axis at zero. On a log scale the bars stand side by side,
     /// since stacked logs mean nothing.
     /// </summary>
-    protected void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
+    protected internal void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
                             bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false,
                             ReplicateGrouping? grouping = null, ReplicateExpectation? expectation = null,
                             BarScaling scaling = BarScaling.None)

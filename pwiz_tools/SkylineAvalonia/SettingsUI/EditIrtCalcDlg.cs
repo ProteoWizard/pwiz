@@ -411,7 +411,7 @@ internal sealed class EditIrtCalcDlg : Window
     /// </summary>
     private void AddSpectralLibrary()
     {
-        new AddIrtSpectralLibrary(Settings.Default.SpectralLibraryList).ShowDialog<LibrarySpec?>(this).ContinueWith(task =>
+        new AddIrtSpectralLibrary(Settings.Default.SpectralLibraryList) { FileDialogs = FileDialogs }.ShowDialog<LibrarySpec?>(this).ContinueWith(task =>
         {
             if (task.Result is { } librarySpec)
                 AddSpectralLibrary(librarySpec);

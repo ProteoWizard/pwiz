@@ -18,6 +18,9 @@
  * limitations under the License.
  */
 
+using pwiz.SkylineAvalonia.Alerts;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Model;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -27,28 +30,37 @@ namespace pwiz.SkylineAvalonia.FileUI;
 
 /// <summary>
 /// Edit > Manage Results, as Skyline's ManageResultsDlg with its Replicates tab: the document's replicates,
-/// which are removed, renamed or put in another order. Closes with the replicates kept, in their new order and
-/// with their new names, or null when cancelled. Re-importing, minimizing and the Library Runs tab are not here
-/// yet.
+/// which are removed, renamed, put in another order, or marked, with a star, to be imported again. Closes with
+/// the replicates kept, in their new order and with their new names, or null when cancelled. The Library Runs tab is not
+/// here yet.
 /// </summary>
 internal sealed class ManageResultsDlg : Window
 {
+    private readonly SrmDocument _document;
+    private readonly string? _documentFilePath;
     private readonly List<ChromatogramSet> _chromatograms;
+    // The ids of the replicates to import again, which a new name does not change
+    private readonly HashSet<int> _reimportIds = new();
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple, MinHeight = 220, MinWidth = 260 };
     private readonly Button _remove = new() { Content = "Remove" };
     private readonly Button _removeAll = new() { Content = "Remove All" };
     private readonly Button _rename = new() { Content = "Rename..." };
     private readonly Button _up = new() { Content = "Up" };
     private readonly Button _down = new() { Content = "Down" };
+    private readonly Button _reimport = new() { Content = "Re-import" };
     private readonly Button _rescore = new() { Content = "Re-score...", IsVisible = false };
+    private readonly Button _minimize = new() { Content = "Minimize...", IsVisible = false };
     private Func<Window, Task<bool>>? _showRescore;
+    private Func<Window, Task<bool>>? _showMinimize;
 
-    public ManageResultsDlg(IEnumerable<ChromatogramSet> chromatograms)
+    public ManageResultsDlg(SrmDocument document, string? documentFilePath)
     {
-        _chromatograms = chromatograms.ToList();
+        _document = document;
+        _documentFilePath = documentFilePath;
+        _chromatograms = document.Settings.MeasuredResults.Chromatograms.ToList();
         Title = "Manage Results";
         Width = 420;
-        Height = 340;
+        Height = 370;
         MinWidth = 340;
         MinHeight = 260;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -61,7 +73,9 @@ internal sealed class ManageResultsDlg : Window
         _list.DoubleTapped += (_, _) => RenameResult();
         _up.Click += (_, _) => Move(-1);
         _down.Click += (_, _) => Move(1);
-        _rescore.Click += (_, _) => Rescore();
+        _reimport.Click += (_, _) => ReimportResults();
+        _rescore.Click += (_, _) => CloseIfDone(ShowRescore);
+        _minimize.Click += (_, _) => CloseIfDone(ShowMinimize);
 
         var ok = new Button { Content = "OK", IsDefault = true };
         ok.Click += (_, _) => Close(_chromatograms.ToList());
@@ -69,12 +83,12 @@ internal sealed class ManageResultsDlg : Window
         cancel.Click += (_, _) => Close(null);
 
         var buttons = new StackPanel { Spacing = 4, Width = 90, Margin = new Thickness(8, 0, 0, 0) };
-        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll, _rename, _rescore })
+        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll, _rename, _reimport, _rescore, _minimize })
         {
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             buttons.Children.Add(button);
         }
-        _up.Margin = _remove.Margin = _rename.Margin = _rescore.Margin = new Thickness(0, 12, 0, 0);
+        _up.Margin = _remove.Margin = _rename.Margin = _reimport.Margin = new Thickness(0, 12, 0, 0);
 
         var replicates = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, PanelDock.Right);
@@ -100,19 +114,63 @@ internal sealed class ManageResultsDlg : Window
         }
     }
 
-    // A re-score changes the document itself, so Manage Results closes without changing it, as Skyline's does
-    private void Rescore()
+    /// <summary>
+    /// Shows Minimize Results for the document, and returns true when it minimized them, as the Minimize button of
+    /// Skyline's ManageResultsDlg; null leaves the button out.
+    /// </summary>
+    public Func<Window, Task<bool>>? ShowMinimize
     {
-        ShowRescore?.Invoke(this).ContinueWith(task =>
+        get => _showMinimize;
+        set
+        {
+            _showMinimize = value;
+            _minimize.IsVisible = value != null;
+        }
+    }
+
+    // The form shown changes the document itself, so Manage Results closes without changing it, as Skyline's does
+    private void CloseIfDone(Func<Window, Task<bool>>? showForm)
+    {
+        showForm?.Invoke(this).ContinueWith(task =>
         {
             if (task.Result)
                 Close(null);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    /// <summary>The replicates of the document that are to be imported again.</summary>
+    public IReadOnlyList<ChromatogramSet> ReimportChromatograms =>
+        _document.Settings.MeasuredResults.Chromatograms
+            .Where(set => _chromatograms.Any(kept => ReferenceEquals(kept.Id, set.Id)) && _reimportIds.Contains(set.Id.GlobalIndex)).ToList();
+
+    /// <summary>As ManageResultsDlg.ReimportResults: marks the selected replicates to be imported again on OK.</summary>
+    private void ReimportResults()
+    {
+        if (!_document.Settings.MeasuredResults.IsLoaded)
+        {
+            _ = MessageDlg.Show(this, "All results must be completely imported before any can be re-imported.");
+            return;
+        }
+        var selected = SelectedIndices;
+        var missingFiles = ResultsImport.FindMissingFiles(_documentFilePath!, selected.Select(index => _chromatograms[index]));
+        if (missingFiles.Length > 0)
+        {
+            _ = MessageDlg.Show(this, TextUtil.LineSeparate(new[]
+            {
+                "Unable to find the following files, either in their original locations or in the folder of the current document:",
+                string.Empty
+            }.Concat(missingFiles)));
+            return;
+        }
+        foreach (int index in selected)
+            _reimportIds.Add(_chromatograms[index].Id.GlobalIndex);
+        ShowItems(selected);
+    }
+
     private void ShowItems(IEnumerable<int> selected)
     {
-        _list.ItemsSource = _chromatograms.Select(chromatogram => chromatogram.Name).ToList();
+        _list.ItemsSource = _chromatograms
+            .Select(chromatogram => (_reimportIds.Contains(chromatogram.Id.GlobalIndex) ? "*" : string.Empty) + chromatogram.Name).ToList();
         foreach (int index in selected)
             _list.Selection.Select(index);
         UpdateButtons();
@@ -123,7 +181,7 @@ internal sealed class ManageResultsDlg : Window
     private void UpdateButtons()
     {
         var selected = SelectedIndices;
-        _remove.IsEnabled = _rename.IsEnabled = selected.Count > 0;
+        _remove.IsEnabled = _rename.IsEnabled = _reimport.IsEnabled = selected.Count > 0;
         _removeAll.IsEnabled = _chromatograms.Count > 0;
         _up.IsEnabled = selected.Count > 0 && selected[0] > 0;
         _down.IsEnabled = selected.Count > 0 && selected[^1] < _chromatograms.Count - 1;

@@ -47,6 +47,7 @@ internal sealed class EditableGrid : UserControl
     // The values of the rows, the new row last when there is one
     private readonly List<string[]> _values = new();
     private readonly List<Control[]> _rowControls = new();
+    private readonly HashSet<int> _hiddenColumns = new();
     private bool _updating;
 
     public EditableGrid(IReadOnlyList<EditableGridColumn> columns, bool allowNewRow = true)
@@ -116,6 +117,9 @@ internal sealed class EditableGrid : UserControl
     /// <summary>Raised when the user or a paste changes a cell, or rows are added or deleted.</summary>
     public event EventHandler? CellsChanged;
 
+    /// <summary>Raised after a paste, with the index of the first row it changed and how many it changed.</summary>
+    public event Action<int, int>? RowsPasted;
+
     /// <summary>Raised when another cell becomes the current one, as a click or the keyboard moves to it.</summary>
     public event EventHandler? CurrentCellChanged;
 
@@ -132,6 +136,16 @@ internal sealed class EditableGrid : UserControl
             _currentCell = value;
             CurrentCellChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>Shows or hides a column, which keeps its values, as DataGridViewColumn.Visible.</summary>
+    public void SetColumnVisible(int column, bool visible)
+    {
+        if (!(visible ? _hiddenColumns.Remove(column) : _hiddenColumns.Add(column)))
+            return;
+        _cells.ColumnDefinitions[column].Width = visible ? GridLength.Parse(_columns[column].Width) : new GridLength(0);
+        foreach (var control in _cells.Children.Where(child => Grid.GetColumn(child) == column))
+            control.IsVisible = visible;
     }
 
     /// <summary>
@@ -162,7 +176,7 @@ internal sealed class EditableGrid : UserControl
     }
 
     private bool IsReadOnly(int column, int row) =>
-        _columns[column].IsReadOnly || _columns[column].RowReadOnly?.Invoke(row) == true;
+        _columns[column].IsReadOnly || _columns[column].IsColorSwatch || _columns[column].ButtonClicked != null || _columns[column].RowReadOnly?.Invoke(row) == true;
 
     /// <summary>The number of rows, the new row counted, as a DataGridView counts them.</summary>
     public int RowCount => _values.Count;
@@ -189,6 +203,24 @@ internal sealed class EditableGrid : UserControl
         CellsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Whether the user is typing into a cell.</summary>
+    public bool IsTyping(int column, int row) =>
+        row < _rowControls.Count && _rowControls[row][column] is TextBox { IsFocused: true, IsReadOnly: false };
+
+    /// <summary>Draws the text of a cell the user types into as an error, or as other text.</summary>
+    public void ShowError(int column, int row, bool isError)
+    {
+        if (_rowControls[row][column] is not TextBox textBox)
+            return;
+        if (isError)
+            textBox.Foreground = Brushes.Red;
+        else
+            textBox.ClearValue(ForegroundProperty);
+    }
+
+    /// <summary>Changes the value of one cell without raising <see cref="CellsChanged"/>.</summary>
+    public void SetValue(int column, int row, string value) => SetCell(column, row, value);
+
     /// <summary>Deletes the row of the current cell, unless it is the new row.</summary>
     public void DeleteCurrentRow()
     {
@@ -201,14 +233,26 @@ internal sealed class EditableGrid : UserControl
     }
 
     /// <summary>
-    /// The column headers and the rows, the new row left out, as tab-separated columns and newline-separated rows,
+    /// The headers of the visible columns and the rows, the new row left out, as tab-separated columns and newline-separated rows,
     /// with tabs and line breaks in a header or cell escaped, as Skyline's grids give theirs.
     /// </summary>
     public string GetText()
     {
-        var lines = new List<string> { TextUtil.ToEscapedTSV(_columns.Select(column => column.Header)) };
-        lines.AddRange(Rows.Select(row => TextUtil.ToEscapedTSV(row)));
+        var lines = new List<string> { TextUtil.ToEscapedTSV(_columns.Select(column => column.Header).Where((_, i) => !_hiddenColumns.Contains(i))) };
+        lines.AddRange(Rows.Select(row => TextUtil.ToEscapedTSV(row.Where((_, i) => !_hiddenColumns.Contains(i)))));
         return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>Clicks the button in a cell.</summary>
+    public void ClickCell(int column, int row)
+    {
+        SetCurrentCell(column, row);
+        if (_rowControls[row][column] is not Button button)
+        {
+            throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
+                @"The cell at column {0}, row {1} is not a button.", column, row));
+        }
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     /// <summary>Makes a cell the current one, as clicking it does. The new row may be the current one.</summary>
@@ -265,6 +309,7 @@ internal sealed class EditableGrid : UserControl
             }
         }
         CellsChanged?.Invoke(this, EventArgs.Empty);
+        RowsPasted?.Invoke(firstRow, values.Count);
         return cellCount;
     }
 
@@ -306,6 +351,9 @@ internal sealed class EditableGrid : UserControl
                 case CheckBox checkBox:
                     checkBox.IsChecked = bool.TryParse(value, out bool isChecked) && isChecked;
                     break;
+                case Border swatch:
+                    swatch.Background = Color.TryParse(value, out var color) ? new SolidColorBrush(color) : null;
+                    break;
             }
         }
         finally
@@ -324,7 +372,27 @@ internal sealed class EditableGrid : UserControl
         {
             int column = i;
             Control control;
-            if (_columns[i].IsCheckBox)
+            if (_columns[i].ButtonClicked is { } buttonClicked)
+            {
+                var button = new Button { Content = "...", Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Stretch };
+                button.Click += (_, _) =>
+                {
+                    CurrentCell = (column, row);
+                    if (_allowNewRow && row == _values.Count - 1)
+                    {
+                        FillNewRowValues(row);
+                        AddRow();
+                        CellsChanged?.Invoke(this, EventArgs.Empty);
+                    }
+                    buttonClicked(row);
+                };
+                control = button;
+            }
+            else if (_columns[i].IsColorSwatch)
+            {
+                control = new Border { MinWidth = 24, MinHeight = 20 };
+            }
+            else if (_columns[i].IsCheckBox)
             {
                 var checkBox = new CheckBox { IsEnabled = !IsReadOnly(i, row), HorizontalAlignment = HorizontalAlignment.Center };
                 checkBox.IsCheckedChanged += (_, _) => OnUserEdit(column, row, (checkBox.IsChecked == true).ToString());
@@ -347,6 +415,7 @@ internal sealed class EditableGrid : UserControl
             control.PointerPressed += (_, _) => CurrentCell = (column, row);
             Grid.SetColumn(control, column);
             Grid.SetRow(control, row + 1);
+            control.IsVisible = !_hiddenColumns.Contains(column);
             _cells.Children.Add(control);
             controls[i] = control;
         }
@@ -392,8 +461,9 @@ internal sealed class EditableGrid : UserControl
 /// "150"), for a column of drop-down lists, the choices, the same in every row or each row's own, the value
 /// its cell of the new row takes when the user starts a row there, as a DataGridView bound to a list makes a
 /// new item with its defaults, whether the user can change its cells, whether they are check boxes, and the
-/// rows whose cell the user cannot change in a column whose other cells can be.
+/// rows whose cell the user cannot change in a column whose other cells can be. A column of buttons has what a
+/// click does with the index of its row, and a column of color swatches shows the colors its values name.
 /// </summary>
 internal sealed record EditableGridColumn(string Header, string Width = "*", IReadOnlyList<string>? Choices = null,
     string? NewRowValue = null, bool IsReadOnly = false, Func<int, IReadOnlyList<string>>? RowChoices = null,
-    bool IsCheckBox = false, Func<int, bool>? RowReadOnly = null);
+    bool IsCheckBox = false, Func<int, bool>? RowReadOnly = null, Action<int>? ButtonClicked = null, bool IsColorSwatch = false);

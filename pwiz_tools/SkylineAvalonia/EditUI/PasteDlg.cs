@@ -24,6 +24,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia.EditUI;
@@ -75,7 +78,9 @@ internal sealed class PasteDlg : Window
         {
             new EditableGridColumn("Peptide Sequence"),
             new EditableGridColumn("Protein Name"),
+            new EditableGridColumn("Protein Description", IsReadOnly: true),
         });
+        _peptideGrid.RowsPasted += AssociatePastedPeptides;
 
         var insert = new Button { Content = "Insert", IsDefault = true, MinWidth = 80 };
         insert.Click += (_, _) => OkDialog();
@@ -112,6 +117,78 @@ internal sealed class PasteDlg : Window
 
     /// <summary>The rows of the grid showing as text, as it would be copied.</summary>
     public string GridText => SelectedTab == TABS.ProteinList ? _proteinGrid.GetText() : _peptideGrid.GetText();
+
+    /// <summary>
+    /// As PasteDlg.PasteAndFilterMatches: when the document has a background proteome, gives the peptides just pasted
+    /// without a protein the proteins it has them in, a row for each, and asks what to do with those that match
+    /// several, match none or fail the filter settings. Cancel takes the pasted rows out.
+    /// </summary>
+    private async void AssociatePastedPeptides(int firstRow, int count)
+    {
+        if (_document.Settings.PeptideSettings.BackgroundProteome.IsNone)
+            return;
+        var rows = _peptideGrid.Rows;
+        var before = rows.Take(firstRow).ToList();
+        var pasted = rows.Skip(firstRow).Take(count).ToList();
+        var after = rows.Skip(firstRow + count).ToList();
+        void ShowRows(IEnumerable<IReadOnlyList<string>> rowsPasted) => _peptideGrid.SetRows(before.Concat(rowsPasted).Concat(after));
+
+        List<IReadOnlyList<string>> associated;
+        AssociateProteinsHelper helper;
+        try
+        {
+            associated = AssociateProteins(pasted, true, out helper);
+        }
+        catch (InvalidDataException e)
+        {
+            await MessageDialog.ShowAsync(this, e.Message, MainWindow.AppName);
+            ShowRows([]);
+            return;
+        }
+        ShowRows(associated);
+        if (helper.numUnmatched + helper.numMultipleMatches + helper.numFiltered == 0)
+            return;
+
+        var filterDlg = new FilterMatchedPeptidesDlg(helper.numMultipleMatches, helper.numUnmatched, helper.numFiltered,
+            associated.Count == 1, false);
+        if (!await filterDlg.ShowDialog<bool>(this))
+        {
+            ShowRows([]);
+            return;
+        }
+        bool keepAllPeptides =
+            (helper.numMultipleMatches == 0 || AssociateProteinsHelper.FilterMultipleProteinMatches == BackgroundProteome.DuplicateProteinsFilter.AddToAll) &&
+            (helper.numUnmatched == 0 || Settings.Default.LibraryPeptidesAddUnmatched) &&
+            (helper.numFiltered == 0 || Settings.Default.LibraryPeptidesKeepFiltered);
+        if (!keepAllPeptides)
+            ShowRows(AssociateProteins(pasted, false, out _));
+    }
+
+    private List<IReadOnlyList<string>> AssociateProteins(IEnumerable<IReadOnlyList<string>> rows, bool keepAllPeptides, out AssociateProteinsHelper helper)
+    {
+        helper = new AssociateProteinsHelper(_document);
+        var seenSequences = new HashSet<string>();
+        var associated = new List<IReadOnlyList<string>>();
+        foreach (var row in rows)
+        {
+            string sequence = row[COLUMN_SEQUENCE].Trim();
+            var action = helper.DetermineAssociateAction(row[COLUMN_PROTEIN].Trim(), sequence, seenSequences, keepAllPeptides);
+            switch (action)
+            {
+                case AssociateProteinsHelper.AssociateAction.throw_exception:
+                    throw new InvalidDataException("This peptide sequence contains invalid characters.");
+                case AssociateProteinsHelper.AssociateAction.do_not_associate:
+                    associated.Add(row);
+                    break;
+                case AssociateProteinsHelper.AssociateAction.first_occurrence:
+                case AssociateProteinsHelper.AssociateAction.all_occurrences:
+                    var proteins = action == AssociateProteinsHelper.AssociateAction.first_occurrence ? helper.proteins.Take(1) : helper.proteins;
+                    associated.AddRange(proteins.Select(protein => new[] { sequence, protein.Name, protein.Description ?? string.Empty }));
+                    break;
+            }
+        }
+        return associated;
+    }
 
     /// <summary>The protein list as it is in its grid.</summary>
     private ProteinListInserter CreateProteinInserter()

@@ -18,6 +18,8 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Irt;
+using pwiz.SkylineAvalonia.SettingsUI;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -46,40 +48,26 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// File > Import > Peptide Search, as Skyline's ImportPeptideSearchDlg for peptide search results: the document
 /// library built from the search files, the results files the library's spectra came from found beside the
 /// document (for DIA, the runs the user chooses), the modifications the search used, the transition settings, the
-/// full-scan settings and, unless the library is filtered for the document's peptides, a FASTA file of proteins. Finish imports the results files
-/// into replicates. Each page shows alone, and Next takes the page's choices into the wizard's copy of the
+/// full-scan settings and, unless the library is filtered for the document's peptides, a FASTA file of proteins.
+/// Finish imports the results files into replicates. Each page shows alone, and Next takes the page's choices into the wizard's copy of the
 /// document, as Skyline's wizard keeps a stack of them; the library is added to the open document as soon as it
-/// is built, as Skyline adds it. An existing library, a search Skyline runs itself (DDA search, DIA-NN, Osprey),
-/// iRT standards, decoys and the protein association options are not here yet.
+/// is built, as Skyline adds it, with iRT values when the user chooses an iRT standard. An existing library
+/// and the DIA searches Skyline runs itself are not here yet; <see cref="RunPeptideSearchDlg"/> runs a DDA search.
 /// </summary>
-internal sealed class ImportPeptideSearchDlg : Window
+internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
 {
     public enum Pages { spectra_page, chromatograms_page, match_modifications_page, transition_settings_page, full_scan_settings_page, import_fasta_page }
 
-    public enum Workflow { dda, prm, dia }
-
-    private readonly MainWindow _mainWindow;
-    private readonly ResultsMemoryDocumentContainer _container;
-    private readonly string _documentPath;
-    private readonly ImportPeptideSearch _importPeptideSearch = new();
-    // The wizard's copy of the document, changed by each page's Next
-    private SrmDocument _document;
     private readonly HashSet<Pages> _pagesToSkip = new();
-
-    private readonly ContentControl _pageHost = new();
-    private readonly TextBlock _pageTitle = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, Margin = new Thickness(12, 10, 12, 4) };
-    private readonly Button _next = new() { Content = NEXT_TEXT, MinWidth = 80, IsDefault = true };
-    private const string NEXT_TEXT = "Next >";
-    private const string FINISH_TEXT = "Finish";
 
     // Spectral library page
     private readonly RadioButton _workflowDda = new() { Content = "DDA with MS1 filtering", GroupName = "Workflow", IsChecked = true };
     private readonly RadioButton _workflowPrm = new() { Content = "PRM", GroupName = "Workflow" };
     private readonly RadioButton _workflowDia = new() { Content = "DIA", GroupName = "Workflow" };
-    private readonly ListBox _searchFiles = new() { Height = 160, MinWidth = 520 };
+    private readonly BuildLibraryGridView _searchFiles = new() { Height = 160, MinWidth = 520 };
+    private readonly ComboBox _irtStandards = new() { MinWidth = 220 };
     private readonly CheckBox _filterForDocumentPeptides = new() { Content = "Filter for document peptides" };
     private readonly CheckBox _includeAmbiguousMatches = new() { Content = "Include ambiguous matches" };
-    private readonly List<SearchFile> _files = new();
 
     // Chromatograms page
     private readonly ListBox _resultsFilesFound = new() { Height = 140, MinWidth = 520 };
@@ -89,6 +77,8 @@ internal sealed class ImportPeptideSearchDlg : Window
     private readonly CheckBox _autoRetry = new() { Content = "Retry after import failure" };
     // For DIA, as Skyline's ImportResultsDIAControl: runs the user chooses
     private bool _chooseResultsFiles;
+    // Whether the search results have peak boundaries, which leave no peaks for decoys to help choose
+    private bool _hasPeakBoundaries;
     private readonly ListBox _resultsFiles = new() { Height = 200, MinWidth = 520, SelectionMode = SelectionMode.Multiple };
     private readonly CheckBox _gpf = new() { Content = "Gas phase fractionation" };
 
@@ -110,66 +100,39 @@ internal sealed class ImportPeptideSearchDlg : Window
     private readonly TextBox _minMz = new() { Width = 80 };
     private readonly TextBox _maxMz = new() { Width = 80 };
 
-    // Full-scan settings page
-    private readonly TextBox _fullScanPrecursorCharges = new() { Width = 120 };
-    private readonly ComboBox _precursorIsotopes = new() { MinWidth = 120 };
-    private readonly TextBox _precursorIsotopeFilter = new() { Width = 60 };
-    private readonly ComboBox _precursorAnalyzer = new() { MinWidth = 120 };
-    private readonly TextBlock _precursorResLabel = new() { Text = "Resolving power:" };
-    private readonly TextBox _precursorRes = new() { Width = 90 };
-    private readonly ComboBox _acquisitionMethod = new() { MinWidth = 120 };
-    private readonly ComboBox _productAnalyzer = new() { MinWidth = 120 };
-    private readonly RadioButton _keepAllTime = new() { Content = "Include all matching scans", GroupName = "RetentionTime" };
-    private readonly RadioButton _timeAroundMs2Ids = new() { Content = "Use only scans near MS/MS IDs, within", GroupName = "RetentionTime" };
-    private readonly TextBox _timeAroundMs2IdsText = new() { Width = 50 };
+    private readonly CheckBox _exclusionUseDiaWindow = new() { Content = "Use DIA precursor window for exclusion" };
 
     // FASTA page
     private readonly TextBox _fastaFile = new() { MinWidth = 420 };
-    private readonly ComboBox _enzyme = new() { MinWidth = 220 };
-    private readonly ComboBox _maxMissedCleavages = new() { MinWidth = 60 };
+    private readonly ComboBox _decoyMethod = new()
+    {
+        MinWidth = 180, ItemsSource = new[] { string.Empty, DecoyGeneration.SHUFFLE_SEQUENCE, DecoyGeneration.REVERSE_SEQUENCE }, SelectedIndex = 0,
+    };
+    private readonly TextBox _numDecoys = new() { Width = 60, IsEnabled = false, Text = 1.ToString(CultureInfo.CurrentCulture) };
+    private readonly CheckBox _autoTrain = new() { Content = "Automatically train mProphet model", IsEnabled = false };
 
     public ImportPeptideSearchDlg(MainWindow mainWindow, ResultsMemoryDocumentContainer container, string documentPath)
+        : base(mainWindow, container, documentPath, "Import Peptide Search")
     {
-        _mainWindow = mainWindow;
-        _container = container;
-        _documentPath = documentPath;
-        _document = mainWindow.Document!;
-        Title = "Import Peptide Search";
-        Width = 620;
-        Height = 560;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-
-        _next.Click += (_, _) => NextPage();
-        _precursorAnalyzer.SelectionChanged += (_, _) => UpdatePrecursorAnalyzerType();
+        _searchFiles.FilesChanged += (_, _) =>
+        {
+            if (CurrentPage == Pages.spectra_page)
+                _next.IsEnabled = IsSpectraPageReady;
+        };
+        Closed += (_, _) => _searchFiles.Cancel();
+        _irtStandards.ItemsSource = Settings.Default.IrtStandardList.ToList();
+        _irtStandards.SelectedItem = Settings.Default.IrtStandardList.FirstOrDefault(standard => standard.IsEmpty);
+        _decoyMethod.SelectionChanged += (_, _) => UpdateDecoyMethod();
+        _autoTrain.IsCheckedChanged += (_, _) => CheckAutoTrain();
         _simultaneousFiles.SelectedIndex = Math.Clamp(Settings.Default.ImportResultsSimultaneousFiles, 0, 2);
         _autoRetry.IsChecked = Settings.Default.ImportResultsDoAutoRetry;
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
-        cancel.Click += (_, _) => Close();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
-        buttons.Children.Add(_next);
-        buttons.Children.Add(cancel);
-
-        var panel = new DockPanel();
-        DockPanel.SetDock(_pageTitle, PanelDock.Top);
-        DockPanel.SetDock(buttons, PanelDock.Bottom);
-        panel.Children.Add(_pageTitle);
-        panel.Children.Add(buttons);
-        panel.Children.Add(_pageHost);
-        Content = panel;
-
-        Closed += (_, _) => ImportPeptideSearch.ClosePeptideSearchLibraryStreams(_document);
         ShowPage(Pages.spectra_page);
     }
 
-    public FileDialogs FileDialogs { get; set; } = new();
-
     public Pages CurrentPage { get; private set; }
 
-    private Workflow WorkflowType => _workflowPrm.IsChecked == true ? Workflow.prm
+    protected override Workflow WorkflowType => _workflowPrm.IsChecked == true ? Workflow.prm
         : _workflowDia.IsChecked == true ? Workflow.dia : Workflow.dda;
-
-    private bool IsDdaWorkflow => WorkflowType == Workflow.dda;
 
     // As ImportPeptideSearchDlg.FastaOptional: the FASTA page shows only when not filtering for the document's
     // peptides, and a document without peptides needs the FASTA's
@@ -201,7 +164,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         ShowPage(next);
     }
 
-    private void NextPage()
+    protected override void NextPage()
     {
         switch (CurrentPage)
         {
@@ -246,100 +209,29 @@ internal sealed class ImportPeptideSearchDlg : Window
         var addFiles = new Button { Content = "Add Files..." };
         addFiles.Click += (_, _) => AddFiles();
         var removeFiles = new Button { Content = "Remove Files" };
-        removeFiles.Click += (_, _) => RemoveFiles();
+        removeFiles.Click += (_, _) => _searchFiles.RemoveFile();
         var fileButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         fileButtons.Children.Add(addFiles);
         fileButtons.Children.Add(removeFiles);
         panel.Children.Add(fileButtons);
+        panel.Children.Add(Field("iRT standard peptides:", _irtStandards));
         panel.Children.Add(_includeAmbiguousMatches);
         panel.Children.Add(_filterForDocumentPeptides);
         return panel;
     }
 
     /// <summary>As BuildLibraryGridView.IsReady: files, each with its score type and threshold.</summary>
-    private bool IsSpectraPageReady => _files.Count > 0 && _files.All(file => file.ScoreType != null && file.Error == null);
+    private bool IsSpectraPageReady => _searchFiles.IsReady;
 
-    /// <summary>As BuildPeptideSearchLibraryControl's Add Files: one file each time, which is added to the list.</summary>
-    private void AddFiles()
+    /// <summary>As BuildPeptideSearchLibraryControl's Add Files.</summary>
+    private async void AddFiles()
     {
-        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
+        var paths = await FileDialogs.ShowOpenFilesDialog(this, new FileDialogOptions
         {
             Title = "Add Input Files",
-            Filter = "All Files (*.*)|*.*",
-        }).ContinueWith(task =>
-        {
-            if (task.Result is not { } path)
-                return;
-            AddSearchFiles(new[] { path });
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    private void AddSearchFiles(IEnumerable<string> paths)
-    {
-        var added = paths.Where(path => _files.All(file => file.FilePath != path)).Select(path => new SearchFile(path)).ToList();
-        if (added.Count == 0)
-            return;
-        _files.AddRange(added);
-        UpdateSearchFiles();
-        DetectScoreTypes(added);
-    }
-
-    private void RemoveFiles()
-    {
-        if (_searchFiles.SelectedIndex < 0)
-            return;
-        _files.RemoveAt(_searchFiles.SelectedIndex);
-        UpdateSearchFiles();
-    }
-
-    private void UpdateSearchFiles()
-    {
-        _searchFiles.ItemsSource = _files.Select(file => file.ToString()).ToList();
-        if (CurrentPage == Pages.spectra_page)
-            _next.IsEnabled = IsSpectraPageReady;
-    }
-
-    /// <summary>
-    /// As BuildLibraryGridView's score-type detection: BlibBuild reads each file's score types on another thread,
-    /// and each file gets the threshold last used for its score type, or the score type's default.
-    /// </summary>
-    private void DetectScoreTypes(IList<SearchFile> files)
-    {
-        var paths = files.Select(file => file.FilePath).ToArray();
-        Task.Run(() =>
-        {
-            IProgressStatus status = new ProgressStatus();
-            var results = new BlibBuild(null, paths).GetScoreTypes(new SilentProgressMonitor(), ref status, out _);
-            // BlibBuild names each file by the end of its path
-            var byFile = new Dictionary<string, ScoreTypesResult>();
-            if (results != null)
-            {
-                var filesByLength = paths.OrderByDescending(path => path.Length).ToArray();
-                foreach (var pair in results)
-                    byFile[filesByLength.First(path => path.EndsWith(pair.Key))] = pair.Value;
-            }
-            return byFile;
-        }).ContinueWith(task =>
-        {
-            foreach (var file in files)
-            {
-                if (task.Exception != null)
-                    file.Error = task.Exception.GetBaseException().Message;
-                else if (!task.Result.TryGetValue(file.FilePath, out var result) || result.NumScoreTypes == 0)
-                    file.Error = "No score types were found.";
-                else if (result.HasError)
-                    file.Error = string.Join(Environment.NewLine, result.Errors);
-                else
-                {
-                    var scoreType = result.ScoreTypes[0];
-                    file.ScoreType = scoreType;
-                    file.ScoreThreshold = scoreType.CanSet
-                        ? BiblioSpecLiteBuilder.GetDefaultScoreThreshold(scoreType.NameInvariant, scoreType.DefaultValue)
-                        : scoreType.DefaultValue;
-                }
-            }
-            UpdateSearchFiles();
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter("Matched Peptides", LibraryInputFiles.Extensions)),
+        });
+        await _searchFiles.AddFiles(paths);
     }
 
     /// <summary>
@@ -348,10 +240,12 @@ internal sealed class ImportPeptideSearchDlg : Window
     /// progress in the status bar; the library joins the settings lists and the open document, as one change;
     /// then the pages that follow are set up for it.
     /// </summary>
-    private void BuildPeptideSearchLibrary()
+    private async void BuildPeptideSearchLibrary()
     {
-        _importPeptideSearch.SearchFilenames = _files.Select(file => file.FilePath).ToArray();
-        var thresholdsByFile = _files.ToDictionary(file => file.FilePath, file => file.ScoreThreshold.GetValueOrDefault());
+        var thresholdsByFile = await _searchFiles.GetThresholds(this);
+        if (thresholdsByFile == null)
+            return;
+        _importPeptideSearch.SearchFilenames = _searchFiles.FilePaths.ToArray();
         BiblioSpecLiteBuilder builder;
         try
         {
@@ -367,7 +261,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         _next.IsEnabled = false;
         var monitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
         var libraryManager = _container.LibraryManager;
-        Task.Run(() =>
+        _ = Task.Run(() =>
         {
             var buildState = new LibraryManager.BuildState(null, null);
             if (!libraryManager.BuildLibraryBackground(_container, builder, monitor, buildState))
@@ -376,9 +270,9 @@ internal sealed class ImportPeptideSearchDlg : Window
             return _importPeptideSearch.LoadPeptideSearchLibrary(libraryManager, docLibSpec, monitor);
         }).ContinueWith(task =>
         {
-            _next.IsEnabled = true;
             if (task.Exception != null || !task.Result)
             {
+                _next.IsEnabled = true;
                 string message = string.Format(CultureInfo.CurrentCulture, "Failed to build the library {0}.",
                     Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(_documentPath)));
                 if (task.Exception != null)
@@ -386,18 +280,43 @@ internal sealed class ImportPeptideSearchDlg : Window
                 _ = MessageDlg.Show(this, message);
                 return;
             }
+            AddLibrary(builder);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As BuildPeptideSearchLibraryControl.BuildPeptideSearchLibrary once the library is built: iRT values for the
+    /// standard chosen are added to it, and the library, with a retention time predictor for them, to the document.
+    /// </summary>
+    private async void AddLibrary(BiblioSpecLiteBuilder builder)
+    {
+        try
+        {
             var docLibSpec = builder.LibrarySpec.ChangeDocumentLibrary(true);
             Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, docLibSpec);
+            IrtStandard? irtStandard = null;
+            if (_irtStandards.SelectedItem is IrtStandard { IsEmpty: false } standardChosen)
+                irtStandard = await LibraryIrts.AddIrts(this, _importPeptideSearch.DocLib, docLibSpec, standardChosen);
             var docNew = _importPeptideSearch.AddDocumentSpectralLibrary(_mainWindow.Document!, docLibSpec);
+            if (irtStandard != null)
+                docNew = ImportPeptideSearch.AddRetentionTimePredictor(docNew, docLibSpec);
             _mainWindow.DocumentWindow.ModifyDocument("Add document spectral library", _ => docNew,
                 AuditLogEntry.SettingsLogFunction);
             _document = _mainWindow.Document!;
-            InitializeLaterPages();
+            _importPeptideSearch.IrtStandard = irtStandard;
             if (!string.IsNullOrEmpty(builder.AmbiguousMatchesMessage))
-                MessageDlg.Show(this, builder.AmbiguousMatchesMessage).ContinueWith(_ => ShowNextPage(), TaskScheduler.FromCurrentSynchronizationContext());
-            else
-                ShowNextPage();
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+                await MessageDlg.Show(this, builder.AmbiguousMatchesMessage);
+            InitializeLaterPages();
+            ShowNextPage();
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, x.Message);
+        }
+        finally
+        {
+            _next.IsEnabled = CurrentPage != Pages.spectra_page || IsSpectraPageReady;
+        }
     }
 
     /// <summary>As ImportPeptideSearchDlg.NextPage once the library is built: what the later pages start with.</summary>
@@ -410,10 +329,10 @@ internal sealed class ImportPeptideSearchDlg : Window
         _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles().ToList();
         // As ImportPeptideSearchDlg.NextPage: for DIA the results are runs the user chooses, not the runs the library's
         // spectra came from, unless the search results are peak boundaries or the library's spectra are DIA
-        bool hasPeakBoundaries = _files.All(file => file.FilePath.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
+        _hasPeakBoundaries = _searchFiles.FilePaths.All(path => path.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
         bool librarySpectraDia = _importPeptideSearch.DocLib.LibraryDetails.DataFiles.All(dataFile =>
             dataFile.WorkflowType == pwiz.Skyline.Model.Lib.WorkflowType.DIA);
-        _chooseResultsFiles = WorkflowType == Workflow.dia && !hasPeakBoundaries && !librarySpectraDia;
+        _chooseResultsFiles = WorkflowType == Workflow.dia && !_hasPeakBoundaries && !librarySpectraDia;
         if (_chooseResultsFiles)
             _foundResultsFiles.Clear();
 
@@ -542,20 +461,7 @@ internal sealed class ImportPeptideSearchDlg : Window
     /// </summary>
     private void ShowRemovePrefixDialog()
     {
-        if (_foundResultsFiles.Count <= 1)
-        {
-            ShowNextPage();
-            return;
-        }
-        var resultNames = _foundResultsFiles.Select(file => Path.GetFileNameWithoutExtension(file.Name)).ToArray();
-        string prefix = ResultsImport.GetCommonPrefix(resultNames);
-        string suffix = ResultsImport.GetCommonSuffix(resultNames);
-        if (prefix.Length == 0 && suffix.Length == 0)
-        {
-            ShowNextPage();
-            return;
-        }
-        new ImportResultsNameDlg(prefix, suffix, resultNames).ShowDialog<Func<string, string>?>(this).ContinueWith(task =>
+        AskRemovePrefix(_foundResultsFiles.Select(file => Path.GetFileNameWithoutExtension(file.Name)).ToArray()).ContinueWith(task =>
         {
             if (task.Result is { } rename)
             {
@@ -668,6 +574,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         }
         _minMz.Text = settings.Instrument.MinMz.ToString(culture);
         _maxMz.Text = settings.Instrument.MaxMz.ToString(culture);
+        _exclusionUseDiaWindow.IsChecked = settings.Filter.ExclusionUseDIAWindow;
     }
 
     private Control CreateTransitionSettingsPage()
@@ -679,6 +586,8 @@ internal sealed class ImportPeptideSearchDlg : Window
         panel.Children.Add(Row(Field("Min m/z:", _minMz), Field("Max m/z:", _maxMz)));
         panel.Children.Add(Row(Field("Ion match tolerance:", _tolerance), Field("Ion match tolerance unit:", _toleranceUnits)));
         panel.Children.Add(Row(Field("Pick:", _ionCount), Field("min product ions", _minIonCount)));
+        if (WorkflowType == Workflow.dia)
+            panel.Children.Add(_exclusionUseDiaWindow);
         return panel;
     }
 
@@ -700,7 +609,7 @@ internal sealed class ImportPeptideSearchDlg : Window
             settings.Filter.SmallMoleculePrecursorAdducts, settings.Filter.SmallMoleculeFragmentAdducts, settings.Filter.SmallMoleculeIonTypes,
             TransitionFilter.GetStartFragmentNameFromLabel(_rangeFrom.SelectedItem as string ?? settings.Filter.FragmentRangeFirst.Label),
             TransitionFilter.GetEndFragmentNameFromLabel(_rangeTo.SelectedItem as string ?? settings.Filter.FragmentRangeLast.Label),
-            measuredIons, settings.Filter.PrecursorMzWindow, WorkflowType == Workflow.dia && settings.Filter.ExclusionUseDIAWindow,
+            measuredIons, settings.Filter.PrecursorMzWindow, WorkflowType == Workflow.dia && _exclusionUseDiaWindow.IsChecked == true,
             settings.Filter.AutoSelect);
         Helpers.AssignIfEquals(ref filter, settings.Filter);
 
@@ -743,238 +652,6 @@ internal sealed class ImportPeptideSearchDlg : Window
         return true;
     }
 
-    private Adduct[]? ParseCharges(TextBox textBox, int min, int max)
-    {
-        var adducts = ArrayUtil.Parse(textBox.Text ?? string.Empty, Adduct.FromStringAssumeProtonated, TextUtil.SEPARATOR_CSV, Array.Empty<Adduct>());
-        if (adducts.Length > 0 && adducts.All(adduct => TransitionFilter.IsChargeInRange(adduct, min, max, true)))
-            return adducts.Distinct().ToArray();
-        ShowError(string.Format(CultureInfo.CurrentCulture,
-            "Charges must contain a comma separated list of integers describing charge states between {0} and {1}.", min, max), textBox);
-        return null;
-    }
-
-    #endregion
-
-    #region Full-scan settings page
-
-    /// <summary>
-    /// As FullScanSettingsControl.ModifyOptionsForImportPeptideSearchWizard: isotope peaks counted, scans near
-    /// the MS/MS IDs, and for PRM and DIA the acquisition method of the workflow with products measured as
-    /// precursors are.
-    /// </summary>
-    private void InitializeFullScanSettings()
-    {
-        var fullScan = _document.Settings.TransitionSettings.FullScan;
-        _precursorIsotopes.ItemsSource = new[]
-        {
-            FullScanPrecursorIsotopes.None.GetLocalizedString(),
-            FullScanPrecursorIsotopes.Count.GetLocalizedString(),
-            FullScanPrecursorIsotopes.Percent.GetLocalizedString(),
-        };
-        _precursorAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
-        _productAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
-        _acquisitionMethod.ItemsSource = FullScanAcquisitionMethod.AVAILABLE.Select(method => method.Label).ToList();
-        _fullScanPrecursorCharges.Text = string.Join(@", ",
-            _document.Settings.TransitionSettings.Filter.PeptidePrecursorCharges.Select(adduct => adduct.ToString()));
-        _precursorIsotopes.SelectedItem = FullScanPrecursorIsotopes.Count.GetLocalizedString();
-        // As FullScanSettingsControl.comboPrecursorIsotopes_SelectedIndexChanged when the wizard selects Count: the
-        // document's values when it counts isotope peaks already, otherwise 3 peaks on the product analyzer, or
-        // centroided when MS/MS filtering is off
-        if (fullScan.PrecursorIsotopes == FullScanPrecursorIsotopes.Count)
-        {
-            _precursorIsotopeFilter.Text = fullScan.PrecursorIsotopeFilter?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
-            _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(fullScan.PrecursorMassAnalyzer);
-        }
-        else
-        {
-            _precursorIsotopeFilter.Text = TransitionFullScan.DEFAULT_ISOTOPE_COUNT.ToString(CultureInfo.CurrentCulture);
-            _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(
-                fullScan.PrecursorMassAnalyzer != FullScanMassAnalyzerType.none ? fullScan.PrecursorMassAnalyzer
-                : fullScan.AcquisitionMethod != FullScanAcquisitionMethod.None ? fullScan.ProductMassAnalyzer
-                : FullScanMassAnalyzerType.centroided);
-        }
-        UpdatePrecursorAnalyzerType();
-        _timeAroundMs2Ids.IsChecked = true;
-        _timeAroundMs2IdsText.Text = (fullScan.RetentionTimeFilterType == RetentionTimeFilterType.ms2_ids
-            ? fullScan.RetentionTimeFilterLength
-            : TransitionFullScan.DEFAULT_TIME_AROUND_MS2_IDS).ToString(CultureInfo.CurrentCulture);
-        var acquisitionMethod = WorkflowType switch
-        {
-            Workflow.prm => FullScanAcquisitionMethod.PRM,
-            Workflow.dia => FullScanAcquisitionMethod.DIA,
-            _ => fullScan.AcquisitionMethod == FullScanAcquisitionMethod.DDA ? FullScanAcquisitionMethod.DDA : FullScanAcquisitionMethod.None,
-        };
-        _acquisitionMethod.SelectedItem = acquisitionMethod.Label;
-        _productAnalyzer.SelectedItem = WorkflowType != Workflow.dda
-            ? _precursorAnalyzer.SelectedItem
-            : TransitionFullScan.MassAnalyzerToString(fullScan.ProductMassAnalyzer);
-    }
-
-    /// <summary>
-    /// As FullScanSettingsControl.UpdatePrecursorAnalyzerType and SetAnalyzerType: the resolution of the analyzer
-    /// chosen, the document's when it is the document's analyzer, else its default; a QIT counts one peak only.
-    /// </summary>
-    private void UpdatePrecursorAnalyzerType()
-    {
-        var fullScan = _document.Settings.TransitionSettings.FullScan;
-        var analyzer = TransitionFullScan.ParseMassAnalyzer(_precursorAnalyzer.SelectedItem as string);
-        if (analyzer == FullScanMassAnalyzerType.none)
-        {
-            _precursorRes.Text = string.Empty;
-            return;
-        }
-        double? res = analyzer == fullScan.PrecursorMassAnalyzer && fullScan.PrecursorRes.HasValue
-            ? fullScan.PrecursorRes
-            : analyzer == FullScanMassAnalyzerType.centroided
-                ? TransitionFullScan.DEFAULT_CENTROIDED_PPM
-                : TransitionFullScan.DEFAULT_RES_VALUES[(int)analyzer];
-        _precursorRes.Text = res?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
-        _precursorResLabel.Text = analyzer == FullScanMassAnalyzerType.centroided ? "Mass Accuracy:"
-            : analyzer == FullScanMassAnalyzerType.qit ? "Resolution:" : "Resolving power:";
-        if (analyzer == FullScanMassAnalyzerType.qit)
-            _precursorIsotopeFilter.Text = 1.ToString(CultureInfo.CurrentCulture);
-    }
-
-    private Control CreateFullScanPage()
-    {
-        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
-        if (IsDdaWorkflow)
-            panel.Children.Add(Field("Precursor charges:", _fullScanPrecursorCharges));
-        panel.Children.Add(new TextBlock { Text = "MS1 filtering", FontWeight = FontWeight.SemiBold });
-        panel.Children.Add(Row(Field("Isotope peaks included:", _precursorIsotopes), Field("Precursor mass analyzer:", _precursorAnalyzer)));
-        panel.Children.Add(Row(Field("Peaks:", _precursorIsotopeFilter), Field(_precursorResLabel, _precursorRes)));
-        if (!IsDdaWorkflow)
-        {
-            panel.Children.Add(new TextBlock { Text = "MS/MS filtering", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
-            panel.Children.Add(Row(Field("Acquisition method:", _acquisitionMethod), Field("Product mass analyzer:", _productAnalyzer)));
-        }
-        panel.Children.Add(new TextBlock { Text = "Retention time filtering", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
-        panel.Children.Add(_keepAllTime);
-        var timeAround = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        timeAround.Children.Add(_timeAroundMs2Ids);
-        timeAround.Children.Add(new TextBlock { Text = "minutes of MS/MS IDs", VerticalAlignment = VerticalAlignment.Center });
-        timeAround.Children.Add(_timeAroundMs2IdsText);
-        panel.Children.Add(timeAround);
-        return panel;
-    }
-
-    /// <summary>
-    /// As ImportPeptideSearchDlg.UpdateFullScanSettings: MS1 filtering is needed for DDA, and for PRM and DIA
-    /// either it or MS/MS filtering; DDA picks the precursors too, and transitions are always picked automatically.
-    /// </summary>
-    private bool UpdateFullScanSettings()
-    {
-        var transitionSettings = _document.Settings.TransitionSettings;
-        var fullScanOld = transitionSettings.FullScan;
-        var precursorIsotopes = FullScanPrecursorIsotopesExtension.GetEnum(_precursorIsotopes.SelectedItem as string, FullScanPrecursorIsotopes.None);
-        var precursorAnalyzer = TransitionFullScan.ParseMassAnalyzer(_precursorAnalyzer.SelectedItem as string);
-        var productAnalyzer = TransitionFullScan.ParseMassAnalyzer(_productAnalyzer.SelectedItem as string);
-        int iMethod = FullScanAcquisitionMethod.AVAILABLE.IndexOf(method => Equals(method.Label, _acquisitionMethod.SelectedItem as string));
-        var acquisitionMethod = iMethod >= 0 ? FullScanAcquisitionMethod.AVAILABLE[iMethod] : FullScanAcquisitionMethod.None;
-        if (IsDdaWorkflow && acquisitionMethod != FullScanAcquisitionMethod.DDA)
-            acquisitionMethod = FullScanAcquisitionMethod.None;
-        var precursorMassType = transitionSettings.Prediction.PrecursorMassType;
-        if (precursorIsotopes == FullScanPrecursorIsotopes.None)
-        {
-            if (IsDdaWorkflow)
-                return ShowError("Full-scan MS1 filtering must be enabled in order to import a peptide search.", _precursorIsotopes);
-            if (acquisitionMethod == FullScanAcquisitionMethod.None)
-                return ShowError("Full-scan MS1 or MS/MS filtering must be enabled in order to import a peptide search.", _precursorIsotopes);
-        }
-        else if (precursorAnalyzer != FullScanMassAnalyzerType.qit)
-        {
-            precursorMassType = MassType.Monoisotopic;
-        }
-
-        // As FullScanSettingsControl.ValidateFullScanSettings for the MS1 fields the wizard shows
-        double? isotopeFilter = null;
-        double? precursorRes = null;
-        if (precursorIsotopes != FullScanPrecursorIsotopes.None)
-        {
-            bool count = precursorIsotopes == FullScanPrecursorIsotopes.Count;
-            if (!TryParseDouble(_precursorIsotopeFilter, count ? "Peaks" : "Min % of base peak",
-                    count ? TransitionFullScan.MIN_ISOTOPE_COUNT : TransitionFullScan.MIN_ISOTOPE_PERCENT,
-                    count ? TransitionFullScan.MAX_ISOTOPE_COUNT : TransitionFullScan.MAX_ISOTOPE_PERCENT, out double filterValue))
-                return false;
-            isotopeFilter = filterValue;
-            if (!TryParseDouble(_precursorRes, (_precursorResLabel.Text ?? string.Empty).TrimEnd(':'), double.Epsilon,
-                    double.MaxValue, out double res))
-                return false;
-            precursorRes = res;
-        }
-        Adduct[]? precursorCharges = null;
-        if (IsDdaWorkflow)
-        {
-            precursorCharges = ParseCharges(_fullScanPrecursorCharges, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE);
-            if (precursorCharges == null)
-                return false;
-        }
-
-        TransitionFullScan fullScan;
-        try
-        {
-            fullScan = fullScanOld;
-            if (precursorIsotopes != fullScan.PrecursorIsotopes || isotopeFilter != fullScan.PrecursorIsotopeFilter)
-            {
-                // The wizard does not show isotope labeling enrichment: the default one for high resolution analyzers
-                var enrichments = fullScan.IsotopeEnrichments;
-                if (enrichments == null && precursorIsotopes != FullScanPrecursorIsotopes.None && precursorAnalyzer != FullScanMassAnalyzerType.qit)
-                    enrichments = IsotopeEnrichmentsList.GetDefault();
-                fullScan = fullScan.ChangePrecursorIsotopes(precursorIsotopes, isotopeFilter, enrichments);
-            }
-            if (precursorIsotopes != FullScanPrecursorIsotopes.None &&
-                (precursorAnalyzer != fullScan.PrecursorMassAnalyzer || precursorRes != fullScan.PrecursorRes))
-            {
-                double? resMz = precursorAnalyzer == fullScan.PrecursorMassAnalyzer && fullScan.PrecursorResMz.HasValue
-                    ? fullScan.PrecursorResMz
-                    : DefaultResolutionMz(precursorAnalyzer);
-                fullScan = fullScan.ChangePrecursorResolution(precursorAnalyzer, precursorRes, resMz);
-            }
-            if (acquisitionMethod != fullScan.AcquisitionMethod)
-                fullScan = fullScan.ChangeAcquisitionMethod(acquisitionMethod, fullScan.IsolationScheme);
-            if (acquisitionMethod != FullScanAcquisitionMethod.None && productAnalyzer != fullScan.ProductMassAnalyzer)
-                fullScan = fullScan.ChangeProductResolution(productAnalyzer, DefaultResolution(productAnalyzer), DefaultResolutionMz(productAnalyzer));
-            if (_keepAllTime.IsChecked == true)
-            {
-                if (fullScan.RetentionTimeFilterType != RetentionTimeFilterType.none)
-                    fullScan = fullScan.ChangeRetentionTimeFilter(RetentionTimeFilterType.none, fullScan.RetentionTimeFilterLength);
-            }
-            else
-            {
-                if (!TryParseDouble(_timeAroundMs2IdsText, "Minutes", 0, double.MaxValue, out double minutes))
-                    return false;
-                if (fullScan.RetentionTimeFilterType != RetentionTimeFilterType.ms2_ids || fullScan.RetentionTimeFilterLength != minutes)
-                    fullScan = fullScan.ChangeRetentionTimeFilter(RetentionTimeFilterType.ms2_ids, minutes);
-            }
-        }
-        catch (InvalidDataException x)
-        {
-            return ShowError(x.Message, _precursorAnalyzer);
-        }
-
-        var filter = transitionSettings.Filter;
-        if (precursorCharges != null)
-            filter = filter.ChangePeptidePrecursorCharges(precursorCharges);
-        var libraries = transitionSettings.Libraries;
-        filter = ImportPeptideSearch.GetSearchFilter(filter, IsDdaWorkflow, acquisitionMethod, ref libraries);
-        Helpers.AssignIfEquals(ref filter, transitionSettings.Filter);
-        Helpers.AssignIfEquals(ref fullScan, fullScanOld);
-        var prediction = transitionSettings.Prediction.ChangePrecursorMassType(precursorMassType);
-        Helpers.AssignIfEquals(ref prediction, transitionSettings.Prediction);
-        var settingsNew = new TransitionSettings(prediction, filter, libraries, transitionSettings.Integration,
-            transitionSettings.Instrument, fullScan, transitionSettings.IonMobilityFiltering);
-        Helpers.AssignIfEquals(ref settingsNew, transitionSettings);
-        if (!ReferenceEquals(settingsNew, transitionSettings))
-            _document = _document.ChangeSettings(_document.Settings.ChangeTransitionSettings(settingsNew));
-        return true;
-    }
-
-    private static double? DefaultResolution(FullScanMassAnalyzerType analyzer) =>
-        analyzer == FullScanMassAnalyzerType.none ? null : TransitionFullScan.DEFAULT_RES_VALUES[(int)analyzer];
-
-    private static double? DefaultResolutionMz(FullScanMassAnalyzerType analyzer) =>
-        analyzer == FullScanMassAnalyzerType.orbitrap || analyzer == FullScanMassAnalyzerType.ft_icr ? TransitionFullScan.DEFAULT_RES_MZ : null;
-
     #endregion
 
     #region FASTA page
@@ -993,36 +670,49 @@ internal sealed class ImportPeptideSearchDlg : Window
         row.Children.Add(_fastaFile);
         row.Children.Add(browse);
 
-        // As ImportFastaControl: the enzyme and missed cleavages the FASTA is digested with
-        var peptideSettings = _document.Settings.PeptideSettings;
-        var enzymeNames = Settings.Default.EnzymeList.Select(enzyme => enzyme.GetKey()).ToList();
-        if (!enzymeNames.Contains(peptideSettings.Enzyme.GetKey()))
-            enzymeNames.Insert(0, peptideSettings.Enzyme.GetKey());
-        _enzyme.ItemsSource = enzymeNames;
-        _enzyme.SelectedItem = peptideSettings.Enzyme.GetKey();
-        _maxMissedCleavages.ItemsSource = Enumerable.Range(DigestSettings.MIN_MISSED_CLEAVAGES,
-            DigestSettings.MAX_MISSED_CLEAVAGES - DigestSettings.MIN_MISSED_CLEAVAGES + 1).ToList();
-        _maxMissedCleavages.SelectedItem = peptideSettings.DigestSettings.MaxMissedCleavages;
-
-        panel.Children.Add(Row(Field("Enzyme:", _enzyme), Field("Max missed cleavages:", _maxMissedCleavages)));
+        panel.Children.Add(CreateDigestFields());
         panel.Children.Add(Field("FASTA file:", row));
+        if (OffersDecoys)
+        {
+            panel.Children.Add(Row(Field("Decoy generation method:", _decoyMethod), Field("Decoys per target:", _numDecoys)));
+            panel.Children.Add(_autoTrain);
+        }
         return panel;
     }
 
-    /// <summary>As ImportFastaControl.UpdateDigestSettings: the enzyme and digestion chosen, on the document.</summary>
-    private SrmDocument UpdateDigestSettings(SrmDocument document)
+    private bool OffersDecoys => WorkflowType == Workflow.dia && !_hasPeakBoundaries;
+
+    private string DecoyMethod => OffersDecoys ? _decoyMethod.SelectedItem as string ?? string.Empty : string.Empty;
+
+    // As ImportFastaControl.cbDecoyMethod_SelectedIndexChanged
+    private void UpdateDecoyMethod()
     {
-        var peptideSettings = document.Settings.PeptideSettings;
-        var enzymeName = _enzyme.SelectedItem as string;
-        var enzyme = Equals(enzymeName, peptideSettings.Enzyme.GetKey())
-            ? peptideSettings.Enzyme
-            : Settings.Default.GetEnzymeByName(enzymeName) ?? peptideSettings.Enzyme;
-        int maxMissedCleavages = _maxMissedCleavages.SelectedItem as int? ?? peptideSettings.DigestSettings.MaxMissedCleavages;
-        var digest = new DigestSettings(maxMissedCleavages, peptideSettings.DigestSettings.ExcludeRaggedEnds);
-        if (Equals(enzyme, peptideSettings.Enzyme) && Equals(digest, peptideSettings.DigestSettings))
-            return document;
-        return document.ChangeSettings(document.Settings.ChangePeptideSettings(
-            peptideSettings.ChangeEnzyme(enzyme).ChangeDigestSettings(digest)));
+        bool decoys = !string.IsNullOrEmpty(DecoyMethod);
+        _numDecoys.IsEnabled = _autoTrain.IsEnabled = decoys;
+        if (!decoys)
+            _autoTrain.IsChecked = false;
+    }
+
+    // As ImportFastaControl.cbAutoTrain_CheckedChanged
+    private void CheckAutoTrain()
+    {
+        if (_autoTrain.IsChecked != true || _foundResultsFiles.Count > 0)
+            return;
+        _autoTrain.IsChecked = false;
+        _ = MessageDlg.Show(this, "Cannot automatically train mProphet model since no results files are being imported. Continue without automatically training an mProphet model, or go back and add at least one results file.");
+    }
+
+    // As ImportFastaControl.ValidateDecoySettings
+    private bool TryGetDecoysPerTarget(out double decoysPerTarget)
+    {
+        decoysPerTarget = 0;
+        if (string.IsNullOrEmpty(DecoyMethod))
+            return true;
+        if (!double.TryParse(_numDecoys.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out decoysPerTarget) || decoysPerTarget <= 0)
+            return ShowError(pwiz.Skyline.Properties.Resources.ImportFastaControl_ImportFasta_Please_enter_a_valid_number_of_decoys_per_target_greater_than_0_, _numDecoys);
+        if (Equals(DecoyMethod, DecoyGeneration.REVERSE_SEQUENCE) && decoysPerTarget > 1)
+            return ShowError(pwiz.Skyline.Properties.Resources.ImportFastaControl_ImportFasta_A_maximum_of_one_decoy_per_target_may_be_generated_when_using_reversed_decoys_, _numDecoys);
+        return true;
     }
 
     #endregion
@@ -1047,6 +737,11 @@ internal sealed class ImportPeptideSearchDlg : Window
                 "Please import FASTA to add peptides to the document."), _fastaFile);
             return;
         }
+        if (!TryGetDecoysPerTarget(out double decoysPerTarget))
+            return;
+        string decoyMethod = DecoyMethod;
+        bool autoTrain = _autoTrain.IsChecked == true;
+        var irtStandard = _importPeptideSearch.IrtStandard;
         var document = fastaPath != null ? UpdateDigestSettings(_document) : _document;
         _next.IsEnabled = false;
         var monitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
@@ -1055,7 +750,7 @@ internal sealed class ImportPeptideSearchDlg : Window
             if (fastaPath == null)
                 return document;
             var docFasta = ImportPeptideSearch.PrepareImportFasta(document);
-            return ImportPeptideSearch.ImportFasta(docFasta, fastaPath, null, monitor, null, out _, out _, out _);
+            return ImportPeptideSearch.ImportFasta(docFasta, fastaPath, irtStandard, monitor, null, out _, out _, out _);
         }).ContinueWith(task =>
         {
             _next.IsEnabled = true;
@@ -1076,10 +771,15 @@ internal sealed class ImportPeptideSearchDlg : Window
                 _ = MessageDlg.Show(this, "Importing the FASTA did not create any target proteins.");
                 return;
             }
-            new AssociateProteinsDlg(docNew, fastaPath).ShowDialog<SrmDocument?>(this).ContinueWith(associateTask =>
+            new AssociateProteinsDlg(docNew, fastaPath, irtStandard, decoyMethod, decoysPerTarget).ShowDialog<SrmDocument?>(this).ContinueWith(associateTask =>
             {
-                if (associateTask.Result is { } docAssociated)
-                    AddResults(docAssociated, namedResults);
+                if (associateTask.Result is not { } docAssociated)
+                    return;
+                var docTrain = ImportPeptideSearch.ChangeAutoTrain(docAssociated, autoTrain);
+                if (docTrain == null)
+                    _ = MessageDlg.Show(this, ModelResources.ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_);
+                else
+                    AddResults(docTrain, namedResults);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -1093,77 +793,5 @@ internal sealed class ImportPeptideSearchDlg : Window
                 : docNew,
             AuditLogEntry.SettingsLogFunction);
         Close();
-    }
-
-    private bool ShowError(string message, Control control)
-    {
-        control.Focus();
-        _ = MessageDlg.Show(this, message);
-        return false;
-    }
-
-    private bool TryParseDouble(TextBox textBox, string name, double min, double max, out double value)
-    {
-        if (!double.TryParse(textBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
-        if (value < min)
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, min), textBox);
-        if (value > max)
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be less than or equal to {1}.", name, max), textBox);
-        return true;
-    }
-
-    private bool TryParseInt(TextBox textBox, string name, int min, int max, out int value)
-    {
-        if (!int.TryParse(textBox.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out value))
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain an integer.", name), textBox);
-        if (value < min)
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, min), textBox);
-        if (value > max)
-            return ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be less than or equal to {1}.", name, max), textBox);
-        return true;
-    }
-
-    private static Control Field(string label, Control control) => Field(new TextBlock { Text = label }, control);
-
-    private static Control Field(TextBlock label, Control control)
-    {
-        var field = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
-        field.Children.Add(label);
-        control.HorizontalAlignment = HorizontalAlignment.Left;
-        field.Children.Add(control);
-        return field;
-    }
-
-    private static Control Row(params Control[] controls)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
-        foreach (var control in controls)
-            row.Children.Add(control);
-        return row;
-    }
-
-    /// <summary>A search file in the list, with its score type and threshold once BlibBuild has read them.</summary>
-    private sealed class SearchFile
-    {
-        public SearchFile(string filePath)
-        {
-            FilePath = filePath;
-        }
-
-        public string FilePath { get; }
-        public ScoreType? ScoreType { get; set; }
-        public double? ScoreThreshold { get; set; }
-        public string? Error { get; set; }
-
-        public override string ToString()
-        {
-            string name = Path.GetFileName(FilePath);
-            if (Error != null)
-                return name + @" - " + Error;
-            if (ScoreType == null)
-                return name + @" - ...";
-            return string.Format(CultureInfo.CurrentCulture, @"{0} - {1} {2}", name, ScoreType, ScoreThreshold);
-        }
     }
 }

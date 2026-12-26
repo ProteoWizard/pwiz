@@ -49,6 +49,33 @@ internal sealed class TargetTree : UserControl
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple };
     private readonly AvaloniaList<TargetNode> _rows = new();
     private IReadOnlyList<TargetNode> _roots = Array.Empty<TargetNode>();
+    // Over the row of the node being renamed
+    private readonly TextBox _rename = new()
+    {
+        PlaceholderText = "Name",
+        IsVisible = false,
+        MinHeight = 0,
+        Padding = new Thickness(2, 0),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+        MinWidth = 160,
+    };
+    private TargetNode? _renamedNode;
+
+    private const double DRAG_THRESHOLD = 6;
+    // The targets the mouse went down on, where it did, and whether it has moved far enough to drag them
+    private IReadOnlyList<TargetNode> _pressed = Array.Empty<TargetNode>();
+    private Point _pressedPoint;
+    private bool _isDragging;
+    // Above the target the dragged ones would go before
+    private readonly Border _dropLine = new()
+    {
+        Height = 2,
+        Background = Avalonia.Media.Brushes.DodgerBlue,
+        IsVisible = false,
+        IsHitTestVisible = false,
+        VerticalAlignment = VerticalAlignment.Top,
+    };
 
     public TargetTree()
     {
@@ -61,10 +88,51 @@ internal sealed class TargetTree : UserControl
             if ((e.Source as Control)?.DataContext is TargetNode node)
                 SetExpanded(node, !node.IsExpanded);
         };
-        Content = _list;
+        DockPanel.SetDock(NewTarget, PanelDock.Bottom);
+        NewTarget.Left += () => _list.Focus();
+        NewTarget.GotFocus += (_, _) => _list.SelectedItems?.Clear();
+        _list.AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
+        _rename.AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
+        _rename.LostFocus += (_, _) => EndRename(true);
+        Content = new DockPanel { Children = { NewTarget, new Panel { Children = { _list, _rename, _dropLine } } } };
+        _list.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        _list.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, true);
+        _list.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
+        _list.PointerCaptureLost += (_, _) => EndDrag();
+    }
+
+    /// <summary>Where the user types a target to add after the last one.</summary>
+    public NewTargetBox NewTarget { get; } = new();
+
+    /// <summary>Scrolls to the last of the targets.</summary>
+    public void ScrollToEnd()
+    {
+        if (_rows.Count > 0)
+            _list.ScrollIntoView(_rows.Count - 1);
     }
 
     public event EventHandler? SelectionChanged;
+
+    /// <summary>Raised with the new name of a protein or peptide list, when the user has typed one.</summary>
+    public event Action<TargetNode, string>? Renamed;
+
+    /// <summary>
+    /// Raised with the targets the user has dragged, and the path of the one they are dropped on, the root's after the
+    /// last of the proteins.
+    /// </summary>
+    public event Action<IReadOnlyList<TargetNode>, IdentityPath>? Dropped;
+
+    /// <summary>The row of the target selected, or the tree itself when none is in view, for a menu to open at.</summary>
+    public Control SelectedRow => _list.SelectedItem is { } node && _list.ContainerFromItem(node) is { } row ? row : _list;
+
+    /// <summary>Gives the data tip of the target at a path, shown when the mouse rests on it.</summary>
+    public Func<IdentityPath, Control?>? GetTip { get; set; }
+
+    /// <summary>
+    /// What a key pressed on the tree goes to: the box for a new target, or the one for a new name, while the user types
+    /// in it, else the list of the targets.
+    /// </summary>
+    public Control KeyTarget => _rename.IsVisible ? _rename : NewTarget.IsFocused ? NewTarget : _list;
 
     /// <summary>The nodes at the top of the tree, all collapsed when set.</summary>
     public IReadOnlyList<TargetNode> Roots
@@ -307,8 +375,23 @@ internal sealed class TargetTree : UserControl
     // Right expands, or moves to the first child; Left collapses, or moves to the parent
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || SelectedNode is not { } node)
+        if (e.KeyModifiers != KeyModifiers.None)
             return;
+        // The box for a new target comes after the last of the targets
+        if (e.Key == Key.End || e.Key == Key.Down && (_rows.Count == 0 || ReferenceEquals(SelectedNode, _rows[^1])))
+        {
+            NewTarget.Focus();
+            e.Handled = true;
+            return;
+        }
+        if (SelectedNode is not { } node)
+            return;
+        if (e.Key == Key.F2)
+        {
+            BeginRename(node.Text);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Right)
         {
             if (node.HasChildren && !node.IsExpanded)
@@ -330,6 +413,153 @@ internal sealed class TargetTree : UserControl
             }
             e.Handled = true;
         }
+    }
+
+    private static TargetNode? NodeOf(object? source) => (source as Control)?.DataContext as TargetNode;
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _pressed = Array.Empty<TargetNode>();
+        if (!e.GetCurrentPoint(_list).Properties.IsLeftButtonPressed || e.KeyModifiers != KeyModifiers.None || NodeOf(e.Source) is not { } node)
+            return;
+        // The click that starts a drag leaves only its own node selected
+        _pressed = SelectedNodes.Contains(node) ? SelectedNodes : new[] { node };
+        _pressedPoint = e.GetPosition(_list);
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_pressed.Count == 0)
+            return;
+        var point = e.GetPosition(_list);
+        if (!_isDragging)
+        {
+            if (Math.Abs(point.Y - _pressedPoint.Y) < DRAG_THRESHOLD || !CanDrag(_pressed))
+                return;
+            _isDragging = true;
+        }
+        var target = NodeAt(point);
+        bool canDrop = GetDropPath(_pressed, target) != null;
+        Cursor = new Cursor(canDrop ? StandardCursorType.DragMove : StandardCursorType.No);
+        var top = canDrop && target != null ? _list.ContainerFromItem(target)?.TranslatePoint(default, _list) : null;
+        _dropLine.IsVisible = top.HasValue;
+        _dropLine.Margin = new Thickness(0, top?.Y ?? 0, 0, 0);
+        if (_list.FindDescendantOfType<ScrollViewer>() is { } scrollViewer)
+        {
+            if (point.Y < DRAG_THRESHOLD)
+                scrollViewer.LineUp();
+            else if (point.Y > _list.Bounds.Height - DRAG_THRESHOLD)
+                scrollViewer.LineDown();
+        }
+        e.Handled = true;
+    }
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var nodes = _pressed;
+        bool isDrop = _isDragging;
+        EndDrag();
+        if (!isDrop)
+            return;
+        e.Handled = true;
+        Drop(nodes, NodeAt(e.GetPosition(_list)));
+    }
+
+    private void EndDrag()
+    {
+        _pressed = Array.Empty<TargetNode>();
+        _isDragging = false;
+        _dropLine.IsVisible = false;
+        Cursor = null;
+    }
+
+    private TargetNode? NodeAt(Point point) => NodeOf(_list.InputHitTest(point));
+
+    /// <summary>Drops targets on another, as the user does with the mouse, where that is allowed.</summary>
+    /// <param name="nodes">The targets dragged.</param>
+    /// <param name="target">The target under the mouse, or null below the last one.</param>
+    public void Drop(IReadOnlyList<TargetNode> nodes, TargetNode? target)
+    {
+        if (CanDrag(nodes) && GetDropPath(nodes, target) is { } path)
+            Dropped?.Invoke(nodes, path);
+    }
+
+    // As SkylineWindow.sequenceTree_ItemDrag: proteins and lists, or peptides in lists
+    private static bool CanDrag(IReadOnlyList<TargetNode> nodes)
+    {
+        return nodes.All(node => node.DocNode is PeptideGroupDocNode) ||
+               nodes.All(node => node.DocNode is PeptideDocNode { Peptide: { FastaSequence: null, IsDecoy: false } });
+    }
+
+    // As SkylineWindow.GetDropTarget: a protein goes before the one it is dropped on, or after the one it is dropped
+    // inside of; a peptide goes before a peptide of a list, or to the end of a list. Null for no such place, or for one
+    // of the dragged targets itself.
+    private IdentityPath? GetDropPath(IReadOnlyList<TargetNode> nodes, TargetNode? target)
+    {
+        if (target != null && nodes.Any(node => target.Path.Length >= node.Path.Length && Equals(node.Path, target.Path.GetPathTo(node.Path.Length - 1))))
+            return null;
+        if (nodes[0].DocNode is PeptideGroupDocNode)
+        {
+            if (target == null)
+                return IdentityPath.ROOT;
+            if (target.Depth == 0)
+                return target.Path;
+            int next = _roots.ToList().FindIndex(root => Equals(root.Path, target.Path.GetPathTo(0))) + 1;
+            return next < _roots.Count ? _roots[next].Path : IdentityPath.ROOT;
+        }
+        if (target == null)
+            return null;
+        var path = target.Path.GetPathTo(Math.Min(target.Depth, (int)SrmDocument.Level.Molecules));
+        var group = _roots.First(root => Equals(root.Path, path.GetPathTo(0))).DocNode;
+        return group is PeptideGroupDocNode { IsPeptideList: true, IsDecoy: false } ? path : null;
+    }
+
+    // Typing on a protein or peptide list gives it a new name, as on Skyline's tree
+    private void OnTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(e.Text) && !char.IsControl(e.Text[0]) && BeginRename(e.Text))
+            e.Handled = true;
+    }
+
+    /// <summary>Puts a text box with <paramref name="text"/> over the selected node, if it is one the user can rename.</summary>
+    private bool BeginRename(string? text)
+    {
+        if (SelectedNodes.Count != 1 || SelectedNode is not { DocNode: PeptideGroupDocNode { IsDecoy: false } } node)
+            return false;
+        _list.ScrollIntoView(node);
+        _list.UpdateLayout();
+        var position = _list.ContainerFromItem(node)?.TranslatePoint(default, _list);
+        if (position == null)
+            return false;
+        _renamedNode = node;
+        // After the expander and the icon
+        _rename.Margin = new Thickness(Math.Max(0, position.Value.X) + INDENT + 28, position.Value.Y, 0, 0);
+        _rename.Text = text;
+        _rename.IsVisible = true;
+        _rename.Focus();
+        _rename.CaretIndex = _rename.Text?.Length ?? 0;
+        return true;
+    }
+
+    private void EndRename(bool commit)
+    {
+        var node = _renamedNode;
+        if (node == null)
+            return;
+        _renamedNode = null;
+        string name = _rename.Text?.Trim() ?? string.Empty;
+        _rename.IsVisible = false;
+        _list.Focus();
+        if (commit && name.Length > 0 && name != node.Text)
+            Renamed?.Invoke(node, name);
+    }
+
+    private void OnRenameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape))
+            return;
+        e.Handled = true;
+        EndRename(e.Key == Key.Enter);
     }
 
     // A row: the indent, the expander, the icon and the text. Rows are reused as the list scrolls,
@@ -362,6 +592,16 @@ internal sealed class TargetTree : UserControl
                 Converter = new Avalonia.Data.Converters.FuncValueConverter<int, Thickness>(depth => new Thickness(depth * INDENT, 0, 0, 0)),
             },
         };
+        // The tip is made when it opens, for the target the row then shows
+        ToolTip.SetTip(panel, string.Empty);
+        ToolTip.AddToolTipOpeningHandler(panel, (sender, e) =>
+        {
+            var tip = !_isDragging && NodeOf(sender) is { } node ? GetTip?.Invoke(node.Path) : null;
+            if (tip == null)
+                e.Cancel = true;
+            else
+                ToolTip.SetTip(panel, tip);
+        });
         panel.Children.Add(expanderSlot);
         panel.Children.Add(new Image { Width = 16, Height = 16, [!Image.SourceProperty] = new Binding(nameof(TargetNode.Icon)) });
         // The text, with Skyline's triangle at its top right corner when the node has annotations

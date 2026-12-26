@@ -21,8 +21,10 @@
 using System.Globalization;
 using Avalonia.Controls;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Controls.GroupComparison;
 using pwiz.SkylineAvalonia.Reports;
@@ -34,8 +36,8 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// A group comparison's volcano plot, as FoldChangeVolcanoPlot: a point for each row the comparison's grid shows,
 /// at its log 2 fold change and the negative log 10 of its adjusted p-value, with the fold change and p-value
 /// cutoffs as lines when they are set. The selected proteins or peptides are large red points, the others small
-/// gray ones, and a click on a point selects its protein or peptide. The formatting rules that color and label
-/// points, filtering out the points that fail the cutoffs, and label layout are not here.
+/// gray ones but where the comparison's formatting rules say otherwise, and a click on a point selects its protein or
+/// peptide. Filtering out the points that fail the cutoffs, and label layout, are not here.
 /// </summary>
 internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
 {
@@ -49,6 +51,8 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
     private IReadOnlyList<FoldChangeRow> _rows = Array.Empty<FoldChangeRow>();
     private LiveReportState? _state;
     private int _rowsVersion;
+    // The formatting rules as the formatting dialog now has them, or null when it is not showing
+    private IReadOnlyList<MatchRgbHexColor>? _previewRules;
 
     public FoldChangeVolcanoPlot(GroupComparisonView grid)
     {
@@ -78,6 +82,132 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
     private static double NegLog10PValue(FoldChangeRow row) =>
         -Math.Log10(Math.Max(MIN_PVALUE, row.FoldChangeResult.AdjustedPValue));
 
+    private GroupComparisonDef? GroupComparisonDef => _state?.Document.Settings.DataSettings.GroupComparisonDefs
+        .FirstOrDefault(def => def.Name == _grid.GroupComparisonName);
+
+    private sealed class SettingsCutoffs : ICutoffSettings
+    {
+        public double Log2FoldChangeCutoff
+        {
+            get => Settings.Default.Log2FoldChangeCutoff;
+            set => Settings.Default.Log2FoldChangeCutoff = value;
+        }
+
+        public double PValueCutoff
+        {
+            get => Settings.Default.PValueCutoff;
+            set => Settings.Default.PValueCutoff = value;
+        }
+
+        public bool FoldChangeCutoffValid => CutoffSettings.IsFoldChangeCutoffValid(Log2FoldChangeCutoff);
+        public bool PValueCutoffValid => CutoffSettings.IsPValueCutoffValid(PValueCutoff);
+    }
+
+    // As the sizes of DotPlotUtil.PointSizeToFloat, in proportion
+    private static float MarkerSize(PointSize size) => size switch
+    {
+        PointSize.x_small => 3,
+        PointSize.small => 4,
+        PointSize.normal => 6,
+        PointSize.large => 8,
+        _ => 10,
+    };
+
+    private static MarkerShape MarkerShapeOf(PointSymbol symbol) => symbol switch
+    {
+        PointSymbol.Square => MarkerShape.FilledSquare,
+        PointSymbol.Triangle => MarkerShape.FilledTriangleUp,
+        PointSymbol.TriangleDown => MarkerShape.FilledTriangleDown,
+        PointSymbol.Diamond => MarkerShape.FilledDiamond,
+        PointSymbol.XCross => MarkerShape.Eks,
+        PointSymbol.Plus => MarkerShape.Cross,
+        PointSymbol.Star => MarkerShape.Asterisk,
+        PointSymbol.OutlineCircle => MarkerShape.OpenCircle,
+        PointSymbol.OutlineSquare => MarkerShape.OpenSquare,
+        PointSymbol.OutlineTriangle => MarkerShape.OpenTriangleUp,
+        PointSymbol.OutlineTriangleDown => MarkerShape.OpenTriangleDown,
+        PointSymbol.OutlineDiamond => MarkerShape.OpenDiamond,
+        _ => MarkerShape.FilledCircle,
+    };
+
+    private static void AddLabel(Plot plot, FoldChangeRow row, Color color)
+    {
+        var label = plot.Add.Text(Label(row), Log2FoldChange(row), NegLog10PValue(row));
+        label.LabelFontColor = color;
+        label.LabelAlignment = Alignment.LowerLeft;
+        label.LabelOffsetX = 6;
+    }
+
+    private static void AddPoints(Plot plot, IReadOnlyList<FoldChangeRow> rows, Color color, PointSymbol symbol, PointSize size)
+    {
+        if (rows.Count == 0)
+            return;
+        var scatter = plot.Add.ScatterPoints(rows.Select(Log2FoldChange).ToArray(), rows.Select(NegLog10PValue).ToArray(), color);
+        scatter.MarkerShape = MarkerShapeOf(symbol);
+        scatter.MarkerSize = MarkerSize(size);
+    }
+
+    /// <summary>
+    /// The points not selected, as FoldChangeVolcanoPlot groups them by what the rules that match them say. The points of
+    /// an earlier rule are drawn over those of a later one, and those no rule matches beneath them all.
+    /// </summary>
+    private void AddFormattedPoints(Plot plot, SrmDocument document, IReadOnlyList<FoldChangeRow> rows)
+    {
+        var rules = (_previewRules ?? GroupComparisonDef?.ColorRows ?? Enumerable.Empty<MatchRgbHexColor>())
+            .Where(rule => rule.MatchExpression != null).ToList();
+        var cutoffs = new SettingsCutoffs();
+        var formats = rows.Select(row => (Row: row, Format: PointFormat.ResolvePointFormat(rules,
+            rule => rule.MatchExpression.Matches(document, row.Protein, row.Peptide, row.FoldChangeResult, cutoffs)))).ToList();
+        AddPoints(plot, formats.Where(point => point.Format == null).Select(point => point.Row).ToList(), Colors.Gray, PointSymbol.Circle, PointSize.small);
+        foreach (var group in formats.Where(point => point.Format != null)
+                     .GroupBy(point => (point.Format!.Value.color, point.Format.Value.symbol, point.Format.Value.size, point.Format.Value.labeled))
+                     .OrderByDescending(group => group.Min(point => point.Format!.Value.lastRuleIndex)))
+        {
+            var color = group.Key.color is { } ruleColor ? Color.FromColor(ruleColor) : Colors.Gray;
+            var groupRows = group.Select(point => point.Row).ToList();
+            AddPoints(plot, groupRows, color, group.Key.symbol ?? PointSymbol.Circle, group.Key.size ?? PointSize.small);
+            if (group.Key.labeled)
+                groupRows.ForEach(row => AddLabel(plot, row, color));
+        }
+    }
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        var formatting = new MenuItem { Header = "Formatting..." };
+        formatting.Click += (_, _) => ShowFormattingDialog();
+        options.Add(formatting);
+    }
+
+    /// <summary>As FoldChangeVolcanoPlot.ShowFormattingDialog: the plot shows the rules as they change, and OK keeps them in the document.</summary>
+    private void ShowFormattingDialog()
+    {
+        if (GroupComparisonDef is not { } def || OwnerWindow is not { } owner || _state?.DataSchema.SkylineWindow is not { } documentWindow)
+            return;
+        var builder = new MatchExpressionBuilder(_state.Document, def.PerProtein, _rows);
+        var dlg = new VolcanoPlotFormattingDlg(builder, new SettingsCutoffs(), true, def.ColorRows, PreviewRules, ChooseTarget);
+        dlg.ShowDialog<bool>(owner).ContinueWith(task =>
+        {
+            _previewRules = null;
+            if (task.Result)
+            {
+                var defNew = def.ChangeColorRows(dlg.Rules);
+                documentWindow.ModifyDocument("Change Group Comparison",
+                    doc => GroupComparisonModel.ApplyChangesToDocument(doc, def.Name, defNew), AuditLogEntry.SettingsLogFunction);
+                Settings.Default.GroupComparisonDefList = Settings.Default.GroupComparisonDefList.ChangeAdd(defNew);
+            }
+            _rowsVersion++;
+            Update(_state);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void PreviewRules(IReadOnlyList<MatchRgbHexColor> rules)
+    {
+        _previewRules = rules;
+        _rowsVersion++;
+        if (_state != null)
+            Update(_state);
+    }
+
     protected override void Offer(LiveReportState state)
     {
         _state = state;
@@ -106,18 +236,11 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
         }
         if (CutoffSettings.IsPValueCutoffValid(Settings.Default.PValueCutoff))
             plot.Add.HorizontalLine(Settings.Default.PValueCutoff, 1, Colors.Black);
-        if (others.Count > 0)
-        {
-            var scatter = plot.Add.ScatterPoints(others.Select(Log2FoldChange).ToArray(), others.Select(NegLog10PValue).ToArray(), Colors.Gray);
-            scatter.MarkerSize = 4;
-        }
+        AddFormattedPoints(plot, state.Document, others);
         foreach (var row in selected)
         {
             plot.Add.Marker(Log2FoldChange(row), NegLog10PValue(row), MarkerShape.FilledCircle, 8, Colors.Red);
-            var label = plot.Add.Text(Label(row), Log2FoldChange(row), NegLog10PValue(row));
-            label.LabelFontColor = Colors.Red;
-            label.LabelAlignment = Alignment.LowerLeft;
-            label.LabelOffsetX = 6;
+            AddLabel(plot, row, Colors.Red);
         }
         plot.XLabel("Log2 Fold Change");
         plot.YLabel("-Log10 Adjusted P-Value");

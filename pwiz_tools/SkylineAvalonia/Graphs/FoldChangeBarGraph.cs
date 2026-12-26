@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Ui;
 using System.Globalization;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
@@ -117,6 +118,17 @@ internal sealed class FoldChangeBarGraph : GraphView, IDisposable
         FullXRangeProvider = () => (-0.5, rows.Count - 0.5);
         ShowPlot();
     }
+
+    /// <summary>The bars, as the one curve FoldChangeBarGraph's pane has.</summary>
+    protected override IList<GraphCurveInfo> DescribeCurves() => new List<GraphCurveInfo>
+    {
+        new()
+        {
+            Label = string.Empty,
+            X = Enumerable.Range(0, _rows.Count).Select(i => (double)i).ToList(),
+            Y = _rows.Select(row => row.FoldChangeResult.Log2FoldChange).ToList()
+        }
+    };
 
     // The half width of the confidence interval, on the log 2 scale, as FoldChangeBarGraph's error
     private static double Error(FoldChangeResult result) =>

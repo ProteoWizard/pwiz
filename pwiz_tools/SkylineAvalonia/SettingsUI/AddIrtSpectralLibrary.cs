@@ -34,7 +34,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Add Spectral Library, as Skyline's AddIrtSpectralLibrary: a library named in the user's settings, or a library
 /// file, whose retention times the iRT calculator adds. Closes with the library, or null when cancelled.
 /// </summary>
-internal sealed class AddIrtSpectralLibrary : Window
+internal class AddIrtSpectralLibrary : Window
 {
     private readonly RadioButton _radioSettings = new() { Content = "A named spectral library:", GroupName = "source", IsChecked = true };
     private readonly ComboBox _library = new() { MinWidth = 300 };
@@ -43,8 +43,13 @@ internal sealed class AddIrtSpectralLibrary : Window
     private readonly Button _browse = new() { Content = "Browse...", IsEnabled = false };
 
     public AddIrtSpectralLibrary(IEnumerable<LibrarySpec> librarySpecs)
+        : this(librarySpecs, "Add Spectral Library", "Import peptide retention times from:")
     {
-        Title = "Add Spectral Library";
+    }
+
+    protected AddIrtSpectralLibrary(IEnumerable<LibrarySpec> librarySpecs, string title, string prompt)
+    {
+        Title = title;
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -56,7 +61,7 @@ internal sealed class AddIrtSpectralLibrary : Window
         _browse.Click += (_, _) => BrowseFile();
 
         var fields = new StackPanel { Spacing = 4 };
-        fields.Children.Add(new TextBlock { Text = "Import peptide retention times from:" });
+        fields.Children.Add(new TextBlock { Text = prompt });
         fields.Children.Add(_radioSettings);
         fields.Children.Add(new TextBlock { Text = "Library name:", Margin = new Thickness(20, 0, 0, 0) });
         _library.Margin = new Thickness(20, 0, 0, 0);
@@ -85,6 +90,8 @@ internal sealed class AddIrtSpectralLibrary : Window
 
     /// <summary>Asks for the library file, for Browse.</summary>
     public FileDialogs FileDialogs { get; set; } = new();
+
+    protected ComboBox LibraryChoices => _library;
 
     private bool IsFileSource => _radioFile.IsChecked == true;
 
@@ -131,6 +138,15 @@ internal sealed class AddIrtSpectralLibrary : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    /// <summary>What is wrong with a library file of this type for the purpose of the dialog, or null when nothing is.</summary>
+    protected virtual string? ValidateLibraryType(string path)
+    {
+        if (path.EndsWith(BiblioSpecLiteSpec.EXT) || path.EndsWith(ChromatogramLibrarySpec.EXT) || path.EndsWith(SpectrastSpec.EXT))
+            return null;
+        return TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture, "The file {0} is not a BiblioSpec or Chromatogram library.", path),
+            "Only BiblioSpec and Chromatogram libraries contain enough retention time information to support this operation.");
+    }
+
     /// <summary>As AddIrtSpectralLibrary.OkDialog: a file must be an existing, non-redundant BiblioSpec, chromatogram or SpectraST library.</summary>
     private void OkDialog()
     {
@@ -143,9 +159,8 @@ internal sealed class AddIrtSpectralLibrary : Window
             else if (path.EndsWith(BiblioSpecLiteSpec.EXT_REDUNDANT))
                 message = TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture, "The file {0} appears to be a redundant library.", path),
                     "Please choose a non-redundant library.");
-            else if (!path.EndsWith(BiblioSpecLiteSpec.EXT) && !path.EndsWith(ChromatogramLibrarySpec.EXT) && !path.EndsWith(SpectrastSpec.EXT))
-                message = TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture, "The file {0} is not a BiblioSpec or Chromatogram library.", path),
-                    "Only BiblioSpec and Chromatogram libraries contain enough retention time information to support this operation.");
+            else if (ValidateLibraryType(path) is { } typeMessage)
+                message = typeMessage;
             else if (!File.Exists(path))
                 message = TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture, "The file {0} does not exist.", path),
                     "Please specify a path to an existing spectral library.");

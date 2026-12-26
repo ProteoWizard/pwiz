@@ -509,6 +509,27 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return AuditLogEntry.CreateSingleMessageEntry(message, extraInfo).AppendEntryToDocument(document);
     }
 
+    public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null)
+    {
+        if (replicateName != null)
+            SetReplicate(replicateName);
+        IdentityPath transitionPath = null;
+        if (transitionLocator != null)
+        {
+            var transitionRef = ElementRefs.FromObjectReference(ElementLocator.Parse(transitionLocator)) as TransitionRef ??
+                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Not a transition locator:", transitionLocator));
+            SetSelectedElement(transitionLocator);
+            transitionPath = transitionRef.ToIdentityPath(Document);
+        }
+        _app.ShowFullScan(retentionTime, transitionPath);
+        return new ActionResult
+        {
+            Completed = true,
+            Message = LlmInstruction.Format(@"Showing {0}. See it with skyline_get_graph_image on 'GraphFullScan:Full Scan'.",
+                OnUiThread(() => _mainWindow.FullScanGraph?.Title))
+        };
+    }
+
     // ===== Verbs that need Skyline's other windows =====
 
     public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
@@ -516,7 +537,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
-    public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));
     public ActionResult SendKeyStroke(string formId, string controlId, string keyStroke) => throw NotSupported(nameof(SendKeyStroke));
     public TutorialListItem[] GetAvailableTutorials() => throw NotSupported(nameof(GetAvailableTutorials));

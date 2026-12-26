@@ -68,6 +68,8 @@ public class AvaloniaAppHost : ISkylineAppHost
         finally
         {
             app.Close();
+            if (test.TestFilesDirs != null)
+                test.CleanupPersistentFiles();
             foreach (var dir in test.TestFilesDirs ?? Array.Empty<TestFilesDir>())
                 dir?.Cleanup();
         }

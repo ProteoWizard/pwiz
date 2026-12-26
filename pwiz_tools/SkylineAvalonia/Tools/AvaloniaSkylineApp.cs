@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Threading;
 using pwiz.ProteomeDatabase.Fasta;
@@ -141,6 +142,26 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
     public IUiWindow GetWindow(string formId) => _windows.GetWindow(formId);
 
     public ActionResult ClickMainMenuItem(string menuPath) => _windows.ClickMainMenuItem(menuPath);
+
+    // Long enough to open a large raw file and read a scan of it
+    private const int SCAN_TIMEOUT_MILLIS = 120 * 1000;
+    private const int SCAN_POLL_MILLIS = 50;
+
+    public void ShowFullScan(double retentionTime, IdentityPath transitionPath)
+    {
+        if (!OnUiThread(() => _mainWindow.ShowFullScan(retentionTime, transitionPath?.Child)))
+        {
+            throw new ArgumentException(string.Format(
+                @"No chromatogram shown in the chosen replicate can show a full scan at retention time {0}.", retentionTime));
+        }
+        var stopwatch = Stopwatch.StartNew();
+        while (!OnUiThread(() => _mainWindow.FullScanGraph?.IsComplete ?? true))
+        {
+            if (stopwatch.ElapsedMilliseconds > SCAN_TIMEOUT_MILLIS)
+                throw new TimeoutException(@"The scan was not read in time.");
+            Thread.Sleep(SCAN_POLL_MILLIS);
+        }
+    }
 
     public void FreezeImportProgress(ImportProgressFreeze freeze) => OnUiThread(() => _mainWindow.FreezeImportProgress(freeze));
 

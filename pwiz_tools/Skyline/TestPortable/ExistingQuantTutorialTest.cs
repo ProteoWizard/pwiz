@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Databinding.Entities;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -51,6 +52,9 @@ namespace pwiz.SkylineTestPortable
         private const string HEAVY_R_13C = "Label:13C(6) (C-term R)";
         private const string LABEL_13C = "Label:13C";
         private static readonly string[] STUDY7_REPLICATES = { "A_01", "A_02", "C_03", "C_04" };
+        private const string STUDY7_WIFF = "CPTAC_7_3_080829.wiff";
+        private static readonly string[] EXCLUDED_SAMPLES = { "Blank", "QC", "gradientwash", "A2", "A3" };
+        private static readonly string HEAVY_NORMALIZATION = "Normalized To > " + NormalizeOption.FromIsotopeLabelType(IsotopeLabelType.heavy).Caption;
         private const string LIBRARY_LIST = "Libraries";
         private const string ISOTOPE_LIST = "Isotope modifications";
         private const string MRMER_REPLICATE = "silac_1_to_4";
@@ -66,7 +70,13 @@ namespace pwiz.SkylineTestPortable
         public void TestExistingQuantTutorialPortable()
         {
             TutorialName = "ExistingQuant";
-            TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/ExistingQuantMzml.zip" };
+            // The tutorial shows all the runs of Study 7, which are samples of one .wiff file
+            TestFilesZipPaths = new[]
+            {
+                IsTakingScreenshots
+                    ? @"https://skyline.ms/tutorials/ExistingQuant.zip"
+                    : @"https://skyline.ms/tutorials/ExistingQuantMzml.zip"
+            };
             RunSkylineAppTest();
         }
 
@@ -80,7 +90,7 @@ namespace pwiz.SkylineTestPortable
         private string TransitionListText => UiName == UI_WINFORMS ? "TextBox" : "Press Ctrl-V to paste here.";
 
         private string GetTestPath(string relativePath) =>
-            Path.Combine(TestFilesDirs[0].FullPath, @"ExistingQuantMzml", relativePath);
+            Path.Combine(TestFilesDirs[0].FullPath, IsTakingScreenshots ? @"ExistingQuant" : @"ExistingQuantMzml", relativePath);
 
         protected override void DoTest()
         {
@@ -94,31 +104,78 @@ namespace pwiz.SkylineTestPortable
             InsertStudy7TransitionList();
             // Adjusting Modifications Manually, p. 19
             AdjustModifications("AGLCQTFVYGGCR", true, 'V', 747.348);
+            TakeScreenshot(App.GetWindow(TargetsFormId), 18, 186, 336);
             AdjustModifications("IVGGWECEK", true, 'V', 541.763);
             AdjustModifications("YEVQGEVFTKPQLWP", false, 'L', 913.974);
             App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
             ImportStudy7Results();
             InspectPeakIntegration();
-            // Data Inspection with Peak Areas View, p. 29, shows graphs, which this test does not read
+            ShowPeakAreas();
             SetStudy7Concentrations();
+            GroupByConcentration();
             OpenStudy7Ii();
         }
 
-        // The replicates' concentrations and sample types in the Document Grid, p. 31: the first two blanks, the other
-        // two standards of 175
+        // Data Inspection with Peak Areas View, p. 29: the areas of a peptide that was measured well and of ones that
+        // were not, and the interference that explains one of them
+        private void ShowPeakAreas()
+        {
+            const int width = 784, height = 512;
+            var peakAreas = ShowPeakAreaReplicateComparison();
+            Completed(peakAreas.ClickMenuItem(null, HEAVY_NORMALIZATION));
+            FindTarget("SSDLVALSGGHTFGK");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 23, width, height);
+            Completed(App.ClickMainMenuItem("Edit > Expand All > Peptides"));
+            FindTarget(PrecursorText(564.7746));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 24, width, height);
+            FindTarget(PrecursorText(363.7059));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 25, width, height);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + NormalizeOption.TOTAL.Caption));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 26, width, height);
+            if (IsTakingScreenshots)
+                TakeScreenshot(ShowReplicateChromatogram("E_03"), 27, 615, 338);
+
+            Completed(App.ClickMainMenuItem("View > Peak Areas > Peptide Comparison"));
+            Completed(App.ClickMainMenuItem("View > Transitions > Total"));
+            Completed(PeptideAreas.ClickMenuItem(null, "CV Values"));
+            Completed(PeptideAreas.ClickMenuItem(null, "Order > Document"));
+            TakeScreenshot(PeptideAreas, 28, 582, 400);
+        }
+
+        private IUiWindow PeptideAreas => App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Peak Areas - Peptide"));
+
+        private static string PrecursorText(double precursorMz) => precursorMz.ToString(CultureInfo.CurrentCulture) + "++";
+
+        // The CVs of the replicates of each concentration, p. 32, then their mean areas
+        private void GroupByConcentration()
+        {
+            FindTarget("SSDLVALSGGHTFGK");
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Group By > " + ColumnCaptions.AnalyteConcentration));
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, HEAVY_NORMALIZATION));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 30, 784, 512);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "CV Values"));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 31, 784, 512);
+            App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
+        }
+
+        // The replicates' concentrations and sample types in the Document Grid, p. 31: the A replicates blanks, the
+        // others standards
         private void SetStudy7Concentrations()
         {
             Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
             Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates));
-            Assert.AreEqual(STUDY7_REPLICATES.Length, Rows(DocumentGrid).Length);
+            Assert.AreEqual(App.Document.Settings.MeasuredResults.Chromatograms.Count, Rows(DocumentGrid).Length);
             int GridColumn(string caption)
             {
                 int column = System.Array.IndexOf(Header(DocumentGrid), caption);
                 Assert.AreNotEqual(-1, column, caption);
                 return column;
             }
-            var sampleTypes = new[] { SampleType.BLANK, SampleType.BLANK, SampleType.STANDARD, SampleType.STANDARD };
-            var concentrations = new[] { 0.0, 0.0, 175.0, 175.0 };
+            // The concentrations of the replicates whose names start with A to J
+            var levels = new[] { 0.0, 60, 175, 513, 1500, 2760, 4980, 9060, 16500, 30000 };
+            var concentrations = App.Document.Settings.MeasuredResults.Chromatograms
+                .Select(chromatogramSet => levels[chromatogramSet.Name[0] - 'A']).ToArray();
+            var sampleTypes = concentrations.Select(concentration => concentration == 0 ? SampleType.BLANK : SampleType.STANDARD).ToArray();
             Completed(DocumentGrid.SetCurrentCellAddress(null, GridColumn("Sample Type"), 0));
             Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(sampleTypes.Select(sampleType => sampleType.ToString()))));
             Completed(DocumentGrid.SetCurrentCellAddress(null, GridColumn("Analyte Concentration"), 0));
@@ -129,7 +186,7 @@ namespace pwiz.SkylineTestPortable
                 Assert.AreEqual(sampleTypes[i], chromatograms[i].SampleType, chromatograms[i].Name);
                 Assert.AreEqual(concentrations[i], chromatograms[i].AnalyteConcentration, chromatograms[i].Name);
             }
-            TakeScreenshot(DocumentGrid, 31);
+            TakeScreenshot(DocumentGrid, 29);
             Completed(DocumentGrid.DismissWithCancelButton());
             App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
         }
@@ -142,6 +199,24 @@ namespace pwiz.SkylineTestPortable
                 IMPORT_WAIT_MILLIS, @"Expecting the results of Study 7ii to load");
             foreach (var sequence in new[] { "LSEPAELTDAVK", "INDISHTQSVSAK" })
                 Assert.IsTrue(App.Document.Peptides.Any(peptide => peptide.Peptide.Sequence == sequence), sequence);
+
+            Completed(App.ClickMainMenuItem("View > Peak Areas > Peptide Comparison"));
+            Completed(PeptideAreas.ClickMenuItem(null, "CV Values"));
+            TakeScreenshot(PeptideAreas, 32, 581, 374);
+            FindTarget("LSEPAELTDAVK");
+            Completed(App.ClickMainMenuItem("View > Retention Times > Replicate Comparison"));
+            TakeScreenshot(App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times")), 33, 715, 263);
+            FindTarget("INDISHTQSVSAK");
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, HEAVY_NORMALIZATION));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 34, 702, 398);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + NormalizeOption.NONE.Caption));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 35, 702, 398);
+            TakeCoverScreenshot();
+            FindTarget(PrecursorText(363.7059));
+            Completed(App.ClickMainMenuItem("View > Transitions > All"));
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, HEAVY_NORMALIZATION));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 36, 702, 398);
+            TakeScreenshot(ShowReplicateChromatogram("E_ 03"), 37, 715, 234);
         }
 
         // Importing Data from a Multiple Sample WIFF file, p. 23, from the mzML files of its samples: the four runs,
@@ -152,16 +227,35 @@ namespace pwiz.SkylineTestPortable
             var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
             Completed(openDataSource.SetValue("Source name", GetTestPath(@"Study 7")));
             Completed(openDataSource.ClickButton("Open"));
-            var runs = openDataSource.GetOptions(LIST_BOX).Where(name => name.EndsWith(".mzML")).ToList();
-            Assert.AreEqual(STUDY7_REPLICATES.Length, runs.Count);
-            Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
-            var importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
-            TakeScreenshot(importResultsName, 22);
+            IUiWindow importResultsName;
+            if (IsTakingScreenshots)
+            {
+                Completed(openDataSource.SetValue(LIST_BOX, STUDY7_WIFF));
+                var chooseSamples = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsSamplesDlg");
+                TakeScreenshot(chooseSamples, 19);
+                foreach (var sample in chooseSamples.GetOptions(LIST_BOX))
+                {
+                    if (EXCLUDED_SAMPLES.Any(sample.Contains))
+                        Completed(chooseSamples.CheckItem(LIST_BOX, sample, false));
+                }
+                importResultsName = OpenedNext(chooseSamples.DismissWithAcceptButton(), "ImportResultsNameDlg");
+            }
+            else
+            {
+                var runs = openDataSource.GetOptions(LIST_BOX).Where(name => name.EndsWith(".mzML")).ToList();
+                Assert.AreEqual(STUDY7_REPLICATES.Length, runs.Count);
+                Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+                importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
+            }
+            TakeScreenshot(importResultsName, 20);
             importResultsName.DismissWithAcceptButton();
             WaitForCondition(() => App.Document.Settings.HasResults, message: @"Expecting the import to start");
             WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
             var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
-            CollectionAssert.AreEqual(STUDY7_REPLICATES, chromatograms.Select(chromatogram => chromatogram.Name).ToArray());
+            if (IsTakingScreenshots)
+                Assert.AreEqual(40, chromatograms.Count);
+            else
+                CollectionAssert.AreEqual(STUDY7_REPLICATES, chromatograms.Select(chromatogram => chromatogram.Name).ToArray());
             Assert.IsTrue(chromatograms.All(chromatogram => chromatogram.IsLoaded));
         }
 
@@ -170,6 +264,14 @@ namespace pwiz.SkylineTestPortable
         private void InspectPeakIntegration()
         {
             FindTarget("YEVQGEVFTKPQLWP");
+            if (IsTakingScreenshots)
+            {
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+                Completed(App.ClickMainMenuItem("View > Retention Times > Replicate Comparison"));
+                Completed(App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times")).DockAtEdge("Bottom"));
+                Completed(ShowPeakAreaReplicateComparison().DockAtEdge("Right"));
+            }
+            TakeScreenshot(App.MainWindow, 21, 1015, 652);
             Completed(App.ClickMainMenuItem("Edit > Delete"));
             Assert.IsFalse(App.Document.Peptides.Any(peptide => peptide.Peptide.Sequence == "YEVQGEVFTKPQLWP"));
 
@@ -202,6 +304,7 @@ namespace pwiz.SkylineTestPortable
                 else
                     Assert.AreEqual(PeakState.peak_blank, peakState, @"Expected peak_blank icon for the custom ion " + peptide.ModifiedTarget);
             }
+            TakeScreenshot(App.MainWindow, 22, 1015, 652);
         }
 
         // A peptide's heavy arginine moved from its C-terminus to one of its amino acids, as 13C alone, in Edit >
@@ -224,10 +327,10 @@ namespace pwiz.SkylineTestPortable
                 var editMod = Opened(editPepMods.SetValue(label13C, @"<Add...>"), "EditStaticModDlg");
                 Completed(editMod.SetValue("Name", LABEL_13C));
                 Completed(editMod.SetValue("13C", true.ToString()));
-                TakeScreenshot(editMod, 20);
+                TakeScreenshot(editMod, 16);
                 Completed(editMod.DismissWithAcceptButton());
                 Assert.AreEqual(LABEL_13C, editPepMods.GetValue(label13C));
-                TakeScreenshot(editPepMods, 21);
+                TakeScreenshot(editPepMods, 17);
             }
             var document = App.Document;
             Completed(editPepMods.DismissWithAcceptButton());
@@ -265,6 +368,7 @@ namespace pwiz.SkylineTestPortable
             var editMods = Opened(peptideSettings.ClickButton(EditIsotopeList), "EditListDlg");
             var editMod = Opened(editMods.ClickButton("Add..."), "EditStaticModDlg");
             Completed(editMod.SetValue("Name", HEAVY_R_13C));
+            TakeScreenshot(editMod, 12);
             Completed(editMod.DismissWithAcceptButton());
             Completed(editMods.DismissWithAcceptButton());
             Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_R_13C, true));
@@ -297,12 +401,13 @@ namespace pwiz.SkylineTestPortable
             var document = App.Document;
             var insertDialog = Opened(App.ClickMainMenuItem("Edit > Insert > Transition List..."), "InsertTransitionListDlg");
             var columnSelect = OpenedNext(insertDialog.SetValue(TransitionListText, text), "ImportTransitionListColumnSelectDlg");
+            TakeScreenshot(columnSelect, 13);
             var errorDialog = Opened(columnSelect.ClickButton("OK"), "ImportTransitionListErrorDlg");
             AssertEx.AreComparableStrings(TextUtil.SpaceSeparate(
                     Resources.MassListRowReader_CalcTransitionExplanations_The_product_m_z__0__is_out_of_range_for_the_instrument_settings__in_the_peptide_sequence__1_,
                     Resources.MassListRowReader_CalcPrecursorExplanations_Check_the_Instrument_tab_in_the_Transition_Settings),
                 Rows(errorDialog)[0][0], 2);
-            TakeScreenshot(errorDialog, 18);
+            TakeScreenshot(errorDialog, 14);
             // The error acknowledged, and the import declined
             Completed(errorDialog.DismissWithCancelButton());
             Completed(columnSelect.DismissWithCancelButton());
@@ -320,6 +425,8 @@ namespace pwiz.SkylineTestPortable
             Completed(columnSelect.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transition list to be inserted");
             WaitForDocumentLoaded();
+            Completed(App.ClickMainMenuItem("Edit > Collapse All > Peptides"));
+            TakeScreenshot(App.GetWindow(TargetsFormId), 15, 181, 304);
             // The peptides whose modifications the tutorial goes on to adjust
             var sequences = App.Document.Peptides.Select(peptide => peptide.Peptide.Sequence).ToList();
             foreach (var sequence in new[] { "AGLCQTFVYGGCR", "IVGGWECEK", "YEVQGEVFTKPQLWP" })
@@ -339,7 +446,7 @@ namespace pwiz.SkylineTestPortable
             Completed(editLibrary.DismissWithAcceptButton());
             Completed(editList.DismissWithAcceptButton());
             Completed(peptideSettings.CheckItem(LIBRARY_LIST, YEAST_MINI, true));
-            TakeScreenshot(peptideSettings, 2);
+            TakeScreenshot(peptideSettings, 1);
 
             Completed(peptideSettings.ClickButton("Digestion"));
             var buildProteome = Opened(peptideSettings.SetValue("Background proteome", @"<Add...>"), "BuildBackgroundProteomeDlg");
@@ -347,7 +454,7 @@ namespace pwiz.SkylineTestPortable
             Completed(buildProteome.SetValue("Proteome file", GetTestPath(@"MRMer\Yeast_MRMer_mini.protdb")));
             Completed(buildProteome.DismissWithAcceptButton());
             Assert.AreEqual(YEAST_MINI, peptideSettings.GetValue("Background proteome"));
-            TakeScreenshot(peptideSettings, 3);
+            TakeScreenshot(peptideSettings, 2);
 
             Completed(peptideSettings.ClickButton("Modifications"));
             foreach (var heavyMod in new[] { HEAVY_K, HEAVY_R })
@@ -356,6 +463,7 @@ namespace pwiz.SkylineTestPortable
                 var editMod = Opened(editMods.ClickButton("Add..."), "EditStaticModDlg");
                 // The name is that of a Unimod modification, which fills in the rest
                 Completed(editMod.SetValue("Name", heavyMod));
+                TakeScreenshot(editMod, heavyMod == HEAVY_K ? 3 : 4);
                 Completed(editMod.DismissWithAcceptButton());
                 Completed(editMods.DismissWithAcceptButton());
             }
@@ -384,9 +492,10 @@ namespace pwiz.SkylineTestPortable
             var document = App.Document;
             string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"MRMer\silac_1_to_4.xls"), "Fixed", 3, false);
             var insertDialog = Opened(App.ClickMainMenuItem("Edit > Insert > Transition List..."), "InsertTransitionListDlg");
+            TakeScreenshot(insertDialog, 5);
             var columnSelect = OpenedNext(insertDialog.SetValue(TransitionListText, text), "ImportTransitionListColumnSelectDlg");
             Assert.IsTrue(bool.Parse(columnSelect.GetValue("Associate proteins")), @"Expecting proteins to be associated");
-            TakeScreenshot(columnSelect, 5);
+            TakeScreenshot(columnSelect, 6);
             Completed(columnSelect.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transition list to be inserted");
             WaitForDocumentLoaded();
@@ -396,9 +505,16 @@ namespace pwiz.SkylineTestPortable
             Assert.IsTrue(docTargets.Children.All(child => child.Id is FastaSequence),
                 string.Format(@"Found {0} proteins without FASTA information", docTargets.Children.Count(child => !(child.Id is FastaSequence))));
 
+            App.SelectedPath = docTargets.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            TakeScreenshot(App.MainWindow, 7, 1021, 504);
+            Completed(App.ClickMainMenuItem("Edit > Expand All > Precursors"));
             FindTarget("LWDVAT");
             var peptide = (PeptideDocNode)App.Document.FindNode(App.SelectedPath);
             Assert.IsTrue(peptide.HasChildType(IsotopeLabelType.heavy));
+            App.SelectedPath = new IdentityPath(App.SelectedPath, peptide.Children[0].Id);
+            if (IsTakingScreenshots)
+                Completed(App.ClickMainMenuItem("View > Library Match"));
+            TakeScreenshot(App.MainWindow, 8, 1021, 504);
         }
 
         // Importing Data, p. 10: the document saved and its one run imported, with a peak in some of the transitions
@@ -427,6 +543,11 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(PeakState.keep, PeptidePeakState(document, peptide));
             var transition = (TransitionDocNode)((TransitionGroupDocNode)peptide.Children[0]).Children[2];
             Assert.AreEqual(PeakState.no_peak, TransitionPeakState(document, transition));
+            ShowReplicateChromatogram(MRMER_REPLICATE);
+            TakeScreenshot(App.MainWindow, 9, 1021, 504);
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            TakeScreenshot(App.MainWindow, 10, 1021, 504);
+            Completed(App.ClickMainMenuItem("View > Transitions > All"));
         }
 
         // Removing a Transition with Interference, p. 13: the light y4 and y3 of the precursor at 504.2664 and their
@@ -512,6 +633,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(peakEnd, chromInfo.EndRetentionTime.Value, 0.05);
             foreach (var transition in groupChanged.Transitions)
                 Assert.IsTrue(transition.HasResults);
+            TakeScreenshot(App.MainWindow, 11, 1021, 504);
 
             FindTarget("YVDP");
             var docYvdp = App.Document;

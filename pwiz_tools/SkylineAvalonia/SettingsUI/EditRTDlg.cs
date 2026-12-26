@@ -180,10 +180,6 @@ internal sealed class EditRTDlg : Window
         }
     }
 
-    /// <summary>
-    /// Adds an iRT calculator, or edits one, in an <see cref="EditIrtCalcDlg"/>, as RTScoreCalculatorList's item
-    /// editor, and chooses it. Only an iRT calculator can be edited.
-    /// </summary>
     private void EditCalculator(RetentionScoreCalculatorSpec? calc)
     {
         if (calc != null && calc is not RCalcIrt)
@@ -191,23 +187,33 @@ internal sealed class EditRTDlg : Window
             ShowError(string.Format(CultureInfo.CurrentCulture, "The calculator {0} cannot be edited.", calc.Name), _calculator);
             return;
         }
+        EditCalculator(this, _document, (RCalcIrt?)calc, FileDialogs).ContinueWith(task =>
+        {
+            if (task.Result is { } edited)
+                LoadCalculators(edited.Name);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Adds an iRT calculator, or edits one, in an <see cref="EditIrtCalcDlg"/>, as RTScoreCalculatorList's item
+    /// editor, and keeps it in the settings. Gives the calculator, or null when cancelled.
+    /// </summary>
+    internal static async Task<RCalcIrt?> EditCalculator(Window owner, SrmDocument document, RCalcIrt? calc, FileDialogs fileDialogs)
+    {
         var list = Settings.Default.RTScoreCalculatorList;
         var existing = list.Where(item => !Equals(item.Name, calc?.Name)).ToList();
-        new EditIrtCalcDlg(_document, (RCalcIrt?)calc, existing) { FileDialogs = FileDialogs }
-            .ShowDialog<RCalcIrt?>(this).ContinueWith(task =>
-            {
-                if (task.Result is not { } edited)
-                    return;
-                Settings.Default.RTScoreCalculatorList = (RTScoreCalculatorList)list.ChangeItemsWith(items =>
-                {
-                    int i = items.IndexOf(item => Equals(item.Name, calc?.Name ?? edited.Name));
-                    if (i >= 0)
-                        items[i] = edited;
-                    else
-                        items.Add(edited);
-                });
-                LoadCalculators(edited.Name);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
+        var edited = await new EditIrtCalcDlg(document, calc, existing) { FileDialogs = fileDialogs }.ShowDialog<RCalcIrt?>(owner);
+        if (edited == null)
+            return null;
+        Settings.Default.RTScoreCalculatorList = (RTScoreCalculatorList)list.ChangeItemsWith(items =>
+        {
+            int i = items.IndexOf(item => Equals(item.Name, calc?.Name ?? edited.Name));
+            if (i >= 0)
+                items[i] = edited;
+            else
+                items.Add(edited);
+        });
+        return edited;
     }
 
     private void UpdateAutoCalc()

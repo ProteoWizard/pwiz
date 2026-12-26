@@ -23,9 +23,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.CommonMsData;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.FileUI;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
@@ -133,6 +138,7 @@ internal sealed class EditIsolationSchemeDlg : Window
     private List<string> _hiddenMargins = new();
     private List<string> _hiddenCERanges = new();
     private readonly Button _calculate = new() { Content = "Calculate..." };
+    private readonly Button _import = new() { Content = "Import..." };
     private readonly Button _graph = new() { Content = "Graph..." };
     private readonly TextBlock _deconvolutionPreLabel = new() { Text = "Deconvolution:" };
     private readonly ComboBox _deconvolutionPre = new() { MinWidth = 200 };
@@ -171,6 +177,7 @@ internal sealed class EditIsolationSchemeDlg : Window
         _specifyCERange.IsCheckedChanged += (_, _) => UpdateGridColumns();
         _windowType.SelectionChanged += (_, _) => OnWindowTypeChanged();
         _calculate.Click += (_, _) => Calculate();
+        _import.Click += async (_, _) => await ImportRanges();
         _graph.Click += (_, _) => OpenGraph();
 
         LoadIsolationScheme();
@@ -196,6 +203,7 @@ internal sealed class EditIsolationSchemeDlg : Window
         prespecified.Children.Add(_gridHost);
         var gridButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         gridButtons.Children.Add(_calculate);
+        gridButtons.Children.Add(_import);
         gridButtons.Children.Add(_graph);
         prespecified.Children.Add(gridButtons);
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
@@ -329,6 +337,7 @@ internal sealed class EditIsolationSchemeDlg : Window
         }
 
         _calculate.IsEnabled = !fromResults;
+        _import.IsEnabled = !fromResults;
         _graph.IsEnabled = !fromResults;
         _gridHost.IsEnabled = !fromResults;
         _specifyMargin.IsEnabled = !fromResults;
@@ -478,6 +487,38 @@ internal sealed class EditIsolationSchemeDlg : Window
             _deconvolutionPre.SelectedItem = calculated.Deconvolution;
             _windowsPerScan.Text = calculated.WindowsPerScan?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>As EditIsolationSchemeDlg.ImportRanges: the windows become those the chosen data files were acquired with.</summary>
+    private async Task ImportRanges()
+    {
+        var dataSources = await new OpenDataSourceDialog(Settings.Default.ActiveDirectory).ShowDialog<MsDataFileUri[]?>(this);
+        if (dataSources == null || dataSources.Length == 0)
+            return;
+        IsolationScheme? isolationScheme = null;
+        var broker = new ProgressWaitBroker(monitor => isolationScheme = new IsolationSchemeReader(dataSources).Import(@"temp", monitor));
+        try
+        {
+            await LongWaitDlg.PerformWork(this, MainWindow.AppName, "Reading isolation scheme...", broker.PerformWork);
+            if (broker.Status.IsError)
+                throw broker.Status.ErrorException;
+        }
+        catch (Exception x)
+        {
+            ShowError(this, string.Join(Environment.NewLine, "Failed reading isolation scheme.", x.Message), _import);
+            return;
+        }
+        if (isolationScheme == null)
+            return;
+        var windows = isolationScheme.PrespecifiedIsolationWindows;
+        _specifyMargin.IsChecked = windows.Count(window => window.StartMargin.HasValue) > 1;
+        _deconvolutionPre.SelectedItem = isolationScheme.SpecialHandling == IsolationScheme.SpecialHandlingType.OVERLAP_MULTIPLEXED
+            ? DeconvolutionMethod.OVERLAP
+            : DeconvolutionMethod.NONE;
+        SetGridRows(windows.Select(window => new[]
+        {
+            FormatNumber(window.Start), FormatNumber(window.End), FormatNumber(window.StartMargin), string.Empty,
+        }).ToList());
     }
 
     /// <summary>

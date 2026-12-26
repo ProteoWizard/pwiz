@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.DocSettings;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -26,6 +27,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Graphs;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
@@ -33,19 +35,27 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 internal enum AddIrtPeptidesAction { skip, replace, average }
 
 /// <summary>
-/// Add iRT Peptides, as Skyline's AddIrtPeptidesDlg for an iRT database: how many new peptides will be added, each
-/// run's regression against the standards and whether it converted, and, for the peptides already in the
+/// Add iRT Peptides, as Skyline's AddIrtPeptidesDlg for an iRT database or a spectral library: how many new peptides will be added, each
+/// run's regression against the standards and whether it converted, which clicking its result graphs, and, for the peptides already in the
 /// database, which will be replaced or kept and what to do with the rest. Closes with the action chosen, or null
-/// when cancelled. The graph of each run's regression is not here yet.
+/// when cancelled.
 /// </summary>
 internal sealed class AddIrtPeptidesDlg : Window
 {
+    private const int RESULT_COLUMN = 4;
+
     private readonly RadioButton _skip = new() { Content = "Leave existing values", GroupName = "action" };
     private readonly RadioButton _replace = new() { Content = "Replace existing values", GroupName = "action", IsChecked = true };
     private readonly RadioButton _average = new() { Content = "Average new and existing values", GroupName = "action" };
 
+    /// <summary>For the peptides of a spectral library that had no iRT values.</summary>
+    public AddIrtPeptidesDlg(ProcessedIrtAverages processed)
+        : this(processed, Array.Empty<Target>(), Array.Empty<Target>(), Array.Empty<Target>(), "spectral library")
+    {
+    }
+
     public AddIrtPeptidesDlg(ProcessedIrtAverages processed, IReadOnlyCollection<Target> existingPeptides,
-        IReadOnlyCollection<Target> overwritePeptides, IReadOnlyCollection<Target> keepPeptides)
+        IReadOnlyCollection<Target> overwritePeptides, IReadOnlyCollection<Target> keepPeptides, string location = "iRT database")
     {
         Title = "Add iRT Peptides";
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -62,9 +72,9 @@ internal sealed class AddIrtPeptidesDlg : Window
         {
             Text = peptidesCount switch
             {
-                0 => "No new peptides will be added to the iRT database.",
-                1 => "1 new peptide will be added to the iRT database.",
-                _ => string.Format(CultureInfo.CurrentCulture, "{0} new peptides will be added to the iRT database.", peptidesCount),
+                0 => string.Format(CultureInfo.CurrentCulture, "No new peptides will be added to the {0}.", location),
+                1 => string.Format(CultureInfo.CurrentCulture, "1 new peptide will be added to the {0}.", location),
+                _ => string.Format(CultureInfo.CurrentCulture, "{0} new peptides will be added to the {1}.", peptidesCount, location),
             },
         });
         if (runsConverted > 0)
@@ -86,6 +96,11 @@ internal sealed class AddIrtPeptidesDlg : Window
         if (processed.ProviderData.Count > 0)
         {
             var runs = new TextGrid { Name = "dataGridView", Height = 150, Width = 520 };
+            runs.CellTapped += (column, row) =>
+            {
+                if (column == RESULT_COLUMN)
+                    ShowRegression(processed.ProviderData[row]);
+            };
             runs.SetRows(new[] { "File", "Points", "Equation", "R", "Result" }, processed.ProviderData.Select(RunRow));
             fields.Children.Add(runs);
         }
@@ -123,25 +138,40 @@ internal sealed class AddIrtPeptidesDlg : Window
     // A run's row, as AddIrtPeptidesDlg adds it: its file, the points of its regression, its refined regression and r
     private static IReadOnlyList<string> RunRow(RetentionTimeProviderData data)
     {
-        string fileName;
-        try
-        {
-            fileName = Path.GetFileName(data.RetentionTimeProvider.Name);
-        }
-        catch (Exception)
-        {
-            fileName = data.RetentionTimeProvider.Name;
-        }
         int points = data.Peptides.Count(peptide => !peptide.Missing && !peptide.Outlier);
         var regression = data.RegressionRefined ?? data.Regression;
         return new[]
         {
-            fileName,
+            FileName(data),
             points.ToString(CultureInfo.CurrentCulture),
             data.RegressionRefined?.DisplayEquation ?? string.Empty,
             IrtRegression.R(regression).ToString(@"F03", CultureInfo.CurrentCulture),
             data.RegressionSuccess ? pwiz.Skyline.Properties.Resources.AddIrtPeptidesDlg_AddIrtPeptidesDlg_Success : "Failed",
         };
+    }
+
+    private static string FileName(RetentionTimeProviderData data)
+    {
+        try
+        {
+            return Path.GetFileName(data.RetentionTimeProvider.Name);
+        }
+        catch (Exception)
+        {
+            return data.RetentionTimeProvider.Name;
+        }
+    }
+
+    /// <summary>As AddIrtPeptidesDlg.ShowRegression: a run's measured times against the iRTs, with the refined regression.</summary>
+    private void ShowRegression(RetentionTimeProviderData data)
+    {
+        var peptides = data.Peptides.Where(peptide => !peptide.Missing).ToList();
+        new GraphRegression(new[]
+        {
+            new GraphRegression.Data(FileName(data), "Measured", "iRT",
+                peptides.Select(peptide => peptide.RetentionTime.GetValueOrDefault()).ToArray(), peptides.Select(peptide => peptide.Irt).ToArray(),
+                data.RegressionRefined as RegressionLine, data.Regression as RegressionLine),
+        }).ShowDialog(this);
     }
 
     private static void AddList(StackPanel fields, IReadOnlyCollection<Target> peptides, string format)

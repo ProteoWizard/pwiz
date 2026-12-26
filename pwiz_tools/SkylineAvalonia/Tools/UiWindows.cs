@@ -18,21 +18,24 @@
  * limitations under the License.
  */
 
+using pwiz.SkylineAvalonia.Graphs;
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkylineTool;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports;
-using SkylineTool;
 
 namespace pwiz.SkylineAvalonia.Tools;
 
@@ -140,6 +143,31 @@ internal sealed class UiWindows
         var size = control.Bounds.Size;
         if (!control.IsEffectivelyVisible || size.Width < 1 || size.Height < 1)
             throw new ArgumentException(@"The control " + controlId + @" of the form " + formId + @" is not shown.");
+        return ControlPng(control, size);
+    }
+
+    /// <summary>The image of a data tip, laid out over the main window for as long as it takes. UI thread only.</summary>
+    public byte[] TipPng(Control tip)
+    {
+        var layer = OverlayLayer.GetOverlayLayer(_mainWindow) ?? throw new InvalidOperationException(@"The main window has no overlay.");
+        var border = new Border
+        {
+            Background = Brushes.White, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Padding = new Thickness(8), Child = tip,
+        };
+        layer.Children.Add(border);
+        try
+        {
+            layer.UpdateLayout();
+            return ControlPng(border, border.Bounds.Size);
+        }
+        finally
+        {
+            layer.Children.Remove(border);
+        }
+    }
+
+    private static byte[] ControlPng(Control control, Size size)
+    {
         double scale = TopLevel.GetTopLevel(control)?.RenderScaling ?? 1;
         using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale)),
             new Vector(96 * scale, 96 * scale));
@@ -480,6 +508,26 @@ internal sealed class UiWindows
             return _windows.OnUiThread(() => _windows.ControlPng(FormId, controlId));
         }
 
+        public byte[] GetTargetTipImage(IdentityPath path)
+        {
+            return _windows.OnUiThread(() => _windows.TipPng(FindTargetTree().GetTip?.Invoke(path)
+                                                             ?? throw new ArgumentException(@"The target has no data tip.")));
+        }
+
+        public ActionResult DragTarget(IdentityPath path, IdentityPath targetPath)
+        {
+            return _windows.Gesture(() =>
+            {
+                var tree = FindTargetTree();
+                if (tree.Reveal(path) is not { } node || tree.Reveal(targetPath) is not { } target)
+                    throw new ArgumentException(@"The document has no such target.");
+                tree.Drop(new[] { node }, target);
+            });
+        }
+
+        private TargetTree FindTargetTree() => new OpenForms(_windows._mainWindow).FindForm(FormId) as TargetTree
+                                               ?? throw new ArgumentException(@"The form " + FormId + @" is not the Targets tree.");
+
         // A grid still running its report shows no rows yet, so its image waits for them
         private void WaitForRows()
         {
@@ -503,6 +551,18 @@ internal sealed class UiWindows
             {
                 _windows.Gesture(() =>
                 {
+                    if (control == @"Targets" && _windows._mainWindow.TargetsMenu is { } targetsMenu)
+                    {
+                        // The tree's right-click menu, opened beneath the target selected
+                        var menu = targetsMenu.Build();
+                        var menuItems = menu.Items.ToList();
+                        menu.Items.Clear();
+                        flyout = new MenuFlyout { Placement = PlacementMode.Bottom };
+                        foreach (var menuItem in menuItems)
+                            flyout.Items.Add(menuItem);
+                        flyout.ShowAt(_windows._mainWindow.TargetTree.SelectedRow);
+                        return;
+                    }
                     var dropDown = _windows.Controls(FormId).Find(control, FormControls.HasMenu, @"drop-down menu");
                     flyout = (MenuFlyout)(dropDown is Button button ? button.Flyout : ((SplitButton)dropDown).Flyout)!;
                     flyout.ShowAt(dropDown);
@@ -615,6 +675,17 @@ internal sealed class UiWindows
             });
         }
 
+        public ActionResult ClickPeakLabel(double time)
+        {
+            return _windows.Gesture(() =>
+            {
+                if (new OpenForms(_windows._mainWindow).FindGraph(FormId) is not Graphs.ChromatogramView chromatogram)
+                    throw new ArgumentException(@"The form " + FormId + @" has no chromatogram graph.");
+                if (!chromatogram.PickPeak(time))
+                    throw new InvalidOperationException(@"The graph of the form " + FormId + @" labels no peaks.");
+            });
+        }
+
         public IList<string> GetTexts()
         {
             _windows.WaitForUiIdle();
@@ -647,9 +718,9 @@ internal sealed class UiWindows
             _windows.WaitForUiIdle();
             return _windows.OnUiThread(() =>
             {
-                var graph = new OpenForms(_windows._mainWindow).FindGraph(FormId)
-                            ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
-                return graph.DescribePanes();
+                var plot = new OpenForms(_windows._mainWindow).FindPlot(FormId)
+                           ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
+                return plot is GraphView graph ? graph.DescribePanes() : GraphView.DescribePlot(plot, GraphView.DescribePlotCurves(plot));
             });
         }
 
@@ -675,7 +746,24 @@ internal sealed class UiWindows
 
         public ActionResult SendKeyStroke(string controlId, string keyStroke)
         {
-            return _windows.Gesture(() => FormControls.PressKey(_windows.Controls(FormId).Find(controlId, _ => true, @"control"), keyStroke));
+            return _windows.Gesture(() => FormControls.PressKey(FindKeyTarget(controlId), keyStroke));
+        }
+
+        public ActionResult SendText(string controlId, string text)
+        {
+            return _windows.Gesture(() => FormControls.TypeText(FindKeyTarget(controlId), text));
+        }
+
+        // The Targets tree, named by its panel's caption, sends keys on to the box the user types in
+        private Control FindKeyTarget(string controlId)
+        {
+            var openForms = new OpenForms(_windows._mainWindow);
+            if (openForms.FindForm(FormId) is TargetTree tree &&
+                string.Equals(controlId, openForms.FindDockable(FormId)?.Title, StringComparison.CurrentCultureIgnoreCase))
+            {
+                return tree.KeyTarget;
+            }
+            return _windows.Controls(FormId).Find(controlId, _ => true, @"control");
         }
 
         public string GetValue(string controlId)
@@ -710,9 +798,11 @@ internal sealed class UiWindows
                 _windows.WaitForReport(FormId);
             return _windows.Gesture(() =>
             {
-                if (new OpenForms(_windows._mainWindow).FindGraph(FormId) is { } graph)
+                var forms = new OpenForms(_windows._mainWindow);
+                var plot = string.IsNullOrEmpty(control) ? forms.FindPlot(FormId) : forms.FindGraph(FormId);
+                if (plot != null)
                 {
-                    new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
+                    new MenuClicker(plot.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
                     return;
                 }
                 // The Targets tree, the only control of its panel, as a graph is, is named by the panel's caption
@@ -809,6 +899,16 @@ internal sealed class UiWindows
         {
             var grid = _windows.WaitForReport(FormId);
             return _windows.Gesture(() => grid.ClickCellImage(column, row, image));
+        }
+
+        /// <summary>Clicks a cell of a dialog's grid that is a button or a link.</summary>
+        public ActionResult ClickCell(string gridId, int column, int row)
+        {
+            if (_windows.OnUiThread(() => _windows.FindEditableGrid(FormId, gridId)) is { } editableGrid)
+                return _windows.Gesture(() => editableGrid.ClickCell(column, row));
+            if (_windows.OnUiThread(() => _windows.FindTextGrid(FormId, gridId)) is { } textGrid)
+                return _windows.Gesture(() => textGrid.ClickCell(column, row));
+            throw new ArgumentException(FormId + @" has no grid with buttons or links.");
         }
 
         /// <summary>Selects rows of a live report's grid of rows, as clicking and Ctrl+clicking them does.</summary>

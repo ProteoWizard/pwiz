@@ -67,6 +67,9 @@ internal sealed class CheckedListBox : ListBox
     /// <summary>The text of the checked items, in order.</summary>
     public IReadOnlyList<string> CheckedTexts => _items.Where(item => item.IsChecked).Select(item => item.Text).ToList();
 
+    /// <summary>The places in the list of the checked items, which tell apart items that read alike.</summary>
+    public IReadOnlyList<int> CheckedIndices => Enumerable.Range(0, _items.Count).Where(i => _items[i].IsChecked).ToList();
+
     /// <summary>The text of the selected item, or null.</summary>
     public string? SelectedText => (SelectedItem as CheckItem)?.Text;
 

@@ -47,6 +47,24 @@ internal sealed class FileDialogs
             TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    /// <summary>The files chosen to open, none when the user cancelled.</summary>
+    public async Task<IReadOnlyList<string>> ShowOpenFilesDialog(Window owner, FileDialogOptions options)
+    {
+        if (InApp)
+        {
+            var dialog = new FileDialogWindow(options, false) { Multiselect = true };
+            await dialog.ShowDialog<string?>(owner);
+            return dialog.FileNames;
+        }
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = options.Title ?? FileDialogOptions.OPEN_TITLE,
+            AllowMultiple = true,
+            FileTypeFilter = PickerFileTypes(options),
+        });
+        return files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+    }
+
     /// <summary>The file chosen to save to, or null when the user cancelled.</summary>
     public Task<string?> ShowSaveFileDialog(Window owner, FileDialogOptions options)
     {

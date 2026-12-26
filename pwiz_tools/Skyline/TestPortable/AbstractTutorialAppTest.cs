@@ -18,12 +18,14 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -160,6 +162,17 @@ namespace pwiz.SkylineTestPortable
         }
 
         /// <summary>
+        /// In Auto-Screenshot mode, saves the data tip of a target in the Targets tree as screenshot
+        /// <paramref name="number"/>.
+        /// </summary>
+        protected void TakeTargetTipScreenshot(IdentityPath path, int number)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, App.OpenWindows.First(window => window.FormId.StartsWith(@"SequenceTreeForm")).GetTargetTipImage(path));
+        }
+
+        /// <summary>
         /// As <see cref="TakeScreenshot(IUiWindow, int)"/>, clipped to the window's bottom right corner,
         /// <paramref name="width"/> by <paramref name="height"/> pixels, as a WinForms screenshot of the status bar's counts.
         /// </summary>
@@ -277,6 +290,60 @@ namespace pwiz.SkylineTestPortable
             Assert.IsTrue(result.Completed, @"{0} is in the way: {1}", result.FormId, result.Message);
         }
 
+        /// <summary>
+        /// Clicks a tool bar button that stays pressed, when it is not already as <paramref name="pressed"/> says.
+        /// </summary>
+        protected static void SetPressed(IUiWindow window, string button, bool pressed)
+        {
+            if (window.GetValue(button) != pressed.ToString())
+                Completed(window.ClickButton(button));
+        }
+
+        private static string ControlText(ControlInfo control) =>
+            // Without the access key marker, an ampersand in WinForms and an underscore in Avalonia
+            (control.Path?.Text ?? string.Empty).Replace(@"&", string.Empty).Replace(@"_", string.Empty).TrimEnd(':');
+
+        protected static bool HasControl(IUiWindow window, string text) =>
+            window.GetControls().Any(control => ControlText(control) == text);
+
+        protected static bool IsEnabled(IUiWindow window, string text) =>
+            window.GetControls().Any(control => ControlText(control) == text && control.Enabled);
+
+        /// <summary>
+        /// Which page of a wizard shows: WinForms Skyline lists the page as one control named by the page's title, and
+        /// Avalonia Skyline lists the page's own controls, so there a control only that page has shows it.
+        /// </summary>
+        protected bool IsOnPage(IUiWindow wizard, string title, string avaloniaControl) =>
+            HasControl(wizard, UiName == UI_WINFORMS ? title : avaloniaControl);
+
+        /// <summary>Whether the numbers in <paramref name="text"/> are these, in this order.</summary>
+        protected static bool HasCounts(string text, params int[] counts)
+        {
+            var numbers = Regex.Matches(text, @"\d+").Cast<Match>().Select(match => match.Value).ToArray();
+            return numbers.SequenceEqual(counts.Select(count => count.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>
+        /// Selects a replicate and shows its chromatograms. WinForms shows a graph for each replicate once the
+        /// document has results; Avalonia's View menu also brings forward the graph of the replicate chosen.
+        /// </summary>
+        protected IUiWindow ShowReplicateChromatogram(string replicateName)
+        {
+            App.SelectedResultsIndex = App.Document.Settings.MeasuredResults.Chromatograms.ToList()
+                .FindIndex(chromatograms => chromatograms.Name == replicateName);
+            if (UiName != UI_WINFORMS)
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+            string formId = "GraphChromatogram:" + replicateName;
+            WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == formId), message: @"Expecting " + formId);
+            return App.GetWindow(formId);
+        }
+
+        /// <summary>A path to a file of the tutorial's data that is kept from one run of the test to the next.</summary>
+        protected string GetPersistentPath(string relativePath)
+        {
+            return Path.Combine(TestFilesDirs[0].PersistentFilesDir, relativePath);
+        }
+
         protected static string TabSeparate(params string[] values)
         {
             return string.Join(TextUtil.SEPARATOR_TSV.ToString(), values);
@@ -322,6 +389,37 @@ namespace pwiz.SkylineTestPortable
             Completed(find.SetValue("Find what", text));
             Completed(find.ClickButton("Find Next"));
             Completed(find.DismissWithButton("Close"));
+        }
+
+        /// <summary>
+        /// The transition of the selected molecule, in MS1 or in MS/MS, with the highest peak in the chosen replicate:
+        /// the one a click on the top of the peak in a pane of the split chromatogram graph finds.
+        /// </summary>
+        protected IdentityPath MostIntenseTransition(bool precursors)
+        {
+            var moleculePath = App.SelectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
+            var molecule = (PeptideDocNode)App.Document.FindNode(moleculePath);
+            int replicateIndex = App.SelectedResultsIndex;
+            return (from transitionGroup in molecule.TransitionGroups
+                from transition in transitionGroup.Transitions
+                where transition.IsMs1 == precursors
+                let chromInfo = transition.Results[replicateIndex].FirstOrDefault()
+                where chromInfo != null
+                orderby chromInfo.Height descending
+                select new IdentityPath(new IdentityPath(moleculePath, transitionGroup.Id), transition.Id)).First();
+        }
+
+        /// <summary>The Full Scan graph, showing the scan nearest a time on a transition's chromatogram, as its title says.</summary>
+        protected IUiWindow ShowFullScan(double time, IdentityPath transitionPath)
+        {
+            App.ShowFullScan(time, transitionPath);
+            var fullScan = FindWindow("GraphFullScan");
+            string title = string.Join(Environment.NewLine, fullScan.GetGraphPanes().Select(pane => pane.Title).Concat(fullScan.GetTexts()));
+            var scanTime = Regex.Match(title, @"\(([\d.,]+) min\)");
+            Assert.IsTrue(scanTime.Success, title);
+            // The instrument takes a scan every second or two
+            Assert.AreEqual(time, double.Parse(scanTime.Groups[1].Value, CultureInfo.CurrentCulture), 0.05, title);
+            return fullScan;
         }
 
         /// <summary>
