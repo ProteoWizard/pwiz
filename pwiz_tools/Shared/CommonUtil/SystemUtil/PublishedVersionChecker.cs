@@ -160,7 +160,9 @@ namespace pwiz.Common.SystemUtil
                 throw new ArgumentException($@"Not a file name: {fileName}", nameof(fileName));
             string filePath = Path.Combine(Path.GetTempPath(), fileName);
             using var httpClient = new HttpClientWithProgress(progressMonitor);
-            httpClient.DownloadFile(GetPublishedUri(fileName), filePath);
+            // The size the manifest gives, since the server sends the file without saying
+            // how long it is, and progress is a share of the whole
+            httpClient.DownloadFile(GetPublishedUri(fileName), filePath, LastManifest?.GetSize(fileName));
             return filePath;
         }
 
@@ -278,7 +280,7 @@ namespace pwiz.Common.SystemUtil
     /// <summary>
     /// What a product's manifest says is published: the current release, which is only a
     /// version in an older manifest, and for each file of each release still published its
-    /// SHA-256.
+    /// size and SHA-256.
     /// </summary>
     public class PublishedManifest
     {
@@ -286,12 +288,12 @@ namespace pwiz.Common.SystemUtil
         private const string RELEASES_PROPERTY = "releases";
         private const string FILES_PROPERTY = "files";
 
-        private readonly Dictionary<string, string> _sha256ByFileName;
+        private readonly Dictionary<string, PublishedFile> _filesByName;
 
-        private PublishedManifest(PublishedRelease current, Dictionary<string, string> sha256ByFileName)
+        private PublishedManifest(PublishedRelease current, Dictionary<string, PublishedFile> filesByName)
         {
             Current = current;
-            _sha256ByFileName = sha256ByFileName;
+            _filesByName = filesByName;
         }
 
         public Version Version { get { return Current.Version; } }
@@ -307,7 +309,21 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public string GetSha256(string fileName)
         {
-            return fileName != null && _sha256ByFileName.TryGetValue(fileName, out var sha256) ? sha256 : null;
+            return FindFile(fileName)?.Sha256;
+        }
+
+        /// <summary>
+        /// The size in bytes the manifest gives for a file, or null when it lists no such
+        /// file or no size for it.
+        /// </summary>
+        public long? GetSize(string fileName)
+        {
+            return FindFile(fileName)?.Size;
+        }
+
+        private PublishedFile FindFile(string fileName)
+        {
+            return fileName != null && _filesByName.TryGetValue(fileName, out var file) ? file : null;
         }
 
         /// <summary>
@@ -319,15 +335,15 @@ namespace pwiz.Common.SystemUtil
             var manifest = JObject.Parse(json);
             var version = Version.Parse(manifest.Value<string>(PublishedVersionChecker.VERSION_PROPERTY));
             string commit = ReadString(manifest, COMMIT_PROPERTY);
-            var sha256ByFileName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var filesByName = new Dictionary<string, PublishedFile>(StringComparer.OrdinalIgnoreCase);
             IList<PublishedFile> currentFiles = null;
             var earlierCommits = new List<string>();
             foreach (var release in (manifest[RELEASES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
             {
                 var files = ((release[FILES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
                     .Select(PublishedFile.FromJson).Where(file => file != null).ToList();
-                foreach (var file in files.Where(file => !string.IsNullOrEmpty(file.Sha256)))
-                    sha256ByFileName[file.Name] = file.Sha256;
+                foreach (var file in files)
+                    filesByName[file.Name] = file;
                 // The releases of the current version: the current one, which the manifest
                 // names by its commit or else lists first, and those it took the place of
                 if (!Version.TryParse(ReadString(release, PublishedVersionChecker.VERSION_PROPERTY), out var releaseVersion) ||
@@ -343,7 +359,7 @@ namespace pwiz.Common.SystemUtil
                 else if (!string.IsNullOrEmpty(releaseCommit))
                     earlierCommits.Add(releaseCommit);
             }
-            return new PublishedManifest(new PublishedRelease(version, commit, earlierCommits, currentFiles), sha256ByFileName);
+            return new PublishedManifest(new PublishedRelease(version, commit, earlierCommits, currentFiles), filesByName);
         }
 
         internal static string ReadString(JObject json, string property)
@@ -447,15 +463,17 @@ namespace pwiz.Common.SystemUtil
         private const string PLATFORM_PROPERTY = "platform";
         private const string RUNTIME_PROPERTY = "runtime";
         private const string RUNTIME_NONE = "none";
+        private const string SIZE_PROPERTY = "size";
         private const string SHA256_PROPERTY = "sha256";
 
-        public PublishedFile(string name, string kind, string platform, bool noNetRuntime, string sha256 = null)
+        public PublishedFile(string name, string kind, string platform, bool noNetRuntime, string sha256 = null, long? size = null)
         {
             Name = name;
             Kind = kind;
             Platform = platform;
             NoNetRuntime = noNetRuntime;
             Sha256 = sha256;
+            Size = size;
         }
 
         public string Name { get; }
@@ -466,6 +484,10 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public bool NoNetRuntime { get; }
         public string Sha256 { get; }
+        /// <summary>
+        /// The size of the file in bytes, or null when the manifest does not give it.
+        /// </summary>
+        public long? Size { get; }
 
         /// <summary>
         /// Null for an entry without a name.
@@ -478,7 +500,8 @@ namespace pwiz.Common.SystemUtil
             return new PublishedFile(name, PublishedManifest.ReadString(json, KIND_PROPERTY),
                 PublishedManifest.ReadString(json, PLATFORM_PROPERTY),
                 Equals(PublishedManifest.ReadString(json, RUNTIME_PROPERTY), RUNTIME_NONE),
-                PublishedManifest.ReadString(json, SHA256_PROPERTY));
+                PublishedManifest.ReadString(json, SHA256_PROPERTY),
+                json[SIZE_PROPERTY]?.Type == JTokenType.Integer ? json.Value<long>(SIZE_PROPERTY) : null);
         }
 
         public JObject ToJson()
@@ -490,6 +513,8 @@ namespace pwiz.Common.SystemUtil
                 json.Add(PLATFORM_PROPERTY, Platform);
             if (NoNetRuntime)
                 json.Add(RUNTIME_PROPERTY, RUNTIME_NONE);
+            if (Size.HasValue)
+                json.Add(SIZE_PROPERTY, Size.Value);
             if (Sha256 != null)
                 json.Add(SHA256_PROPERTY, Sha256);
             return json;

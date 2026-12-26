@@ -42,6 +42,7 @@ namespace pwiz.Osprey.Test
         private static readonly Version NEWER_VERSION = new Version(26, 1, 1, 200);
         private const string FIRST_COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
         private const string SECOND_COMMIT = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c";
+        private const long INSTALLER_SIZE = 125418472;
         private const string UNLISTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
         private const string PLATFORM_LINUX = "linux-x64";
 
@@ -250,12 +251,12 @@ namespace pwiz.Osprey.Test
             checker.ManifestText = string.Format(
                 @"{{ ""format"": 1, ""product"": ""{0}"", ""version"": ""{1}"", ""commit"": ""{2}"", ""releases"": [ " +
                 @"{{ ""version"": ""{1}"", ""commit"": ""{2}"", ""files"": [ " +
-                @"{{ ""name"": ""{4}"", ""kind"": ""installer"", ""platform"": ""win-x64"", ""sha256"": ""{7}"" }}, " +
+                @"{{ ""name"": ""{4}"", ""kind"": ""installer"", ""platform"": ""win-x64"", ""size"": {9}, ""sha256"": ""{7}"" }}, " +
                 @"{{ ""name"": ""{5}"", ""kind"": ""zip"", ""platform"": ""{8}"" }} ] }}, " +
                 @"{{ ""version"": ""{1}"", ""commit"": ""{3}"", ""files"": [ " +
                 @"{{ ""name"": ""{6}"", ""kind"": ""installer"", ""platform"": ""win-x64"" }} ] }} ] }}",
                 OspreyUpdate.PRODUCT_NAME, NEWER_VERSION, SECOND_COMMIT, FIRST_COMMIT, secondInstaller, secondZip,
-                firstInstaller, checker.InstallerSha256, PLATFORM_LINUX);
+                firstInstaller, checker.InstallerSha256, PLATFORM_LINUX, INSTALLER_SIZE);
             checker.CurrentVersion = NEWER_VERSION;
             string latest = string.Format(MessageResources.CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_,
                 OspreyUpdate.PRODUCT_NAME, NEWER_VERSION);
@@ -275,6 +276,9 @@ namespace pwiz.Osprey.Test
                 OspreyUpdate.PRODUCT_NAME, NEWER_VERSION + @"-" + secondShort);
             string output = Run(Program.EXIT_CODE_SUCCESS, checkArgument);
             StringAssert.Contains(output, available);
+            // The size the manifest gives a file is what its download's progress is a share of
+            Assert.AreEqual(INSTALLER_SIZE, checker.LastManifest.GetSize(secondInstaller));
+            Assert.IsNull(checker.LastManifest.GetSize(secondZip));
             StringAssert.Contains(output, string.Format(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
                 NEWER_VERSION + @"-" + firstShort, OspreyUpdate.PRODUCT_NAME + @" " + updateArgument));
 

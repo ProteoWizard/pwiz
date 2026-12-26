@@ -446,12 +446,12 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
-        /// Writes a line at each fifth of a download, which for an installer is long enough
+        /// Writes a line at each tenth of a download, which for an installer is long enough
         /// to look like nothing is happening.
         /// </summary>
         private class DownloadProgressMonitor : IProgressMonitor
         {
-            private const int PERCENT_STEP = 20;
+            private const int PERCENT_STEP = 10;
             private readonly TextWriter _writer;
             private int _nextPercent = PERCENT_STEP;
 
