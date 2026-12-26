@@ -286,8 +286,8 @@
   <data name="CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_" xml:space="preserve">
     <value>Newer versions are checked for and installed from the command line only by the command-line program.</value>
   </data>
-  <data name="CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_" xml:space="preserve">
-    <value>Newer versions are checked for only by a copy that an installer installed.</value>
+  <data name="CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_" xml:space="preserve">
+    <value>Updates are available only for an installed copy. This copy was not installed by an installer.</value>
   </data>
   <data name="CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_" xml:space="preserve">
     <value>Error: {0} cannot be upgraded while it is running: {1}. Run this command again when it has finished.</value>

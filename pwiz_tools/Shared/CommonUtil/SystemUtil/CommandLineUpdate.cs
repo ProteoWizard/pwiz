@@ -382,7 +382,7 @@ namespace pwiz.Common.SystemUtil
 
         public static void WriteNotInstalled(TextWriter writer)
         {
-            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_);
+            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_);
         }
 
         /// <summary>

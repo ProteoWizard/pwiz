@@ -215,7 +215,7 @@ namespace pwiz.SkylineTest
                     foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
                     {
                         AssertEx.Contains(RunCommand(argument),
-                            MessageResources.CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_);
+                            MessageResources.CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_);
                     }
                 }
 
