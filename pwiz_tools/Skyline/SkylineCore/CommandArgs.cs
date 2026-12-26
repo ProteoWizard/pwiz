@@ -378,7 +378,16 @@ namespace pwiz.Skyline
 
         private void Update()
         {
-            SetUpdateCommand(ARG_UPDATE, updateNotice => updateNotice.Update(_out));
+            SetUpdateCommand(ARG_UPDATE, updateNotice =>
+            {
+                // The download's progress is written as the progress of any other command is
+                updateNotice.BeginDownloadProgress = downloading =>
+                {
+                    _out.WriteLine(downloading);
+                    return new CommandProgressMonitor(_out, new ProgressStatus(string.Empty));
+                };
+                return updateNotice.Update(_out);
+            });
         }
 
         private void SetUpdateNotice(bool off)

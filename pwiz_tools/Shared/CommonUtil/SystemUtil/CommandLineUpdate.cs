@@ -100,6 +100,14 @@ namespace pwiz.Common.SystemUtil
         public Func<Version, string> GetDownloadFileName { get; set; }
 
         /// <summary>
+        /// Says that the installer is being downloaded, given the line that names it, and
+        /// returns what shows the download's progress the way the program shows the progress
+        /// of its other work. Disposed after the download when it can be. When null, the line
+        /// is written and the download shows no progress.
+        /// </summary>
+        public Func<string, IProgressMonitor> BeginDownloadProgress { get; set; }
+
+        /// <summary>
         /// The platform of the zip file such a copy is sent to, as the manifest names it. A
         /// release that lists that file is the better source of its name, since a second
         /// release of one day is published under another name. None when null.
@@ -223,16 +231,28 @@ namespace pwiz.Common.SystemUtil
             // The checker gives the version's installer the same name: the name the manifest
             // just read has for it
             string installerName = _checker.GetInstallerFileName(newer);
-            writer.WriteLine(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName);
+            string downloading = string.Format(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName);
+            IProgressMonitor progressMonitor;
+            if (BeginDownloadProgress != null)
+                progressMonitor = BeginDownloadProgress(downloading);
+            else
+            {
+                writer.WriteLine(downloading);
+                progressMonitor = new SilentProgressMonitor();
+            }
             string installerPath;
             try
             {
-                installerPath = _checker.DownloadInstaller(new DownloadProgressMonitor(writer), newerVersion);
+                installerPath = _checker.DownloadInstaller(progressMonitor, newerVersion);
             }
             catch (Exception x)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_download__0____1_, installerName, x.Message);
                 return false;
+            }
+            finally
+            {
+                (progressMonitor as IDisposable)?.Dispose();
             }
             // Held open from before it is checked until it runs, so that the file that runs
             // is the file that was checked: nothing can write to it or replace it meanwhile
@@ -443,37 +463,6 @@ namespace pwiz.Common.SystemUtil
         private string GetCommand(string argument)
         {
             return CommandName + @" " + argument;
-        }
-
-        /// <summary>
-        /// Writes a line at each tenth of a download, which for an installer is long enough
-        /// to look like nothing is happening.
-        /// </summary>
-        private class DownloadProgressMonitor : IProgressMonitor
-        {
-            private const int PERCENT_STEP = 10;
-            private readonly TextWriter _writer;
-            private int _nextPercent = PERCENT_STEP;
-
-            public DownloadProgressMonitor(TextWriter writer)
-            {
-                _writer = writer;
-            }
-
-            public bool IsCanceled { get { return false; } }
-
-            public bool HasUI { get { return false; } }
-
-            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
-            {
-                int percent = status.PercentComplete;
-                if (percent >= _nextPercent && percent <= 100)
-                {
-                    _writer.WriteLine(@"{0}%", percent - percent % PERCENT_STEP);
-                    _nextPercent = percent - percent % PERCENT_STEP + PERCENT_STEP;
-                }
-                return UpdateProgressResponse.normal;
-            }
         }
     }
 }

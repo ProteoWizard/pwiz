@@ -133,7 +133,8 @@ namespace pwiz.Osprey
             {
                 UpdateArgument = OspreyCommandArgs.ARG_UPDATE.ArgumentText,
                 // Rendered by the argument, so the notice follows however Osprey spells a value
-                NoticeOffArgument = OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_OFF
+                NoticeOffArgument = OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_OFF,
+                BeginDownloadProgress = downloading => new DownloadProgress(downloading)
             };
         }
 
@@ -248,6 +249,40 @@ namespace pwiz.Osprey
             if (string.IsNullOrEmpty(name) || parent == null || !name.EndsWith(version.ToString(), StringComparison.Ordinal))
                 return null;
             return Path.Combine(parent, name.Substring(0, name.Length - version.ToString().Length) + published);
+        }
+
+        /// <summary>
+        /// Shows an installer's download as Osprey shows its other long steps: a heading and
+        /// the percent as it advances, from a <see cref="ProgressReporter"/>.
+        /// </summary>
+        private sealed class DownloadProgress : IProgressMonitor, IDisposable
+        {
+            private const int PERCENT_COMPLETE = 100;
+            private readonly ProgressReporter.Scope _scope;
+
+            public DownloadProgress(string activity)
+            {
+                _scope = ProgressReporter.Begin(activity, PERCENT_COMPLETE);
+            }
+
+            public bool IsCanceled { get { return false; } }
+
+            public bool HasUI { get { return false; } }
+
+            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+            {
+                // Negative while the size of the file is not known
+                if (status.PercentComplete >= 0)
+                    _scope.Report(status.PercentComplete);
+                if (status.PercentComplete >= PERCENT_COMPLETE)
+                    _scope.MarkComplete();
+                return UpdateProgressResponse.normal;
+            }
+
+            public void Dispose()
+            {
+                _scope.Dispose();
+            }
         }
     }
 }
