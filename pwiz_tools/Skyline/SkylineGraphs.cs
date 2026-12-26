@@ -1224,6 +1224,12 @@ namespace pwiz.Skyline
 
         }
 
+        public void SetShowCalibratedMz(bool show)
+        {
+            Settings.Default.ShowCalibratedMz = show;
+            UpdateSpectrumGraph(false);
+        }
+
         private GraphSpectrum CreateGraphSpectrum()
         {
             // Create a new spectrum graph

@@ -69,7 +69,9 @@ namespace pwiz.SkylineTestFunctional
             ImportResultsFile(TestFilesDir.GetTestPath(DATA_FILE_NAME + ".mzML"));
             WaitForDocumentLoaded();
             VerifyExtractionSettings();
-            VerifyFullScanGraph();
+            VerifyFullScanGraph(false);
+            RunUI(() => SkylineWindow.SetShowCalibratedMz(true));
+            VerifyFullScanGraph(true);
 
             var manageResultsDlg = ShowDialog<ManageResultsDlg>(SkylineWindow.ManageResults);
             var rescoreResultsDlg = ShowDialog<RescoreResultsDlg>(manageResultsDlg.Rescore);
@@ -136,6 +138,18 @@ namespace pwiz.SkylineTestFunctional
             return new ExtractionRange(observedMz, 2 * observedMz * tolerancePpm / 1E6);
         }
 
+        /// <summary>
+        /// Where the full-scan graph should display the range. Calibrated m/z values are centered on the
+        /// m/z of the transition.
+        /// </summary>
+        private ExtractionRange GetExpectedDisplayedRange(TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, double retentionTime, bool calibrated)
+        {
+            if (!calibrated)
+                return GetExpectedRange(nodeGroup, nodeTran, retentionTime);
+            double tolerancePpm = HasOwnSettings(nodeGroup, nodeTran) ? PRECURSOR_TOLERANCE_PPM : TOLERANCE_PPM;
+            return new ExtractionRange(nodeTran.Mz, 2 * nodeTran.Mz * tolerancePpm / 1E6);
+        }
+
         /// <summary>Verifies what the .skyd file says about every chromatogram.</summary>
         private void VerifyExtractionSettings()
         {
@@ -174,7 +188,7 @@ namespace pwiz.SkylineTestFunctional
         /// Verifies that the full-scan graph draws a box around the m/z values that were extracted from the
         /// scan for each transition, with the name of the transition in the middle.
         /// </summary>
-        private void VerifyFullScanGraph()
+        private void VerifyFullScanGraph(bool calibrated)
         {
             var document = SkylineWindow.Document;
             var extractorsWithChoice = new HashSet<ChromExtractor>();
@@ -197,13 +211,14 @@ namespace pwiz.SkylineTestFunctional
                             WaitForGraphs();
                             RunUI(() =>
                             {
+                                Assert.IsTrue(SkylineWindow.GraphFullScan.HasMzCalibration);
                                 SkylineWindow.GraphFullScan.SetZoom(true);
-                                VerifyExtractionBoxes(transitions.Select(nodeTran => GetExpectedRange(nodeGroup, nodeTran, time)).ToArray());
+                                VerifyExtractionBoxes(transitions.Select(nodeTran => GetExpectedDisplayedRange(nodeGroup, nodeTran, time, calibrated)).ToArray());
                                 int transitionIndex = 0;
                                 foreach (var nodeTran in transitions)
                                 {
                                     var extractor = HasOwnSettings(nodeGroup, nodeTran) ? ChromExtractor.base_peak : ChromExtractor.closest_centroid;
-                                    if (VerifyHighlightedPeak(transitionIndex++, GetExpectedRange(nodeGroup, nodeTran, time), extractor))
+                                    if (VerifyHighlightedPeak(transitionIndex++, GetExpectedDisplayedRange(nodeGroup, nodeTran, time, calibrated), extractor))
                                         extractorsWithChoice.Add(extractor);
                                 }
                             });
@@ -212,7 +227,7 @@ namespace pwiz.SkylineTestFunctional
                                 RunUI(() => Assert.IsTrue(SkylineWindow.GetGraphChrom(DATA_FILE_NAME).ShowFullScan(time, nodeTran.Id)));
                                 WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
                                 WaitForGraphs();
-                                RunUI(() => VerifyProperties(GetExpectedRange(nodeGroup, nodeTran, time)));
+                                RunUI(() => VerifyProperties(GetExpectedDisplayedRange(nodeGroup, nodeTran, time, calibrated)));
                             }
                         }
                     }
