@@ -34,7 +34,7 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>Whether mass errors are worth recording, which they are not in low resolution data.</summary>
         public abstract bool IsHighAccuracy { get; }
 
-        /// <summary>Whether <see cref="GetWindow"/> is not the same at every retention time.</summary>
+        /// <summary>Whether <see cref="GetWidth"/> or <see cref="CorrectMz"/> is not the same at every retention time.</summary>
         public virtual bool DependsOnRetentionTime
         {
             get { return false; }
@@ -52,15 +52,49 @@ namespace pwiz.Skyline.Model.Results
             get { return this; }
         }
 
-        /// <summary>Where to look for an ion of <paramref name="mz"/> in a spectrum at <paramref name="retentionTime"/> minutes.</summary>
-        public abstract ExtractionWindow GetWindow(double mz, double retentionTime);
+        /// <summary>
+        /// The full width of the window around an ion of <paramref name="mz"/> that the corrected m/z
+        /// values (<see cref="CorrectMz"/>) of a spectrum at <paramref name="retentionTime"/> minutes must be in.
+        /// </summary>
+        public abstract double GetWidth(double mz, double retentionTime);
+
+        /// <summary>Whether <see cref="CorrectMz"/> changes anything.</summary>
+        public virtual bool HasMzCorrection
+        {
+            get { return false; }
+        }
+
+        /// <summary>Whether a point exactly at the upper end of the window is in it, as one at the lower end always is.</summary>
+        public virtual bool IncludesMaxMz
+        {
+            get { return false; }
+        }
+
+        /// <summary>The mass calibrated value of an m/z observed at <paramref name="retentionTime"/> minutes. Keeps the order of m/z values.</summary>
+        public virtual double CorrectMz(double observedMz, double retentionTime)
+        {
+            return observedMz;
+        }
+
+        /// <summary>Whether a point at <paramref name="observedMz"/> is in the window of an ion of <paramref name="mz"/>.</summary>
+        public bool IsInWindow(double mz, double observedMz, double retentionTime)
+        {
+            double halfWidth = GetWidth(mz, retentionTime) / 2;
+            double correctedMz = CorrectMz(observedMz, retentionTime);
+            return correctedMz >= mz - halfWidth && (IncludesMaxMz ? correctedMz <= mz + halfWidth : correctedMz < mz + halfWidth);
+        }
+
+        /// <summary>
+        /// Approximately which observed m/z values are in the window of an ion of <paramref name="mz"/>.
+        /// <see cref="IsInWindow"/> decides whether a point is.
+        /// </summary>
+        public virtual ExtractionRange GetObservedRange(double mz, double retentionTime)
+        {
+            return new ExtractionRange(mz, GetWidth(mz, retentionTime));
+        }
     }
 
-    /// <param name="MzOffset">The distance from the ion's m/z to the center of the window</param>
-    /// <param name="Width">The full width of the window</param>
-    public readonly record struct ExtractionWindow(double MzOffset, double Width);
-
-    /// <summary>Where an <see cref="ExtractionWindow"/> is for a particular ion.</summary>
+    /// <summary>A range of observed m/z values that the intensity of an ion was extracted from.</summary>
     public readonly record struct ExtractionRange(double Center, double Width)
     {
         public double Min { get { return Center - Width / 2; } }
@@ -93,9 +127,9 @@ namespace pwiz.Skyline.Model.Results
 
         public override bool IsHighAccuracy { get; }
 
-        public override ExtractionWindow GetWindow(double mz, double retentionTime)
+        public override double GetWidth(double mz, double retentionTime)
         {
-            return new ExtractionWindow(0, _getWidth(mz));
+            return _getWidth(mz);
         }
     }
 }

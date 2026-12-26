@@ -399,7 +399,7 @@ namespace pwiz.Skyline.Model.Results
                     {
                         var halfWidth = 0.5 * (filter.Ms1ProductFilters.Length > 2 ?
                             filter.Ms1ProductFilters[1].FilterWidth :
-                            ms1Extraction?.GetWindow(filter.Q1, 0).Width ?? 0);
+                            ms1Extraction?.GetWidth(filter.Q1, 0) ?? 0);
                         if (halfWidth == 0)
                             halfWidth = _instrument.MzMatchTolerance;
                         var mzFilterLow = filter.Q1 - halfWidth;

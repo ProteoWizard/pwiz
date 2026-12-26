@@ -30,6 +30,11 @@ namespace pwiz.BiblioSpec.IO
     /// Where a tool looked for the signal of an ion, so that chromatograms can be extracted from the
     /// same place.
     ///
+    /// <para>The offset corrects the m/z values of a spectrum. It is the one for the m/z of the peak
+    /// in the spectrum, not for that of the ion which is being looked for, and is subtracted from it.
+    /// The peaks to use are those whose corrected m/z is no further from the ion's than the tolerance
+    /// for the ion's m/z.</para>
+    ///
     /// <para><see cref="Windows"/> has one entry for each combination of <see cref="RetentionTimes"/>
     /// and <see cref="Mzs"/>, ordered by retention time and then by m/z: all of the m/z values for
     /// the first retention time, then all of them for the second. An axis that is null or empty is
@@ -47,7 +52,7 @@ namespace pwiz.BiblioSpec.IO
         public const string EXTRACTOR_SUMMED = @"summed";
         /// <summary><see cref="Extractor"/>: the highest intensity in the window.</summary>
         public const string EXTRACTOR_BASE_PEAK = @"base_peak";
-        /// <summary><see cref="Extractor"/>: the intensity of the centroid closest to the center of the window, the lower m/z on a tie.</summary>
+        /// <summary><see cref="Extractor"/>: the intensity of the centroid whose corrected m/z is closest to the ion's, the lower m/z on a tie.</summary>
         public const string EXTRACTOR_CLOSEST_CENTROID = @"closest_centroid";
 
         private static readonly JsonSerializerOptions JSON_OPTIONS = new JsonSerializerOptions
@@ -128,14 +133,14 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// The window around an ion's theoretical m/z: its center is the m/z plus the offset, and it
-        /// extends the tolerance to each side.
+        /// The correction to subtract from an observed m/z, and how far from the theoretical m/z of an
+        /// ion the corrected m/z can be.
         /// </summary>
         public sealed record ExtractionWindow
         {
             /// <summary>Observed minus theoretical m/z. Only one of this and <see cref="MzOffsetPpm"/> can be given.</summary>
             public double? MzOffset { get; init; }
-            /// <summary>Observed minus theoretical m/z, in parts per million of the theoretical.</summary>
+            /// <summary>Observed minus theoretical m/z, in parts per million of the observed.</summary>
             public double? MzOffsetPpm { get; init; }
             /// <summary>Half the width of the window, in m/z. Only one of this and <see cref="MzTolerancePpm"/> can be given.</summary>
             public double? MzTolerance { get; init; }

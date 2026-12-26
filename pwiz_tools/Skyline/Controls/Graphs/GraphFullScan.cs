@@ -1414,9 +1414,9 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
         /// <summary>Whether the transition's chromatogram includes the intensity at <paramref name="mz"/> in the displayed scan.</summary>
-        private bool IsExtracted(TransitionFullScanInfo transition, ExtractionRange range, double mz)
+        private bool IsExtracted(TransitionFullScanInfo transition, double mz)
         {
-            if (!TransitionAppliesToScan(transition) || !range.Contains(mz))
+            if (!TransitionAppliesToScan(transition) || !transition.IsInWindow(mz, GetScanRetentionTime()))
                 return false;
             return !_selectedMzs.TryGetValue(transition, out var selectedMz) || selectedMz == mz;
         }
@@ -2094,7 +2094,7 @@ namespace pwiz.Skyline.Controls.Graphs
             }
 
             var transitions = _msDataFileScanHelper.ScanProvider.Transitions;
-            var extractionRanges = transitions.Select(GetExtractionRange).ToArray();
+            double retentionTime = GetScanRetentionTime();
             var accumulators = new IntensityAccumulator[transitions.Length];
             for (int iTransition = 0; iTransition < transitions.Length; iTransition++)
             {
@@ -2105,12 +2105,14 @@ namespace pwiz.Skyline.Controls.Graphs
                 var extractor = spectra[0].Centroided
                     ? transition.Extraction?.Extractor ?? ChromExtractor.summed
                     : ChromExtractor.summed;
-                var range = extractionRanges[iTransition];
-                var accumulator = new IntensityAccumulator(true, extractor, range.Center);
+                var accumulator = new IntensityAccumulator(true, extractor, transition.ProductMz);
                 for (int i = 0; i < mzs.Count; i++)
                 {
-                    if (range.Contains(mzs[i]))
-                        accumulator.AddPoint(mzs[i], intensities[i]);
+                    if (transition.IsInWindow(mzs[i], retentionTime))
+                    {
+                        double correctedMz = transition.Extraction?.CorrectMz(mzs[i], retentionTime) ?? mzs[i];
+                        accumulator.AddPoint(mzs[i], correctedMz, intensities[i]);
+                    }
                 }
                 accumulators[iTransition] = accumulator;
                 if (extractor != ChromExtractor.summed)
@@ -2125,7 +2127,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 var assignedPointList = defaultPointList;
                 for (int j = 0; j < transitions.Length; j++)
                 {
-                    if (!IsExtracted(transitions[j], extractionRanges[j], mz))
+                    if (!IsExtracted(transitions[j], mz))
                         continue;
                     assignedPointList = pointLists[j];
                     break;
@@ -3776,7 +3778,7 @@ namespace pwiz.Skyline.Controls.Graphs
             if (!_showIonSeriesAnnotations && !hasMatchedIons && _msDataFileScanHelper.ScanProvider != null)
             {
                 var matchedTransition = _msDataFileScanHelper.ScanProvider.Transitions.FirstOrDefault(
-                    t => IsExtracted(t, GetExtractionRange(t), mz));
+                    t => IsExtracted(t, mz));
                 if (matchedTransition != null)
                     table.AddDetailRow(GraphsResources.GraphFullScan_ToolTip_Transition, matchedTransition.Name, rt);
             }

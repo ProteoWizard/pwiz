@@ -150,7 +150,41 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
-        /// Tests that mass errors are measured from the center of the window.
+        /// Tests that peaks are corrected by the offset at their own m/z and not at that of the ion,
+        /// and that both ends of the window are in it.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionObservedMz()
+        {
+            // An offset of zero at y3, which changes by half as much as the m/z does
+            var steep = new ExtractionParameters
+            {
+                Mzs = new[] { Y3_MZ - 10, Y3_MZ + 10 },
+                Windows = new[] { -5.0, 5 }.Select(offset => new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.2 }).ToArray()
+            };
+            Assert.AreEqual(6, ExtractY3(steep, -0.41, -0.39, 0.39, 0.41));
+
+            var constant = new ExtractionParameters
+            {
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzTolerance = 0.25 } }
+            };
+            Assert.AreEqual(6, ExtractY3(constant, -0.2501, -0.25, 0.25, 0.2501));
+
+            // The peaks have intensities of 1, 2, 4 and 8, so that the sum says which were used
+            float ExtractY3(ExtractionParameters parameters, params double[] distances)
+            {
+                double y3Mz = DeserializeDocument().MoleculeTransitions.Select(transition => transition.Mz.Value).Min();
+                var spectrum = new MsDataSpectrum(distances.Select(distance => y3Mz + distance).ToArray(), new double[] { 1, 2, 4, 8 })
+                {
+                    Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                    Level = 2
+                };
+                return Extract(spectrum, parameters).Intensities[0];
+            }
+        }
+
+        /// <summary>
+        /// Tests that mass errors are measured after the m/z values are corrected.
         /// </summary>
         [TestMethod]
         public void TestLibraryExtractionMassError()
@@ -261,7 +295,10 @@ namespace pwiz.SkylineTestData.Results
                 foreach (double mz in new[] { 200.0, 300, 410, 600 })
                 {
                     foreach (double retentionTime in new[] { 0.0, 10, 17, 25, 40 })
-                        Assert.AreEqual(expected.GetWindow(mz, retentionTime), actual.GetWindow(mz, retentionTime));
+                    {
+                        Assert.AreEqual(expected.GetWidth(mz, retentionTime), actual.GetWidth(mz, retentionTime));
+                        Assert.AreEqual(expected.CorrectMz(mz, retentionTime), actual.CorrectMz(mz, retentionTime));
+                    }
                 }
             }
         }

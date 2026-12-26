@@ -68,7 +68,7 @@ namespace pwiz.Skyline.Model.Results
             get { throw new InvalidOperationException(); }
         }
 
-        public override ExtractionWindow GetWindow(double mz, double retentionTime)
+        public override double GetWidth(double mz, double retentionTime)
         {
             throw new InvalidOperationException();
         }

@@ -41,18 +41,21 @@ namespace pwiz.Skyline.Model.Results
             _targetMz = targetMz;
         }
 
-        public void AddPoint(double mz, double intensity)
+        /// <param name="mz">The m/z in the spectrum, for <see cref="SelectedMz"/></param>
+        /// <param name="correctedMz">The m/z after mass calibration, to compare with the target</param>
+        /// <param name="intensity">The intensity of the point</param>
+        public void AddPoint(double mz, double correctedMz, double intensity)
         {
             if (_extractor == ChromExtractor.closest_centroid)
             {
-                double distance = Math.Abs(mz - _targetMz);
+                double distance = Math.Abs(correctedMz - _targetMz);
                 // Points come in ascending order, so the lower m/z is kept on a tie.
                 if (distance < ClosestDistance)
                 {
                     ClosestDistance = distance;
                     TotalIntensity = intensity;
                     SelectedMz = mz;
-                    MeanMassError = _highAcc ? mz - _targetMz : 0;
+                    MeanMassError = _highAcc ? correctedMz - _targetMz : 0;
                 }
                 return;
             }
@@ -72,7 +75,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 if (TotalIntensity > 0.0)
                 {
-                    double deltaPeak = mz - _targetMz;
+                    double deltaPeak = correctedMz - _targetMz;
                     MeanMassError += (deltaPeak - MeanMassError) * intensity / TotalIntensity;
                 }
             }

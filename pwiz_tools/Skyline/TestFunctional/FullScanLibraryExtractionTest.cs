@@ -131,7 +131,9 @@ namespace pwiz.SkylineTestFunctional
             bool hasOwnSettings = HasOwnSettings(nodeGroup, nodeTran);
             double offsetPpm = hasOwnSettings ? PRECURSOR_OFFSET_PPM : retentionTime * OFFSET_PPM_PER_MINUTE;
             double tolerancePpm = hasOwnSettings ? PRECURSOR_TOLERANCE_PPM : TOLERANCE_PPM;
-            return new ExtractionRange(nodeTran.Mz * (1 + offsetPpm / 1E6), 2 * nodeTran.Mz * tolerancePpm / 1E6);
+            // The offset is in parts per million of the observed m/z
+            double observedMz = nodeTran.Mz / (1 - offsetPpm / 1E6);
+            return new ExtractionRange(observedMz, 2 * observedMz * tolerancePpm / 1E6);
         }
 
         /// <summary>Verifies what the .skyd file says about every chromatogram.</summary>
@@ -157,9 +159,9 @@ namespace pwiz.SkylineTestFunctional
                         foreach (double retentionTime in new[] { 0.0, 33, 60 })
                         {
                             var expectedRange = GetExpectedRange(nodeGroup, nodeTran, retentionTime);
-                            var window = settings.GetWindow(nodeTran.Mz, retentionTime);
-                            Assert.AreEqual(expectedRange.Center, nodeTran.Mz + window.MzOffset, 1E-6);
-                            Assert.AreEqual(expectedRange.Width, window.Width, 1E-6);
+                            var range = settings.GetObservedRange(nodeTran.Mz, retentionTime);
+                            Assert.AreEqual(expectedRange.Center, range.Center, 1E-6);
+                            Assert.AreEqual(expectedRange.Width, range.Width, 1E-6);
                         }
                         countsByOwnSettings[hasOwnSettings]++;
                     }

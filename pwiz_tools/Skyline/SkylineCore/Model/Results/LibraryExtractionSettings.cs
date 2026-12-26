@@ -35,33 +35,42 @@ namespace pwiz.Skyline.Model.Results
     public sealed class LibraryExtractionSettings : ExtractionSettings
     {
         private readonly ExtractionParameters _parameters;
+        private readonly double[] _mzs;
+        private readonly double[] _retentionTimes;
+        // In order of retention time and then m/z. The offsets are null when there are none.
+        private readonly double[] _offsets;
+        private readonly bool _isOffsetPpm;
+        private readonly double[] _tolerances;
 
         /// <summary>
         /// Throws <see cref="MissingDataException"/> when <paramref name="parameters"/> is null or
         /// does not say how wide the windows are, or has an extractor Skyline does not know.
         /// </summary>
         public LibraryExtractionSettings(MsDataFileUri filePath, ExtractionParameters parameters, int msLevel)
+            : this(CheckHasTolerance(filePath, parameters, msLevel), GetExtractor(filePath, parameters))
         {
-            _parameters = parameters;
+        }
+
+        private static ExtractionParameters CheckHasTolerance(MsDataFileUri filePath, ExtractionParameters parameters, int msLevel)
+        {
             // Every window has the same values as the first (ExtractionParameters.Validate)
             var firstWindow = parameters?.Windows?[0];
             if (firstWindow?.MzTolerance == null && firstWindow?.MzTolerancePpm == null)
                 throw new NoLibraryExtractionException(filePath, msLevel);
-            // As with the mass analyzers of TransitionFullScan, a window of a fixed width is for low resolution data
-            IsHighAccuracy = firstWindow.MzTolerancePpm.HasValue;
+            return parameters;
+        }
 
+        private static ChromExtractor GetExtractor(MsDataFileUri filePath, ExtractionParameters parameters)
+        {
             switch (parameters.Extractor)
             {
                 case null:
                 case ExtractionParameters.EXTRACTOR_SUMMED:
-                    Extractor = ChromExtractor.summed;
-                    break;
+                    return ChromExtractor.summed;
                 case ExtractionParameters.EXTRACTOR_BASE_PEAK:
-                    Extractor = ChromExtractor.base_peak;
-                    break;
+                    return ChromExtractor.base_peak;
                 case ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID:
-                    Extractor = ChromExtractor.closest_centroid;
-                    break;
+                    return ChromExtractor.closest_centroid;
                 default:
                     throw new UnsupportedLibraryExtractionException(filePath);
             }
@@ -70,8 +79,16 @@ namespace pwiz.Skyline.Model.Results
         private LibraryExtractionSettings(ExtractionParameters parameters, ChromExtractor extractor)
         {
             _parameters = parameters;
+            _mzs = parameters.Mzs?.ToArray() ?? Array.Empty<double>();
+            _retentionTimes = parameters.RetentionTimes?.ToArray() ?? Array.Empty<double>();
+            var firstWindow = parameters.Windows[0];
+            _isOffsetPpm = firstWindow.MzOffsetPpm.HasValue;
+            if (_isOffsetPpm || firstWindow.MzOffset.HasValue)
+                _offsets = parameters.Windows.Select(window => window.MzOffsetPpm ?? window.MzOffset ?? 0).ToArray();
+            _tolerances = parameters.Windows.Select(window => window.MzTolerancePpm ?? window.MzTolerance ?? 0).ToArray();
             Extractor = extractor;
-            IsHighAccuracy = parameters.Windows[0].MzTolerancePpm.HasValue;
+            // As with the mass analyzers of TransitionFullScan, a window of a fixed width is for low resolution data
+            IsHighAccuracy = firstWindow.MzTolerancePpm.HasValue;
         }
 
         public override ChromExtractor Extractor { get; }
@@ -79,14 +96,59 @@ namespace pwiz.Skyline.Model.Results
 
         public override bool DependsOnRetentionTime
         {
-            get { return _parameters.RetentionTimes?.Count > 1; }
+            get { return _retentionTimes.Length > 1; }
         }
 
-        public override ExtractionWindow GetWindow(double mz, double retentionTime)
+        public override bool HasMzCorrection
         {
-            return Interpolate(_parameters.RetentionTimes, retentionTime,
-                timeIndex => Interpolate(_parameters.Mzs, mz,
-                    mzIndex => ToExtractionWindow(_parameters.GetWindow(timeIndex, mzIndex), mz)));
+            get { return _offsets != null; }
+        }
+
+        public override bool IncludesMaxMz
+        {
+            get { return true; }
+        }
+
+        public override double GetWidth(double mz, double retentionTime)
+        {
+            double tolerance = Interpolate(_tolerances, mz, retentionTime);
+            return 2 * (IsHighAccuracy ? mz * tolerance / 1e6 : tolerance);
+        }
+
+        /// <summary>
+        /// Osprey's MzCalibration.ApplyCalibration does the same arithmetic, and has to, for the
+        /// chromatograms to be the same.
+        /// </summary>
+        public override double CorrectMz(double observedMz, double retentionTime)
+        {
+            if (_offsets == null)
+                return observedMz;
+            double offset = Interpolate(_offsets, observedMz, retentionTime);
+            return observedMz - (_isOffsetPpm ? observedMz * offset / 1e6 : offset);
+        }
+
+        public override ExtractionRange GetObservedRange(double mz, double retentionTime)
+        {
+            double halfWidth = GetWidth(mz, retentionTime) / 2;
+            double min = FindObservedMz(mz - halfWidth, retentionTime);
+            double max = FindObservedMz(mz + halfWidth, retentionTime);
+            return new ExtractionRange((min + max) / 2, max - min);
+        }
+
+        /// <summary>The inverse of <see cref="CorrectMz"/>.</summary>
+        private double FindObservedMz(double correctedMz, double retentionTime)
+        {
+            const int maxIterations = 20; // The error gets smaller by the slope of the offsets each time
+            const double tolerance = 1e-9;
+            double observedMz = correctedMz;
+            for (int i = 0; i < maxIterations; i++)
+            {
+                double error = CorrectMz(observedMz, retentionTime) - correctedMz;
+                observedMz -= error;
+                if (Math.Abs(error) < tolerance)
+                    break;
+            }
+            return observedMz;
         }
 
         public ExtractionInfoProto.Types.Settings ToProto()
@@ -150,30 +212,43 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private static ExtractionWindow ToExtractionWindow(ExtractionParameters.ExtractionWindow window, double mz)
+        private double Interpolate(double[] values, double mz, double retentionTime)
         {
-            return new ExtractionWindow(
-                window.MzOffset ?? window.MzOffsetPpm * mz / 1E+6 ?? 0,
-                2 * (window.MzTolerance ?? window.MzTolerancePpm * mz / 1E+6 ?? 0));
+            FindSegment(_retentionTimes, retentionTime, out int timeIndex, out double timeFraction);
+            double value = InterpolateMz(timeIndex);
+            if (timeFraction == 0)
+                return value;
+            return value + timeFraction * (InterpolateMz(timeIndex + 1) - value);
+
+            double InterpolateMz(int index)
+            {
+                FindSegment(_mzs, mz, out int mzIndex, out double mzFraction);
+                mzIndex += index * Math.Max(1, _mzs.Length);
+                double first = values[mzIndex];
+                return mzFraction == 0 ? first : first + mzFraction * (values[mzIndex + 1] - first);
+            }
         }
 
-        /// <summary>The window at <paramref name="position"/> along an axis, from the windows at the points of the axis.</summary>
-        private static ExtractionWindow Interpolate(IReadOnlyList<double> axis, double position, Func<int, ExtractionWindow> getWindow)
+        /// <summary>
+        /// Finds the point of an axis at or before a position, and how far the position is from there
+        /// to the next one. A position beyond either end is at the end.
+        /// </summary>
+        private static void FindSegment(double[] axis, double position, out int index, out double fraction)
         {
-            int count = axis?.Count ?? 0;
-            int index = 0;
-            while (index < count && axis[index] < position)
-                index++;
-            if (index == count)
-                return getWindow(Math.Max(0, count - 1));
-            var next = getWindow(index);
-            if (index == 0 || axis[index] == position)
-                return next;
-            var previous = getWindow(index - 1);
-            double fraction = (position - axis[index - 1]) / (axis[index] - axis[index - 1]);
-            return new ExtractionWindow(
-                previous.MzOffset + fraction * (next.MzOffset - previous.MzOffset),
-                previous.Width + fraction * (next.Width - previous.Width));
+            index = 0;
+            fraction = 0;
+            if (axis.Length == 0 || position <= axis[0])
+                return;
+            if (position >= axis[axis.Length - 1])
+            {
+                index = axis.Length - 1;
+                return;
+            }
+            index = Array.BinarySearch(axis, position);
+            if (index >= 0)
+                return;
+            index = ~index - 1;
+            fraction = (position - axis[index]) / (axis[index + 1] - axis[index]);
         }
     }
 }

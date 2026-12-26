@@ -51,8 +51,13 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>The m/z values that were extracted from a spectrum at <paramref name="retentionTime"/> minutes.</summary>
         public ExtractionRange GetExtractionRange(double retentionTime)
         {
-            var window = Extraction?.GetWindow(ProductMz, retentionTime) ?? new ExtractionWindow(0, ExtractionWidth ?? 0);
-            return new ExtractionRange(ProductMz.Value + window.MzOffset, window.Width);
+            return Extraction?.GetObservedRange(ProductMz.Value, retentionTime) ?? new ExtractionRange(ProductMz.Value, ExtractionWidth ?? 0);
+        }
+
+        /// <summary>Whether a point at <paramref name="mz"/> of a spectrum at <paramref name="retentionTime"/> minutes was in the extraction window.</summary>
+        public bool IsInWindow(double mz, double retentionTime)
+        {
+            return Extraction?.IsInWindow(ProductMz.Value, mz, retentionTime) ?? GetExtractionRange(retentionTime).Contains(mz);
         }
 
         public override string ToString() // Not user facing, for debug convenience only
