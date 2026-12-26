@@ -2536,9 +2536,8 @@ namespace pwiz.Skyline
                         if (dlg.ShowDialog(this) != DialogResult.OK)
                             return false;
 
-                        const double slopeTolerance = 0.05;
                         var rescale = false;
-                        if (dlg.Regression != null && !(1 - slopeTolerance <= dlg.Regression.Slope && dlg.Regression.Slope <= 1 + slopeTolerance))
+                        if (dlg.Standards.IsOtherScale)
                         {
                             using (var scaleDlg = new MultiButtonMsgDlg(
                                 SkylineResources.SkylineWindow_ImportMassListIrts_The_standard_peptides_do_not_appear_to_be_on_the_iRT_C18_scale__Would_you_like_to_recalibrate_them_to_this_scale_,
@@ -2549,8 +2548,8 @@ namespace pwiz.Skyline
                             }
                         }
 
-                        doc = dlg.Document;
-                        dlg.UpdateLists(librarySpectra, dbIrtPeptides, rescale);
+                        doc = dlg.Standards.Document;
+                        dlg.Standards.UpdateLists(librarySpectra, dbIrtPeptides, rescale);
                         if (!string.IsNullOrEmpty(dlg.IrtFile))
                             irtInputs = new MassListInputs(dlg.IrtFile);
                     }
@@ -3587,9 +3586,7 @@ namespace pwiz.Skyline
         private string GetServerRelativePathForSavedUri(IPanoramaPublishClient publishClient, Uri panoramaSavedUri, PanoramaServer server)
         {
             JToken folders = null;
-            var folderPath = panoramaSavedUri.AbsolutePath;
-            var folderPathNoCtx = PanoramaServer.GetFolderPath(server, panoramaSavedUri); // get folder path without the context path
-            var folderToQuery = folderPathNoCtx.TrimEnd('/').TrimStart('/');
+            var folderToQuery = PanoramaUpload.GetFolderToQuery(server, panoramaSavedUri);
             
             // Get folder information with progress dialog (can be slow, needs cancellation)
             using (var waitDlg = new LongWaitDlg())
@@ -3606,22 +3603,7 @@ namespace pwiz.Skyline
                     return null; // User canceled
             }
 
-            // Validate folder path matches
-            // EscapeDataString is NOT the replacement here: folderPath is a URI AbsolutePath, so its
-            // '/' separators have to survive escaping or the Contains match can never succeed.
-            // Retiring this properly means building the comparison from Uri parts.
-#pragma warning disable SYSLIB0013
-            if (folders?[@"path"] == null || !folderPath.Contains(Uri.EscapeUriString(folders[@"path"].ToString())))
-#pragma warning restore SYSLIB0013
-                return null; // Folder path mismatch
-
-            // Validate upload permissions
-            if (!(PanoramaUtil.HasUploadPermissions(folders) && PanoramaUtil.HasTargetedMsModule(folders)))
-                return null; // No upload permissions
-
-            // Return the server-relative path for upload
-            var serverRelativePath = folders[@"path"].ToString() + '/';
-            return serverRelativePath.TrimStart('/');
+            return PanoramaUpload.GetServerRelativePath(folders, panoramaSavedUri);
         }
 
 

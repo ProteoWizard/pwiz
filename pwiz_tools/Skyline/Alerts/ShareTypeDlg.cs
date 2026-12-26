@@ -38,7 +38,7 @@ namespace pwiz.Skyline.Alerts
         private readonly SrmDocument _document;
         private string _documentFilePath;
         private readonly DocumentFormat? _savedFileFormat;
-        private ShareResultsFilesDlg.AuxiliaryFiles _auxiliaryFiles; // Mass spec data files/folders to be included
+        private AuxiliaryFiles _auxiliaryFiles; // Mass spec data files/folders to be included
 
         public ShareTypeDlg(SrmDocument document, string documentFilePath, DocumentFormat? savedFileFormat)
             : this(document, documentFilePath, savedFileFormat, SkylineVersion.CURRENT)
@@ -184,7 +184,7 @@ namespace pwiz.Skyline.Alerts
 
         /// <summary>
         /// Handle status updates based on <see cref="cbIncludeReplicateFiles"/> checked state.
-        /// Also, creates a default <see cref="ShareResultsFilesDlg.AuxiliaryFiles"/> instance,
+        /// Also, creates a default <see cref="AuxiliaryFiles"/> instance,
         /// based on what can be found from the <see cref="SrmDocument"/>
         /// </summary>
         private void cbIncludeFiles_CheckedChanged(object sender, EventArgs e)
@@ -197,7 +197,7 @@ namespace pwiz.Skyline.Alerts
                 {
                     // CONSIDER: Need LongWaitDlg support for this with the ability to cancel
                     // Leaving for now because testing with 200 files was fast enough
-                    _auxiliaryFiles = new ShareResultsFilesDlg.AuxiliaryFiles(_document, _documentFilePath);
+                    _auxiliaryFiles = new AuxiliaryFiles(_document, _documentFilePath);
                 }
                 labelFileStatus.Text = _auxiliaryFiles.ToString();
             }
@@ -205,7 +205,7 @@ namespace pwiz.Skyline.Alerts
             {
                 var totalFileCount = _document.Settings.MeasuredResults?.Chromatograms
                     .SelectMany(c => c.MSDataFileInfos).Distinct().Count() ?? 0;
-                labelFileStatus.Text = ShareResultsFilesDlg.AuxiliaryFiles.GetStatusText(0, totalFileCount, 0);
+                labelFileStatus.Text = AuxiliaryFiles.GetStatusText(0, totalFileCount, 0);
             }
         }
 

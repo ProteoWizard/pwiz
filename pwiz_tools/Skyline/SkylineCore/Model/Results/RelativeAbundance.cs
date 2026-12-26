@@ -71,7 +71,7 @@ namespace pwiz.Skyline.Model.Results
                 {
                     var protein = new Protein(schema, new IdentityPath(IdentityPath.ROOT, group.PeptideGroup));
                     var values = protein.GetProteinAbundances().ToLookup(pair => pair.Key, pair => pair.Value.Raw);
-                    points.Add(new AbundancePoint(group.Name, protein.IdentityPath, GetValue(values)));
+                    points.Add(new AbundancePoint(group.Name, protein.IdentityPath, GetValue(values), values));
                 }
                 else
                 {
@@ -81,7 +81,7 @@ namespace pwiz.Skyline.Model.Results
                         var values = peptide.Results.Values.ToLookup(
                             result => result.ResultFile.Replicate.ReplicateIndex,
                             result => result.GetQuantificationResult()?.NormalizedArea?.Raw ?? 0);
-                        points.Add(new AbundancePoint(molecule.ModifiedTarget.DisplayName, peptide.IdentityPath, GetValue(values)));
+                        points.Add(new AbundancePoint(molecule.ModifiedTarget.DisplayName, peptide.IdentityPath, GetValue(values), values));
                     }
                 }
             }
@@ -103,15 +103,18 @@ namespace pwiz.Skyline.Model.Results
     /// <summary>A protein or a peptide and its abundance.</summary>
     public class AbundancePoint
     {
-        public AbundancePoint(string label, IdentityPath path, double value)
+        public AbundancePoint(string label, IdentityPath path, double value, ILookup<int, double> replicateValues)
         {
             Label = label;
             Path = path;
             Value = value;
+            ReplicateValues = replicateValues;
         }
 
         public string Label { get; }
         public IdentityPath Path { get; }
         public double Value { get; }
+        /// <summary>The abundance in each replicate, by the index of the replicate.</summary>
+        public ILookup<int, double> ReplicateValues { get; }
     }
 }

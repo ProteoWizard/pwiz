@@ -62,11 +62,7 @@ namespace pwiz.Skyline.Alerts
                         return false;
                     if (choice == DialogResult.Yes)
                     {
-                        if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                            Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(
-                                Settings.Default.SearchToolList[SearchToolType.DIANN]);
-                        Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.DIANN,
-                            registered, string.Empty, Path.GetDirectoryName(registered), false));
+                        DiannHelpers.SetDiannBinary(registered, Path.GetDirectoryName(registered), false);
                     }
                     // choice == DialogResult.No: fall through to the download dialog
                 }
@@ -222,10 +218,8 @@ namespace pwiz.Skyline.Alerts
                             return false;
                         }
                     }
-                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(existing);
                 }
-                Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.DIANN,
-                    extractedBinary, string.Empty, installDir, true));
+                DiannHelpers.SetDiannBinary(extractedBinary, installDir, true);
                 return true;
             }
             catch (Exception ex)

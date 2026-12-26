@@ -124,12 +124,6 @@
   <data name="AlertDlg_GetDefaultButtonText__Yes" xml:space="preserve">
     <value>是(&amp;Y)</value>
   </data>
-  <data name="AuxiliaryFiles_GetStatusText__0__files_have_not_been_located_" xml:space="preserve">
-    <value>尚未找到 {0} 个文件。</value>
-  </data>
-  <data name="AuxiliaryFiles_GetStatusText__0__of__1__files_will_be_included_" xml:space="preserve">
-    <value>将包含 {1} 个文件中的 {0} 个文件。</value>
-  </data>
   <data name="EmptyProteinsDlg_EmptyProteinsDlg__0__new_proteins" xml:space="preserve">
     <value>{0} 个新蛋白质</value>
   </data>

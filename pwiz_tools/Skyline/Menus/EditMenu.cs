@@ -1255,35 +1255,10 @@ namespace pwiz.Skyline.Menus
                 {
                     Assume.IsTrue(Equals(dlg.ResultCustomMolecule,
                         nodeTransGroup.Peptide.CustomMolecule)); // Not expecting any change to neutral molecule
-                    var newTransGroup = new TransitionGroup(nodeTransGroup.Peptide, dlg.Adduct, dlg.IsotopeLabelType);
                     ModifyDocument(string.Format(MenusResources.SkylineWindow_ModifyPeptide_Modify__0__,
                             nodeTransitionGroupTree.Text),
-                        doc =>
-                        {
-                            if (!Equals(newTransGroup, nodeTransGroup.Id))
-                            {
-                                // ID Changes impact all children, because IDs have back pointers to their parents.
-                                // User altered some identity item so we have to insert a copy of the tree from here down, and delete  
-                                var newNode = nodeTransGroup.UpdateSmallMoleculeTransitionGroup(nodeTransGroup.Peptide,
-                                    newTransGroup, Document.Settings);
-                                var newdoc = (SrmDocument) doc.Insert(nodeTransitionGroupTree.Path, newNode);
-                                return (SrmDocument) newdoc.RemoveChild(nodeTransitionGroupTree.Path.Parent,
-                                    nodeTransGroup);
-                            }
-                            else
-                            {
-                                var newNode =
-                                    new TransitionGroupDocNode(nodeTransGroup.TransitionGroup,
-                                        nodeTransGroup.Annotations, Document.Settings, null, null,
-                                        dlg.ResultExplicitTransitionGroupValues, nodeTransGroup.Results,
-                                        nodeTransGroup.Children.Cast<TransitionDocNode>().ToArray(),
-                                        nodeTransGroup.AutoManageChildren);
-                                if (Equals(newNode, nodeTransGroup))
-                                    return doc;
-
-                                return (SrmDocument) doc.ReplaceChild(nodeTransitionGroupTree.Path.Parent, newNode);
-                            }
-                        },
+                        doc => SmallMoleculeEditor.ModifyPrecursor(doc, nodeTransitionGroupTree.Path, nodeTransGroup, dlg.Adduct,
+                            dlg.IsotopeLabelType, dlg.ResultExplicitTransitionGroupValues),
                         docPair => AuditLogEntry.DiffDocNodes(MessageType.modified, docPair,
                             AuditLogEntry.GetNodeName(docPair.OldDoc, nodeTransGroup)));
                 }
@@ -1312,32 +1287,8 @@ namespace pwiz.Skyline.Menus
                         {
                             ModifyDocument(
                                 string.Format(MenusResources.SkylineWindow_ModifyPeptide_Modify__0__, nodePepTree.Text),
-                                doc =>
-                                {
-                                    // If we didn't change the custom molecule's formula and/or mass, the ID should be unchanged and we can just change any needed transition info.
-                                    // But if custom molecule has changed then we can't "Replace", since newNode has a different identity and isn't in the document.  We have to 
-                                    // insert and delete instead.  
-                                    var newNode = nodePep.ChangeCustomIonValues(doc.Settings, dlg.ResultCustomMolecule, dlg.ExplicitRetentionTimeInfo);
-                                    if (doc.Settings.HasResults)
-                                    {
-                                        // If the document has results, remember the original name of the molecule so the chromatograms do not get orphaned
-                                        newNode = newNode.RememberOriginalTarget(nodePep);
-                                    }
-                                    // Nothing to do if the node is not changing
-                                    if (Equals(nodePep, newNode))
-                                        return doc;
-
-                                    if (!nodePep.Peptide.Equals(newNode.Peptide)) // Did that change the Id object?
-                                    {
-                                        // We don't want the tree selection to change, so note this as a replacement.
-                                        var newdoc = (SrmDocument)doc.Insert(nodePepTree.Path, newNode.ChangeReplacedId(nodePep.Id));
-                                        return (SrmDocument)newdoc.RemoveChild(nodePepTree.Path.Parent, nodePep);
-                                    }
-                                    else
-                                    {
-                                        return (SrmDocument)doc.ReplaceChild(nodePepTree.Path.Parent, newNode);
-                                    }
-                                }, docPair => AuditLogEntry.DiffDocNodes(MessageType.modified, docPair,
+                                doc => SmallMoleculeEditor.ModifyMolecule(doc, nodePepTree.Path, nodePep, dlg.ResultCustomMolecule,
+                                    dlg.ExplicitRetentionTimeInfo), docPair => AuditLogEntry.DiffDocNodes(MessageType.modified, docPair,
                                     AuditLogEntry.GetNodeName(docPair.OldDoc, nodePep)));
                         }
                     }
@@ -1399,34 +1350,8 @@ namespace pwiz.Skyline.Menus
                             doc =>
                             {
                                 Assume.IsTrue(ReferenceEquals(nodeGroupTree.DocNode.TransitionGroup, nodeTran.Transition.Group));
-                                var mass = dlg.ResultCustomMolecule.GetMass(
-                                    doc.Settings.TransitionSettings.Prediction.FragmentMassType);
-                                var transition = new Transition(nodeTran.Transition.Group, dlg.Adduct, null,
-                                    dlg.ResultCustomMolecule);
-                                var noTransitionChange = transition.Equals(nodeTran.Transition);
-                                var newDocNode = new TransitionDocNode(noTransitionChange ? nodeTran.Transition : transition,
-                                    nodeTran.Annotations,
-                                    nodeTran.Losses,
-                                    mass,
-                                    nodeTran.QuantInfo,
-                                    dlg.ResultExplicitTransitionValues,
-                                    null);
-                                // Nothing to do, if the transition is not changing
-                                if (Equals(newDocNode, nodeTran))
-                                    return doc;
-
-                                if (noTransitionChange)
-                                {
-                                    // If we are not changing anything in the transition ID, we can be more gentle in replacement
-                                    return (SrmDocument)doc.ReplaceChild(nodeTranTree.Path.Parent, newDocNode);
-                                }
-                                else
-                                {
-                                    // Note we can't just Replace the node, as it has a new Id that's not in the doc.
-                                    // But neither do we want the tree selection to change, so note this as a replacement.
-                                    var newDoc = doc.Insert(nodeTranTree.Path, newDocNode.ChangeReplacedId(nodeTran.Id));
-                                    return (SrmDocument)newDoc.RemoveChild(nodeTranTree.Path.Parent, nodeTran);
-                                }
+                                return SmallMoleculeEditor.ModifyTransition(doc, nodeTranTree.Path, nodeTran, dlg.ResultCustomMolecule,
+                                    dlg.Adduct, dlg.ResultExplicitTransitionValues);
                             }, docPair => AuditLogEntry.DiffDocNodes(MessageType.modified, docPair,
                                 AuditLogEntry.GetNodeName(docPair.OldDoc, nodeTran)));
                     }

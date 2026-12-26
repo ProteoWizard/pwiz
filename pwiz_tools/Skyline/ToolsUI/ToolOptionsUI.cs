@@ -57,7 +57,6 @@ namespace pwiz.Skyline.ToolsUI
 
         // For Koina pinging
         private readonly SrmSettings _settingsNoMod;
-        private readonly KoinaIntensityModel.PeptidePrecursorNCE _pingInput;
         public ToolOptionsUI(SrmSettings settings)
         {
             InitializeComponent();
@@ -65,13 +64,7 @@ namespace pwiz.Skyline.ToolsUI
             FindInstallations = () => new SkylineInstallations().ListOtherInstallations();
             RunUninstall = SettingsImporter.RunCommand;
 
-            var pingPep = new Peptide(@"PING");
-            var peptide = new PeptideDocNode(pingPep);
-            var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
-                new TransitionDocNode[0]);
-            _pingInput = new KoinaIntensityModel.PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
-            _settingsNoMod = settings.ChangePeptideModifications(
-                pm => new PeptideModifications(new StaticMod[0], new TypedModifications[0]));
+            _settingsNoMod = KoinaPingRequest.GetSettings(settings);
 
             // Hide ability to turn off live reports
             //tabControl.TabPages.Remove(tabMisc);
@@ -156,69 +149,6 @@ namespace pwiz.Skyline.ToolsUI
                 combo.SelectedItem = item;
         }
 
-        private class KoinaPingRequest : KoinaHelpers.KoinaRequest
-        {
-            private static KoinaConfig _koinaConfig;
-            private static ChannelBase _channel;
-
-            static KoinaPingRequest()
-            {
-                _koinaConfig = KoinaConfig.GetKoinaConfig();
-                _channel = _koinaConfig.CreateChannel();
-            }
-
-            public KoinaPingRequest(string ms2Model, string rtModel, SrmSettings settings,
-                PeptideDocNode peptide, TransitionGroupDocNode precursor, int nce, Action updateCallback) : base(null,
-                null, null, settings, peptide, precursor, null, nce, updateCallback)
-            {
-                Client = KoinaPredictionClient.CreateClient(_channel, _koinaConfig.Server);
-                IntensityModel = KoinaIntensityModel.GetInstance(ms2Model);
-                RTModel = KoinaRetentionTimeModel.GetInstance(rtModel);
-
-                if (IntensityModel == null && RTModel == null)
-                    throw new KoinaNotConfiguredException();
-            }
-
-            public override KoinaHelpers.KoinaRequest Predict()
-            {
-                ActionUtil.RunAsync(() =>
-                {
-                    try
-                    {
-                        var labelType = Precursor.LabelType;
-                        var ms = IntensityModel.PredictSingle(Client, Settings,
-                            new KoinaIntensityModel.PeptidePrecursorNCE(Peptide, Precursor, labelType, NCE),
-                            _tokenSource.Token);
-
-                        var iRTMap = RTModel.PredictSingle(Client,
-                            Settings,
-                            Peptide, _tokenSource.Token);
-
-                        var spectrumInfo = new SpectrumInfoKoina(ms, Precursor, labelType, NCE);
-                        var irt = iRTMap[Peptide];
-                        Spectrum = new SpectrumDisplayInfo(
-                            spectrumInfo, Precursor, irt);
-                    }
-                    catch (Exception ex)
-                    {
-                        Exception = ex;
-
-                        // Ignore, UpdateUI is already working on a new request,
-                        // so don't even update UI
-                        if (ex.InnerException is RpcException rpcEx && rpcEx.StatusCode == StatusCode.Cancelled)
-                            return;
-                    }
-                    
-                    // Bad timing could cause the ping to finish right when we cancel as the form closes
-                    // causing a UI update to be called after the form was destroyed
-                    if (!_tokenSource.IsCancellationRequested)
-                        _updateCallback.Invoke();
-                });
-
-                return this;
-            }
-        }
-
         private KoinaPingRequest _pingRequest;
 
 
@@ -274,13 +204,9 @@ namespace pwiz.Skyline.ToolsUI
                     return;
                 }
 
-                var nodePep = new PeptideDocNode(new Peptide(_pingInput.Sequence), _pingInput.ExplicitMods);
-                var nodeGroup = new TransitionGroupDocNode(new TransitionGroup(nodePep.Peptide,
-                    Adduct.FromChargeProtonated(_pingInput.PrecursorCharge), _pingInput.LabelType), Array.Empty<TransitionDocNode>());
                 var pr = new KoinaPingRequest(KoinaIntensityModelCombo,
                     KoinaRetentionTimeModelCombo,
-                    _settingsNoMod, nodePep, nodeGroup, _pingInput.NCE.Value,
-                    () => { ControlUtil.SafeBeginInvoke(this, UpdateServerStatus); });
+                    _settingsNoMod, () => { ControlUtil.SafeBeginInvoke(this, UpdateServerStatus); });
                 if (_pingRequest == null || !_pingRequest.Equals(pr))
                 {
                     _pingRequest?.Cancel();

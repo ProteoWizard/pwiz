@@ -215,28 +215,13 @@ namespace pwiz.Skyline.UtilUI
         {
             string filePath = Path.GetTempFileName() + @".html";
 
-            string javaScript = string.Format(
-
-@"<script type=""text/javascript"">
-function submitForm()
-{{
-    document.getElementById(""my_form"").submit();
-}}
-window.onload = submitForm;
-</script>
-<form id=""my_form"" action=""{0}"" method=""post"" style=""visibility: hidden;"">
-<textarea name=""SkylineReport"">{1}</textarea>
-</form>", 
-
-                link, WebUtility.HtmlEncode(postData));
-
             try
             {
                 using (var saver = new FileSaver(filePath))
                 {
                     using (var writer = new StreamWriter(saver.SafeName))
                     {
-                        writer.Write(javaScript);
+                        writer.Write(ToolDescriptionHelpers.GetPostPage(link, postData));
                         writer.Flush();
                         writer.Close();
                     }

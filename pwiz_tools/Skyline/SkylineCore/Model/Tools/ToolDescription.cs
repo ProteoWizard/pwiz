@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Threading;
 using System.Xml;
@@ -540,6 +541,70 @@ namespace pwiz.Skyline.Model.Tools
             rowFactories.ExportReport(memoryStream, PersistedViews.ExternalToolsGroup.Id.ViewName(reportTitle), rowItemExporter, progressMonitor, ref status);
             using var reader = new StreamReader(new MemoryStream(memoryStream.ToArray()));
             writer.Write(reader.ReadToEnd());
+        }
+
+        /// <summary>
+        /// Throws a <see cref="ToolExecutionException"/> if annotations the tool needs are missing, or are not used in the document.
+        /// </summary>
+        public static void VerifyAnnotations(ToolDescription toolDesc, SrmDocument document)
+        {
+            var missingAnnotations = new List<string>();
+            var uncheckedAnnotations = new List<string>();
+            foreach (AnnotationDef annotationDef in toolDesc.Annotations)
+            {
+                AnnotationDef existingAnnotation;
+                if (!Settings.Default.AnnotationDefList.TryGetValue(annotationDef.GetKey(), out existingAnnotation))
+                {
+                    missingAnnotations.Add(annotationDef.GetKey());
+                }
+                else
+                {
+                    existingAnnotation = document.Settings.DataSettings.AnnotationDefs.FirstOrDefault(
+                        a => Equals(a.GetKey(), annotationDef.GetKey()));
+                    // Assume annotations are equivalent, if they exist in the document, based on the
+                    // test above in the if () clause
+                    if (existingAnnotation == null)
+                        uncheckedAnnotations.Add(annotationDef.GetKey());
+                }
+            }
+
+            if (missingAnnotations.Count != 0)
+            {
+                throw new ToolExecutionException(TextUtil.LineSeparate(Resources.ToolDescription_VerifyAnnotations_This_tool_requires_the_use_of_the_following_annotations_which_are_missing_or_improperly_formatted,
+                                                                  string.Empty,
+                                                                  TextUtil.LineSeparate(missingAnnotations),
+                                                                  string.Empty,
+                                                                  Resources.ToolDescription_VerifyAnnotations_Please_re_install_the_tool_and_try_again_));
+
+            }
+
+            if (uncheckedAnnotations.Count != 0)
+            {
+                throw new ToolExecutionException(TextUtil.LineSeparate(Resources.ToolDescription_VerifyAnnotations_This_tool_requires_the_use_of_the_following_annotations_which_are_not_enabled_for_this_document,
+                                                                 string.Empty,
+                                                                 TextUtil.LineSeparate(uncheckedAnnotations),
+                                                                 string.Empty,
+                                                                 Resources.ToolDescription_VerifyAnnotations_Please_enable_these_annotations_and_fill_in_the_appropriate_data_in_order_to_use_the_tool_));
+            }
+        }
+
+        /// <summary>
+        /// The text of a web page which, once opened, posts a report to a link.
+        /// </summary>
+        public static string GetPostPage(string link, string report)
+        {
+            return string.Format(
+@"<script type=""text/javascript"">
+function submitForm()
+{{
+    document.getElementById(""my_form"").submit();
+}}
+window.onload = submitForm;
+</script>
+<form id=""my_form"" action=""{0}"" method=""post"" style=""visibility: hidden;"">
+<textarea name=""SkylineReport"">{1}</textarea>
+</form>",
+                link, WebUtility.HtmlEncode(report));
         }
 
 

@@ -509,35 +509,9 @@ namespace pwiz.Skyline.Controls.Graphs
         private static BoxPlotTag ComputeBoxPlotForReplicate(List<AbundancePoint> values,
             out List<OutlierInfo> outlierInfos)
         {
-            outlierInfos = null;
-            if (values.Count == 0)
-                return null;
-
-            // Values already filtered for > 0 during extraction
-            var sortedByLog = values.OrderBy(v => Math.Log10(v.Value)).ToArray();
-            var sortedLog = sortedByLog.Select(v => Math.Log10(v.Value)).ToArray();
-            var logTag = BoxPlotStatistics.ComputeBoxPlot(sortedLog);
-            if (logTag == null)
-                return null;
-
-            // Find the raw whisker endpoint values directly from the sorted array
-            // instead of round-tripping through log10 -> pow10 (which can shift values).
-            double rawLowerWhisker = sortedByLog.First(v => Math.Log10(v.Value) >= logTag.Min).Value;
-            double rawUpperWhisker = sortedByLog.Last(v => Math.Log10(v.Value) <= logTag.Max).Value;
-
-            // Outliers are values strictly beyond the raw whisker endpoints
-            outlierInfos = sortedByLog
-                .Where(v => v.Value < rawLowerWhisker || v.Value > rawUpperWhisker)
-                .Select(v => new OutlierInfo(v.Value, v.IdentityPath))
-                .ToList();
-
-            return new BoxPlotTag(
-                Math.Pow(10, logTag.Q1),
-                Math.Pow(10, logTag.Median),
-                Math.Pow(10, logTag.Q3),
-                rawLowerWhisker,
-                rawUpperWhisker,
-                outlierInfos.Select(o => o.Value).ToArray());
+            var boxPlot = BoxPlotStatistics.ComputeLogBoxPlot(values, v => v.Value, out var outliers);
+            outlierInfos = outliers?.Select(v => new OutlierInfo(v.Value, v.IdentityPath)).ToList();
+            return boxPlot;
         }
 
         private static void UpdateYRange(BoxPlotTag tag, ref double yMin, ref double yMax)

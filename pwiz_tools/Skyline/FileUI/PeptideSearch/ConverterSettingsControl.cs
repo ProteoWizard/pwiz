@@ -569,8 +569,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void btnDiaUmpireAdditionalSettings_Click(object sender, EventArgs e)
         {
-            var defaultDiaUmpireSettings = MakeDiaUmpireSettings();
-            var allDiaUmpireSettings = MakeDiaUmpireSettings();
+            var defaultDiaUmpireSettings = DiaUmpireDdaConverter.GetDefaultSettings(InstrumentPreset);
+            var allDiaUmpireSettings = DiaUmpireDdaConverter.GetDefaultSettings(InstrumentPreset);
 
             foreach (var param in _diaUmpireAdditionalSettings)
                 allDiaUmpireSettings[param.Key].Value = param.Value.Value;
@@ -599,39 +599,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 allDiaUmpireSettings, valueToString, stringToValueIfNonDefault,
                 (value, setting) => setting.Validate(value),
                 setting => setting.ValidValues);
-        }
-
-        /// <summary>
-        /// DIA-Umpire's settings for the instrument chosen, each at the instrument's default.
-        /// </summary>
-        private Dictionary<string, AbstractDdaSearchEngine.Setting> MakeDiaUmpireSettings()
-        {
-            var settings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
-            var diaUmpireConfig = DiaUmpire.Config.GetDefaultsForInstrument(InstrumentPreset);
-            foreach (var param in diaUmpireConfig.Parameters)
-            {
-                switch (param.Value)
-                {
-                    case bool b:
-                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, b);
-                        break;
-                    case string s:
-                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, s);
-                        break;
-                    case int i32:
-                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, i32);
-                        break;
-                    case float r32:
-                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r32);
-                        break;
-                    case double r64:
-                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r64);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
-            }
-            return settings;
         }
 
         /// <summary>
@@ -665,7 +632,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             InstrumentPreset = preset.InstrumentPreset;
             EstimateBackground = preset.EstimateBackground;
-            var settings = MakeDiaUmpireSettings();
+            var settings = DiaUmpireDdaConverter.GetDefaultSettings(InstrumentPreset);
             _diaUmpireAdditionalSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
             foreach (var changedSetting in preset.DiaUmpireSettings)
             {

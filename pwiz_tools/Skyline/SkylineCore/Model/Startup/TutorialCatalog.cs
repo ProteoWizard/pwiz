@@ -18,10 +18,9 @@
  * limitations under the License.
  */
 using System;
-using System.Drawing;
 using pwiz.Common.SystemUtil;
 
-namespace pwiz.Skyline.Controls.Startup
+namespace pwiz.Skyline.Model.Startup
 {
     /// <summary>
     /// Single authoritative catalog of Skyline tutorials, matching the wiki tutorials page.
@@ -205,15 +204,6 @@ namespace pwiz.Skyline.Controls.Startup
             {
                 return TutorialLinkResources.ResourceManager.GetString(ResourcePrefix + @"_sky")
                        ?? string.Empty;
-            }
-        }
-
-        /// <summary>Start page icon from TutorialImageResources.</summary>
-        public Bitmap Icon
-        {
-            get
-            {
-                return TutorialImageResources.ResourceManager.GetObject(ResourcePrefix + @"_start") as Bitmap;
             }
         }
     }

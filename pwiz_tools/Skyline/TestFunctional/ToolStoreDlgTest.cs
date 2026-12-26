@@ -19,7 +19,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -503,24 +502,7 @@ namespace pwiz.SkylineTestFunctional
                             continue;
 
                         var pictures = toolInf.GetFiles().Where(info => IMAGE_EXTENSIONS.Contains(info.Extension)).ToList();
-                        var toolImage = ToolStoreUtil.DefaultImage;
-                        if (pictures.Count != 0)
-                        {
-                            // try and read in the image
-                            try
-                            {
-                                using (var stream = new FileStream(pictures.First().FullName, FileMode.Open, FileAccess.Read))
-                                {
-                                    toolImage = Image.FromStream(stream);
-                                }
-                            }
-                            // ReSharper disable EmptyGeneralCatchClause
-                            catch (Exception)
-                            // ReSharper restore EmptyGeneralCatchClause
-                            {
-                                // if anything goes wrong -- just use the default image :)
-                            }
-                        }
+                        byte[] iconData = pictures.Count != 0 ? File.ReadAllBytes(pictures.First().FullName) : null;
 
                         ExternalToolProperties readin;
                         try
@@ -533,7 +515,7 @@ namespace pwiz.SkylineTestFunctional
                         }
 
                         tools.Add(new ToolStoreItem(readin.Name, readin.Author, readin.Provider, readin.Version,
-                                                    readin.Description, readin.Identifier, toolImage, toolDir.FullName));
+                                                    readin.Description, readin.Identifier, iconData, toolDir.FullName));
                     }
                 }
             }

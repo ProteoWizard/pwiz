@@ -37,28 +37,17 @@ namespace pwiz.Skyline.FileUI
 {
     public partial class ChooseIrtStandardPeptidesDlg : FormEx
     {
-        public SrmDocument Document { get; private set; }
         private readonly string _documentFilePath;
-        private readonly ICollection<DbIrtPeptide> _dbIrtPeptides;
 
         public string IrtFile { get; private set; }
-        public RegressionLine Regression { get; private set; } // x = library irt, y = known irt
-        private List<MeasuredRetentionTime> _irtAdd;
-        private List<SpectrumMzInfo> _librarySpectra;
-        private TargetMap<bool> _irtTargets;
+        public ChosenIrtStandards Standards { get; }
 
         public ChooseIrtStandardPeptidesDlg(SrmDocument document, string documentFilePath, ICollection<DbIrtPeptide> dbIrtPeptides, IEnumerable<PeptideGroupDocNode> peptideGroups)
         {
             InitializeComponent();
 
-            Document = document;
-            Regression = null;
+            Standards = new ChosenIrtStandards(document, dbIrtPeptides);
             _documentFilePath = documentFilePath;
-            _dbIrtPeptides = dbIrtPeptides;
-
-            _librarySpectra = new List<SpectrumMzInfo>();
-            _irtAdd = new List<MeasuredRetentionTime>();
-            _irtTargets = null;
 
             comboExisting.Items.AddRange(IrtStandard.ALL.Where(standard => !standard.IsEmpty && !standard.IsAuto)
                 .Cast<object>().ToArray());
@@ -83,16 +72,6 @@ namespace pwiz.Skyline.FileUI
             UpdateSelection(this, null);
         }
 
-        public void UpdateLists(List<SpectrumMzInfo> librarySpectra, List<DbIrtPeptide> dbIrtPeptides, bool rescale)
-        {
-            librarySpectra.AddRange(_librarySpectra);
-            dbIrtPeptides.AddRange(_irtAdd.Select(rt => new DbIrtPeptide(rt.PeptideSequence, rt.RetentionTime, true, TimeSource.scan)));
-            if (_irtTargets != null)
-                dbIrtPeptides.ForEach(pep => pep.Standard = _irtTargets.ContainsKey(pep.ModifiedTarget));
-            if (rescale && Regression != null)
-                dbIrtPeptides.ForEach(pep => pep.Irt = Regression.GetY(pep.Irt));
-        }
-
         private void btnOk_Click(object sender, EventArgs e)
         {
             OkDialog();
@@ -108,99 +87,43 @@ namespace pwiz.Skyline.FileUI
             }
         }
 
-        private static RegressionLine GetRegression(TargetMap<double> knownIrts, DbIrtPeptide[] matchingPeptides, int? minPoints, out RegressionGraphData graphData)
+        private bool ProcessStandard()
         {
-            graphData = null;
-
-            var matchingPeptideIrts = new TargetMap<List<double>>(matchingPeptides.Select(pep =>
-                new KeyValuePair<Target, List<double>>(pep.ModifiedTarget, new List<double>())));
-            foreach (var pep in matchingPeptides)
+            var standard = (IrtStandard) comboExisting.SelectedItem;
+            var match = ReferenceEquals(standard, IrtStandard.CIRT_SHORT) ? Standards.MatchCirtPeptides() : null;
+            if (match == null)
             {
-                var list = matchingPeptideIrts[pep.ModifiedTarget];
-                list.Add(pep.Irt);
-            }
-            var listX = new List<double>();
-            var listY = new List<double>();
-            var targets = new Dictionary<int, Target>();
-            foreach (var (i, kvp) in matchingPeptideIrts.Where(kvp => kvp.Value.Count > 0).Select((kvp, i) => Tuple.Create(i, kvp)))
-            {
-                targets[i] = kvp.Key;
-                listX.Add(new Statistics(kvp.Value).Median());
-                listY.Add(knownIrts[kvp.Key]);
+                Standards.ChooseStandard(standard);
+                return true;
             }
 
-            var regressionMinPoints = minPoints ?? RCalcIrt.MinStandardCount(knownIrts.Count);
-            var removed = new List<Tuple<double, double>>();
-            if (!IrtRegression.TryGet<RegressionLine>(listX, listY, regressionMinPoints, out var regression, removed))
-                return null;
-
-            var outliers = new HashSet<int>();
-            for (var i = 0; i < listX.Count; i++)
+            var numCirts = match.Targets.Length;
+            using (var dlg = new AddIrtStandardsDlg(numCirts,
+                string.Format(Resources.LibraryBuildNotificationHandler_AddIrts__0__distinct_CiRT_peptides_were_found__How_many_would_you_like_to_use_as_iRT_standards_,
+                    numCirts), GetGraphData(match)))
             {
-                if (removed.Contains(Tuple.Create(listX[i], listY[i])))
-                    outliers.Add(i);
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                    return false;
+                Standards.ChooseCirtPeptides(match, dlg.StandardCount);
             }
+            return true;
+        }
 
-            graphData = new RegressionGraphData
+        private static RegressionGraphData GetGraphData(IrtStandardMatch match)
+        {
+            return new RegressionGraphData
             {
                 Title = FileUIResources.ChooseIrtStandardPeptidesDlg_OkDialog_Linear_regression,
                 LabelX = FileUIResources.ChooseIrtStandardPeptidesDlg_OkDialog_Library_iRTs,
                 LabelY = FileUIResources.ChooseIrtStandardPeptidesDlg_OkDialog_Known_iRTs,
-                XValues = listX.ToArray(),
-                YValues = listY.ToArray(),
-                Tooltips = targets.ToDictionary(target => target.Key, target => target.Value.ToString()),
-                OutlierIndices = outliers,
-                RegressionLine = regression,
+                XValues = match.LibraryIrts,
+                YValues = match.KnownIrts,
+                Tooltips = Enumerable.Range(0, match.Targets.Length).ToDictionary(i => i, i => match.Targets[i].ToString()),
+                OutlierIndices = match.OutlierIndices,
+                RegressionLine = match.Regression,
                 MinCorrelation = RCalcIrt.MIN_IRT_TO_TIME_CORRELATION,
-                MinPoints = regressionMinPoints,
+                MinPoints = match.MinPoints,
             };
-            return regression as RegressionLine;
-        }
-
-        private bool ProcessStandard()
-        {
-            var standard = (IrtStandard) comboExisting.SelectedItem;
-
-            if (ReferenceEquals(standard, IrtStandard.CIRT_SHORT))
-            {
-                var knownIrts = new TargetMap<double>(IrtStandard.CIRT.Peptides.Select(pep => new KeyValuePair<Target, double>(pep.ModifiedTarget, pep.Irt)));
-                var matchingPeptides = _dbIrtPeptides.Where(pep => knownIrts.ContainsKey(pep.ModifiedTarget)).ToArray();
-                var regression = GetRegression(knownIrts, matchingPeptides, RCalcIrt.MIN_PEPTIDES_COUNT, out var graphData);
-                if (regression != null)
-                {
-                    var numCirts = graphData.XValues.Length;
-                    int cirtCount;
-                    using (var dlg = new AddIrtStandardsDlg(numCirts,
-                        string.Format(Resources.LibraryBuildNotificationHandler_AddIrts__0__distinct_CiRT_peptides_were_found__How_many_would_you_like_to_use_as_iRT_standards_,
-                            numCirts), graphData))
-                    {
-                        if (dlg.ShowDialog(this) != DialogResult.OK)
-                            return false;
-                        cirtCount = dlg.StandardCount;
-                    }
-                    Regression = regression;
-                    var outlierTargets = graphData.OutlierIndices.Select(idx => new Target(graphData.Tooltips[idx])).ToArray();
-                    SetStandards(IrtPeptidePicker.Pick(cirtCount, matchingPeptides, outlierTargets));
-                    return true;
-                }
-            }
-
-            var irts = new TargetMap<double>(standard.Peptides.Select(pep => new KeyValuePair<Target, double>(pep.ModifiedTarget, pep.Irt)));
-            var peptides = _dbIrtPeptides.Where(pep => irts.ContainsKey(pep.ModifiedTarget)).ToArray();
-            Regression = GetRegression(irts, peptides, null, out _);
-
-            if (Regression != null)
-            {
-                SetStandards(standard.Peptides.Select(pep => pep.ModifiedTarget));
-            }
-            else if (standard.HasDocument)
-            {
-                var missing = new TargetMap<bool>(standard.MissingFromDocument(Document).Select(target => new KeyValuePair<Target, bool>(target, true)));
-                _irtAdd.AddRange(standard.Peptides.Where(pep => missing.ContainsKey(pep.ModifiedTarget))
-                    .Select(pep => new MeasuredRetentionTime(pep.ModifiedTarget, pep.Irt, true, true)));
-                Document = standard.ImportTo(Document);
-            }
-            return true;
         }
 
         private bool ProcessProtein()
@@ -212,17 +135,7 @@ namespace pwiz.Skyline.FileUI
                 return false;
             }
 
-            var protein = ((PeptideGroupItem)comboProteins.SelectedItem).PeptideGroup;
-            SetStandards(protein.Molecules.Select(pep => pep.ModifiedTarget));
-            if (Document.MoleculeGroupCount > 0)
-            {
-                var pathFrom = Document.GetPathTo(Document.FindNodeIndex(protein.Id));
-                var pathTo = new IdentityPath(Document.MoleculeGroups.First().Id);
-                if (!Equals(pathFrom, pathTo))
-                {
-                    Document = Document.MoveNode(pathFrom, pathTo, out _);
-                }
-            }
+            Standards.ChooseProtein(((PeptideGroupItem)comboProteins.SelectedItem).PeptideGroup);
             return true;
         }
 
@@ -236,27 +149,27 @@ namespace pwiz.Skyline.FileUI
             }
 
             var inputs = new MassListInputs(txtTransitionList.Text);
-            var identityPath = new IdentityPath(Document.MoleculeGroups.First().Id); // Insert at head of document
+            var document = Standards.Document;
+            var identityPath = new IdentityPath(document.MoleculeGroups.First().Id); // Insert at head of document
             try
             {
-                Document = Document.ImportMassList(inputs, identityPath, out _, out _irtAdd, out _librarySpectra, out var errorList);
+                var docNew = document.ImportMassList(inputs, identityPath, out _, out var irtPeptides, out var librarySpectra, out var errorList);
                 if (errorList.Any())
                 {
                     throw new InvalidDataException(errorList.First().ErrorMessage);
                 }
+                Standards.ChooseTransitionList(docNew, irtPeptides, librarySpectra);
                 IrtFile = txtTransitionList.Text;
             }
             catch(InvalidDataException x)
             {
                 // Allow the user to assign column types
-                var importer = Document.PreImportMassList(inputs, null, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);
-                using var columnDlg = new ImportTransitionListColumnSelectDlg(importer, Document, inputs, identityPath, false);
+                var importer = document.PreImportMassList(inputs, null, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);
+                using var columnDlg = new ImportTransitionListColumnSelectDlg(importer, document, inputs, identityPath, false);
                 if (columnDlg.ShowDialog(this) == DialogResult.OK)
                 {
                     var insParams = columnDlg.InsertionParams;
-                    Document = insParams.Document;
-                    _irtAdd = insParams.IrtPeptides;
-                    _librarySpectra = insParams.LibrarySpectra;
+                    Standards.ChooseTransitionList(insParams.Document, insParams.IrtPeptides, insParams.LibrarySpectra);
                     IrtFile = txtTransitionList.Text;
                 }
                 else
@@ -271,11 +184,6 @@ namespace pwiz.Skyline.FileUI
                 return false;
             }
             return true;
-        }
-
-        private void SetStandards(IEnumerable<Target> targets)
-        {
-            _irtTargets = new TargetMap<bool>(targets.Select(target => new KeyValuePair<Target, bool>(target, true)));
         }
 
         private void UpdateSelection(object sender, EventArgs e)

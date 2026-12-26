@@ -18,14 +18,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Drawing;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
-using Ionic.Zip;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.DdaSearch;
@@ -39,9 +35,6 @@ namespace pwiz.Skyline.Alerts
     public partial class MsFraggerDownloadDlg : FormEx
     {
         private static readonly string LICENSE_URL = Settings.Default.MsFraggerLicenseUrl;
-        private static readonly string VERIFY_URL = Settings.Default.MsFraggerVerifyUrl;
-        private static readonly string DOWNLOAD_URL_WITH_TOKEN = $@"{Settings.Default.MsFraggerDownloadUrl}?token={{0}}&download=Release%20{MsFraggerSearchEngine.MSFRAGGER_VERSION}%24zip";
-        private const string VERIFY_METHOD = @"POST";
         private static readonly Uri DOWNLOAD_URL_FOR_FUNCTIONAL_TESTS = new Uri($@"https://ci.skyline.ms/skyline_tool_testing_mirror/MSFragger-{MsFraggerSearchEngine.MSFRAGGER_VERSION}.zip");
 
         public class LinkInfo
@@ -137,27 +130,14 @@ namespace pwiz.Skyline.Alerts
 
             using var downloadProgressDlg = new LongWaitDlg();
 
-            var postData = new NameValueCollection();
-            postData[@"transfer"] = @"academic";
-            postData[@"agreement1"] = @"on";
-            postData[@"agreement2"] = @"on";
-            postData[@"agreement3"] = @"on";
-            postData[@"first_name"] = tbFirstName.Text;
-            postData[@"last_name"] = tbLastName.Text;
-            postData[@"email"] = tbEmail.Text;
-            postData[@"organization"] = tbInstitution.Text;
-            postData[@"download"] = $@"Release {MsFraggerSearchEngine.MSFRAGGER_VERSION}$zip";
-            postData[@"is_fragpipe"] = @"true";
-
             string resultString = string.Empty;
             IProgressStatus status = new ProgressStatus(AlertsResources.MsFraggerDownloadDlg_RequestVerificationCode_Contacting_MS_Fragger_download_server);
             try
             {
                 downloadProgressDlg.PerformWork(this, 50, broker =>
                 {
-                    using var httpClient = new HttpClientWithProgress(broker, status);
-                    var resultBytes = httpClient.UploadValues(VERIFY_URL, VERIFY_METHOD, postData);
-                    resultString = Encoding.UTF8.GetString(resultBytes);
+                    resultString = MsFraggerSearchEngine.RequestVerificationCode(tbFirstName.Text, tbLastName.Text,
+                        tbEmail.Text, tbInstitution.Text, broker, status);
                 });
             }
             catch (Exception ex)
@@ -197,35 +177,14 @@ namespace pwiz.Skyline.Alerts
                 {
                     var statusRet = downloadProgressDlg.PerformWork(this, 50, broker =>
                     {
-                        using var httpClient = new HttpClientWithProgress(broker, status);
-                        string downloadUrl = string.Format(DOWNLOAD_URL_WITH_TOKEN, tbVerificationCode.Text);
-                        var msFraggerZipBytes = httpClient.DownloadData(downloadUrl);
-
-                        // check if downloaded bytes are actually a zip file
-                        if (!ZipFile.IsZipFile(new MemoryStream(msFraggerZipBytes), false))
+                        var errorText = MsFraggerSearchEngine.DownloadAndInstall(tbVerificationCode.Text, broker, status);
+                        if (errorText != null)
                         {
-                            var resultString = Encoding.UTF8.GetString(msFraggerZipBytes);
-                                broker.UpdateProgress(new ProgressStatus().ChangeErrorException(
-                                    new InvalidOperationException(string.Format(@"{0}{1}{1}{2}",
-                                        AlertsResources.TestToolStoreClient_GetToolZipFile_Error_downloading_tool,
-                                        Environment.NewLine, resultString))));
-                            return;
+                            broker.UpdateProgress(new ProgressStatus().ChangeErrorException(
+                                new InvalidOperationException(string.Format(@"{0}{1}{1}{2}",
+                                    AlertsResources.TestToolStoreClient_GetToolZipFile_Error_downloading_tool,
+                                    Environment.NewLine, errorText))));
                         }
-
-                        var installPath = MsFraggerSearchEngine.MsFraggerDirectory;
-                        var downloadFilename = Path.Combine(installPath, MsFraggerSearchEngine.MSFRAGGER_FILENAME + @".zip");
-                        using (var fileSaver = new FileSaver(downloadFilename))
-                        {
-                            File.WriteAllBytes(fileSaver.SafeName, msFraggerZipBytes);
-                            fileSaver.Commit();
-                        }
-
-                        Directory.CreateDirectory(installPath);
-                        using (var zipFile = new ZipFile(downloadFilename))
-                        {
-                            zipFile.ExtractAll(installPath, ExtractExistingFileAction.OverwriteSilently);
-                        }
-                        FileEx.SafeDelete(downloadFilename);
                     });
 
                     return !statusRet.IsCanceled;

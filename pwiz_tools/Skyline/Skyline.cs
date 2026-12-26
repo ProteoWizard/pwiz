@@ -1866,19 +1866,6 @@ namespace pwiz.Skyline
         }
         
 
-        private TransitionDocNode[] GetDefaultPrecursorTransitions(SrmDocument doc, TransitionGroup tranGroup)
-        {
-            // CONSIDER(bspratt):
-            // You might want to prepoluate one or more precursor transitions, if full scan MS1 "Isotope peaks include"=="count" 
-            // (in which case you'd want more than one), or Transition Settings ion types filter includes "p"
-            // var transition = new Transition(tranGroup, tranGroup.PrecursorAdduct, null, tranGroup.CustomMolecule);
-            // var massType = doc.Settings.TransitionSettings.Prediction.FragmentMassType;
-            // double mass = transition.CustomIon.GetMass(massType);
-            // var nodeTran = new TransitionDocNode(transition, null, mass, null, null); // Precursor transition
-            // return new[] { nodeTran };
-            return new TransitionDocNode[0];
-        }
-
         public void AddSmallMolecule()
         {
             var nodeGroupTree = SequenceTree.SelectedNode as TransitionGroupTreeNode;
@@ -1905,18 +1892,8 @@ namespace pwiz.Skyline
                     if (dlg.ShowDialog(this) == DialogResult.OK)
                     {
                         ModifyDocument(string.Format(SkylineResources.SkylineWindow_AddMolecule_Add_custom_product_ion__0_, dlg.ResultCustomMolecule.DisplayName), doc =>
-                        {
-                            // Okay to use TransitionGroup identity object, if it has been removed from the 
-                            // tree, then the Add below with the path will throw
-                            var transitionGroup = nodeGroup.TransitionGroup;
-                            var transition = new Transition(transitionGroup, dlg.Adduct, null, dlg.ResultCustomMolecule);
-                            var massType = doc.Settings.TransitionSettings.Prediction.FragmentMassType;
-                            var mass = transition.CustomIon.GetMass(massType);
-                            var nodeTran = new TransitionDocNode(transition, null, mass, TransitionDocNode.TransitionQuantInfo.DEFAULT,
-                            dlg.ResultExplicitTransitionValues); 
-
-                            return (SrmDocument)doc.Add(groupPath, nodeTran);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.DisplayName));
+                            SmallMoleculeEditor.AddTransition(doc, groupPath, nodeGroup, dlg.ResultCustomMolecule, dlg.Adduct,
+                                dlg.ResultExplicitTransitionValues), docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.DisplayName));
                     }
                 }
             }
@@ -1947,8 +1924,7 @@ namespace pwiz.Skyline
                         ModifyDocument(string.Format(SkylineResources.SkylineWindow_AddSmallMolecule_Add_small_molecule_precursor__0_, dlg.ResultCustomMolecule.DisplayName), doc =>
                         {
                             tranGroup = new TransitionGroup(nodePep.Peptide, dlg.Adduct, dlg.IsotopeLabelType);
-                            tranGroupDocNode = new TransitionGroupDocNode(tranGroup, Annotations.EMPTY,
-                                doc.Settings, null, null, dlg.ResultExplicitTransitionGroupValues, null, GetDefaultPrecursorTransitions(doc, tranGroup), true);
+                            tranGroupDocNode = SmallMoleculeEditor.CreatePrecursor(doc, tranGroup, dlg.ResultExplicitTransitionGroupValues);
                             return (SrmDocument)doc.Add(pepPath, tranGroupDocNode);
                         }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_precursor, docPair, tranGroupDocNode.AuditLogText));
                     }
@@ -1978,18 +1954,8 @@ namespace pwiz.Skyline
                     if (dlg.ShowDialog(this) == DialogResult.OK)
                     {
                         ModifyDocument(string.Format(SkylineResources.SkylineWindow_AddSmallMolecule_Add_small_molecule__0_, dlg.ResultCustomMolecule.DisplayName), doc =>
-                        {
-                            // If ion was described as having an adduct, leave that off for the parent "peptide" molecular formula
-                            var peptideMolecule = dlg.ResultCustomMolecule;
-                            var peptide = new Peptide(peptideMolecule);
-                            var tranGroup = new TransitionGroup(peptide, dlg.Adduct, dlg.IsotopeLabelType, true, null);
-                            var tranGroupDocNode = new TransitionGroupDocNode(tranGroup, Annotations.EMPTY,
-                                doc.Settings, null, null, dlg.ResultExplicitTransitionGroupValues, null,
-                                GetDefaultPrecursorTransitions(doc, tranGroup), true);
-                            var nodePepNew = new PeptideDocNode(peptide, Document.Settings, null, null,
-                                dlg.ResultRetentionTimeInfo, new[] { tranGroupDocNode }, true);
-                            return (SrmDocument)doc.Add(pepGroupPath, nodePepNew);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.DisplayName));
+                            SmallMoleculeEditor.AddMolecule(doc, pepGroupPath, dlg.ResultCustomMolecule, dlg.Adduct, dlg.IsotopeLabelType,
+                                dlg.ResultRetentionTimeInfo, dlg.ResultExplicitTransitionGroupValues), docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.DisplayName));
                     }
                 }
             }

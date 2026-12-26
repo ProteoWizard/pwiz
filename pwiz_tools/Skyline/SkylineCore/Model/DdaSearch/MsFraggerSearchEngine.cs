@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+using Ionic.Zip;
 using pwiz.BiblioSpec;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
@@ -25,6 +26,7 @@ using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -180,6 +182,51 @@ namespace pwiz.Skyline.Model.DdaSearch
         public static string MsFraggerDirectory => Path.Combine(ToolDescriptionHelpers.GetToolsDirectory(), MSFRAGGER_FILENAME);
         public static string MsFraggerBinary => Settings.Default.SearchToolList.GetToolPathOrDefault(SearchToolType.MSFragger, Path.Combine(MsFraggerDirectory, MSFRAGGER_FILENAME, MSFRAGGER_FILENAME + @".jar"));
         public static string MsFraggerArgs => Settings.Default.SearchToolList.GetToolArgsOrDefault(SearchToolType.MSFragger, "");
+        /// <summary>
+        /// Asks the MSFragger server to email a verification code to a user who agreed to its license, and gives
+        /// the page the server answers with.
+        /// </summary>
+        public static string RequestVerificationCode(string firstName, string lastName, string email, string institution,
+            IProgressMonitor progressMonitor, IProgressStatus status)
+        {
+            var postData = new NameValueCollection
+            {
+                [@"transfer"] = @"academic",
+                [@"agreement1"] = @"on",
+                [@"agreement2"] = @"on",
+                [@"agreement3"] = @"on",
+                [@"first_name"] = firstName,
+                [@"last_name"] = lastName,
+                [@"email"] = email,
+                [@"organization"] = institution,
+                [@"download"] = $@"Release {MSFRAGGER_VERSION}$zip",
+                [@"is_fragpipe"] = @"true"
+            };
+            using var httpClient = new HttpClientWithProgress(progressMonitor, status);
+            return Encoding.UTF8.GetString(httpClient.UploadValues(Settings.Default.MsFraggerVerifyUrl, @"POST", postData));
+        }
+
+        /// <summary>
+        /// Downloads MSFragger with the verification code its server emailed, and installs it. Gives null, or the
+        /// server's answer when that is not the program.
+        /// </summary>
+        public static string DownloadAndInstall(string verificationCode, IProgressMonitor progressMonitor, IProgressStatus status)
+        {
+            using var httpClient = new HttpClientWithProgress(progressMonitor, status);
+            string downloadUrl = $@"{Settings.Default.MsFraggerDownloadUrl}?token={verificationCode}&download=Release%20{MSFRAGGER_VERSION}%24zip";
+            var zipBytes = httpClient.DownloadData(downloadUrl);
+            if (!ZipFile.IsZipFile(new MemoryStream(zipBytes), false))
+                return Encoding.UTF8.GetString(zipBytes);
+
+            var installPath = MsFraggerDirectory;
+            Directory.CreateDirectory(installPath);
+            using (var zipFile = ZipFile.Read(new MemoryStream(zipBytes)))
+            {
+                zipFile.ExtractAll(installPath, ExtractExistingFileAction.OverwriteSilently);
+            }
+            return null;
+        }
+
         public static FileDownloadInfo MsFraggerDownloadInfo => new FileDownloadInfo
         {
             Filename = MSFRAGGER_FILENAME, InstallPath = MsFraggerDirectory, OverwriteExisting = true, Unzip = true,

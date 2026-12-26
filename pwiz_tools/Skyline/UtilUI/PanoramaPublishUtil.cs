@@ -111,32 +111,7 @@ namespace pwiz.Skyline.UtilUI
 
                 if (x.InnerException is PanoramaImportErrorException panoramaEx)
                 {
-                    string message;
-                    if (panoramaEx.JobCancelled)
-                    {
-                        message = UtilResources
-                            .AbstractPanoramaPublishClient_UploadSharedZipFile_Document_import_was_cancelled_on_the_server__Would_you_like_to_go_to_Panorama_;
-                    }
-                    else if (string.IsNullOrWhiteSpace(panoramaEx.Error))
-                    {
-                        message = TextUtil.SpaceSeparate(
-                            string.Format(UtilResources.AbstractPanoramaPublishClient_UploadSharedZipFile_An_import_error_occurred_on_the_Panorama_server__0__,
-                                panoramaEx.ServerUrl),
-                            UtilResources
-                                .AbstractPanoramaPublishClient_UploadSharedZipFile_Would_you_like_to_go_to_Panorama_
-                        );
-                    }
-                    else
-                    {
-                        message = TextUtil.LineSeparate(
-                            string.Format(UtilResources.AbstractPanoramaPublishClient_UploadSharedZipFile_An_import_error_occurred_on_the_Panorama_server__0__,
-                                panoramaEx.ServerUrl),
-                            string.Format(Resources.Error___0_, panoramaEx.Error),
-                            string.Empty,
-                            UtilResources
-                                .AbstractPanoramaPublishClient_UploadSharedZipFile_Would_you_like_to_go_to_Panorama_);
-                    }
-
+                    string message = PanoramaUpload.GetErrorMessage(panoramaEx);
                     if (MultiButtonMsgDlg.Show(parent, message, MultiButtonMsgDlg.BUTTON_YES,
                             MultiButtonMsgDlg.BUTTON_NO, false)
                         == DialogResult.Yes)
@@ -154,17 +129,10 @@ namespace pwiz.Skyline.UtilUI
             }
 
             // Change PanoramaUrl setting to the successful url used
-            var uriString = PanoramaClient.ServerUri + folderPath;
-            // EscapeDataString is NOT the replacement here: this escapes a whole absolute URI, and
-            // percent-encoding its "://" would make the IsWellFormedUriString check below fail.
-            // Retiring this properly means composing the Uri instead of escaping a built string.
-#pragma warning disable SYSLIB0013
-            uriString = Uri.EscapeUriString(uriString);
-#pragma warning restore SYSLIB0013
-            var window = parent as SkylineWindow;
-            if (window != null && Uri.IsWellFormedUriString(uriString, UriKind.Absolute)) // cant do Uri.isWellFormed because of port and ip
+            var folderUri = PanoramaUpload.GetFolderUri(PanoramaClient, folderPath);
+            if (parent is SkylineWindow window && folderUri != null)
             {
-                window.ChangeDocPanoramaUri(new Uri(uriString));
+                window.ChangeDocPanoramaUri(folderUri);
             }
         }
     }

@@ -415,29 +415,6 @@ namespace pwiz.PanoramaClient
 
 public class LKContainerBrowser : PanoramaFolderBrowser
 {
-    // JSON property name constants for folder structure
-    private const string JSON_PROP_CHILDREN = @"children";
-    private const string JSON_PROP_NAME = @"name";
-    private const string JSON_PROP_PATH = @"path";
-    private const string JSON_PROP_TITLE = @"title";
-    private const string JSON_PROP_PARENT_PATH = @"parentPath";
-    private const string JSON_PROP_PARENT_ID = @"parentId";
-    private const string JSON_PROP_MODULE_PROPERTIES = @"moduleProperties";
-    private const string JSON_PROP_EFFECTIVE_VALUE = @"effectiveValue";
-    private const string JSON_PROP_LIBRARY = @"Library";
-    private const string JSON_PROP_LIBRARY_PROTEIN = @"LibraryProtein";
-
-    // Properties that should not be copied when wrapping folder responses
-    private static readonly string[] DO_NOT_COPY_PROPERTIES =
-    {
-        JSON_PROP_NAME,
-        JSON_PROP_PATH,
-        JSON_PROP_TITLE,
-        JSON_PROP_CHILDREN,
-        JSON_PROP_PARENT_PATH,
-        JSON_PROP_PARENT_ID
-    };
-
     private readonly bool _uploadPerms;
     private readonly List<KeyValuePair<PanoramaServer, JToken>> _listServerFolders = new List<KeyValuePair<PanoramaServer, JToken>>();
 
@@ -529,207 +506,8 @@ public class LKContainerBrowser : PanoramaFolderBrowser
     {
         IPanoramaClient panoramaClient = new WebPanoramaClient(server.URI, server.Username, server.Password);
         
-        // Request folders from server, using its FolderPath which may be null for the entire server
-        JToken folderJson = panoramaClient.GetInfoForFolders(server.FolderPath, progressMonitor, progressStatus);
-        
-        // If FolderPath is set, wrap the response to include the folder path as the root node
-        // This ensures the TreeView displays the folder (e.g., "SkylineTest") even though
-        // the server only returned its children
-        if (!string.IsNullOrEmpty(server.FolderPath) && folderJson != null)
-        {
-            folderJson = WrapFolderResponse(folderJson, server.FolderPath, server.URI);
-        }
-        
+        JToken folderJson = PanoramaFolder.LoadJson(panoramaClient, server, progressMonitor, progressStatus);
         listServers.Add(new KeyValuePair<PanoramaServer, JToken>(server, folderJson));
-    }
-
-    /// <summary>
-    /// Wraps a folder response JSON to include the specified folder path as a nested tree structure.
-    /// This is needed when requesting a specific folder, as the server returns only that folder's children,
-    /// not the folder itself or its parent folders.
-    /// 
-    /// For example, if folderPath = "SkylineTest/Part1/Part2", this builds:
-    ///   SkylineTest (path: "/SkylineTest", parentPath: "/")
-    ///     Part1 (path: "/SkylineTest/Part1", parentPath: "/SkylineTest")
-    ///       Part2 (path: "/SkylineTest/Part1/Part2", parentPath: "/SkylineTest/Part1")
-    ///         [actual response children]
-    /// 
-    /// Note: folderPath is assumed to be URL-encoded (e.g., "Panorama%20Public"). Each segment
-    /// is decoded before being used in the JSON structure.
-    /// </summary>
-    public static JToken WrapFolderResponse(JToken folderJson, string folderPath, Uri baseServerUri)
-    {
-        if (folderJson == null)
-            return null;
-
-        // Build the folder tree structure
-        var (rootFolder, leafFolder) = BuildFolderTree(folderPath);
-        
-        if (rootFolder == null || leafFolder == null)
-            return folderJson;
-        
-        // Copy moduleProperties and other properties from the first child if available
-        // This ensures the leaf folder (and all parent folders) have the same properties as their children
-        // This is critical for effectivePermissions - synthetic folders need this to pass HasReadPermissions check
-        if (folderJson[JSON_PROP_CHILDREN] is JArray childrenArray && childrenArray.Count > 0)
-        {
-            if (childrenArray[0] is JObject firstChild)
-            {
-                // Propagate properties from first child to all folders in the path (root to leaf)
-                // This ensures all synthetic folders have effectivePermissions and other required properties
-                PropagatePropertiesToAllFolders(rootFolder, leafFolder, firstChild);
-            }
-        }
-        
-        // The children of the leaf folder are the children returned by the server
-        leafFolder[JSON_PROP_CHILDREN] = folderJson[JSON_PROP_CHILDREN]?.DeepClone() ?? new JArray();
-
-        return WrapFolderResponse(folderJson, rootFolder);
-    }
-
-    /// <summary>
-    /// Builds a nested folder tree structure from a folder path.
-    /// 
-    /// For example, if folderPath = "SkylineTest/Part1/Part2", this builds:
-    ///   SkylineTest (path: "/SkylineTest", parentPath: "/")
-    ///     Part1 (path: "/SkylineTest/Part1", parentPath: "/SkylineTest")
-    ///       Part2 (path: "/SkylineTest/Part1/Part2", parentPath: "/SkylineTest/Part1")
-    /// 
-    /// Note: folderPath is assumed to be URL-encoded (e.g., "Panorama%20Public"). Each segment
-    /// is decoded before being used in the JSON structure.
-    /// </summary>
-    /// <param name="folderPath">The folder path (URL-encoded, e.g., "Panorama%20Public" or "SkylineTest/Part1/Part2")</param>
-    /// <returns>A tuple of (rootFolder, leafFolder) where rootFolder is the top-level folder node
-    /// and leafFolder is the deepest folder node in the tree</returns>
-    private static (JObject rootFolder, JObject leafFolder) BuildFolderTree(string folderPath)
-    {
-        // Split folderPath into segments and decode each one
-        // folderPath is server.FolderPath which is URL-encoded (e.g., "Panorama%20Public" or "SkylineTest/Part1/Part2")
-        var encodedSegments = folderPath.Split('/');
-        var decodedSegments = encodedSegments.Select(Uri.UnescapeDataString).ToArray();
-
-        if (decodedSegments.Length == 0)
-            return (null, null);
-
-        JObject rootFolder = null;
-        JObject currentFolder = null;
-        string currentPath = string.Empty;
-
-        // Build nested structure from root to leaf
-        foreach (var segmentName in decodedSegments)
-        {
-            var segmentPath = currentPath.Length == 0 ? @"/" + segmentName : currentPath + @"/" + segmentName;
-
-            var folderNode = new JObject();
-            folderNode[JSON_PROP_NAME] = segmentName;
-            folderNode[JSON_PROP_PATH] = segmentPath;
-            folderNode[JSON_PROP_TITLE] = segmentName;
-            folderNode[JSON_PROP_PARENT_PATH] = currentPath.Length == 0 ? @"/" : currentPath;
-            folderNode[JSON_PROP_CHILDREN] = new JArray(); // Will be populated with children
-
-            // Add this folder as a child of the previous folder (or track as root if first iteration)
-            if (currentFolder == null)
-            {
-                // This is the root segment - track it separately
-                rootFolder = folderNode;
-            }
-            else
-            {
-                // Add as child of previous folder
-                var childrenArray = currentFolder[JSON_PROP_CHILDREN] as JArray;
-                childrenArray?.Add(folderNode);
-            }
-
-            // Move to next level
-            currentFolder = folderNode;
-            currentPath = segmentPath;
-        }
-
-        return (rootFolder, currentFolder);
-    }
-
-    private static JToken WrapFolderResponse(JToken folderJson, JObject rootFolder)
-    {
-        // Copy top-level properties from the original response (formats, etc.)
-        var wrappedResponse = new JObject();
-        if (folderJson is JObject originalObj)
-        {
-            CopyProperties(originalObj, wrappedResponse,
-                prop => prop.Name != JSON_PROP_CHILDREN);
-        }
-
-        // Wrap the root folder in a children array (the structure expected by InitializeFolder)
-        wrappedResponse[JSON_PROP_CHILDREN] = new JArray { rootFolder };
-        
-        return wrappedResponse;
-    }
-
-    /// <summary>
-    /// Propagates properties (especially effectivePermissions) from a source folder to all folders
-    /// in the tree path from root to leaf. Traverses down from root to leaf, copying properties
-    /// to each folder along the path.
-    /// This ensures all synthetic folders created by BuildFolderTree have the required permission properties.
-    /// </summary>
-    private static void PropagatePropertiesToAllFolders(JObject rootFolder, JObject leafFolder, JObject sourceFolder)
-    {
-        // Traverse from root down to leaf, copying properties to each folder along the path
-        var targetPath = (string)leafFolder[JSON_PROP_PATH];
-        var rootPath = (string)rootFolder[JSON_PROP_PATH];
-        if (targetPath == null || rootPath == null)
-            return; // Should not happen, but to be safe and avoid ReShaper warnings
-
-        // Split paths into segments (filter out empty segments from leading/trailing slashes)
-        var targetSegments = targetPath.Split('/').Where(s => !string.IsNullOrEmpty(s)).ToList();
-        var rootSegments = rootPath.Split('/').Where(s => !string.IsNullOrEmpty(s)).ToList();
-        
-        // Get segments from root to leaf (skip root segments since we start there)
-        var pathSegments = targetSegments.Skip(rootSegments.Count).ToList();
-        
-        // Start from root folder - copy properties to it
-        CopyProperties(sourceFolder, rootFolder,
-            prop => DO_NOT_COPY_PROPERTIES.All(p => prop.Name != p));
-        
-        // Traverse down from root to leaf, copying properties to each folder
-        var currentFolder = rootFolder;
-        foreach (var segment in pathSegments)
-        {
-            // Move to next folder in path (find child with matching name)
-            if (currentFolder[JSON_PROP_CHILDREN] is JArray children)
-            {
-                var nextFolder = children.FirstOrDefault(child => 
-                    child is JObject childObj && 
-                    (string)childObj[JSON_PROP_NAME] == segment) as JObject;
-                
-                if (nextFolder != null)
-                {
-                    // Copy properties to this folder
-                    CopyProperties(sourceFolder, nextFolder,
-                        prop => DO_NOT_COPY_PROPERTIES.All(p => prop.Name != p));
-                    
-                    currentFolder = nextFolder;
-                }
-                else
-                {
-                    // Should not happen - we built the tree with all segments
-                    break;
-                }
-            }
-            else
-            {
-                break;
-            }
-        }
-    }
-    
-    private static void CopyProperties(JObject sourceObj, JObject destinationObj, Func<JProperty, bool> includeProp)
-    {
-        foreach (var property in sourceObj.Properties())
-        {
-            if (includeProp(property))
-            {
-                destinationObj[property.Name] = property.Value.DeepClone();
-            }
-        }
     }
 
     public override void InitializeTreeView(TreeView tree)
@@ -761,7 +539,7 @@ public class LKContainerBrowser : PanoramaFolderBrowser
     /// </summary>
     public static void AddChildContainers(TreeNode node, JToken folder, bool requireUploadPerms, bool showFiles, PanoramaServer server)
     {
-        var subFolders = folder[JSON_PROP_CHILDREN].Children();
+        var subFolders = folder[PanoramaFolder.JSON_PROP_CHILDREN].Children();
         foreach (var subFolder in subFolders)
         {
             if (!PanoramaUtil.HasReadPermissions(subFolder))
@@ -771,7 +549,7 @@ public class LKContainerBrowser : PanoramaFolderBrowser
                 continue;
             }
 
-            var folderName = (string)subFolder[JSON_PROP_NAME];
+            var folderName = (string)subFolder[PanoramaFolder.JSON_PROP_NAME];
 
             var folderNode = new TreeNode(folderName);
             AddChildContainers(folderNode, subFolder, requireUploadPerms, showFiles, server);
@@ -801,16 +579,16 @@ public class LKContainerBrowser : PanoramaFolderBrowser
             }
             else
             {
-                var moduleProperties = subFolder[JSON_PROP_MODULE_PROPERTIES];
+                var moduleProperties = subFolder[PanoramaFolder.JSON_PROP_MODULE_PROPERTIES];
                 if (moduleProperties == null)
                     folderNode.ImageIndex = folderNode.SelectedImageIndex = (int)ImageId.labkey;
                 else
                 {
-                    var effectiveValue = (string)moduleProperties[0]![JSON_PROP_EFFECTIVE_VALUE];
+                    var effectiveValue = (string)moduleProperties[0]![PanoramaFolder.JSON_PROP_EFFECTIVE_VALUE];
 
                     folderNode.ImageIndex =
                         folderNode.SelectedImageIndex =
-                            (effectiveValue!.Equals(JSON_PROP_LIBRARY) || effectiveValue.Equals(JSON_PROP_LIBRARY_PROTEIN))
+                            (effectiveValue!.Equals(PanoramaFolder.JSON_PROP_LIBRARY) || effectiveValue.Equals(PanoramaFolder.JSON_PROP_LIBRARY_PROTEIN))
                                 ? (int)ImageId.chrom_lib
                                 : (int)ImageId.labkey;
                 }
@@ -818,7 +596,7 @@ public class LKContainerBrowser : PanoramaFolderBrowser
 
             if (showFiles)
             {
-                folderNode.Tag = new FolderInformation(server, (string)subFolder[JSON_PROP_PATH], hasTargetedMsModule);
+                folderNode.Tag = new FolderInformation(server, (string)subFolder[PanoramaFolder.JSON_PROP_PATH], hasTargetedMsModule);
             }
             else
             {

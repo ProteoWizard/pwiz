@@ -25,7 +25,7 @@ using pwiz.Skyline.Model.Results;
 
 namespace pwiz.Skyline.Model.Util
 {
-    internal static class AnnotationHelper
+    public static class AnnotationHelper
     {
         /// <summary>
         /// Gets possible values for an annotation.

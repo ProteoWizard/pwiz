@@ -281,24 +281,6 @@ namespace pwiz.Skyline.Alerts {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} files have not been located..
-        /// </summary>
-        public static string AuxiliaryFiles_GetStatusText__0__files_have_not_been_located_ {
-            get {
-                return ResourceManager.GetString("AuxiliaryFiles_GetStatusText__0__files_have_not_been_located_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} of {1} files will be included..
-        /// </summary>
-        public static string AuxiliaryFiles_GetStatusText__0__of__1__files_will_be_included_ {
-            get {
-                return ResourceManager.GetString("AuxiliaryFiles_GetStatusText__0__of__1__files_will_be_included_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to {0} new proteins.
         /// </summary>
         public static string EmptyProteinsDlg_EmptyProteinsDlg__0__new_proteins {

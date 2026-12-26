@@ -116,6 +116,18 @@ namespace pwiz.Skyline.Model.Lib
         public static string DiannArgs =>
             Settings.Default.SearchToolList.GetToolArgsOrDefault(SearchToolType.DIANN, string.Empty);
 
+        /// <summary>
+        /// Makes <paramref name="binaryPath"/> the DIA-NN that Skyline runs, in place of any the search tools list has.
+        /// </summary>
+        public static void SetDiannBinary(string binaryPath, string installPath, bool autoInstalled)
+        {
+            var searchTools = Settings.Default.SearchToolList;
+            if (searchTools.ContainsKey(SearchToolType.DIANN))
+                searchTools = searchTools.ChangeRemove(searchTools[SearchToolType.DIANN]);
+            Settings.Default.SearchToolList = searchTools.ChangeAdd(
+                new SearchTool(SearchToolType.DIANN, binaryPath, string.Empty, installPath, autoInstalled));
+        }
+
         // DIA-NN 1.9.1 — last release under a non-restrictive license. Supports the same
         // command-line flags we emit (--cut, --use-quant, --reanalyse, --smart-profiling,
         // --rt-profiling, --gen-spec-lib, --predictor, etc.) so BuildSearchCommandLine /

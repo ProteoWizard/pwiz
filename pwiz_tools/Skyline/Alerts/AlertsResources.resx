@@ -124,12 +124,6 @@
   <data name="AlertDlg_GetDefaultButtonText__Yes" xml:space="preserve">
     <value>&amp;Yes</value>
   </data>
-  <data name="AuxiliaryFiles_GetStatusText__0__files_have_not_been_located_" xml:space="preserve">
-    <value>{0} files have not been located.</value>
-  </data>
-  <data name="AuxiliaryFiles_GetStatusText__0__of__1__files_will_be_included_" xml:space="preserve">
-    <value>{0} of {1} files will be included.</value>
-  </data>
   <data name="EmptyProteinsDlg_EmptyProteinsDlg__0__new_proteins" xml:space="preserve">
     <value>{0} new proteins</value>
   </data>

@@ -21,6 +21,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using pwiz.Common.Graph;
+using pwiz.Skyline.Model.Results;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -95,70 +96,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
             // Draw median line inside the box
             g.DrawLine(MiddlePen, pixBoxLeft, pixMedian, pixBoxRight, pixMedian);
-        }
-    }
-
-    public class BoxPlotTag
-    {
-        public BoxPlotTag(double q1, double median, double q3, double min, double max, double[] outliers)
-        {
-            Q1 = q1;
-            Median = median;
-            Q3 = q3;
-            Min = min;
-            Max = max;
-            Outliers = outliers;
-        }
-
-        public double Q1 { get; private set; }
-        public double Median { get; private set; }
-        public double Q3 { get; private set; }
-        public double Min { get; private set; }
-        public double Max { get; private set; }
-        public double[] Outliers { get; private set; }
-    }
-
-    public static class BoxPlotStatistics
-    {
-        /// <summary>
-        /// Compute box plot statistics from pre-sorted values.
-        /// Quartile lookup is O(1), outlier scan is O(n).
-        /// </summary>
-        public static BoxPlotTag ComputeBoxPlot(double[] sortedValues)
-        {
-            if (sortedValues == null || sortedValues.Length == 0)
-                return null;
-
-            int count = sortedValues.Length;
-            double median = GetMedian(sortedValues, 0, count);
-            // A single value has empty halves, which have no quartiles, and fences derived
-            // from them would exclude the value itself.
-            if (count == 1)
-                return new BoxPlotTag(median, median, median, median, median, Array.Empty<double>());
-
-            double q1 = GetMedian(sortedValues, 0, count / 2);
-            double q3 = GetMedian(sortedValues, (count + 1) / 2, count);
-            double iqr = q3 - q1;
-
-            double lowerFence = q1 - 1.5 * iqr;
-            double upperFence = q3 + 1.5 * iqr;
-
-            double lowerWhisker = sortedValues.First(x => x >= lowerFence);
-            double upperWhisker = sortedValues.Last(x => x <= upperFence);
-
-            var outliers = sortedValues.Where(x => x < lowerWhisker || x > upperWhisker).ToArray();
-
-            return new BoxPlotTag(q1, median, q3, lowerWhisker, upperWhisker, outliers);
-        }
-
-        private static double GetMedian(double[] sorted, int start, int end)
-        {
-            int n = end - start;
-            if (n <= 0)
-                return 0;
-            if (n % 2 == 0)
-                return (sorted[start + n / 2 - 1] + sorted[start + n / 2]) / 2.0;
-            return sorted[start + n / 2];
         }
     }
 

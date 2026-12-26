@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MathNet.Numerics;
+using System.Collections.Generic;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
@@ -62,6 +63,39 @@ namespace pwiz.Skyline.Model
             // Without HDF5 (ARM64 builds) msconvert cannot write the mzMLb that stands in for mz5
             bool useMzMl = _diaUmpireConfig.UseMzMlSpillFile || !MsDataFileImpl.SupportsHdf5Formats;
             ApplyOutputFormat(useMzMl ? @"mzML" : @"mz5");
+        }
+
+        /// <summary>
+        /// DIA-Umpire's settings for an instrument, each at the instrument's default.
+        /// </summary>
+        public static Dictionary<string, AbstractDdaSearchEngine.Setting> GetDefaultSettings(DiaUmpire.Config.InstrumentPreset instrumentPreset)
+        {
+            var settings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
+            var diaUmpireConfig = DiaUmpire.Config.GetDefaultsForInstrument(instrumentPreset);
+            foreach (var param in diaUmpireConfig.Parameters)
+            {
+                switch (param.Value)
+                {
+                    case bool b:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, b);
+                        break;
+                    case string s:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, s);
+                        break;
+                    case int i32:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, i32);
+                        break;
+                    case float r32:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r32);
+                        break;
+                    case double r64:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r64);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException();
+                }
+            }
+            return settings;
         }
 
         public DiaUmpire.Config DiaUmpireConfig => _diaUmpireConfig;

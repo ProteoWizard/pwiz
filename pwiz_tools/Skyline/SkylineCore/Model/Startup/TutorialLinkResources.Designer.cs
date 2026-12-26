@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace pwiz.Skyline.Controls.Startup {
+namespace pwiz.Skyline.Model.Startup {
     using System;
     
     
@@ -39,7 +39,7 @@ namespace pwiz.Skyline.Controls.Startup {
         internal static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.Skyline.Controls.Startup.TutorialLinkResources", typeof(TutorialLinkResources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.Skyline.Model.Startup.TutorialLinkResources", typeof(TutorialLinkResources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;

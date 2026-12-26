@@ -27,6 +27,9 @@ using System.Text;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Hibernate;
+using pwiz.Skyline.Model.Koina;
+using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -48,7 +51,8 @@ namespace pwiz.Skyline.Model.Lib
             NoLibraries,
             LibrariesLoading,
             NoSelection,
-            NoSpectrum
+            NoSpectrum,
+            NoPrediction
         }
 
         public LibraryMatchSpectrum(SrmDocument document)
@@ -77,6 +81,34 @@ namespace pwiz.Skyline.Model.Lib
         /// <summary>The spectrum the user chose, by its <see cref="SpectrumDisplayInfo.Identity"/>, or null for the best.</summary>
         public string ChosenSpectrum { get; set; }
 
+        /// <summary>
+        /// The spectrum the user chose to compare with, by its <see cref="SpectrumDisplayInfo.Identity"/>, or null for none.
+        /// </summary>
+        public string ChosenMirrorSpectrum { get; set; }
+
+        /// <summary>
+        /// Gives the predicted spectrum of a precursor and label type, when predictions are wanted: alone, or as the mirror
+        /// of the library spectrum when the user chose to see one. Null when they are not. Throws a KoinaException
+        /// when there is no prediction, or not yet, whose message the graph shows.
+        /// </summary>
+        public Func<PeptideDocNode, TransitionGroupDocNode, IsotopeLabelType, SpectrumDisplayInfo> PredictSpectrum { get; set; }
+
+        /// <summary>Why there is no predicted spectrum, or null.</summary>
+        public string PredictionMessage { get; private set; }
+
+        /// <summary>Whether the spectrum shown is, or would be, a predicted one.</summary>
+        public bool IsPrediction { get; private set; }
+
+        /// <summary>The spectrum compared with, or null for none.</summary>
+        public SpectrumDisplayInfo MirrorSpectrum { get; private set; }
+
+        /// <summary>
+        /// The peaks of <see cref="MirrorSpectrum"/> as <see cref="Peaks"/>, its highest as high as the highest of those.
+        /// </summary>
+        public ImmutableList<LibraryMatchPeak> MirrorPeaks { get; private set; } = ImmutableList<LibraryMatchPeak>.EMPTY;
+
+        public LibraryRankedSpectrumInfo MirrorRankedSpectrum { get; private set; }
+
         public PeptideDocNode Peptide { get; private set; }
         public TransitionGroupDocNode Precursor { get; private set; }
         public SpectrumDisplayInfo Spectrum { get; private set; }
@@ -96,24 +128,30 @@ namespace pwiz.Skyline.Model.Lib
             Spectra = ImmutableList<SpectrumDisplayInfo>.EMPTY;
             Precursors = ImmutableList<TransitionGroupDocNode>.EMPTY;
             RankedSpectrum = null;
+            MirrorSpectrum = null;
+            MirrorRankedSpectrum = null;
+            MirrorPeaks = ImmutableList<LibraryMatchPeak>.EMPTY;
+            PredictionMessage = null;
+            IsPrediction = false;
             var settings = Document.Settings;
             var libraries = settings.PeptideSettings.Libraries;
-            if (!libraries.HasLibraries)
+            var selection = GraphSelection.Create(Document, selectedPath);
+            Peptide = selection?.Peptide;
+            bool usePrediction = PredictSpectrum != null && Peptide?.IsProteomic != false;
+            if (!usePrediction && !libraries.HasLibraries)
             {
                 Status = GraphStatus.NoLibraries;
                 return;
             }
-            if (!libraries.IsLoaded)
+            if (!usePrediction && !libraries.IsLoaded)
             {
                 Status = GraphStatus.LibrariesLoading;
                 return;
             }
-            var selection = GraphSelection.Create(Document, selectedPath);
-            Peptide = selection?.Peptide;
             Precursor = selection?.Precursor;
             if (Precursor == null && Peptide != null)
             {
-                Precursors = ImmutableList.ValueOf(GetChargeGroups(Peptide, true));
+                Precursors = ImmutableList.ValueOf(GetChargeGroups(Peptide, !usePrediction));
                 Precursor = Precursors.FirstOrDefault(p => Equals(p.PrecursorAdduct, ChosenAdduct)) ??
                             Precursors.FirstOrDefault() ?? Peptide.TransitionGroups.FirstOrDefault();
             }
@@ -123,7 +161,14 @@ namespace pwiz.Skyline.Model.Lib
                 return;
             }
 
-            Spectra = GetSpectra(settings, Peptide, Precursor);
+            var selectedTransition = selection?.SelectedTransition;
+            if (libraries.HasLibraries && libraries.IsLoaded && (!usePrediction || Settings.Default.LibMatchMirror))
+                Spectra = GetSpectra(settings, Peptide, Precursor);
+            if (usePrediction && Spectra.Count == 0)
+            {
+                CalculatePrediction(settings, selectedTransition);
+                return;
+            }
             Spectrum = Spectra.FirstOrDefault(s => s.Identity == ChosenSpectrum) ?? Spectra.FirstOrDefault();
             if (Spectrum == null)
             {
@@ -131,10 +176,107 @@ namespace pwiz.Skyline.Model.Lib
                 Title = GetSequence(Peptide, Precursor);
                 return;
             }
-            Title = GetTitle(Spectrum, Peptide, Precursor);
-            var selectedTransition = selection?.SelectedTransition;
+            Title = GetTitle(Spectrum.Name, Spectrum, Peptide, Precursor);
+            RankSpectrum(settings, Peptide, Precursor, Spectrum, selectedTransition);
+            if (usePrediction)
+                CalculateMirror(settings, selectedTransition, GetPrediction(Precursor.LabelType));
+            else if (!string.IsNullOrEmpty(ChosenMirrorSpectrum) && Settings.Default.LibMatchMirror)
+                CalculateMirror(settings, selectedTransition, Spectra.FirstOrDefault(s => s.Identity == ChosenMirrorSpectrum));
+            if (PredictionMessage != null)
+                Title = TextUtil.LineSeparate(Title, PredictionMessage);
+            Status = GraphStatus.Ok;
+        }
+
+        private void CalculatePrediction(SrmSettings settings, TransitionDocNode selectedTransition)
+        {
+            IsPrediction = true;
+            Spectrum = GetPrediction(null);
+            if (Spectrum == null)
+            {
+                Status = GraphStatus.NoPrediction;
+                Title = GetSequence(Peptide, Precursor);
+                return;
+            }
+            Title = GetTitle(Spectrum.Name, Spectrum, Peptide, Precursor);
             RankSpectrum(settings, Peptide, Precursor, Spectrum, selectedTransition);
             Status = GraphStatus.Ok;
+        }
+
+        private SpectrumDisplayInfo GetPrediction(IsotopeLabelType labelType)
+        {
+            try
+            {
+                return PredictSpectrum(Peptide, Precursor, labelType);
+            }
+            catch (KoinaException x)
+            {
+                PredictionMessage = x.Message;
+                return null;
+            }
+        }
+
+        private void CalculateMirror(SrmSettings settings, TransitionDocNode selectedTransition, SpectrumDisplayInfo mirrorSpectrum)
+        {
+            MirrorSpectrum = mirrorSpectrum;
+            var peaks = MirrorSpectrum?.SpectrumPeaksInfo;
+            if (peaks == null || !peaks.Intensities.Any() || !Spectrum.SpectrumPeaksInfo.Intensities.Any())
+            {
+                MirrorSpectrum = null;
+                return;
+            }
+            var maxIntensity = peaks.Intensities.Max();
+            var mainMax = Spectrum.SpectrumPeaksInfo.Intensities.Max();
+            var rescaled = new SpectrumPeaksInfo(peaks.Peaks.Select(mi => new SpectrumPeaksInfo.MI
+            {
+                Mz = mi.Mz,
+                Intensity = (float)(mi.Intensity / maxIntensity * mainMax)
+            }).ToArray());
+            MirrorRankedSpectrum = RankPeaks(settings, Peptide, Precursor, MirrorSpectrum, rescaled, selectedTransition, out var mirrorPeaks);
+            MirrorPeaks = mirrorPeaks;
+            Title = TextUtil.LineSeparate(
+                string.Format(KoinaResources.GraphSpectrum_UpdateUI__0__vs___1_, Spectrum.Name, MirrorSpectrum.Name),
+                GetTitle(null, Spectrum, Peptide, Precursor));
+        }
+
+        /// <summary>
+        /// What the graph's property sheet lists of the spectrum shown, and of the one it is compared with, or null when
+        /// it is not from a library.
+        /// </summary>
+        public SpectrumProperties CreateProperties()
+        {
+            if (Status != GraphStatus.Ok || !(Spectrum.SpectrumInfo is SpectrumInfoLibrary libraryInfo))
+                return null;
+            var pepInfo = new ViewLibraryPepInfo(Peptide.ModifiedTarget.GetLibKey(Precursor.PrecursorAdduct),
+                libraryInfo.SpectrumHeaderInfo).ChangePeptideNode(Peptide);
+            var properties = libraryInfo.CreateProperties(pepInfo, Precursor, new LibKeyModificationMatcher());
+            properties.PeakCount = FormatPeakCount(RankedSpectrum);
+            properties.TotalIC = FormatTotalIonCurrent(RankedSpectrum);
+            if (MirrorRankedSpectrum != null)
+            {
+                properties.MirrorPeakCount = FormatPeakCount(MirrorRankedSpectrum);
+                properties.MirrorTotalIC = FormatTotalIonCurrent(MirrorRankedSpectrum);
+                var tolerance = Document.Settings.TransitionSettings.Libraries.IonMatchMzTolerance;
+                properties.KoinaDotpMatch = FormatDotProduct(
+                    KoinaHelpers.CalculateSpectrumDotpMzMatch(RankedSpectrum, MirrorRankedSpectrum, tolerance));
+                properties.KoinaDotpMatchFull = FormatDotProduct(
+                    KoinaHelpers.CalculateSpectrumDotpMzFull(RankedSpectrum.Peaks, MirrorRankedSpectrum.Peaks, tolerance, true, false));
+            }
+            return properties;
+        }
+
+        private static string FormatPeakCount(LibraryRankedSpectrumInfo spectrum)
+        {
+            return spectrum.Peaks.Count(mi => mi.Intensity > 0).ToString(Formats.PEAK_AREA);
+        }
+
+        private static string FormatTotalIonCurrent(LibraryRankedSpectrumInfo spectrum)
+        {
+            return spectrum.Peaks.Sum(mi => mi.Intensity).ToString(@"0.0000E+0", CultureInfo.CurrentCulture);
+        }
+
+        private static string FormatDotProduct(double dotProduct)
+        {
+            return @"dotp: " + dotProduct.ToString(@"0.0000", CultureInfo.CurrentCulture);
         }
 
         /// <summary>
@@ -294,6 +436,14 @@ namespace pwiz.Skyline.Model.Lib
         private void RankSpectrum(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
             SpectrumDisplayInfo spectrum, TransitionDocNode selectedTransition)
         {
+            RankedSpectrum = RankPeaks(settings, peptide, precursor, spectrum, spectrum.SpectrumPeaksInfo, selectedTransition, out var peaks);
+            Peaks = peaks;
+        }
+
+        private static LibraryRankedSpectrumInfo RankPeaks(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
+            SpectrumDisplayInfo spectrum, SpectrumPeaksInfo spectrumPeaks, TransitionDocNode selectedTransition,
+            out ImmutableList<LibraryMatchPeak> peaks)
+        {
             var group = precursor.TransitionGroup;
             var types = GetShowIonTypes(group.IsProteomic);
             var adducts = (group.IsProteomic ? Transition.DEFAULT_PEPTIDE_LIBRARY_CHARGES : precursor.InUseAdducts).ToArray();
@@ -321,13 +471,14 @@ namespace pwiz.Skyline.Model.Lib
             showAdducts.AddRange(adducts.Where(a => charges.Contains(Math.Abs(a.AdductCharge)) && !showAdducts.Contains(a)));
 
             double? score = (spectrum.SpectrumInfo as SpectrumInfoLibrary)?.SpectrumHeaderInfo?.Score;
-            RankedSpectrum = LibraryRankedSpectrumInfo.NewLibraryRankedSpectrumInfo(spectrum.SpectrumPeaksInfo,
+            var rankedSpectrum = LibraryRankedSpectrumInfo.NewLibraryRankedSpectrumInfo(spectrumPeaks,
                 // A library spectrum not looked up by label type is the precursor's
                 spectrum.LabelType ?? group.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
                 showAdducts, types, rankAdducts, rankTypes, score);
 
             var labeler = new PeakLabeler(types, charges, peptide.IsProteomic, selectedTransition);
-            Peaks = ImmutableList.ValueOf(RankedSpectrum.Peaks.Select(labeler.MakePeak));
+            peaks = ImmutableList.ValueOf(rankedSpectrum.Peaks.Select(labeler.MakePeak));
+            return rankedSpectrum;
         }
 
         // The ion types the user chose to see, in the order they rank
@@ -373,13 +524,13 @@ namespace pwiz.Skyline.Model.Lib
                 items.Add(item);
         }
 
-        private static string GetTitle(SpectrumDisplayInfo spectrum, PeptideDocNode peptide, TransitionGroupDocNode precursor)
+        private static string GetTitle(string libraryName, SpectrumDisplayInfo spectrum, PeptideDocNode peptide, TransitionGroupDocNode precursor)
         {
             var labelType = spectrum.LabelType;
             var adduct = spectrum.Adduct ?? precursor.PrecursorAdduct;
             var title = new StringBuilder();
-            if (!string.IsNullOrEmpty(spectrum.Name))
-                title.Append(spectrum.Name).Append(@" - ");
+            if (!string.IsNullOrEmpty(libraryName))
+                title.Append(libraryName).Append(@" - ");
             title.Append(GetSequence(peptide, precursor));
             if (peptide.Peptide.IsCustomMolecule)
                 title.Append(adduct);
@@ -409,6 +560,7 @@ namespace pwiz.Skyline.Model.Lib
             private readonly bool _showRanks;
             private readonly bool _showMz;
             private readonly bool _showObservedMz;
+            private readonly bool _showMassError;
             private readonly bool _showDuplicates;
 
             public PeakLabeler(ICollection<IonType> types, ICollection<int> charges, bool isProteomic,
@@ -421,6 +573,7 @@ namespace pwiz.Skyline.Model.Lib
                 _showRanks = Settings.Default.ShowRanks;
                 _showMz = Settings.Default.ShowIonMz;
                 _showObservedMz = Settings.Default.ShowObservedMz;
+                _showMassError = Settings.Default.ShowFullScanMassError;
                 _showDuplicates = Settings.Default.ShowDuplicateIons;
             }
 
@@ -468,7 +621,15 @@ namespace pwiz.Skyline.Model.Lib
                     sb.AppendLine().Append(DisplayMz(visibleIons.First().PredictedMz));
                 if (_showObservedMz)
                     sb.AppendLine().Append(DisplayMz(rmi.ObservedMz));
+                if (_showMassError)
+                    sb.AppendLine().Append(GetMassError(rmi, visibleIons.First()));
                 return sb.ToString();
+            }
+
+            private static string GetMassError(LibraryRankedSpectrumInfo.RankedMI rmi, MatchedFragmentIon mfi)
+            {
+                var massError = Math.Round(SequenceMassCalc.GetPpm(mfi.PredictedMz, mfi.PredictedMz - rmi.ObservedMz), 1);
+                return string.Format(Resources.GraphSpectrum_MassErrorFormat_ppm, massError > 0 ? @"+" : string.Empty, massError);
             }
 
             private string GetIonLabel(MatchedFragmentIon mfi, int rank, bool showMz)

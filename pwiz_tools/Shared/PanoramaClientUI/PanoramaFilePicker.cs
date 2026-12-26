@@ -18,10 +18,7 @@ namespace pwiz.PanoramaClient
 {
     public partial class PanoramaFilePicker : CommonFormEx
     {
-        private static JToken _runsInfoJson;
-        private static JToken _sizeInfoJson;
-        private readonly Dictionary<long, long> _sizeDictionary = new Dictionary<long, long>(); // Stores the Id of a mass spec run and its size in a dictionary
-        private readonly Dictionary<long, string> _nameDictionary = new Dictionary<long, string>(); // Stores the Id of a mass spec run and its name in a dictionary
+        private PanoramaSkylineFiles _skylineFiles;
         private readonly List<PanoramaServer> _servers;
         private string _treeState;
         private bool _restoring;
@@ -151,18 +148,6 @@ namespace pwiz.PanoramaClient
         }
 
         /// <summary>
-        /// Builds a string that will be used as a URI to find all .sky folders
-        /// </summary>
-        private static Uri BuildQuery(string server, string folderPath, string queryName, string folderFilter, string[] columns, string sortParam)
-        {
-            var columnsQueryParam = columns != null ? @"&query.columns=" + string.Join(@",", columns) : string.Empty;
-            var sortQueryParam = !string.IsNullOrEmpty(sortParam) ? $@"&query.sort={sortParam}" : string.Empty;
-            var allQueryParams = $@"schemaName=targetedms&query.queryName={queryName}&query.containerFilterName={folderFilter}{columnsQueryParam}{sortQueryParam}";
-            var queryUri = PanoramaUtil.CallNewInterface(new Uri(server), @"query", folderPath, @"selectRows", allQueryParams);
-            return queryUri;
-        }
-
-        /// <summary>
         /// Takes in a query string and returns the associated JSON
         /// </summary>
         private JToken GetJson(Uri queryUri)
@@ -232,60 +217,6 @@ namespace pwiz.PanoramaClient
         }
 
         /// <summary>
-        /// Populates one dictionary with the ID of a mass spec run and its
-        /// name on the server, and populates another dictionary with the ID of
-        /// a mass spec run and its size
-        /// </summary>
-        private void GetRunsDict()
-        {
-            _nameDictionary.Clear();
-            _sizeDictionary.Clear();
-            var rowSize = _sizeInfoJson[@"rows"];
-            foreach (var curRow in rowSize!)
-            {
-                var runName = (string)curRow[@"FileName"];
-                var curId = (long)curRow[@"Id"];
-                var size = curRow[@"DocumentSize"];
-                _nameDictionary.Add(curId, runName);
-                if (size!.Type != JTokenType.Null)
-                {
-                    var lSize = size.ToObject<long>();
-                    _sizeDictionary.Add(curId, lSize);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Returns true if a file has multiple versions, and false if not
-        /// </summary>
-        private bool HasVersions(JToken json)
-        {
-            var rows = json[@"rows"];
-            return rows.Select(row => row[@"Replaced"].ToString()).Any(replaced => replaced.Equals(@"True"));
-        }
-
-        /// <summary>
-        /// Given the ID of the mass spec run, find that run and
-        /// return the number of versions associated with the run and its name
-        /// </summary>
-        private string[] GetVersionInfo(JToken json, string replacedBy)
-        {
-            var result = new string[2];
-            var rows = json[@"rows"];
-            foreach (var row in rows)
-            {
-                var rowId = row[@"RowId"]!.ToString();
-                if (rowId.Equals(replacedBy))
-                {
-                    result[1] = (string)row[@"Name"];
-                }
-                var count = (string)row[@"File/Versions"];
-                result[0] = count;
-            }
-            return result;
-        }
-
-        /// <summary>
         /// Adds Skyline files in a particular folder to the ListView
         /// If showLatestVersion is true, only the most recent version
         /// of all files will be shown, otherwise all versions will be shown
@@ -293,75 +224,25 @@ namespace pwiz.PanoramaClient
         private void AddSkyFiles(bool hasVersions, bool showLatestVersion)
         {
             ModifyListViewCols(hasVersions, showLatestVersion);
-            var rows = _runsInfoJson[@"rows"];
-
-            foreach (var row in rows!)
+            foreach (var file in _skylineFiles.GetFiles(showLatestVersion))
             {
-                var fileName = (string)row[@"Name"];
-                var id = (long)row[@"File/Id"];
-                var versions = row[@"File/Versions"].ToString();
-                var rowReplaced = (string)row[@"ReplacedByRun"];
-                var replaces = (string)row[@"ReplacesRun"];
                 var listItem = new string[5];
-                _nameDictionary.TryGetValue(id, out var serverName);
-                listItem[0] = fileName;
-                long size = 0;
-                if (_sizeDictionary.TryGetValue(id, out var value))
-                {
-                    size = value;
-                }
-
-                if (size > 0)
+                listItem[0] = file.Name;
+                if (file.Size > 0)
                 {
                     var sizeObj = new FileSizeFormatProvider();
-                    var sizeString = sizeObj.Format(@"fs1", size, sizeObj);
-                    listItem[1] = sizeString;
+                    listItem[1] = sizeObj.Format(@"fs1", file.Size, sizeObj);
                 }
-
-                if (showLatestVersion)
+                listItem[2] = file.Versions;
+                if (!showLatestVersion)
+                    listItem[3] = file.ReplacedBy;
+                listItem[4] = file.Created.ToString(CultureInfo.CurrentCulture);
+                listView.Items.Add(new ListViewItem(listItem, 1)
                 {
-                    listItem[2] = versions;
-                }
-                else
-                {
-                    var numVersions = GetVersionInfo(_runsInfoJson, rowReplaced);
-                    if (numVersions[0] != null)
-                    {
-                        listItem[2] = versions;
-                    }
-                    else
-                    {
-                        listItem[2] = 1.ToString();
-                    }
-
-                    if (numVersions[1] != null)
-                    {
-                        listItem[3] = numVersions[1];
-                    }
-                }
-
-                DateTime.TryParse((string)row[@"Created"], CultureInfo.InvariantCulture, DateTimeStyles.None,
-                    out var formattedDate);
-                listItem[4] = formattedDate.ToString(CultureInfo.CurrentCulture);
-                var fileNode = new ListViewItem(listItem, 1)
-                {
-                    Name = serverName,
-                    ToolTipText =
-                        $@"Proteins: {row[@"File/Proteins"]}, Peptides: {row[@"File/Peptides"]}, Precursors: {row[@"File/Precursors"]}, Transitions: {row[@"File/Transitions"]}, Replicates: {row[@"File/Replicates"]}",
-                    Tag = size
-                };
-                if (showLatestVersion)
-                {
-                    if ((!string.IsNullOrEmpty(replaces) && string.IsNullOrEmpty(rowReplaced)) ||
-                        versions.Equals(1.ToString()))
-                    {
-                        listView.Items.Add(fileNode);
-                    }
-                }
-                else
-                {
-                    listView.Items.Add(fileNode);
-                }
+                    Name = file.ServerFileName,
+                    ToolTipText = file.Description,
+                    Tag = file.Size
+                });
             }
         }
 
@@ -387,26 +268,13 @@ namespace pwiz.PanoramaClient
                     {
                         if (FolderBrowser.GetNodeIsTargetedMS())
                         {
-                            // This means we're running a test
-                            if (TestFileJson != null)
-                            {
-                                _sizeInfoJson = TestSizeJson;
-                                _runsInfoJson = TestFileJson;
-                            } 
-                            else
-                            {
-                                // Add File/DocumentSize column when it is linked up
-                                var query = BuildQuery(FolderBrowser.GetActiveServer().URI.ToString(), path, @"TargetedMSRuns", @"Current",
-                                    new[] { @"Name", @"Deleted", @"Container/Path", @"File/Proteins", @"File/Peptides", @"File/Precursors", @"File/Transitions", @"File/Replicates", @"Created", @"File/Versions", @"Replaced", @"ReplacedByRun", @"ReplacesRun", @"File/Id", @"RowId" }, string.Empty);
-                                var sizeQuery = BuildQuery(FolderBrowser.GetActiveServer().URI.ToString(), path, @"Runs", @"Current",
-                                    new[] { @"DocumentSize", @"Id", @"FileName" }, string.Empty);
-                                _sizeInfoJson = GetJson(sizeQuery);
-                                _runsInfoJson = GetJson(query);
-                            }
+                            // The JSON given means we're running a test
+                            _skylineFiles = TestFileJson != null
+                                ? new PanoramaSkylineFiles(TestFileJson, TestSizeJson)
+                                : PanoramaSkylineFiles.Load(FolderBrowser.GetActiveServer(), path);
 
-                            var versions = HasVersions(_runsInfoJson);
+                            var versions = _skylineFiles.HasVersions;
                             ModifyListViewCols(versions, ShowLatestVersion);
-                            GetRunsDict();
                             AddSkyFiles(versions, ShowLatestVersion);
                         }
                     }

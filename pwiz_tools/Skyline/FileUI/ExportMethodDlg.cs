@@ -973,14 +973,14 @@ namespace pwiz.Skyline.FileUI
                 Equals(InstrumentType, ExportInstrumentType.ABI_7600))
             {
                 // Check that mass analyzer settings are set to TOF.
-                if (!CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMs, 
+                if (!InstrumentTypeSettings.CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMs, 
                                    documentExport.Settings.TransitionSettings.FullScan.PrecursorMassAnalyzer,
                                    FullScanMassAnalyzerType.tof))
                 {
                     MessageDlg.Show(this, string.Format(Resources.ExportMethodDlg_OkDialog_The_precursor_mass_analyzer_type_is_not_set_to__0__in_Transition_Settings_under_the_Full_Scan_tab, FileUIResources.ExportMethodDlg_OkDialog_TOF));
                     return;
                 }
-                if (!CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMsMs,
+                if (!InstrumentTypeSettings.CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMsMs,
                                    documentExport.Settings.TransitionSettings.FullScan.ProductMassAnalyzer,
                                    FullScanMassAnalyzerType.tof))
                 {
@@ -992,14 +992,14 @@ namespace pwiz.Skyline.FileUI
             if (Equals(InstrumentType, ExportInstrumentType.THERMO_Q_EXACTIVE))
             {
                 // Check that mass analyzer settings are set to Orbitrap.
-                if (!CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMs,
+                if (!InstrumentTypeSettings.CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMs,
                                    documentExport.Settings.TransitionSettings.FullScan.PrecursorMassAnalyzer,
                                    FullScanMassAnalyzerType.orbitrap))
                 {
                     MessageDlg.Show(this, string.Format(Resources.ExportMethodDlg_OkDialog_The_precursor_mass_analyzer_type_is_not_set_to__0__in_Transition_Settings_under_the_Full_Scan_tab, FileUIResources.ExportMethodDlg_OkDialog_Orbitrap));
                     return;
                 }
-                if (!CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMsMs,
+                if (!InstrumentTypeSettings.CheckAnalyzer(documentExport.Settings.TransitionSettings.FullScan.IsEnabledMsMs,
                                    documentExport.Settings.TransitionSettings.FullScan.ProductMassAnalyzer,
                                    FullScanMassAnalyzerType.orbitrap))
                 {
@@ -1075,7 +1075,7 @@ namespace pwiz.Skyline.FileUI
                 if (Equals(_instrumentType, ExportInstrumentType.BRUKER_TIMSTOF))
                     ceNameDefault = CollisionEnergyList.ELEMENT_NONE;
 
-                var ceInSynch = IsInSynchPredictor(ceName, ceNameDefault);
+                var ceInSynch = InstrumentTypeSettings.IsInSynchPredictor(ceName, ceNameDefault);
 
                 var dpName = predict.DeclusteringPotential?.Name;
                 string dpNameDefault = null;
@@ -1083,7 +1083,7 @@ namespace pwiz.Skyline.FileUI
                 if (_instrumentType == ExportInstrumentType.ABI)
                 {
                     dpNameDefault = _instrumentType.Split(' ')[0];
-                    dpInSynch = IsInSynchPredictor(dpName, dpNameDefault);
+                    dpInSynch = InstrumentTypeSettings.IsInSynchPredictor(dpName, dpNameDefault);
                 }
 
                 if ((!ceInSynch && Settings.Default.CollisionEnergyList.Keys.Any(name => name.StartsWith(ceNameDefault))) ||
@@ -1103,7 +1103,7 @@ namespace pwiz.Skyline.FileUI
                     var result = MessageDlg.Show(this, sb.ToString(), false, MessageBoxButtons.YesNoCancel, MessageIcons.Warning);
                     if (result == DialogResult.Yes)
                     {
-                        documentExport = ChangeInstrumentTypeSettings(documentExport, ceNameDefault, dpNameDefault);
+                        documentExport = InstrumentTypeSettings.ChangeDocument(documentExport, ceNameDefault, dpNameDefault);
                     }
                     else if (result == DialogResult.Cancel)
                     {
@@ -1380,23 +1380,6 @@ namespace pwiz.Skyline.FileUI
                 Settings.Default.ExportMs1RepetitionTime = _exportProperties.Ms1RepetitionTime;
             DialogResult = DialogResult.OK;
             Close();
-        }
-
-        private static bool IsInSynchPredictor(string name, string namePrefix)
-        {
-            if (name == null)
-                return false;
-            if (name.StartsWith(namePrefix))
-                return true;
-            // SCIEX has had many prefixes
-            if (namePrefix.Equals(ExportInstrumentType.ABI.Split(' ')[0]))
-                return IsInSynchPredictor(name, @"AB") || IsInSynchPredictor(name, @"ABI");
-            return false;
-        }
-
-        private static bool CheckAnalyzer(bool enabled, FullScanMassAnalyzerType analyzerType, params FullScanMassAnalyzerType[] analyzerTypesAccepted)
-        {
-            return !enabled || analyzerType == FullScanMassAnalyzerType.centroided || analyzerTypesAccepted.Contains(analyzerType);
         }
 
         /// <summary>
@@ -1678,47 +1661,6 @@ namespace pwiz.Skyline.FileUI
             if (showMessages)
                 MessageDlg.Show(this, message);
             return false;
-        }
-
-        /// <summary>
-        /// Changes collision energy and declustering potential settings to their
-        /// default values for an instrument type.
-        /// </summary>
-        /// <param name="document">Document to change</param>
-        /// <param name="ceNameDefault">Default name for CE</param>
-        /// <param name="dpNameDefault">Default name for DP</param>
-        private static SrmDocument ChangeInstrumentTypeSettings(SrmDocument document, string ceNameDefault, string dpNameDefault)
-        {
-            var ceList = Settings.Default.CollisionEnergyList;
-            CollisionEnergyRegression ce;
-            if (!ceList.TryGetValue(ceNameDefault, out ce))
-            {
-                foreach (var ceDefault in ceList.GetDefaults())
-                {
-                    if (ceDefault.Name.StartsWith(ceNameDefault))
-                        ce = ceDefault;
-                }
-            }
-            var dpList = Settings.Default.DeclusterPotentialList;
-            DeclusteringPotentialRegression dp = null;
-            if (dpNameDefault != null && !dpList.TryGetValue(dpNameDefault, out dp))
-            {
-                foreach (var dpDefault in dpList.GetDefaults())
-                {
-                    if (dpDefault.Name.StartsWith(dpNameDefault))
-                        dp = dpDefault;
-                }
-            }
-
-            return document.ChangeSettings(document.Settings.ChangeTransitionPrediction(
-                predict =>
-                    {
-                        if (ce != null)
-                            predict = predict.ChangeCollisionEnergy(ce);
-                        if (dp != null)
-                            predict = predict.ChangeDeclusteringPotential(dp);
-                        return predict;
-                    }));
         }
 
         private void btnOk_Click(object sender, EventArgs e)

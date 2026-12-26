@@ -1345,6 +1345,39 @@ namespace pwiz.Skyline.Model.Util
         };
 
         /// <summary>
+        /// The adducts of a list of known ones that have a charge, in order of likelihood.
+        /// </summary>
+        public static Adduct[] MenuOrder(IEnumerable<string> adducts, int charge)
+        {
+            var sorted = adducts.Select(a => FromString(a, ADDUCT_TYPE.non_proteomic, null)).Where(a => a.AdductCharge == charge).ToArray();
+            Array.Sort(sorted,
+                delegate(Adduct a1, Adduct that)
+                {
+                    // Show the [2M... stuff after the [M... stuff
+                    var comp = Math.Abs(a1.GetMassMultiplier()).CompareTo(Math.Abs(that.GetMassMultiplier()));
+                    if (comp != 0)
+                    {
+                        return comp;  
+                    }
+                    // Simplest first - lowest unique element count
+                    comp = Math.Abs(a1.GetComposition().Count).CompareTo(Math.Abs(that.GetComposition().Count));
+                    if (comp != 0)
+                    {
+                        return comp;  
+                    }
+                    // Simplest first - shortest text description
+                    comp = a1.ToString().Length.CompareTo(that.ToString().Length);
+                    if (comp != 0)
+                    {
+                        return comp; 
+                    }
+                    // Alpha sort
+                    return string.Compare(a1.ToString(), that.ToString(), StringComparison.Ordinal);
+                });
+            return sorted;
+        }
+
+        /// <summary>
         /// Generate a tooltip string that look something like this:
         ///
         ///   Formula may contain an adduct description (e.g. "C47H51NO14[M+IsoProp+H]").

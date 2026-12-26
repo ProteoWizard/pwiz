@@ -25,6 +25,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model.Startup;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.UtilUI;
@@ -302,7 +303,7 @@ namespace pwiz.Skyline.Controls.Startup
                     controls.Add(new TutorialActionBoxControl
                     {
                         Caption = tutorial.Caption,
-                        Icon = tutorial.Icon,
+                        Icon = GetTutorialIcon(tutorial),
                         EventAction = () => Tutorial(tutorial.ZipUrl, tutorial.WikiUrl, tutorial.SkyFileInZip),
                         Description = tutorial.Description
                     });
@@ -344,6 +345,11 @@ namespace pwiz.Skyline.Controls.Startup
                 previousBox = box;
                 GetModeUIHelper().NoteModeUIInvariantComponent(box);
             }
+        }
+
+        private static Bitmap GetTutorialIcon(TutorialInfo tutorial)
+        {
+            return TutorialImageResources.ResourceManager.GetObject(tutorial.ResourcePrefix + @"_start") as Bitmap;
         }
 
         // MouseHover and MouseLeave Actions

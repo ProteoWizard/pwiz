@@ -867,7 +867,7 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-        private KoinaHelpers.KoinaRequest _koinaRequest;
+        private KoinaSpectrumPredictor _koinaPredictor;
 
         private SpectrumDisplayInfo UpdateKoinaPrediction(SpectrumNodeSelection selection, IsotopeLabelType labelType, out Exception ex)
         {
@@ -886,29 +886,11 @@ namespace pwiz.Skyline.Controls.Graphs
             try
             {
                 var precursor = selection.NodeTranGroup ?? SelectedPrecursor.DocNode;
-                var koinaRequest = new KoinaHelpers.KoinaRequest(
-                    settings, selection.GetPeptide(precursor), precursor, labelType, nce,
-                    () => ControlUtil.SafeBeginInvoke(this, () => UpdateUI()));
-
-                if (_koinaRequest == null || !_koinaRequest.Equals(koinaRequest))
-                {
-                    // Cancel old request
-                    _koinaRequest?.Cancel();
-                    _koinaRequest = koinaRequest.Predict();
-
-                    throw new KoinaPredictingException();
-                }
-                else if (_koinaRequest.Spectrum == null)
-                {
-                    // Rethrow the exception caused by Koina, otherwise
-                    // we are still predicting
-                    throw _koinaRequest.Exception ?? new KoinaPredictingException();
-                }
-
+                _koinaPredictor ??= new KoinaSpectrumPredictor(() => ControlUtil.SafeBeginInvoke(this, () => UpdateUI()));
+                spectrum = _koinaPredictor.GetSpectrum(settings, selection.GetPeptide(precursor), precursor, labelType, nce);
                 ex = null;
-                match?.CacheKoinaSpectrum(labelType, nce, _koinaRequest.Spectrum);
-                return _koinaRequest.Spectrum;
-
+                match?.CacheKoinaSpectrum(labelType, nce, spectrum);
+                return spectrum;
             }
             catch (Exception x)
             {
@@ -1025,29 +1007,8 @@ namespace pwiz.Skyline.Controls.Graphs
             IList<TransitionDocNode> displayTransitions =
                 GraphChromatogram.GetDisplayTransitions(selection.NodeTranGroup, displayType).ToArray();
             int numTrans = displayTransitions.Count;
-            var allChromDatas =
-                chromatogramData.ChromDatas.Where(
-                    chromData => DisplayTypeMatches(chromData, displayType)).ToList();
-            var chromDatas = new List<LibraryChromGroup.ChromData>();
-            for (int iTran = 0; iTran < numTrans; iTran++)
-            {
-                var displayTransition = displayTransitions[iTran];
-                var indexMatch =
-                    allChromDatas.IndexOf(chromData =>
-                        IonMatches(displayTransition.Transition, chromData));
-                if (indexMatch >= 0)
-                {
-                    chromDatas.Add(allChromDatas[indexMatch]);
-                    allChromDatas.RemoveAt(indexMatch);
-                }
-                else
-                {
-                    chromDatas.Add(null);
-                }
-            }
-
-            allChromDatas.Sort((chromData1, chromData2) => chromData1.Mz.CompareTo(chromData2.Mz));
-            chromDatas.AddRange(allChromDatas);
+            var chromDatas = LibraryChromatograms.MatchTransitions(chromatogramData, displayTransitions,
+                displayType != DisplayTypeChrom.products, displayType != DisplayTypeChrom.precursors);
             double maxHeight = chromDatas.Max(chromData =>
                 null == chromData ? double.MinValue : chromData.Height);
             int iChromDataPrimary = chromDatas.IndexOf(chromData =>
@@ -1109,7 +1070,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 curve.Line.Width = Settings.Default.ChromatogramLineWidth;
                 if (selection.NodeTran != null)
                 {
-                    if (IonMatches(selection.NodeTran.Transition, chromData))
+                    if (LibraryChromatograms.IonMatches(selection.NodeTran.Transition, chromData))
                     {
                         color = ColorScheme.ChromGraphItemSelected;
                     }
@@ -1522,37 +1483,6 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-
-        private static bool DisplayTypeMatches(LibraryChromGroup.ChromData chromData, DisplayTypeChrom displayType)
-        {
-            switch (displayType)
-            {
-                case DisplayTypeChrom.products:
-                    return (chromData.IonType != IonType.precursor);
-                case DisplayTypeChrom.precursors:
-                    return (chromData.IonType == IonType.precursor);
-                default:
-                    return true;
-            }  
-        }
-
-        private static bool IonMatches(Transition transition, LibraryChromGroup.ChromData chromData)
-        {
-            if(transition.IonType.Equals(chromData.IonType) && Equals(transition.Adduct, chromData.Charge))
-            {
-                if(transition.IsPrecursor())
-                {
-                    return transition.MassIndex == chromData.MassIndex;
-                }
-                else
-                {
-                    return transition.IonType == IonType.custom ?
-                        Equals(transition.FragmentIonName, chromData.FragmentName) :
-                        transition.Ordinal == chromData.Ordinal;
-                }
-            }
-            return false;
-        }
 
         private static int FindNearestIndex(IList<float> times, float time)
         {

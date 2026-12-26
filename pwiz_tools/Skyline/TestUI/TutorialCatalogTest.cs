@@ -22,6 +22,7 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Controls.Startup;
+using pwiz.Skyline.Model.Startup;
 using pwiz.Skyline.ToolsUI;
 using pwiz.SkylineTestUtil;
 

@@ -24,7 +24,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Controls.Startup;
+using pwiz.Skyline.Model.Startup;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.Skyline.Model.Util;

@@ -1144,37 +1144,6 @@ namespace pwiz.Skyline.SettingsUI
             }
         }
 
-        // Sort the list of known adducts, filtered by charge, in order of liklihood
-        private static Adduct[] AdductMenuOrder(IEnumerable<String> adducts, int charge)
-        {
-            var sorted = adducts.Select(a => Adduct.FromString(a, Adduct.ADDUCT_TYPE.non_proteomic, null)).Where(a => a.AdductCharge == charge).ToArray();
-            Array.Sort(sorted,
-                delegate(Adduct a1, Adduct that)
-                {
-                    // Show the [2M... stuff after the [M... stuff
-                    var comp = Math.Abs(a1.GetMassMultiplier()).CompareTo(Math.Abs(that.GetMassMultiplier()));
-                    if (comp != 0)
-                    {
-                        return comp;  
-                    }
-                    // Simplest first - lowest unique element count
-                    comp = Math.Abs(a1.GetComposition().Count).CompareTo(Math.Abs(that.GetComposition().Count));
-                    if (comp != 0)
-                    {
-                        return comp;  
-                    }
-                    // Simplest first - shortest text description
-                    comp = a1.ToString().Length.CompareTo(that.ToString().Length);
-                    if (comp != 0)
-                    {
-                        return comp; 
-                    }
-                    // Alpha sort
-                    return string.Compare(a1.ToString(), that.ToString(), StringComparison.Ordinal);
-                });
-            return sorted;
-        }
-
         // Append adduct picker submenus, one per charge 1,2,3,-1,-2,-3
         public static void AppendAdductMenus(ContextMenuStrip menuParent, EventHandler adductStripMenuItem_Click)
         {
@@ -1195,13 +1164,13 @@ namespace pwiz.Skyline.SettingsUI
                 menuParent.Items.Insert(menuParent.Items.Count - insertOffset, menuItem);
                 var cascadeTop = menuItem;
                 // Charge-only adducts first
-                foreach (var adduct in AdductMenuOrder(Adduct.COMMON_CHARGEONLY_ADDUCTS, charge))
+                foreach (var adduct in Adduct.MenuOrder(Adduct.COMMON_CHARGEONLY_ADDUCTS, charge))
                 {
                     AddAdductMenuItem(menuItem, adduct.ToString(), adductStripMenuItem_Click);
                     adductsInMenu.Add(adduct);
                 }
                 // All the adducts from Fiehn lab list
-                foreach (var adduct in AdductMenuOrder(Adduct.DEFACTO_STANDARD_ADDUCTS, charge))
+                foreach (var adduct in Adduct.MenuOrder(Adduct.DEFACTO_STANDARD_ADDUCTS, charge))
                 {
                     if (!adductsInMenu.Contains(adduct))
                     {

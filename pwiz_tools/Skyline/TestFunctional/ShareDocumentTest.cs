@@ -550,14 +550,14 @@ namespace pwiz.SkylineTestFunctional
             else
                 Assert.IsFalse(dlg.IsSelectAll.Value);
             Assert.AreEqual(
-                ShareResultsFilesDlg.AuxiliaryFiles.GetStatusText(includedCount, totalCount, missingFilesCount),
+                AuxiliaryFiles.GetStatusText(includedCount, totalCount, missingFilesCount),
                 dlg.StatusText);
         }
 
         private static void VerifyFileStatus(ShareTypeDlg dlg, int totalFilesCount, int missingFile)
         {
             Assert.AreEqual(
-                ShareResultsFilesDlg.AuxiliaryFiles.GetStatusText(totalFilesCount - missingFile, totalFilesCount, missingFile),
+                AuxiliaryFiles.GetStatusText(totalFilesCount - missingFile, totalFilesCount, missingFile),
                 dlg.FileStatusText);
         }
 

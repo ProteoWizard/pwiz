@@ -53,7 +53,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (toolDesc.Annotations != null && toolDesc.Annotations.Count != 0)
             {
-                toolDesc.VerifyAnnotations(document);
+                ToolDescriptionHelpers.VerifyAnnotations(toolDesc, document);
             }
 
             if (toolDesc.IsWebPage)
@@ -91,48 +91,6 @@ namespace pwiz.Skyline.ToolsUI
                 // To eliminate a cross thread error make a copy of the IToolMacroProvider.
                 IToolMacroProvider newToolMacroProvider = new CopyToolMacroProvider(toolMacroProvider);
                 toolDesc.RunExecutable(document, newToolMacroProvider, textWriter, progressMonitor, parent);
-            }
-        }
-
-        private static void VerifyAnnotations(this ToolDescription toolDesc, SrmDocument document)
-        {
-            var missingAnnotations = new List<string>();
-            var uncheckedAnnotations = new List<string>();
-            foreach (AnnotationDef annotationDef in toolDesc.Annotations)
-            {
-                AnnotationDef existingAnnotation;
-                if (!Settings.Default.AnnotationDefList.TryGetValue(annotationDef.GetKey(), out existingAnnotation))
-                {
-                    missingAnnotations.Add(annotationDef.GetKey());
-                }
-                else
-                {
-                    existingAnnotation = document.Settings.DataSettings.AnnotationDefs.FirstOrDefault(
-                        a => Equals(a.GetKey(), annotationDef.GetKey()));
-                    // Assume annotations are equivalent, if they exist in the document, based on the
-                    // test above in the if () clause
-                    if (existingAnnotation == null)
-                        uncheckedAnnotations.Add(annotationDef.GetKey());
-                }
-            }
-
-            if (missingAnnotations.Count != 0)
-            {
-                throw new ToolExecutionException(TextUtil.LineSeparate(Resources.ToolDescription_VerifyAnnotations_This_tool_requires_the_use_of_the_following_annotations_which_are_missing_or_improperly_formatted,
-                                                                  string.Empty,
-                                                                  TextUtil.LineSeparate(missingAnnotations),
-                                                                  string.Empty,
-                                                                  Resources.ToolDescription_VerifyAnnotations_Please_re_install_the_tool_and_try_again_));
-
-            }
-
-            if (uncheckedAnnotations.Count != 0)
-            {
-                throw new ToolExecutionException(TextUtil.LineSeparate(Resources.ToolDescription_VerifyAnnotations_This_tool_requires_the_use_of_the_following_annotations_which_are_not_enabled_for_this_document,
-                                                                 string.Empty,
-                                                                 TextUtil.LineSeparate(uncheckedAnnotations),
-                                                                 string.Empty,
-                                                                 Resources.ToolDescription_VerifyAnnotations_Please_enable_these_annotations_and_fill_in_the_appropriate_data_in_order_to_use_the_tool_));
             }
         }
 
