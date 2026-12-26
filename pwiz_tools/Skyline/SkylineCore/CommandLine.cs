@@ -5286,6 +5286,10 @@ namespace pwiz.Skyline
             CancellationToken = new CancellationToken();
 
             UpdateProgress(status);
+            // The update above is too soon after the start to be written, and so is not kept.
+            // The first one that is written is progress from this status: with nothing to
+            // compare it to, it was written without its percent.
+            _currentProgress ??= status;
         }
 
         bool IProgressMonitor.IsCanceled => _broker?.IsCanceled ?? false;
