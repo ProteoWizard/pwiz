@@ -84,6 +84,13 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public uint PairingId { get; set; }
 
+        /// <summary>
+        /// Which termini of the peptide are specific cleavages (<see cref="PeptideSpecificity"/>),
+        /// from the library's <c>PeptideSpecificity</c> table; <see cref="PeptideSpecificity.full"/>
+        /// for a library that does not say. Classifier context, shared by a target and its decoy.
+        /// </summary>
+        public PeptideSpecificity Specificity { get; set; }
+
         public LibraryEntry(uint id, string sequence, string modifiedSequence,
             byte charge, double precursorMz, double retentionTime)
         {

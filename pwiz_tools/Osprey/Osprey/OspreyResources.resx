@@ -613,4 +613,10 @@
   <data name="Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__" xml:space="preserve">
     <value>{0} checks the second pass against the features it was scored from, which are saved with {1}. Add {1}, or unset {0}.</value>
   </data>
+  <data name="LibraryBuildWorkflow_RunCandidatePrediction_Predicting__0_N0__of_the__1_N0__candidate_precursors_of__2_" xml:space="preserve">
+    <value>Predicting {0:N0} of the {1:N0} candidate precursors of {2}</value>
+  </data>
+  <data name="LibraryBuildWorkflow_RunCandidatePrediction_Wrote__0_N0__target_decoy_pairs_to__1_" xml:space="preserve">
+    <value>Wrote {0:N0} target-decoy pairs to {1}</value>
+  </data>
 </root>

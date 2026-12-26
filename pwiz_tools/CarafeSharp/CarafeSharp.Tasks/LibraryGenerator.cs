@@ -108,10 +108,17 @@ namespace pwiz.CarafeSharp.Tasks
         /// A precursor table (<see cref="PrecursorTable"/>, the one Skyline's Build Library writes):
         /// exactly these precursors, in alphabase's notation with their charges, are predicted in
         /// place of a digest, and the library is a .blib alone at
-        /// <see cref="LibrarySettings.OutputFile"/>, every precursor with its CCS. Null digests
-        /// <see cref="LibrarySettings.Database"/>.
+        /// <see cref="LibrarySettings.OutputFile"/>, every precursor with its CCS unless
+        /// <see cref="PredictTableIonMobility"/> is off. Null digests <see cref="LibrarySettings.Database"/>.
         /// </summary>
         public string PrecursorTablePath { get; set; }
+
+        /// <summary>
+        /// Whether a <see cref="PrecursorTablePath"/> library carries each precursor's CCS (the
+        /// default, for Skyline's Build Library). Osprey's Quasar candidate library turns it off: the
+        /// search never reads the CCS, and predicting it took a fifth of the prediction time.
+        /// </summary>
+        public bool PredictTableIonMobility { get; set; } = true;
 
         /// <summary>The .blib written, or null.</summary>
         public string BlibPath { get; private set; }
@@ -184,11 +191,11 @@ namespace pwiz.CarafeSharp.Tasks
             var device = TorchDevice.Resolve(_settings.Device, out string fallback);
             if (fallback != null)
                 Log(fallback);
-            // A precursor table's library always carries the CCS: Skyline's Build Library, which
-            // writes the table, reads it back for the document's ion mobility settings.
+            // A precursor table's library carries the CCS unless its caller says otherwise: Skyline's
+            // Build Library, which writes the table, reads it back for the document's ion mobility settings.
             using (var ms2 = LoadMs2Model(modelDirectory, device))
             using (var rt = LoadRtModel(modelDirectory, device))
-            using (var ccs = _settings.PredictIonMobility || PrecursorTablePath != null ? LoadCcsModel(modelDirectory, device) : null)
+            using (var ccs = _settings.PredictIonMobility || (PrecursorTablePath != null && PredictTableIonMobility) ? LoadCcsModel(modelDirectory, device) : null)
             {
                 IReadOnlyList<LibraryForm> forms;
                 IReadOnlyDictionary<string, string> peptideToProteins = null;

@@ -259,6 +259,12 @@
   <data name="PrecursorChargeCalc_DisplayName_Precursor_charge" xml:space="preserve">
     <value>Precursor charge</value>
   </data>
+  <data name="NTermSpecificCalc_DisplayName_N_terminus_specific" xml:space="preserve">
+    <value>N-terminus specific</value>
+  </data>
+  <data name="CTermSpecificCalc_DisplayName_C_terminus_specific" xml:space="preserve">
+    <value>C-terminus specific</value>
+  </data>
   <data name="PrecursorMzCalc_DisplayName_Precursor_m_z" xml:space="preserve">
     <value>Precursor m/z</value>
   </data>

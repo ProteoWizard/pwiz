@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>pwiz.Quasar</RootNamespace>
+    <AssemblyName>Quasar</AssemblyName>
+  </PropertyGroup>
+  <!-- A runtime-specific publish (package.ps1) makes one self-contained Quasar.exe: Quasar,
+       Quasar Search and the pwiz readers. Set here, not as global properties, so the single-file
+       analyzer runs on this project only and not on pwiz-sharp's libraries.
+       IncludeAllContentForSelfExtract unpacks the whole bundle, managed and native, on first run,
+       so the vendor readers find their native libraries beside their assemblies as they do in a
+       folder install. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Quasar.Test" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Raw files and mzML through ProteoWizard, read the way Osprey reads them. -->
+    <ProjectReference Include="..\Quasar.IO\Quasar.IO.csproj" />
+    <!-- The FASTA digest, fragment index and hyperscore. -->
+    <ProjectReference Include="..\Quasar.Search\Quasar.Search.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- User-facing text. The Designer is checked in; VS regenerates it when the .resx is saved. -->
+    <Compile Update="QuasarResources.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>QuasarResources.resx</DependentUpon>
+    </Compile>
+    <EmbeddedResource Update="QuasarResources.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>QuasarResources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>
