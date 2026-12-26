@@ -185,10 +185,10 @@ namespace pwiz.SkylineTestFunctional
             });
             Assert.IsNull(FindOpenForm<HeatMapGraph>());
             RunUI(() => SkylineWindow.OpenFile(filePath));
-            heatMap = FindOpenForm<HeatMapGraph>();
-            Assert.IsNotNull(heatMap);
-            WaitForConditionUI(() => heatMap.IsComplete && heatMap.TabText == expectedHeatMapTitle);
-            var pointCount = heatMap.GraphControl.GraphPane.CurveList.OfType<ClusteredHeatMapItem>().First().Points
+            var reopenedHeatMap = FindOpenForm<HeatMapGraph>();
+            Assert.IsNotNull(reopenedHeatMap);
+            WaitForConditionUI(() => reopenedHeatMap.IsComplete && reopenedHeatMap.TabText == expectedHeatMapTitle);
+            var pointCount = reopenedHeatMap.GraphControl.GraphPane.CurveList.OfType<ClusteredHeatMapItem>().First().Points
                 .Count;
             Assert.AreEqual(expectedPointCount, pointCount);
             grid = FindOpenForm<FoldChangeGrid>();
@@ -209,7 +209,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 SkylineWindow.SaveDocument();
                 SkylineWindow.NewDocument();
-                heatMap.Close();
+                reopenedHeatMap.Close();
                 pcaPlot.Close();
             });
             Assert.IsNull(FindOpenForm<PcaPlot>());
