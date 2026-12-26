@@ -221,7 +221,7 @@ if ($buildExit -ne 0) {
     exit $buildExit
 }
 # The stamp target is ContinueOnError (a missing git or pwsh must not fail a developer
-# build), so a build it did not stamp still succeeds, carrying the 26.1.1.0 placeholder.
+# build), so a build it did not stamp still succeeds, carrying the 26.1.2.0 placeholder.
 # Fail here instead, where the version is known.
 $ospreyDll = Join-Path $scriptRoot "Osprey/bin/$platform/$Configuration/net10.0/Osprey.dll"
 $builtVersion = [System.Reflection.AssemblyName]::GetAssemblyName($ospreyDll).Version.ToString()

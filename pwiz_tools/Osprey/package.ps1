@@ -219,7 +219,7 @@ function New-OspreyStage {
         exit $LASTEXITCODE
     }
     # The stamp target is ContinueOnError, so an unstamped publish still succeeds with the
-    # 26.1.1.0 placeholder; refuse to package it under a dated name.
+    # 26.1.2.0 placeholder; refuse to package it under a dated name.
     $publishedVersion = [System.Reflection.AssemblyName]::GetAssemblyName((Join-Path $stageDir 'Osprey.dll')).Version.ToString()
     if ($publishedVersion -ne $version) {
         Write-Error "Published Osprey.dll is version $publishedVersion, expected $version; the version stamp in Directory.Build.targets did not run"

@@ -348,8 +348,8 @@ None of these counts enters a validity key or changes an output byte; one lane i
 A released copy of Osprey, from the installer or a zip file, tells of a newer version after a run:
 
 ```
-Osprey 26.1.1.360 is available.
-To upgrade from 26.1.1.355: Osprey --update
+Osprey 26.1.2.360 is available.
+To upgrade from 26.1.2.355: Osprey --update
 To turn off this notice: Osprey --update-notice=off
 ```
 

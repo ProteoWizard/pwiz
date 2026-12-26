@@ -33,7 +33,7 @@
        build.ps1 / package.ps1. A plain `dotnet build`, a Debug build in VS, and
        a Carafe/redistribution `dotnet publish` all bypass those scripts and
        would otherwise ship the Directory.Build.props placeholder
-       (26.1.1.0: DOY 0, no hash): an untraceable binary, the exact defect that
+       (26.1.2.0: DOY 0, no hash): an untraceable binary, the exact defect that
        made a build-vs-build FDRBench attribution impossible. This target runs
        stamp-version.ps1, which
        dot-sources version.ps1 (the single source of the YEAR.ORDINAL.BRANCH.DOY +
@@ -67,7 +67,7 @@
     </Exec>
     <PropertyGroup Condition="'$(_OspreyStampExit)' == '0' and '$(_OspreyStamp.Trim())' != ''">
       <InformationalVersion>$(_OspreyStamp.Trim())</InformationalVersion>
-      <Version Condition="'$(Version)' == '' or '$(Version)' == '26.1.1.0'">$(InformationalVersion.Split('-')[0])</Version>
+      <Version Condition="'$(Version)' == '' or '$(Version)' == '26.1.2.0'">$(InformationalVersion.Split('-')[0])</Version>
     </PropertyGroup>
   </Target>
 
