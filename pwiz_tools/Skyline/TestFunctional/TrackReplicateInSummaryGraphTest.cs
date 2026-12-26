@@ -62,6 +62,11 @@ namespace pwiz.SkylineTestFunctional
             SetAxes(4.3, 12.1, summaries);
             CheckTrackTarget(15, summaries);
             CheckTrackTarget(2, summaries);
+
+            // Choosing from the Replicates drop-down does not go through SkylineWindow.SelectedResultsIndex
+            SetAxes(4, 7, summaries);
+            CheckTrackDropDown(15, summaries);
+            CheckTrackDropDown(2, summaries);
         }
 
 
@@ -72,7 +77,17 @@ namespace pwiz.SkylineTestFunctional
             {
                 SkylineWindow.SelectedResultsIndex = position;
             });
+            VerifyInView(position, summaries);
+        }
 
+        private void CheckTrackDropDown(int position, GraphSummary[] summaries)
+        {
+            RunUI(() => SkylineWindow.ComboResults.SelectedIndex = position);
+            VerifyInView(position, summaries);
+        }
+
+        private void VerifyInView(int position, GraphSummary[] summaries)
+        {
             WaitForGraphs();
 
             RunUI(() =>

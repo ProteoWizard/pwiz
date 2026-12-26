@@ -2623,8 +2623,6 @@ namespace pwiz.Skyline
                         else
                             focusStart.Focus();
                     }
-                    TrackReplicateInSummaryZooming();
-                    SynchronizeSummaryZooming();
                 }
             }
         }
