@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="9bf02e09-c4c5-42cf-b043-a50eea5172b9" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
   <name>Osprey - Build installers</name>
-  <description>On click: packages the chosen commit of Osprey (win-x64 and linux-x64 ZIPs, the Setup.exe), tests the installer, and keeps the packages as this build's artifacts for 30 days. Unsigned by default, for a test build of a branch to share; check "Sign" for a release candidate (3 KeyLocker signatures: Osprey.exe, the uninstaller, the Setup.exe). Nothing here is a release: "Osprey - Release" makes a signed master build one.</description>
+  <description>On click: packages the chosen commit of Osprey (the win-x64 ZIP and Setup.exe, each also without the .NET runtime), adds the linux-x64 ZIP that &quot;Osprey Linux .NET&quot; built from the same commit, tests the installer, and keeps the packages as this build's artifacts for 30 days. Unsigned by default, for a test build of a branch to share; check "Sign" for a release candidate (6 KeyLocker signatures: Osprey.exe, the uninstaller and the Setup.exe, with and without the .NET runtime). Nothing here is a release: "Osprey - Release" makes a signed master build one.</description>
   <settings>
     <options>
       <option name="buildNumberPattern" value="%build.counter% (%system.build.vcs.number%)" />
@@ -10,7 +10,7 @@
       <option name="executionTimeoutMin" value="60" />
     </options>
     <parameters>
-      <param name="osprey.sign" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Sign' description='Sign Osprey.exe, the uninstaller and the Setup.exe with the KeyLocker certificate (3 of the yearly signatures). Needed for a release candidate; leave off for a test build.' display='prompt'" />
+      <param name="osprey.sign" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Sign' description='Sign Osprey.exe, the uninstaller and the Setup.exe with the KeyLocker certificate (6 of the yearly signatures). Needed for a release candidate; leave off for a test build.' display='prompt'" />
       <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
       <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias a signed build is signed with' validationMode='not_empty' display='normal'" />
     </parameters>
@@ -34,13 +34,15 @@ call clean.bat]]></param>
       </runner>
       <runner id="Package" name="Package Osprey" type="simpleRunner">
         <parameters>
-          <param name="script.content"><![CDATA[REM Both ZIPs (win-x64, linux-x64) and the Setup.exe, with the vendor readers, and the Windows
-REM ZIP and Setup.exe without the .NET runtime (NoNetRuntime); package.ps1 publishes each as an
-REM artifact of this build. With "Sign", Osprey.exe, the uninstaller and the Setup.exe of each
-REM Windows form are signed; the Linux package has no Windows signature to carry.
+          <param name="script.content"><![CDATA[REM The Windows ZIP and Setup.exe, with the vendor readers, each also without the .NET runtime
+REM (NoNetRuntime), and the Linux ZIP that "Osprey Linux .NET" built from the same commit (the
+REM artifact dependency puts it in linux-package): a Linux package has to be built on Linux.
+REM package.ps1 publishes each as an artifact of this build. With "Sign", Osprey.exe, the
+REM uninstaller and the Setup.exe of each Windows form are signed; the Linux package has no
+REM Windows signature to carry.
 set SIGN_ARGS=
 if "%osprey.sign%"=="true" set SIGN_ARGS=-Sign -SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
-pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Setup -NoNetRuntime -IAgreeToVendorLicenses %%SIGN_ARGS%%]]></param>
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Rid win-x64 -Setup -NoNetRuntime -LinuxPackageDir linux-package -IAgreeToVendorLicenses %%SIGN_ARGS%%]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>
@@ -72,6 +74,21 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\misc\Publish-InstallerRele
     <requirements>
       <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
     </requirements>
+    <artifact-dependencies>
+      <dependency id="ARTIFACT_DEPENDENCY_osprey_linux_package" sourceBuildTypeId="ProteoWizard_VersionedConfigs_OspreyLinuxNet" cleanDestination="true">
+        <revisionRule name="sameChainOrLastFinished" revision="latest.sameChainOrLastFinished" />
+        <artifact sourcePath="Osprey-*-linux-x64.zip =&gt; linux-package" />
+      </dependency>
+    </artifact-dependencies>
+    <dependencies>
+      <depend-on sourceBuildTypeId="ProteoWizard_VersionedConfigs_OspreyLinuxNet">
+        <options>
+          <option name="run-build-if-dependency-failed" value="MAKE_FAILED_TO_START" />
+          <option name="take-started-build-with-same-revisions" value="true" />
+          <option name="take-successful-builds-only" value="true" />
+        </options>
+      </depend-on>
+    </dependencies>
     <cleanup>
       <policy type="days" cleanup-level="ARTIFACTS">
         <parameters>

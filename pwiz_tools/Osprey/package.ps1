@@ -51,6 +51,13 @@
     and, with -Setup, Osprey-NoNetRuntime-Setup-<version>.exe, which refuses to install where
     .NET 10 is missing. Named as Skyline names its own (see scripts/misc/Publish-InstallerRelease.ps1).
 
+.PARAMETER LinuxPackageDir
+    A folder holding the one Osprey-<version>-linux-x64.zip that a Linux build of the same
+    commit made (tcbuild.sh). It is checked and copied to -OutputDir beside the Windows
+    packages, so that a release takes its Linux package from a Linux build: the vendor
+    readers' native libraries follow the machine that builds, so a linux-x64 package built
+    on Windows with -IAgreeToVendorLicenses would carry the Windows ones, which is refused.
+
 .PARAMETER NoZip
     Skip the .zip step (e.g. -Setup -NoZip to produce only the installer).
 
@@ -102,6 +109,7 @@ param(
     [string]$OutputDir,
     [switch]$Setup,
     [switch]$NoNetRuntime,
+    [string]$LinuxPackageDir,
     [switch]$NoZip,
     [switch]$IncludePdb,
     [switch]$Sign,
@@ -120,6 +128,13 @@ if ($env:OSPREYDEV_SIGN -and -not $Sign) {
 }
 if ($Sign -and -not ($SignKeyAlias -and $SignCertFile)) {
     Write-Error "-Sign needs -SignKeyAlias and -SignCertFile"
+    exit 2
+}
+# pwsh -File hands "-Rid win-x64,linux-x64" over as one string
+$Rid = @($Rid | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+if ($IAgreeToVendorLicenses -and $IsWindows -and ($Rid | Where-Object { $_ -notlike 'win-*' })) {
+    Write-Error ("A $($Rid -join ', ') package with the vendor readers must be built on Linux: built here it would " +
+        "carry the Windows vendor libraries. Pass -Rid win-x64, and -LinuxPackageDir for a package a Linux build made")
     exit 2
 }
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -353,6 +368,43 @@ function New-OspreyZip {
     return $zipPath
 }
 
+# --- The Linux package of a Linux build ---------------------------------
+# Checked for what a package built on Windows gets wrong: the version of another commit,
+# Windows vendor libraries, and no permission to execute the program
+function Copy-LinuxPackage {
+    param([string]$SourceDir)
+    $found = @(Get-ChildItem -LiteralPath $SourceDir -Filter 'Osprey-*-linux-x64.zip' -File -ErrorAction SilentlyContinue)
+    $expectedName = "Osprey-$version-linux-x64.zip"
+    if ($found.Count -ne 1 -or $found[0].Name -ne $expectedName) {
+        Write-Error "Expected $expectedName alone in $SourceDir, found: $(($found | ForEach-Object Name) -join ', ')"
+        exit 3
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($found[0].FullName)
+    try {
+        $program = $zip.GetEntry("Osprey-$version-linux-x64/Osprey")
+        # Unix permissions are the high 16 bits; 0o111 is execute for anyone
+        if (-not $program -or (($program.ExternalAttributes -shr 16) -band 0x49) -eq 0) {
+            Write-Error "$expectedName has no executable Osprey: it was not built on Linux"
+            exit 3
+        }
+        $windowsFiles = @($zip.Entries | Where-Object { $_.Name -in 'timsdata.dll', 'MassLynxRaw.dll', 'baf2sql_c.dll' -or $_.Name -like '*.exe' })
+        if ($windowsFiles) {
+            Write-Error "$expectedName carries Windows files: $(($windowsFiles | ForEach-Object Name) -join ', ')"
+            exit 3
+        }
+        if ($IAgreeToVendorLicenses -and -not ($zip.Entries | Where-Object { $_.Name -eq 'libtimsdata.so' })) {
+            Write-Error "$expectedName has no Linux vendor libraries (libtimsdata.so is missing)"
+            exit 3
+        }
+    }
+    finally { $zip.Dispose() }
+    $zipPath = Join-Path $OutputDir $expectedName
+    Copy-Item -LiteralPath $found[0].FullName -Destination $zipPath -Force
+    Publish-Artifact-Tc $zipPath
+    return $zipPath
+}
+
 # --- Setup.exe (delegates layout to Installer/Setup.iss) ----------------
 function New-OspreySetup {
     param([string]$StageDir, [switch]$FrameworkDependent)
@@ -424,6 +476,11 @@ foreach ($r in $Rid) {
     if (-not $NoZip) {
         $artifacts += (New-OspreyZip -StageDir $stage)
     }
+}
+
+if ($LinuxPackageDir) {
+    Write-Progress-Tc "Adding the Linux package from $LinuxPackageDir"
+    $artifacts += (Copy-LinuxPackage -SourceDir $LinuxPackageDir)
 }
 
 $winLightStage = $null
