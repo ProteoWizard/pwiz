@@ -65,12 +65,14 @@ rm -rf "$STAGE_ROOT"
 # anyway because RuntimeIdentifier does not reach the project references, and this property,
 # being global, does (scripts/installer/build-linux.sh has the history).
 # BlibBuild and BlibFilter, which SkylineCmd runs as programs of their own, are published into
-# the same folder first: as references of SkylineCmd they would arrive needing a .NET runtime
+# the same folder after it: as references of SkylineCmd they arrive needing a .NET runtime
 # installed on the machine, and published self-contained they start on the one in the folder.
+# SkylineCmd goes first so that theirs are the files that stay (on the TeamCity agent, where
+# the tree is already built, its publish wrote its own copies over theirs).
 # ErrorOnDuplicatePublishOutputFiles: the vendor libraries reach each publish once from their
 # own project and once from each of BlibBuild and BlibFilter, which carry the same files.
 BIBLIOSPEC="$REPO_ROOT/pwiz_tools/BiblioSpec/src"
-for proj in "$BIBLIOSPEC/BlibBuild/BlibBuild.csproj" "$BIBLIOSPEC/BlibFilter/BlibFilter.csproj" "$PROJ"; do
+for proj in "$PROJ" "$BIBLIOSPEC/BlibBuild/BlibBuild.csproj" "$BIBLIOSPEC/BlibFilter/BlibFilter.csproj"; do
     name="$(basename "$proj" .csproj)"
     echo "==> Publishing $name ($RID, self-contained)"
     dotnet publish "$proj" -c Release -r "$RID" --self-contained true -nologo \
