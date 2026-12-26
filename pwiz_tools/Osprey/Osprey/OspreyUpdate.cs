@@ -271,9 +271,11 @@ namespace pwiz.Osprey
 
             public UpdateProgressResponse UpdateProgress(IProgressStatus status)
             {
-                // Negative while the size of the file is not known
+                // Negative while the size of the file is not known. The message (the size
+                // downloaded of the total) is written with the percent, which Osprey's progress
+                // otherwise leaves out, so that an update reads as it does in SkylineCmd.
                 if (status.PercentComplete >= 0)
-                    _scope.Report(status.PercentComplete);
+                    _scope.Report(status.PercentComplete, status.Message);
                 if (status.PercentComplete >= PERCENT_COMPLETE)
                     _scope.MarkComplete();
                 return UpdateProgressResponse.normal;
