@@ -118,6 +118,7 @@ internal sealed class ChromatogramView : GraphView
     // The persisted names of the WinForms DisplayTypeChrom values that show a whole-file chromatogram
     public const string DISPLAY_BASE_PEAK = "base_peak";
     public const string DISPLAY_TIC = "tic";
+    public const string DISPLAY_QC = "qc";
 
     /// <summary>
     /// As GraphChromatogram.DisplayType's TIC and Base Peak: the whole-file chromatogram chosen in place of the
@@ -133,11 +134,23 @@ internal sealed class ChromatogramView : GraphView
                     return ChromExtractor.summed;
                 case DISPLAY_BASE_PEAK:
                     return ChromExtractor.base_peak;
+                case DISPLAY_QC:
+                    return ChromExtractor.qc;
                 default:
                     return null;
             }
         }
     }
+
+    /// <summary>As SkylineWindow.ShowQc: chooses a trace the instrument recorded, such as a pump's pressure, to show.</summary>
+    public static void ShowQcTrace(string traceName)
+    {
+        Settings.Default.ShowQcTraceName = traceName;
+        Settings.Default.ShowTransitionGraphs = DISPLAY_QC;
+    }
+
+    public static bool IsQcTraceShown(string traceName) =>
+        AllIonsExtractor == ChromExtractor.qc && Settings.Default.ShowQcTraceName == traceName;
 
     protected override Window CreatePropertiesDlg() => new ChromChartPropertyDlg();
     // The selection last shown: a zoom is kept for another replicate, but not for other targets
@@ -369,7 +382,7 @@ internal sealed class ChromatogramView : GraphView
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, string.Join(@";", state.Selection), ReplicateName, Settings.Default.ShowTransitionGraphs,
+        (state.Document, string.Join(@";", state.Selection), ReplicateName, Settings.Default.ShowTransitionGraphs, Settings.Default.ShowQcTraceName,
          Settings.Default.AutoZoomChromatogram, Settings.Default.ShowQuantitativeOnly);
 
     protected override void Offer(LiveReportState state)
@@ -389,6 +402,7 @@ internal sealed class ChromatogramView : GraphView
             Transitions = CurrentTransitionDisplay,
             Transform = Transform,
             AllIonsExtractor = AllIonsExtractor,
+            QcTraceName = Settings.Default.ShowQcTraceName,
             SplitGraph = SplitGraph,
             QuantitativeOnly = Settings.Default.ShowQuantitativeOnly
         };
@@ -421,9 +435,12 @@ internal sealed class ChromatogramView : GraphView
             case ReplicateChromatograms.GraphStatus.NotInCache when _chromatograms.AllIonsExtractor.HasValue &&
                                                                      state.Document.Settings.MeasuredResults?.HasAllIonsChromatograms == true:
                 // As GraphChromatogram, when the results stored other whole-file chromatograms but not this one
-                ShowMessage(_chromatograms.AllIonsExtractor == ChromExtractor.base_peak
-                    ? "No base peak chromatogram found"
-                    : "No TIC chromatogram found");
+                ShowMessage(_chromatograms.AllIonsExtractor switch
+                {
+                    ChromExtractor.base_peak => "No base peak chromatogram found",
+                    ChromExtractor.qc => "No QC chromatogram found",
+                    _ => "No TIC chromatogram found"
+                });
                 return;
             case ReplicateChromatograms.GraphStatus.NotInCache:
                 ShowMessage("No chromatograms of the selection were extracted in " + _chromatograms.ReplicateName + ".");
@@ -637,7 +654,7 @@ internal sealed class ChromatogramView : GraphView
         }
         plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => !a.BehindData)));
         plot.XLabel("Retention Time");
-        plot.YLabel("Intensity");
+        plot.YLabel(_chromatograms?.ValueTitle ?? "Intensity");
         plot.Axes.Margins(bottom: 0);
     }
 
@@ -999,6 +1016,11 @@ internal sealed class ChromatogramView : GraphView
                 () => Settings.Default.ShowTransitionGraphs = DISPLAY_BASE_PEAK));
             transitions.Items.Add(ChoiceItem("TIC", extractor == ChromExtractor.summed,
                 () => Settings.Default.ShowTransitionGraphs = DISPLAY_TIC));
+            var qcTraces = new MenuItem { Header = "QC" };
+            foreach (string traceName in document.Settings.MeasuredResults.QcTraceNames)
+                qcTraces.Items.Add(ChoiceItem(traceName, IsQcTraceShown(traceName), () => ShowQcTrace(traceName)));
+            if (qcTraces.Items.Count > 0)
+                transitions.Items.Add(qcTraces);
         }
         transitions.Items.Add(new Separator());
         transitions.Items.Add(OptionItem("Only Quantitative", Settings.Default.ShowQuantitativeOnly,

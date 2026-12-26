@@ -2432,6 +2432,9 @@ internal sealed partial class MainWindow : Window
         transitions.Items.Add(allIonsSeparator);
         foreach (var item in allIons)
             transitions.Items.Add(item.Item);
+        // As ViewMenu's qcMenuItem, whose items are the traces of the results
+        var qcTraces = new MenuItem { Header = "Q_C" };
+        transitions.Items.Add(qcTraces);
         // As ViewMenu's splitGraphMenuItem: precursor and product ions in separate panes
         var splitGraph = CommandItem("Split _Graph", null, () =>
         {
@@ -2452,12 +2455,27 @@ internal sealed partial class MainWindow : Window
         transitions.SubmenuOpened += (_, _) =>
         {
             var current = TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
-            bool allIonsShown = allIons.Any(item => item.Display == Settings.Default.ShowTransitionGraphs);
+            bool allIonsShown = ChromatogramView.AllIonsExtractor.HasValue;
             foreach (var item in items)
                 item.Item.IsChecked = !allIonsShown && item.Display == current;
             var settings = Document?.Settings;
             bool showAllIons = settings is { HasResults: true } && settings.MeasuredResults.HasAllIonsChromatograms;
             allIonsSeparator.IsVisible = showAllIons;
+            qcTraces.Items.Clear();
+            foreach (string traceName in showAllIons ? settings!.MeasuredResults.QcTraceNames : Array.Empty<string>())
+            {
+                var item = new MenuItem
+                {
+                    Header = traceName.Replace("_", "__"), ToggleType = MenuItemToggleType.Radio, IsChecked = ChromatogramView.IsQcTraceShown(traceName),
+                };
+                item.Click += (_, _) =>
+                {
+                    ChromatogramView.ShowQcTrace(traceName);
+                    RefreshViews();
+                };
+                qcTraces.Items.Add(item);
+            }
+            qcTraces.IsVisible = qcTraces.Items.Count > 0;
             foreach (var item in allIons)
             {
                 item.Item.IsVisible = showAllIons;

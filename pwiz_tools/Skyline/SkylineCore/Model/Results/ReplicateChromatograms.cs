@@ -127,6 +127,12 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public ChromExtractor? AllIonsExtractor { get; set; }
 
+        /// <summary>The trace shown when <see cref="AllIonsExtractor"/> is <see cref="ChromExtractor.qc"/>, as a pump's pressure.</summary>
+        public string QcTraceName { get; set; }
+
+        /// <summary>What the curves measure and in what units, when it is not intensity, or null.</summary>
+        public string ValueTitle { get; private set; }
+
         /// <summary>
         /// Fills in the curves for the selected node in the replicate. A transition shows the
         /// transitions of its precursor with it picked out, a precursor its transitions, and a
@@ -466,6 +472,7 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public void Calculate(IList<IdentityPath> selection, int replicateIndex)
         {
+            ValueTitle = null;
             if (AllIonsExtractor.HasValue && Document.Settings.HasResults && Document.Settings.MeasuredResults.HasAllIonsChromatograms)
             {
                 CalculateAllIons(AllIonsExtractor.Value, selection.FirstOrDefault(), replicateIndex);
@@ -620,16 +627,17 @@ namespace pwiz.Skyline.Model.Results
             }
             var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
             ReplicateName = chromatogramSet.Name;
-            var info = measuredResults.TryLoadAllIonsChromatogram(chromatogramSet, extractor, true, out var groupInfos)
-                ? groupInfos[0].GetTransitionInfo(null, 0, TransformChrom.raw)
-                : null;
+            measuredResults.TryLoadAllIonsChromatogram(chromatogramSet, extractor, true, out var groupInfos);
+            var groupInfo = extractor == ChromExtractor.qc
+                ? groupInfos.FirstOrDefault(chromInfo => chromInfo.QcTraceName == QcTraceName)
+                : groupInfos.FirstOrDefault();
+            var info = groupInfo?.GetTransitionInfo(null, 0, TransformChrom.raw);
             if (info == null)
             {
                 Status = GraphStatus.NotInCache;
                 return;
             }
             info.Transform(Transform);
-            var groupInfo = groupInfos[0];
             FilePath = groupInfo.FilePath;
             var fileId = chromatogramSet.FindFile(groupInfo);
 
@@ -665,7 +673,8 @@ namespace pwiz.Skyline.Model.Results
             }
 
             string fileName = FilePath.GetSampleOrFileName();
-            string label = extractor == ChromExtractor.base_peak
+            ValueTitle = groupInfo.QcTraceTypeWithUnits;
+            string label = extractor == ChromExtractor.qc ? QcTraceName : extractor == ChromExtractor.base_peak
                 ? string.Format(CultureInfo.CurrentCulture, @"{0} - base peak", fileName)
                 : string.Format(CultureInfo.CurrentCulture, @"{0} - TIC", fileName);
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
