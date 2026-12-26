@@ -34,12 +34,13 @@ call clean.bat]]></param>
       </runner>
       <runner id="Package" name="Package Osprey" type="simpleRunner">
         <parameters>
-          <param name="script.content"><![CDATA[REM Both ZIPs (win-x64, linux-x64) and the Setup.exe, with the vendor readers; package.ps1
-REM publishes each as an artifact of this build. With "Sign", Osprey.exe, the uninstaller and
-REM the Setup.exe are signed; the Linux package has no Windows signature to carry.
+          <param name="script.content"><![CDATA[REM Both ZIPs (win-x64, linux-x64) and the Setup.exe, with the vendor readers, and the Windows
+REM ZIP and Setup.exe without the .NET runtime (NoNetRuntime); package.ps1 publishes each as an
+REM artifact of this build. With "Sign", Osprey.exe, the uninstaller and the Setup.exe of each
+REM Windows form are signed; the Linux package has no Windows signature to carry.
 set SIGN_ARGS=
 if "%osprey.sign%"=="true" set SIGN_ARGS=-Sign -SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
-pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Setup -IAgreeToVendorLicenses %%SIGN_ARGS%%]]></param>
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Setup -NoNetRuntime -IAgreeToVendorLicenses %%SIGN_ARGS%%]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>

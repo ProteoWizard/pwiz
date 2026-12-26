@@ -475,7 +475,8 @@ if ($Mode -eq 'Withdraw') {
         if ($Commit.Length -ge 10) { $inNames += "$Version-$($Commit.Substring(0, 10))" }
         $candidates = foreach ($inName in $inNames) {
             "$Product-Setup-$inName.exe", "$Product-NoNetRuntime-Setup-$inName.exe", "$Product-$inName.zip",
-            "$Product-NoNetRuntime-$inName.zip", "$Product-$inName-win-x64.zip", "$Product-$inName-linux-x64.zip"
+            "$Product-NoNetRuntime-$inName.zip", "$Product-$inName-win-x64.zip", "$Product-$inName-linux-x64.zip",
+            "$Product-NoNetRuntime-$inName-win-x64.zip"
         }
         try { $names = @($candidates | Where-Object { $_ -notin $kept -and (Test-Target (Join-Target $targetDir $_)) }) }
         catch { Fail "Could not look for files of $Product $Version in ${targetDir}: $($_.Exception.Message)" }

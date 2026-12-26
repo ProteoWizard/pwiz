@@ -45,6 +45,12 @@
     scripts/installer/Ensure-InnoSetup.ps1 if absent, and that win-x64 is
     among -Rid). See Installer/Setup.iss.
 
+.PARAMETER NoNetRuntime
+    Also package a win-x64 Osprey without its own .NET runtime, which runs on a .NET 10
+    installed on the computer or on the one Skyline brings: Osprey-NoNetRuntime-<version>-win-x64.zip
+    and, with -Setup, Osprey-NoNetRuntime-Setup-<version>.exe, which refuses to install where
+    .NET 10 is missing. Named as Skyline names its own (see scripts/misc/Publish-InstallerRelease.ps1).
+
 .PARAMETER NoZip
     Skip the .zip step (e.g. -Setup -NoZip to produce only the installer).
 
@@ -57,7 +63,7 @@
     (which also verifies each signature). OFF by default. Needs -SignKeyAlias and -SignCertFile,
     and a machine with the KeyLocker tools and login (MacCoss TeamCity Agent 1). If signing fails
     this script HARD-FAILS rather than shipping an unsigned artifact that looks signed. Each file
-    signed uses one KeyLocker signature (3 per package).
+    signed uses one KeyLocker signature (3 per package, and 3 more with -NoNetRuntime).
 
 .PARAMETER SignKeyAlias
     With -Sign: the KeyLocker key alias.
@@ -95,6 +101,7 @@ param(
     [ValidateSet('Debug','Release')] [string]$Configuration = 'Release',
     [string]$OutputDir,
     [switch]$Setup,
+    [switch]$NoNetRuntime,
     [switch]$NoZip,
     [switch]$IncludePdb,
     [switch]$Sign,
@@ -183,20 +190,22 @@ function Write-UnsignedExecutables {
 
 # --- Per-RID publish + stage --------------------------------------------
 function New-OspreyStage {
-    param([string]$Rid)
+    param([string]$Rid, [switch]$FrameworkDependent)
 
-    $folderName = "Osprey-$version-$Rid"
+    # Named as the files are, so that the two forms unpack side by side
+    $folderName = if ($FrameworkDependent) { "Osprey-NoNetRuntime-$version-$Rid" } else { "Osprey-$version-$Rid" }
+    $runtimeText = if ($FrameworkDependent) { 'needs .NET 10 installed' } else { 'self-contained net10.0' }
     $stageDir = Join-Path $stagingRoot $folderName
     if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
-    Write-Progress-Tc "Publishing $folderName ($Configuration, self-contained net10.0)"
+    Write-Progress-Tc "Publishing $folderName ($Configuration, $runtimeText)"
     $publishArgs = @(
         'publish', $ospreyCsproj,
         '-c', $Configuration,
         '-f', 'net10.0',
         '-r', $Rid,
-        '--self-contained', 'true',
+        '--self-contained', $(if ($FrameworkDependent) { 'false' } else { 'true' }),
         '-p:PublishSingleFile=false',
         '-p:Platform=x64',
         # Marks the copy as a released one, which tells its user of a newer version
@@ -329,8 +338,9 @@ function Add-VendorEulas {
 
 # --- Zip (single versioned top-level folder) ----------------------------
 function New-OspreyZip {
-    param([string]$StageDir, [string]$Rid)
-    $zipPath = Join-Path $OutputDir "Osprey-$version-$Rid.zip"
+    param([string]$StageDir)
+    # The folder New-OspreyStage named: Osprey-[NoNetRuntime-]<version>-<rid>
+    $zipPath = Join-Path $OutputDir "$(Split-Path -Leaf $StageDir).zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
     Write-Progress-Tc "Zipping $(Split-Path -Leaf $zipPath)"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -345,7 +355,7 @@ function New-OspreyZip {
 
 # --- Setup.exe (delegates layout to Installer/Setup.iss) ----------------
 function New-OspreySetup {
-    param([string]$StageDir)
+    param([string]$StageDir, [switch]$FrameworkDependent)
 
     $iss = Join-Path $scriptRoot 'Installer\Setup.iss'
     if (-not (Test-Path $iss)) {
@@ -362,7 +372,7 @@ function New-OspreySetup {
         exit 2
     }
 
-    $baseName = "Osprey-Setup-$version"
+    $baseName = if ($FrameworkDependent) { "Osprey-NoNetRuntime-Setup-$version" } else { "Osprey-Setup-$version" }
     $setupPath = Join-Path $OutputDir "$baseName.exe"
     if (Test-Path $setupPath) { Remove-Item $setupPath -Force }
 
@@ -374,6 +384,7 @@ function New-OspreySetup {
         "/DOutputBaseFilename=$baseName",
         "/DMyAppVersion=$version"
     )
+    if ($FrameworkDependent) { $isccArgs += '/DNoNetRuntime' }
     if ($Sign) {
         # Inno signs the uninstaller and the Setup.exe itself with a named sign tool.
         # $f is replaced by the (already quoted) file being signed, $q is a literal
@@ -403,7 +414,7 @@ New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
 Write-Host "Osprey package version $version" -ForegroundColor Green
 Write-Host "  RIDs:       $($Rid -join ', ')" -ForegroundColor Green
 Write-Host "  Output:     $OutputDir" -ForegroundColor Green
-Write-Host "  Zip:        $(-not $NoZip)   Setup: $Setup   Sign: $Sign" -ForegroundColor Green
+Write-Host "  Zip:        $(-not $NoZip)   Setup: $Setup   NoNetRuntime: $NoNetRuntime   Sign: $Sign" -ForegroundColor Green
 
 $artifacts = @()
 $winStage = $null
@@ -411,7 +422,24 @@ foreach ($r in $Rid) {
     $stage = New-OspreyStage -Rid $r
     if ($r -eq 'win-x64') { $winStage = $stage }
     if (-not $NoZip) {
-        $artifacts += (New-OspreyZip -StageDir $stage -Rid $r)
+        $artifacts += (New-OspreyZip -StageDir $stage)
+    }
+}
+
+$winLightStage = $null
+if ($NoNetRuntime) {
+    if (-not $winStage) {
+        Write-Error "-NoNetRuntime requires win-x64 in -Rid (got: $($Rid -join ', '))"
+        exit 2
+    }
+    $winLightStage = New-OspreyStage -Rid 'win-x64' -FrameworkDependent
+    # A publish that kept the runtime would be the full package under the small name
+    if (Test-Path (Join-Path $winLightStage 'coreclr.dll')) {
+        Write-Error "The NoNetRuntime publish carries the .NET runtime (coreclr.dll is in $winLightStage)"
+        exit 3
+    }
+    if (-not $NoZip) {
+        $artifacts += (New-OspreyZip -StageDir $winLightStage)
     }
 }
 
@@ -421,6 +449,9 @@ if ($Setup) {
         exit 2
     }
     $artifacts += (New-OspreySetup -StageDir $winStage)
+    if ($winLightStage) {
+        $artifacts += (New-OspreySetup -StageDir $winLightStage -FrameworkDependent)
+    }
 }
 
 Write-Host "`nArtifacts:" -ForegroundColor Green

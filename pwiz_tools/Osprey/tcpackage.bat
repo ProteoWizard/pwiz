@@ -19,7 +19,9 @@ REM Artifacts (published via service messages from package.ps1):
 REM   * pwiz_tools/Osprey/dist/Osprey-<version>-win-x64.zip
 REM   * pwiz_tools/Osprey/dist/Osprey-<version>-linux-x64.zip
 REM   * pwiz_tools/Osprey/dist/Osprey-Setup-<version>.exe
+REM   * pwiz_tools/Osprey/dist/Osprey-NoNetRuntime-<version>-win-x64.zip
+REM   * pwiz_tools/Osprey/dist/Osprey-NoNetRuntime-Setup-<version>.exe
 
 setlocal
-pwsh -NoProfile -File "%~dp0package.ps1" -TeamCity -Setup
+pwsh -NoProfile -File "%~dp0package.ps1" -TeamCity -Setup -NoNetRuntime
 exit /b %ERRORLEVEL%

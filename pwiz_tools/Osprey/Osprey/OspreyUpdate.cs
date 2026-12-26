@@ -142,11 +142,13 @@ namespace pwiz.Osprey
             var checker = new PublishedVersionChecker(PRODUCT_NAME, OspreyEnvironment.InstallUrl ?? INSTALL_URL, version)
             {
                 CurrentCommit = OspreyVersion.GitHash,
+                // A copy without its own .NET runtime is updated to one without, so it stays small
+                NoNetRuntime = !HasOwnRuntime,
                 CurrentUserInstallation = installation != null && installation.IsCurrentUser
             };
             var update = Create(checker, RecordFolder);
             string runtime = PackageRuntime ?? (OperatingSystem.IsWindows() ? RID_WINDOWS : RID_LINUX);
-            update.GetDownloadFileName = published => PRODUCT_NAME + @"-" + published + @"-" + runtime + ZIP_EXTENSION;
+            update.GetDownloadFileName = published => GetZipFileName(published, runtime, checker.NoNetRuntime);
             update.DownloadPlatform = runtime;
             update.CanRunInstaller = installation != null;
             if (installation == null)
@@ -178,6 +180,31 @@ namespace pwiz.Osprey
             {
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
                     Environment.SpecialFolderOption.DoNotVerify), PRODUCT_NAME);
+            }
+        }
+
+        /// <summary>
+        /// The name package.ps1 gives the zip file of a version for a runtime identifier:
+        /// with the .NET runtime, or without for a copy that runs on one installed.
+        /// </summary>
+        internal static string GetZipFileName(Version version, string runtime, bool noNetRuntime)
+        {
+            string variant = noNetRuntime ? PublishedVersionChecker.NO_NET_RUNTIME_INFIX : string.Empty;
+            return PRODUCT_NAME + variant + @"-" + version + @"-" + runtime + ZIP_EXTENSION;
+        }
+
+        /// <summary>
+        /// Whether this copy carries its own .NET runtime (a self-contained package), which
+        /// then sits in the folder of the program, rather than running on one installed.
+        /// </summary>
+        private static bool HasOwnRuntime
+        {
+            get
+            {
+                string runtimeFolder = Path.GetDirectoryName(typeof(object).Assembly.Location);
+                string programFolder = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return string.Equals(runtimeFolder, programFolder,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
             }
         }
 

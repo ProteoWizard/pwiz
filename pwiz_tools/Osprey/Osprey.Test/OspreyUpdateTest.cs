@@ -45,6 +45,7 @@ namespace pwiz.Osprey.Test
         private const long INSTALLER_SIZE = 125418472;
         private const string UNLISTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
         private const string PLATFORM_LINUX = "linux-x64";
+        private const string PLATFORM_WINDOWS = "win-x64";
 
         public TestContext TestContext { get; set; }
 
@@ -116,6 +117,18 @@ namespace pwiz.Osprey.Test
                     MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_,
                     OspreyUpdate.PRODUCT_NAME, zipUrl));
                 Assert.IsNull(checker.InstallerDownloaded);
+
+                // A copy without its own .NET runtime is sent to the zip file without one
+                var withRuntimeName = update.GetDownloadFileName;
+                checker.NoNetRuntime = true;
+                update.GetDownloadFileName = published => OspreyUpdate.GetZipFileName(published, PLATFORM_WINDOWS, checker.NoNetRuntime);
+                string smallZipUrl = INSTALL_URL + OspreyUpdate.PRODUCT_NAME + PublishedVersionChecker.NO_NET_RUNTIME_INFIX +
+                                     @"-" + NEWER_VERSION + @"-" + PLATFORM_WINDOWS + @".zip";
+                StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, checkArgument), smallZipUrl);
+                checker.NoNetRuntime = false;
+                Assert.AreEqual(OspreyUpdate.PRODUCT_NAME + @"-" + NEWER_VERSION + @"-" + PLATFORM_WINDOWS + @".zip",
+                    update.GetDownloadFileName(NEWER_VERSION));
+                update.GetDownloadFileName = withRuntimeName;
 
                 // An installed copy is told what to type, and how to stop being told
                 update.CanRunInstaller = true;
