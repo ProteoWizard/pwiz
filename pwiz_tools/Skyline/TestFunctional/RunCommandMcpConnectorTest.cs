@@ -189,7 +189,7 @@ namespace pwiz.SkylineTestFunctional
         private void CancelExport()
         {
             string reportPath = GetReportPath();
-            using var commandLine = new ConsoleCommandLine();
+            using var commandLine = new CommandLine();
             commandLine.LongWaitBroker = new SilentProgressMonitor(new CancellationToken(true));
             commandLine.SetDocument(SkylineWindow.Document);
             Assert.AreNotEqual(0, commandLine.Run(GetReportArgs(reportPath)));

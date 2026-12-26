@@ -38,7 +38,7 @@ namespace pwiz.Skyline.ToolsUI
     /// Create it on the UI thread, but run it on another: the command waits for the background loaders, and a loader
     /// reports progress with a blocking Invoke to the UI thread.
     /// </summary>
-    public class ToolServiceCommandLine : CommandLine
+    public class ToolServiceCommandLine : AbstractCommandLine
     {
         private readonly SkylineWindow _skylineWindow;
         // Cancels waiting for the SkylineWindow
@@ -78,7 +78,7 @@ namespace pwiz.Skyline.ToolsUI
             if (!IsDocumentModified)
                 return;
             var allArgs = commandArgs == null ? _pendingArgs : _pendingArgs.Append(commandArgs);
-            string argumentsText = JoinArgs(allArgs.SelectMany(args => args.ArgumentsForLog).ToArray());
+            string argumentsText = CommandLine.JoinArgs(allArgs.SelectMany(args => args.ArgumentsForLog).ToArray());
             _skylineWindow.ModifyDocument(ToolsUIResources.ToolService_RunCommand_Run_command,
                 doc =>
                 {
@@ -135,7 +135,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 ShowMessage(MenusResources.RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading);
                 WaitForLoaded();
-                ShowMessage(JoinArgs(commandArgs.ArgumentsForLog.ToArray()));
+                ShowMessage(CommandLine.JoinArgs(commandArgs.ArgumentsForLog.ToArray()));
             }
             return _originalSkylineWindowDocument = _skylineWindow.Document;
         }

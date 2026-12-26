@@ -1072,7 +1072,7 @@ namespace pwiz.SkylineTestData
             SrmDocument doc = ResultsUtil.DeserializeDocument(docPath);
 
             //Attach replicate
-            var commandLine = new ConsoleCommandLine();
+            var commandLine = new CommandLine();
             using (var docContainer = new ResultsTestDocumentContainer(doc, docPath))
             {
                 // Stand in for CommandLine faithfully: it waits on a plain
@@ -1125,7 +1125,7 @@ namespace pwiz.SkylineTestData
 
             //Attach replicate
             SrmDocument doc = ResultsUtil.DeserializeDocument(docPath);
-            var commandLine = new ConsoleCommandLine();
+            var commandLine = new CommandLine();
             using (var docContainer = new ResultsTestDocumentContainer(doc, docPath))
             {
                 // Same reason as above: keep this standing in for CommandLine's real wait.
@@ -1828,7 +1828,7 @@ namespace pwiz.SkylineTestData
             doc = doc.ChangeSettings(doc.Settings.ChangeTransitionPrediction(
                 p => p.ChangeCollisionEnergy(ceRegression)));
             doc = (SrmDocument) doc.RemoveChild(doc.Children[1]);
-            new ConsoleCommandLine().SaveDocument(doc, triggerPath, new StringWriter());
+            new CommandLine().SaveDocument(doc, triggerPath, new StringWriter());
 
             output = RunCommand("--in=" + triggerPath,
                                 "--exp-translist-instrument=" + ExportInstrumentType.AGILENT,
@@ -1982,7 +1982,7 @@ namespace pwiz.SkylineTestData
             string schedulePath = testFilesDir.GetTestPath("BSA_Protea_label_free_20100323_meth3_multi_scheduled.sky");
             var doc = ResultsUtil.DeserializeDocument(docPath);
             doc = (SrmDocument)doc.RemoveChild(doc.Children[1]);
-            new ConsoleCommandLine().SaveDocument(doc, schedulePath, new StringWriter());
+            new CommandLine().SaveDocument(doc, schedulePath, new StringWriter());
             docPath = schedulePath;
 
             output = RunCommand("--in=" + docPath,
@@ -2215,7 +2215,7 @@ namespace pwiz.SkylineTestData
                            };
 
             //There are no tests. This is for debugging.
-            using (var cmd = new ConsoleCommandLine(consoleOutput))
+            using (var cmd = new CommandLine(consoleOutput))
             {
                 cmd.Run(args);
             }
@@ -2696,7 +2696,7 @@ namespace pwiz.SkylineTestData
 
 
             var log = new StringBuilder();
-            var commandLine = new ConsoleCommandLine(new CommandStatusWriter(new StringWriter(log)));
+            var commandLine = new CommandLine(new CommandStatusWriter(new StringWriter(log)));
 
             IList<KeyValuePair<string, MsDataFileUri[]>> dataSourceList = DataSourceUtil.GetDataSources(TestFilesDir.FullPath).ToArray();
             IList<KeyValuePair<string, MsDataFileUri[]>> listNamedPaths = new List<KeyValuePair<string, MsDataFileUri[]>>(dataSourceList);
@@ -2804,7 +2804,7 @@ namespace pwiz.SkylineTestData
 
 
             var log = new StringBuilder();
-            var commandLine = new ConsoleCommandLine(new CommandStatusWriter(new StringWriter(log)));
+            var commandLine = new CommandLine(new CommandStatusWriter(new StringWriter(log)));
             IList<KeyValuePair<string, MsDataFileUri[]>> listNamedPaths = DataSourceUtil.GetDataSources(TestFilesDir.FullPath).ToArray();
 
             // Apply regex filters on file and sample names. There are two files in the folder (051309_digestion.wiff and 051309_digestion_copy.wiff)

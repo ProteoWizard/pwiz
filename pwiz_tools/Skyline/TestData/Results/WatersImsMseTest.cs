@@ -185,7 +185,7 @@ namespace pwiz.SkylineTestData.Results
                         AssertEx.IsTrue(files.Contains(imsdbFile));
                         // And round trip it to make sure we haven't left out any new features in minimized imsdb or blib files
                         share.Extract(new SilentProgressMonitor());
-                        using(var cmdline = new ConsoleCommandLine())
+                        using(var cmdline = new CommandLine())
                         {
                             AssertEx.IsTrue(cmdline.OpenSkyFile(share.DocumentPath)); // Handles any path shifts in database files, like our .imsdb file
                             var document2 = cmdline.Document;
@@ -223,7 +223,7 @@ namespace pwiz.SkylineTestData.Results
         {
             var skyFile =  "single_no_driftinfo.sky";
             docPath = testFilesDir.GetTestPath(skyFile);
-            var cmdline = new ConsoleCommandLine();
+            var cmdline = new CommandLine();
             Assert.IsTrue(cmdline.OpenSkyFile(docPath)); // Handles any path shifts in database files
             SrmDocument doc = cmdline.Document;
             // Cause library load and subsequent document update

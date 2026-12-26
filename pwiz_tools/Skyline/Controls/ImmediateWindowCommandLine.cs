@@ -26,7 +26,7 @@ namespace pwiz.Skyline.Controls
     /// Runs a command line typed in the <see cref="ImmediateWindow"/>. It does not use the document which is open in
     /// Skyline: a command has to open one with --in.
     /// </summary>
-    public class ImmediateWindowCommandLine : CommandLine
+    public class ImmediateWindowCommandLine : AbstractCommandLine
     {
         public ImmediateWindowCommandLine(CommandStatusWriter output) : base(output)
         {

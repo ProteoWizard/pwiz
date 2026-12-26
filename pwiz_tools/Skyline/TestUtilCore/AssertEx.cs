@@ -1865,7 +1865,7 @@ namespace pwiz.SkylineTestUtil
             } 
             while (File.Exists(tmpSky));
             File.WriteAllText(tmpSky, xmlSaved);
-            using (var cmd = new Skyline.ConsoleCommandLine())
+            using (var cmd = new Skyline.CommandLine())
             {
                 IsTrue(cmd.OpenSkyFile(tmpSky)); // Handles any path shifts in database files, like our .imsdb file
                 var docLoad = cmd.Document;
