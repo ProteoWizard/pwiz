@@ -163,6 +163,9 @@
   <data name="_no_similarity_gate" xml:space="preserve">
     <value>Keep the entrapment peptides that are near-copies of their own targets. For audit comparison only: the resulting library should not be searched.</value>
   </data>
+  <data name="_swap_decoys" xml:space="preserve">
+    <value>Make decoys by exchanging each peptide's 2nd and penultimate residues (or the next pair in), keeping its precursor m/z, instead of reversing it. Osprey's --decoy-method swap.</value>
+  </data>
   <data name="_ignore_pairing_errors" xml:space="preserve">
     <value>Write the pairing manifest even when it fails its integrity checks.</value>
   </data>

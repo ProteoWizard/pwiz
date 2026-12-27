@@ -105,10 +105,6 @@
     <value>反向序列</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence" xml:space="preserve">
-    <value>随机序列</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="FdrLevelExtension_LOCALIZED_VALUES_peptide" xml:space="preserve">
     <value>肽段</value>
     <comment>Needs Review:New resource</comment>

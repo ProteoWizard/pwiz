@@ -158,8 +158,20 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public double ReconciliationCompactionFdr { get; set; } = 0.01;
 
-        /// <summary>Decoy generation method.</summary>
-        public DecoyMethod DecoyMethod { get; set; } = DecoyMethod.Reverse;
+        /// <summary>The decoy generation method when none is set.</summary>
+        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Reverse;
+
+        /// <summary>
+        /// Decoy generation method: for the decoys <c>DecoyGenerator</c> makes in memory from a
+        /// library's targets, and with <c>--fasta</c> for those the library build predicts.
+        /// </summary>
+        public DecoyMethod DecoyMethod { get; set; } = DEFAULT_DECOY_METHOD;
+
+        /// <summary>
+        /// True when <c>--decoy-method</c> was given, which a library that supplies its own
+        /// decoys refuses.
+        /// </summary>
+        public bool DecoyMethodGiven { get; set; }
 
         /// <summary>
         /// Whether library already contains decoys. When true (or when
@@ -735,14 +747,20 @@ namespace pwiz.Osprey.Core
     }
 
     /// <summary>
-    /// Method used to generate decoy sequences.
-    /// Maps to osprey-core/src/types.rs DecoyMethod.
+    /// Method used to generate decoy sequences. Derived from osprey-core/src/types.rs
+    /// DecoyMethod; Rust's Shuffle, never implemented here, is gone, and Swap is Osprey's own.
     /// </summary>
     public enum DecoyMethod
     {
         Reverse,
-        Shuffle,
-        FromLibrary
+        FromLibrary,
+        /// <summary>
+        /// Exchange the 2nd and penultimate residues (the positions DIA-NN mutates), keeping
+        /// the composition and so the precursor m/z. An option (<c>--decoy-method swap</c>) while
+        /// it is tested more widely: on SEA-AD, 82 files, it read 1.38% entrapment FDP at q 1%
+        /// against 2.34% for <see cref="Reverse"/>.
+        /// </summary>
+        Swap
     }
 
     /// <summary>
@@ -758,8 +776,8 @@ namespace pwiz.Osprey.Core
                 return new[]
                 {
                     OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_reverse_sequence,
-                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence,
-                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied,
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence
                 };
             }
         }

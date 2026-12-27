@@ -1146,6 +1146,13 @@ namespace pwiz.Osprey
             string buildErr = LibraryBuildError(config);
             if (buildErr != null)
                 return buildErr;
+            // Checked before the one command stages its search, which then reads the decoys its
+            // own build predicted (with this method).
+            if (config.DecoyMethodGiven && config.LibrarySuppliesDecoys)
+            {
+                return string.Format(OspreyResources.Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_,
+                    OspreyCommandArgs.ARG_DECOY_METHOD.ArgumentText, OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY.ArgumentText);
+            }
             if (config.PrintTaskFiles && config.SelectedTask == null && config.LibraryBuild.Phase == null)
             {
                 return string.Format(OspreyResources.Program_LibraryBuildError__0__needs__1__,

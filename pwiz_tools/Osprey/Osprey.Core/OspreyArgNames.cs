@@ -39,6 +39,7 @@ namespace pwiz.Osprey.Core
         public const string CACHE_DIR = @"cache-dir";
         public const string SPECTRA_CACHE = @"spectra-cache";
         public const string DECOYS_IN_LIBRARY = @"decoys-in-library";
+        public const string DECOY_METHOD = @"decoy-method";
         public const string RESOLUTION = @"resolution";
         public const string FRAGMENT_TOLERANCE = @"fragment-tolerance";
         public const string EXPERIMENT_FDR = @"experiment-fdr";
