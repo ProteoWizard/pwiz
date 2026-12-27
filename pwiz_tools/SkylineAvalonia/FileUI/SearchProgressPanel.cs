@@ -25,6 +25,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia.FileUI;
 
@@ -35,10 +36,20 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// </summary>
 internal sealed class SearchProgressPanel : DockPanel
 {
+    // The lines shown while the search runs: laying out all of a long log for each new line would keep the window busy
+    private const int MAX_RUNNING_LINES = 500;
+
     private readonly TextBox _log = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Name = "txtSearchProgress" };
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 16 };
     private readonly Button _cancelSearch = new() { Content = "Cancel Search", IsEnabled = false };
     private readonly CheckBox _showTimestamps = new() { Content = "Show timestamps" };
+    private readonly Button _openLog = new() { Content = "Open Log", IsVisible = false };
+    private string? _logFilePath;
+    private bool _running;
+    // What was reported and is not shown yet, with how to show it
+    private readonly List<(IProgressStatus Status, Action<IProgressStatus> Show)> _waiting = new();
+    // Whether lines are being added which will be shown together
+    private bool _addingLines;
     private readonly List<(DateTime Time, string Text)> _logLines = new();
     private readonly StackPanel _filePanel = new() { Spacing = 4 };
     private readonly ScrollViewer _fileScroller = new() { MaxHeight = 140, IsVisible = false, Margin = new Thickness(0, 0, 0, 6) };
@@ -50,9 +61,12 @@ internal sealed class SearchProgressPanel : DockPanel
         _showTimestamps.IsCheckedChanged += (_, _) => ShowLog();
         var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         SetDock(_cancelSearch, PanelDock.Right);
+        SetDock(_openLog, PanelDock.Right);
         SetDock(_showTimestamps, PanelDock.Right);
-        _showTimestamps.Margin = _cancelSearch.Margin = new Thickness(8, 0, 0, 0);
+        _openLog.Click += async (_, _) => await OpenLog();
+        _openLog.Margin = _showTimestamps.Margin = _cancelSearch.Margin = new Thickness(8, 0, 0, 0);
         bottom.Children.Add(_cancelSearch);
+        bottom.Children.Add(_openLog);
         bottom.Children.Add(_showTimestamps);
         bottom.Children.Add(_progress);
         Margin = new Thickness(12);
@@ -66,10 +80,46 @@ internal sealed class SearchProgressPanel : DockPanel
 
     public event EventHandler? CancelClick;
 
+    /// <summary>The file the search engine writes what it says to, or null for one that keeps none, which has no Open Log button.</summary>
+    public string? LogFilePath
+    {
+        get => _logFilePath;
+        set
+        {
+            _logFilePath = value;
+            _openLog.IsVisible = !string.IsNullOrEmpty(value);
+        }
+    }
+
+    private async Task OpenLog()
+    {
+        if (LogFilePath == null || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        if (!File.Exists(LogFilePath))
+        {
+            await MessageDlg.Show(owner, string.Format(CultureInfo.CurrentCulture, "The log file {0} has not been written yet.", LogFilePath));
+            return;
+        }
+        try
+        {
+            ProcessEx.OpenInShell(LogFilePath);
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(owner, x.Message);
+        }
+    }
+
     /// <summary>Whether the search can be canceled, and whether its progress is shown, as it is once it is done.</summary>
     public void SetRunning(bool running, bool showProgress)
     {
         _cancelSearch.IsEnabled = running;
+        if (_running && !running)
+        {
+            _running = false;
+            ShowLog();
+        }
+        _running = running;
         _progress.IsVisible = showProgress;
     }
 
@@ -96,13 +146,15 @@ internal sealed class SearchProgressPanel : DockPanel
 
     public void AddLogLine(string message)
     {
+        if (!_addingLines)
+            ShowWaiting();
         // As SearchControl.UpdateSearchEngineProgress: neither a line shown a moment ago nor a bare percent
         if (string.IsNullOrEmpty(message) || _logLines.TakeLast(10).Any(line => line.Text == message) ||
             message.EndsWith('%') && double.TryParse(message.AsSpan(0, message.Length - 1), out _))
             return;
         _logLines.Add((DateTime.Now, message));
-        _log.Text += (_logLines.Count > 1 ? Environment.NewLine : string.Empty) + LogText(_logLines.Count - 1);
-        _log.CaretIndex = _log.Text.Length;
+        if (!_addingLines)
+            ShowLog();
     }
 
     private string LogText(int line)
@@ -113,7 +165,8 @@ internal sealed class SearchProgressPanel : DockPanel
 
     private void ShowLog()
     {
-        _log.Text = TextUtil.LineSeparate(Enumerable.Range(0, _logLines.Count).Select(LogText));
+        int first = _running ? Math.Max(0, _logLines.Count - MAX_RUNNING_LINES) : 0;
+        _log.Text = TextUtil.LineSeparate(Enumerable.Range(first, _logLines.Count - first).Select(LogText));
         _log.CaretIndex = _log.Text.Length;
     }
 
@@ -130,6 +183,44 @@ internal sealed class SearchProgressPanel : DockPanel
         _progress.IsIndeterminate = status.PercentComplete < 0;
         _progress.Value = Math.Clamp(percent, 0, 100);
         AddLogLine(string.IsNullOrEmpty(status.WarningMessage) ? status.Message : status.WarningMessage);
+    }
+
+    /// <summary>Has the user interface show a status another thread reports, with any others reported by then.</summary>
+    private void Report(IProgressStatus status, Action<IProgressStatus> show)
+    {
+        bool isFirst;
+        lock (_waiting)
+        {
+            _waiting.Add((status, show));
+            isFirst = _waiting.Count == 1;
+        }
+        // After input and drawing, however quickly the engine reports
+        if (isFirst)
+            Dispatcher.UIThread.Post(ShowWaiting, DispatcherPriority.Background);
+    }
+
+    /// <summary>Shows all that was reported since the last time, with the lines it adds to the log laid out once.</summary>
+    private void ShowWaiting()
+    {
+        (IProgressStatus Status, Action<IProgressStatus> Show)[] waiting;
+        lock (_waiting)
+        {
+            waiting = _waiting.ToArray();
+            _waiting.Clear();
+        }
+        int lineCount = _logLines.Count;
+        _addingLines = true;
+        try
+        {
+            foreach (var (status, show) in waiting)
+                show(status);
+        }
+        finally
+        {
+            _addingLines = false;
+        }
+        if (_logLines.Count != lineCount)
+            ShowLog();
     }
 
     private void ShowFileProgress(string file, IProgressStatus status, string message)
@@ -154,7 +245,7 @@ internal sealed class SearchProgressPanel : DockPanel
 
     /// <summary>Shows the progress another thread reports in the page, and tells it when it is canceled.</summary>
     public IProgressMonitorWithCancellationToken CreateMonitor(CancellationToken cancellationToken) =>
-        new SearchMonitor(cancellationToken, ShowProgress);
+        new SearchMonitor(this, cancellationToken, ShowProgress);
 
     /// <summary>
     /// As SearchControl.ParallelRunnerProgressControl: shows the progress of each file worked on, given in messages
@@ -162,7 +253,7 @@ internal sealed class SearchProgressPanel : DockPanel
     /// </summary>
     public IProgressMonitor CreateFilesMonitor(CancellationToken cancellationToken)
     {
-        return new SearchMonitor(cancellationToken, status =>
+        return new SearchMonitor(this, cancellationToken, status =>
         {
             int separator = status.Message.IndexOf(@"::", StringComparison.Ordinal);
             if (separator > 0)
@@ -170,7 +261,7 @@ internal sealed class SearchProgressPanel : DockPanel
         });
     }
 
-    private sealed class SearchMonitor(CancellationToken cancellationToken, Action<IProgressStatus> show) : IProgressMonitorWithCancellationToken
+    private sealed class SearchMonitor(SearchProgressPanel panel, CancellationToken cancellationToken, Action<IProgressStatus> show) : IProgressMonitorWithCancellationToken
     {
         private IProgressStatus? _lastStatus;
 
@@ -186,7 +277,7 @@ internal sealed class SearchProgressPanel : DockPanel
                 last.Segment != status.Segment || last.WarningMessage != status.WarningMessage || last.State != status.State)
             {
                 _lastStatus = status;
-                Dispatcher.UIThread.Post(() => show(status));
+                panel.Report(status, show);
             }
             return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
         }

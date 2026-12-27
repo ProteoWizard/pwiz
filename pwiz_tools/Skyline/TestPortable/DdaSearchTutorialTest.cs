@@ -45,26 +45,15 @@ namespace TestPerf
     /// Saving the settings as a preset is left out.
     /// </summary>
     [TestClass]
-    public class DdaSearchTutorialTest : AbstractTutorialAppTest
+    public class DdaSearchTutorialTest : AbstractSearchTutorialTest
     {
         private const string FOLDER = "DdaSearchMs1Filtering";
-        private const string WIZARD = "RunPeptideSearchDlg";
-        private const string NEXT = "Next >";
-        private const string RUN = "Run";
-        private const string FINISH = "Finish";
-        private const string LIST_BOX = "ListBox";
-        private const string MODIFICATIONS_LIST = "CheckedListBox";
-        private const string EDIT_MODIFICATIONS = "Edit modifications";
         private const string HEAVY_K = "Label:13C(6)15N(2) (C-term K)";
         private const string HEAVY_R = "Label:13C(6)15N(4) (C-term R)";
-        private const string OXIDATION_M = "Oxidation (M)";
         private const string CARBAMIDOMETHYL_C = "Carbamidomethyl (C)";
         private const string FIRST_PROTEIN = "Assigned to first protein";
-        private const string SUMMARY_END = "Click Finish to close this wizard.";
         private const string PEPTIDE = "TGEGFLCVFAINNTK";
         private const int WINDOW_WIDTH = 1137, WINDOW_HEIGHT = 714;
-        private const int LOAD_WAIT_MILLIS = 2 * 60 * 1000;
-        private const int SEARCH_WAIT_MILLIS = 60 * 60 * 1000;
         private static readonly string[] SEARCH_FILES =
         {
             "QE_140221_01_UPS1_100fmolspiked.mz5",
@@ -99,7 +88,8 @@ namespace TestPerf
             ChooseFasta(wizard);
             ChooseModifications(wizard);
             ChooseSearchSettings(wizard);
-            RunSearch(wizard);
+            RunSearch(wizard, "Searching", 12);
+            WaitForDocumentLoaded(SEARCH_WAIT_MILLIS);
             VerifyResults();
             ArrangeWindow();
         }
@@ -168,24 +158,6 @@ namespace TestPerf
             Completed(wizard.ClickButton(NEXT));
         }
 
-        private IUiWindow EditModifications(IUiWindow wizard, string menuItem)
-        {
-            // WinForms drops the button's menu down when the button is clicked
-            if (UiName == UI_WINFORMS)
-                Completed(wizard.ClickButton(EDIT_MODIFICATIONS));
-            return Opened(wizard.ClickMenuItem(EDIT_MODIFICATIONS, menuItem), "EditListDlg");
-        }
-
-        private void AddModification(IUiWindow editList, string name, int? screenshot)
-        {
-            var editMod = Opened(editList.ClickButton("Add..."), "EditStaticModDlg");
-            // The name is that of a Unimod modification, which fills in the rest
-            Completed(editMod.SetValue("Name", name));
-            if (screenshot.HasValue)
-                TakeScreenshot(editMod, screenshot.Value);
-            Completed(editMod.DismissWithAcceptButton());
-        }
-
         private void ChooseSearchSettings(IUiWindow wizard)
         {
             WaitForCondition(() => IsOnPage(wizard, "Search Settings", "MS1 tolerance"), message: @"Expecting the search settings page");
@@ -195,15 +167,7 @@ namespace TestPerf
             Completed(wizard.SetValue(ToleranceUnit(wizard, 2), "ppm"));
             TakeScreenshot(wizard, 10);
 
-            // The search engine is downloaded the first time a computer uses it
-            wizard.ClickButton(NEXT);
-            WaitForCondition(() => IsOnPage(wizard, "Configure Protein Import Settings", "Shared peptides are") ||
-                                   App.OpenWindows.Any(window => window.FormId.StartsWith(@"MultiButtonMsgDlg:")),
-                message: @"Expecting the protein import page, or to be asked to download the search engine");
-            if (!IsOnPage(wizard, "Configure Protein Import Settings", "Shared peptides are"))
-                FindWindow("MultiButtonMsgDlg").DismissWithButton("Yes");
-            WaitForCondition(() => IsOnPage(wizard, "Configure Protein Import Settings", "Shared peptides are"), LOAD_WAIT_MILLIS,
-                @"Expecting the protein import page");
+            LeaveSearchSettings(wizard, "Configure Protein Import Settings", "Shared peptides are");
             Completed(wizard.SetValue(UiName == UI_WINFORMS ? ListsOffering(wizard, FIRST_PROTEIN).First() : "Shared peptides are", FIRST_PROTEIN));
             Completed(wizard.ClickButton(NEXT));
 
@@ -212,43 +176,6 @@ namespace TestPerf
             Completed(wizard.SetValue("Mass accuracy", 20.ToString(CultureInfo.CurrentCulture)));
             TakeScreenshot(wizard, 11);
         }
-
-        private static string ToleranceUnit(IUiWindow wizard, int msLevel)
-        {
-            if (UiName != UI_WINFORMS)
-                return string.Format("MS{0} tolerance unit", msLevel);
-            return ListsOffering(wizard, "Da", "ppm").ElementAt(msLevel - 1);
-        }
-
-        // The wizard's drop-down lists with all of these options, for WinForms lists no label names
-        private static IEnumerable<string> ListsOffering(IUiWindow wizard, params string[] options)
-        {
-            return Enumerable.Range(0, wizard.GetControls().Count()).Select(i => string.Format("ComboBox[{0}]", i))
-                .Where(comboBox => !options.Except(wizard.GetOptions(comboBox)).Any());
-        }
-
-        private void RunSearch(IUiWindow wizard)
-        {
-            wizard.ClickButton(RUN);
-            if (IsTakingScreenshots)
-            {
-                WaitForCondition(() => GetLog(wizard).Contains("Searching"), SEARCH_WAIT_MILLIS, @"Expecting the search to start");
-                TakeScreenshot(wizard, 12);
-            }
-            WaitForCondition(() => IsEnabled(wizard, FINISH) || App.OpenWindows.Any(window => window.FormId.StartsWith(@"MessageDlg:")) ||
-                                   IsEnabled(wizard, "< Back"),
-                SEARCH_WAIT_MILLIS, @"Expecting the run to finish");
-            string log = GetLog(wizard);
-            Assert.IsTrue(IsEnabled(wizard, FINISH), log);
-            StringAssert.Contains(log, SUMMARY_END);
-            TakeScreenshot(wizard, 13);
-            // The import's progress window may be over it
-            wizard.ClickButton(FINISH);
-            WaitForCondition(() => App.OpenWindows.All(window => !window.FormId.StartsWith(WIZARD + ":")), message: @"Expecting the wizard to close");
-            WaitForDocumentLoaded(SEARCH_WAIT_MILLIS);
-        }
-
-        private static string GetLog(IUiWindow wizard) => wizard.GetValue(UiName == UI_WINFORMS ? "AutoScrollTextBox" : "txtSearchProgress") ?? string.Empty;
 
         private void VerifyResults()
         {

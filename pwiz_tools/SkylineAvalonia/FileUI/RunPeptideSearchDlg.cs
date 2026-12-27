@@ -100,6 +100,12 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     // FASTA page
     private readonly TextBox _fastaFile = new() { MinWidth = 420 };
     private readonly ComboBox _irtStandards = new() { MinWidth = 220 };
+    private readonly NumericUpDown _cirtPeptides = new()
+    {
+        Name = "numCirtPeptides", Width = 120, FormatString = "0", Increment = 1, Minimum = IrtStandard.MIN_STANDARD_PEPTIDES,
+        Maximum = IrtStandard.CIRT.Peptides.Count, Value = RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES,
+    };
+    private readonly CheckBox _recalibrateIrt = new() { Name = "cbRecalibrateIrt", Content = "Recalibrate iRT standard values" };
 
     // Modifications page
     private readonly CheckedListBox _modifications = new() { Height = 220, MinWidth = 520 };
@@ -145,6 +151,9 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     private readonly TextBox _minIntensityPpm = new() { Width = 80 };
 
     // Protein import page
+    private readonly CheckBox _importFromSeparateFasta = new() { Content = "I_mport target proteins from a separate FASTA" };
+    private readonly TextBox _fastaTargets = new() { Name = "tbxFastaTargets", MinWidth = 420 };
+    private readonly GlobalQValueFilterPanel _qValueFilter = new();
     private ProteinAssociationOptionsControl? _proteinOptions;
     private readonly CheckBox _includeAmbiguousMatches = new() { Content = "Include ambiguous matches" };
 
@@ -257,6 +266,11 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
         };
         if (page == Pages.converter_settings_page)
             UpdateConverterControls();
+        if (page == Pages.protein_import_page)
+        {
+            _qValueFilter.Levels = _document.Settings.PeptideSettings.Libraries.Libraries.Where(library => library != null)
+                .SelectMany(library => library.GlobalQValueLevels).Distinct().OrderBy(level => level).ToList();
+        }
         if (page == Pages.dda_search_settings_page && _isFeatureDetection)
             UpdateHardklorAnalyzer();
         _pageHost.Content = content;
@@ -364,7 +378,9 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
             case Pages.transition_settings_page:
                 return UpdateTransitionSettings();
             case Pages.protein_import_page:
-                return _proteinOptions!.GetSettings(this) != null;
+                if (_importFromSeparateFasta.IsChecked == true && !File.Exists(FastaTargetsPath))
+                    return ShowError("Choose the FASTA file of the target proteins, or clear the box to import those of the FASTA searched.", _fastaTargets);
+                return _proteinOptions!.GetSettings(this) != null && _qValueFilter.TryGetFilter(this, out _);
             case Pages.full_scan_settings_page:
                 if (_isFeatureDetection)
                     return UpdateFullScanSettings();
@@ -723,25 +739,47 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
 
     private string FastaPath => _fastaFile.Text?.Trim() ?? string.Empty;
 
+    /// <summary>The FASTA the targets come from, empty when it is the one searched.</summary>
+    private string FastaTargetsPath => _importFromSeparateFasta.IsChecked == true ? _fastaTargets.Text?.Trim() ?? string.Empty : string.Empty;
+
     private IrtStandard IrtStandard => _irtStandards.SelectedItem as IrtStandard ?? IrtStandard.EMPTY;
 
     private Control CreateFastaPage()
     {
-        var browse = new Button { Content = "Browse..." };
-        browse.Click += (_, _) => FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions { Title = "Open FASTA" })
-            .ContinueWith(task =>
-            {
-                if (task.Result is { } path)
-                    _fastaFile.Text = path;
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        row.Children.Add(_fastaFile);
-        row.Children.Add(browse);
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
         panel.Children.Add(CreateDigestFields());
-        panel.Children.Add(Field("FASTA file:", row));
-        panel.Children.Add(Field("iRT standard peptides:", _irtStandards));
+        panel.Children.Add(Field("FASTA file:", CreateFastaRow(_fastaFile)));
+        var cirtPeptides = Field("CiRT standard peptides:", _cirtPeptides);
+        panel.Children.Add(Row(Field("iRT standard peptides:", _irtStandards), cirtPeptides));
+        panel.Children.Add(_recalibrateIrt);
+        ToolTip.SetTip(_cirtPeptides, "When the library contains enough CiRT peptides, this many of them become the iRT standard.");
+        ToolTip.SetTip(_recalibrateIrt, "Recalibrate the iRT standard values relative to the library peptides, when the library has enough of them. " +
+                                        "This can improve retention time alignment under stable chromatographic conditions.");
+        // As BuildPeptideSearchLibraryControl.UpdateIrtRunOptions
+        void UpdateIrtOptions()
+        {
+            var standard = IrtStandard;
+            cirtPeptides.IsVisible = standard.IsAuto || ReferenceEquals(standard, IrtStandard.CIRT_SHORT);
+            _recalibrateIrt.IsVisible = !standard.IsEmpty;
+        }
+        _irtStandards.SelectionChanged += (_, _) => UpdateIrtOptions();
+        UpdateIrtOptions();
         return panel;
+    }
+
+    /// <summary>The path of a FASTA file, with a button to choose it.</summary>
+    private StackPanel CreateFastaRow(TextBox fastaPath)
+    {
+        var browse = new Button { Content = "Browse..." };
+        browse.Click += async (_, _) =>
+        {
+            if (await FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions { Title = "Open FASTA" }) is { } path)
+                fastaPath.Text = path;
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        row.Children.Add(fastaPath);
+        row.Children.Add(browse);
+        return row;
     }
 
     /// <summary>
@@ -880,7 +918,9 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     private Control CreateSearchSettingsPage()
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
-        panel.Children.Add(Field("Search engine:", _searchEngine));
+        var editSearchTools = new Button { Content = "Edit Search Tools...", VerticalAlignment = VerticalAlignment.Bottom };
+        editSearchTools.Click += async (_, _) => await Menus.ToolsMenu.EditSearchTools(this, FileDialogs);
+        panel.Children.Add(Row(Field("Search engine:", _searchEngine), editSearchTools));
         panel.Children.Add(_blurb);
         panel.Children.Add(Row(Field("MS1 tolerance:", _ms1Tolerance), Field("MS1 tolerance unit:", _ms1ToleranceUnit)));
         panel.Children.Add(Row(Field("MS2 tolerance:", _ms2Tolerance), Field("MS2 tolerance unit:", _ms2ToleranceUnit)));
@@ -1265,11 +1305,17 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     private Control CreateProteinImportPage()
     {
         _proteinOptions = new ProteinAssociationOptionsControl(_document.Settings.PeptideSettings.ProteinAssociationSettings, true);
+        var fastaTargets = CreateFastaRow(_fastaTargets);
+        fastaTargets.IsVisible = _importFromSeparateFasta.IsChecked == true;
+        _importFromSeparateFasta.IsCheckedChanged += (_, _) => fastaTargets.IsVisible = _importFromSeparateFasta.IsChecked == true;
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 10 };
+        panel.Children.Add(_importFromSeparateFasta);
+        panel.Children.Add(fastaTargets);
         panel.Children.Add(_proteinOptions);
         // DIA searches do not write ambiguous matches
         if (!IsDia)
             panel.Children.Add(_includeAmbiguousMatches);
+        panel.Children.Add(_qValueFilter);
         return panel;
     }
 
@@ -1319,6 +1365,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
         _searchProgress.Clear();
         UpdateButtons();
         var monitor = _searchProgress.CreateMonitor(cancellation.Token);
+        _qValueFilter.TryGetFilter(this, out var qValueFilter);
         var pipeline = new RunPeptideSearchPipeline(_importPeptideSearch, _container.LibraryManager, new RunPeptideSearchPipeline.Options
         {
             CutoffScore = CutoffScore,
@@ -1327,7 +1374,12 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
             OverwriteDocumentLibrary = _overwriteDocumentLibrary,
             SearchResultIsLibrary = _importPeptideSearch.SearchEngine.SearchResultIsLibrary,
             IrtStandard = IrtStandard,
+            CirtPeptideCount = (int)(_cirtPeptides.Value ?? RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES),
+            RecalibrateIrtStandard = _recalibrateIrt.IsVisible && _recalibrateIrt.IsChecked == true,
             FastaPath = FastaPath,
+            FastaTargetsPath = FastaTargetsPath,
+            InsertPath = _mainWindow.SelectedPaths.FirstOrDefault(),
+            QValueFilter = qValueFilter,
             ParsimonySettings = _proteinOptions?.GetSettings(this),
         });
         var document = _document;
@@ -1338,6 +1390,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
                                              _gasPhaseFractionation.IsChecked == true;
             _importPeptideSearch.DdaConverter = UseDiaUmpire ? CreateDiaUmpireConverter() : null;
             _importPeptideSearch.PrepareSearch(document, _searchFiles, _searchFastaPath, CreateConverter);
+            _searchProgress.LogFilePath = _importPeptideSearch.SearchEngine.LogFilePath;
             string fingerprint = GetSearchFingerprint();
             if (fingerprint == _searchFingerprint && _searchResultFilenames?.All(File.Exists) == true)
             {

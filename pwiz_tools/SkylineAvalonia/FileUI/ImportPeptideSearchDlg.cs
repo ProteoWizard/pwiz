@@ -78,6 +78,8 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     // Chromatograms page
     private readonly ListBox _resultsFilesFound = new() { Height = 140, MinWidth = 520 };
     private readonly ListBox _resultsFilesMissing = new() { Height = 80, MinWidth = 520 };
+    private readonly StackPanel _missingPanel = new() { Spacing = 6 };
+    private readonly CheckBox _excludeSourceFiles = new() { Name = "cbExcludeSourceFiles", Content = "Exclude spectrum source files" };
     private List<ImportPeptideSearch.FoundResultsFile> _foundResultsFiles = new();
     private readonly ComboBox _simultaneousFiles = new() { MinWidth = 140, ItemsSource = new[] { "One at a time", "Several", "Many" } };
     private readonly CheckBox _autoRetry = new() { Content = "Retry after import failure" };
@@ -107,6 +109,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         Workflow workflow = Workflow.dda)
         : base(mainWindow, container, documentPath, "Import Peptide Search")
     {
+        _excludeSourceFiles.IsCheckedChanged += (_, _) => UpdateFoundResultsFiles();
         _workflowPrm.IsChecked = workflow == Workflow.prm;
         _workflowDia.IsChecked = workflow == Workflow.dia;
         _workflowDda.IsChecked = workflow == Workflow.dda;
@@ -440,7 +443,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         _importPeptideSearch.InitializeSpectrumSourceFiles(_document);
         _importPeptideSearch.UpdateSpectrumSourceFilesFromDirs(
             _importPeptideSearch.GetDirsToSearch(Path.GetDirectoryName(_documentPath)), false, null);
-        _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles().ToList();
+        _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles(ExcludeSourceFiles).ToList();
         // As ImportPeptideSearchDlg.NextPage: for DIA the results are runs the user chooses, not the runs the library's
         // spectra came from, unless the search results are peak boundaries or the library's spectra are DIA
         _hasPeakBoundaries = !UseExistingLibrary && _searchFiles.FilePaths.All(path => path.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
@@ -500,17 +503,75 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
             return panel;
         }
         panel.Children.Add(new TextBlock { Text = "Results files found:" });
-        _resultsFilesFound.ItemsSource = _foundResultsFiles.Select(file => file.Path).ToList();
         panel.Children.Add(_resultsFilesFound);
-        var missing = _importPeptideSearch.GetMissingResultsFiles().ToList();
-        if (missing.Count > 0)
+        _missingPanel.Children.Clear();
+        _missingPanel.Children.Add(new TextBlock { Text = "Missing results files:" });
+        _missingPanel.Children.Add(_resultsFilesMissing);
+        panel.Children.Add(_missingPanel);
+        // The files a search was of are the results
+        if (_searchedFiles == null)
         {
-            panel.Children.Add(new TextBlock { Text = "Missing results files:" });
-            _resultsFilesMissing.ItemsSource = missing;
-            panel.Children.Add(_resultsFilesMissing);
+            var browse = new Button { Content = "Browse...", MinWidth = 80 };
+            browse.Click += async (_, _) => await BrowseMissingResultsFiles();
+            var find = new Button { Content = "Find...", MinWidth = 80 };
+            find.Click += async (_, _) => await FindMissingResultsFiles();
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            buttons.Children.Add(browse);
+            buttons.Children.Add(find);
+            _missingPanel.Children.Add(buttons);
+            panel.Children.Add(_excludeSourceFiles);
         }
+        ShowFoundResultsFiles();
         AddImportOptions(panel);
         return panel;
+    }
+
+    // As ImportResultsControl.UpdateResultsFilesUI
+    private void ShowFoundResultsFiles()
+    {
+        _resultsFilesFound.ItemsSource = _foundResultsFiles.Select(file => file.Path).ToList();
+        var missing = _importPeptideSearch.GetMissingResultsFiles(ExcludeSourceFiles).ToList();
+        _resultsFilesMissing.ItemsSource = missing;
+        _missingPanel.IsVisible = missing.Count > 0;
+        _excludeSourceFiles.IsVisible = _importPeptideSearch.SpectrumSourceFiles.Values.Any(file => file.HasExactMatch);
+    }
+
+    private bool ExcludeSourceFiles => _excludeSourceFiles.IsChecked == true;
+
+    private void UpdateFoundResultsFiles()
+    {
+        _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles(ExcludeSourceFiles).ToList();
+        ShowFoundResultsFiles();
+    }
+
+    /// <summary>As ImportResultsControl.browseToResultsFileButton_Click: the files chosen are the missing ones of the same names.</summary>
+    private async Task BrowseMissingResultsFiles()
+    {
+        var chosen = new List<ImportPeptideSearch.FoundResultsFile>();
+        await BrowseResultsFiles(chosen);
+        foreach (var file in chosen)
+            _importPeptideSearch.TryMatch(file.Path, true);
+        if (chosen.Count > 0)
+            UpdateFoundResultsFiles();
+    }
+
+    /// <summary>As ImportResultsControl.findResultsFilesButton_Click: looks for the files in a folder and the folders in it.</summary>
+    private async Task FindMissingResultsFiles()
+    {
+        if (await FileDialogs.ShowFolderDialog(this, "Results Directory", Path.GetDirectoryName(Path.GetDirectoryName(_documentPath))) is not { } folder)
+            return;
+        try
+        {
+            await LongWaitDlg.PerformWork(this, "Searching for Results Files", string.Empty, broker =>
+                _importPeptideSearch.UpdateSpectrumSourceFilesFromDirs(new[] { folder }.Concat(ImportPeptideSearch.GetSubdirectories(folder)), true, broker));
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, "An error occurred attempting to find results files." + Environment.NewLine + x.Message);
+        }
+        UpdateFoundResultsFiles();
+        if (_importPeptideSearch.GetMissingResultsFiles(ExcludeSourceFiles).Any())
+            await MessageDlg.Show(this, "Could not find all the missing results files.");
     }
 
     private void AddImportOptions(Panel panel)
