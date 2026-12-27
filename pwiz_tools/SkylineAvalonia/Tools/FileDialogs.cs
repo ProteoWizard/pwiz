@@ -80,6 +80,18 @@ internal sealed class FileDialogs
         }).ContinueWith(task => task.Result?.TryGetLocalPath(), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    /// <summary>The folder chosen, or null when the user cancelled. Starts in the initial folder when there is one.</summary>
+    public async Task<string?> ShowFolderDialog(Window owner, string? title, string? initialFolder = null)
+    {
+        if (InApp)
+            return await new FolderDialogWindow(title, initialFolder).ShowDialog<string?>(owner);
+        var options = new FolderPickerOpenOptions { Title = title };
+        if (!string.IsNullOrEmpty(initialFolder))
+            options.SuggestedStartLocation = await owner.StorageProvider.TryGetFolderFromPathAsync(initialFolder);
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(options);
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
     private static IReadOnlyList<FilePickerFileType> PickerFileTypes(FileDialogOptions options)
     {
         return options.Filters.Select(filter => new FilePickerFileType(filter.Name) { Patterns = filter.Patterns }).ToList();

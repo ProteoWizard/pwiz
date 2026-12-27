@@ -21,9 +21,12 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model.Util;
+using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
@@ -63,6 +66,22 @@ internal sealed class HelpMenu
         var about = new MenuItem { Header = "_About" };
         about.Click += (_, _) => _ = new AboutDlg().ShowDialog(_mainWindow);
         help.Items.Add(about);
+        // As Skyline: only for a user who holds Shift while opening the menu
+        var submitErrorReport = new MenuItem { Header = "Submit _Error Report...", IsVisible = false };
+        submitErrorReport.Click += (_, _) => _ = new ReportErrorWindow(
+            new ErrorReport(new ApplicationException("Submitting an unhandled error report"), new StackTrace(1, true)),
+            () => _mainWindow.Document).ShowDialog(_mainWindow);
+        help.Items.Add(submitErrorReport);
+        bool isShift = false;
+        _mainWindow.AddHandler(InputElement.PointerPressedEvent, (_, e) => isShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            RoutingStrategies.Tunnel, true);
+        _mainWindow.AddHandler(InputElement.KeyDownEvent, (_, e) => isShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            RoutingStrategies.Tunnel, true);
+        help.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, help))
+                submitErrorReport.IsVisible = isShift;
+        };
         return help;
     }
 

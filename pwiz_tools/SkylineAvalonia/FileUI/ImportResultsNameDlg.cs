@@ -94,7 +94,8 @@ internal sealed class ImportResultsNameDlg : Window
         return row;
     }
 
-    private bool IsRemove => _remove.IsChecked == true;
+    /// <summary>Whether the user chose to remove any of what the names share.</summary>
+    public bool IsRemove => _remove.IsChecked == true;
 
     private string Prefix => IsRemove ? _prefix.Text ?? string.Empty : string.Empty;
 

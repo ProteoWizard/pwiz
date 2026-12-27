@@ -58,12 +58,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
             Icon = ImageResources.Skyline;
 
-            var docPeptides = new Dictionary<Target, PeptideDocNode>();
-            foreach (var nodePep in Program.ActiveDocumentUI.Peptides.Where(nodePep => nodePep.PercentileMeasuredRetentionTime.HasValue && !nodePep.IsDecoy))
-            {
-                if (!docPeptides.ContainsKey(nodePep.ModifiedTarget))
-                    docPeptides[nodePep.ModifiedTarget] = nodePep;
-            }
+            var docPeptides = StandardRegression.GetMeasuredPeptides(Program.ActiveDocumentUI);
 
             _standard = standard;
             _recalibrationPeptides = standard?.Peptides.OrderBy(pep => pep.Irt).Select(pep => new StandardPeptide
@@ -626,24 +621,8 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 yield return new RegressionOption(Resources.RegressionOption_All_Fixed_points__linear_, new RegressionLine());
                 yield return new RegressionOption(Resources.RegressionOption_All_Fixed_points__logarithmic_, new LogRegression(true));
 
-                foreach (var standard in Settings.Default.IrtStandardList.Where(standard => !ReferenceEquals(standard, thisStandard) && standard.Peptides.Count > 0))
-                {
-                    var pepMatches = new List<Tuple<DbIrtPeptide, PeptideDocNode>>();
-                    foreach (var pep in standard.Peptides)
-                    {
-                        if (docPeptides.TryGetValue(pep.GetNormalizedModifiedSequence(), out var nodePep))
-                        {
-                            pepMatches.Add(Tuple.Create(pep, nodePep));
-                        }
-                    }
-                    if (IrtRegression.TryGet<RegressionLine>(
-                        pepMatches.Select(pep => (double) pep.Item2.PercentileMeasuredRetentionTime.Value).ToList(),
-                        pepMatches.Select(pep => pep.Item1.Irt).ToList(),
-                        RCalcIrt.MinStandardCount(standard.Peptides.Count), out var regressionLine))
-                    {
-                        yield return new RegressionOption(standard.Name, (RegressionLine) regressionLine, false, pepMatches, null);
-                    }
-                }
+                foreach (var match in StandardRegression.FindAll(docPeptides, Settings.Default.IrtStandardList.Where(standard => !ReferenceEquals(standard, thisStandard))))
+                    yield return new RegressionOption(match.StandardName, match.Regression, false, match.MatchedPeptides, null);
             }
 
             public override string ToString()

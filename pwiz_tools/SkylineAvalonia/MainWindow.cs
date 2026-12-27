@@ -1155,7 +1155,7 @@ internal sealed partial class MainWindow : Window
         }
         if (Document == null || !await CheckForExistingResultsBeforeImporting(Document, documentPath))
             return;
-        var dlg = new FileUI.ImportResultsDlg(Document, documentPath);
+        var dlg = new FileUI.ImportResultsDlg(Document, documentPath) { FileDialogs = FileDialogs };
         var namedResults = await dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this);
         if (namedResults == null || namedResults.Length == 0 || Document == null)
             return;

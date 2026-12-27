@@ -491,8 +491,7 @@ internal sealed class ExportMethodDlg : Window
         const string title = "Method Template";
         if (IsTemplateFolder)
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
-            if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder)
+            if (await _mainWindow.FileDialogs.ShowFolderDialog(this, title) is not { } folder)
                 return;
             if (GetTemplateFolderError(folder) is { } error)
                 ShowError(error, _templateFile);

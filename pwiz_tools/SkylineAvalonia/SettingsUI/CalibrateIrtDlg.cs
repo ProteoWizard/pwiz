@@ -28,6 +28,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Graphs;
 
@@ -37,8 +39,9 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Calibrate iRT Calculator, as Skyline's CalibrateIrtDlg for a new standard: Use Results picks evenly spaced
 /// standard peptides from the document's measured times, and two of them, the fixed points, are given iRT values
 /// that set a line through which the iRT values of the others follow. Given a standard, it is recalibrated instead: the
-/// fixed points are given new iRT values, and the rest follow. Closes with the new standard, or null when cancelled.
-/// Calculating from another standard and the CiRT peptides are not here yet.
+/// fixed points are given new iRT values, and the rest follow. The line can also be that of another standard whose
+/// peptides the document measured, or of the CiRT peptides found among the document's. Closes with the new standard, or
+/// null when cancelled.
 /// </summary>
 internal sealed class CalibrateIrtDlg : Window
 {
@@ -68,11 +71,13 @@ internal sealed class CalibrateIrtDlg : Window
     private readonly TextBlock _equation = new();
     private bool _updating;
 
-    // The ways of calculating the iRT values, as CalibrateIrtDlg.RegressionOption.All without the other standards
-    private static readonly (string Name, IIrtRegression Regression)[] REGRESSION_OPTIONS =
+    private const string CIRT_OPTION_NAME = "CiRT (discovered)";
+
+    // The ways of calculating the iRT values, in the order they are listed
+    private readonly List<RegressionOption> _options = new()
     {
-        ("Fixed points (linear)", new RegressionLine()),
-        ("Fixed points (logarithmic)", new LogRegression(true)),
+        new RegressionOption("Fixed points (linear)", new RegressionLine()),
+        new RegressionOption("Fixed points (logarithmic)", new LogRegression(true)),
     };
 
     /// <param name="document">The document whose measured times the standards are picked by</param>
@@ -92,19 +97,23 @@ internal sealed class CalibrateIrtDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        _regression.ItemsSource = REGRESSION_OPTIONS.Select(option => option.Name).ToList();
+        _options.AddRange(StandardRegression.FindAll(StandardRegression.GetMeasuredPeptides(document),
+                Settings.Default.IrtStandardList.Where(other => !ReferenceEquals(other, standard)))
+            .Select(match => new RegressionOption(match.StandardName, match.Regression) { MatchedPeptides = match.MatchedPeptides }));
+        foreach (var option in _options)
+            _regression.Items.Add(option.Name);
         _regression.SelectedIndex = 0;
-        _regression.SelectionChanged += (_, _) => UpdateEquation();
+        _regression.SelectionChanged += async (_, _) => await RegressionChanged();
         _minPeptide.SelectionChanged += (_, _) => UpdateEquation();
         _maxPeptide.SelectionChanged += (_, _) => UpdateEquation();
         _minIrt.TextChanged += (_, _) => UpdateEquation();
         _maxIrt.TextChanged += (_, _) => UpdateEquation();
 
         var useResults = new Button { Content = "Use Results" };
-        useResults.Click += (_, _) => UseResults();
-        var graphRegression = new Button { Content = "Graph..." };
+        useResults.Click += async (_, _) => await UseResults();
+        var graphRegression = new Button { Name = "btnGraph", Content = "Graph..." };
         graphRegression.Click += (_, _) => GraphRegression();
-        var graphIrts = new Button { Content = "Graph..." };
+        var graphIrts = new Button { Name = "btnGraphIrts", Content = "Graph..." };
         graphIrts.Click += (_, _) => GraphIrts();
 
         var fields = new StackPanel { Spacing = 4 };
@@ -208,67 +217,189 @@ internal sealed class CalibrateIrtDlg : Window
         return field;
     }
 
-    private IIrtRegression SelectedRegression => REGRESSION_OPTIONS[Math.Max(0, _regression.SelectedIndex)].Regression;
+    private RegressionOption SelectedOption => _options[Math.Max(0, _regression.SelectedIndex)];
 
     // The standard peptides in the order the fixed point peptides are listed
     private List<StandardPeptide> PeptidesSorted => _peptides.OrderBy(peptide => peptide.CalibrateFrom).ToList();
 
     /// <summary>
-    /// As CalibrateIrtDlg.SetCalibrationPeptides: picks the standard peptides from the measured times of the
-    /// document's peptides, after saying when there are too few of them, and asking when there are fewer than
-    /// suggested.
+    /// As CalibrateIrtDlg.comboRegression_SelectedIndexChanged: only a line through fixed points lets them be chosen, and
+    /// for the line of another standard the peptides to calibrate are picked from the results when there are none yet
+    /// or many are the other standard's own.
     /// </summary>
-    private void UseResults()
+    private async Task RegressionChanged()
+    {
+        if (_updating || _regression.SelectedIndex < 0)
+            return;
+        var option = SelectedOption;
+        _minIrt.IsEnabled = _maxIrt.IsEnabled = _minPeptide.IsEnabled = _maxPeptide.IsEnabled = option.IsFixedPoint;
+        if (!option.IsFixedPoint)
+            _minIrt.Text = _maxIrt.Text = string.Empty;
+        if (option.StandardPeptides != null && !IsRecalibration)
+        {
+            ShowPeptides(option.StandardPeptides);
+            return;
+        }
+        if (!option.IsFixedPoint && !IsRecalibration)
+        {
+            var regressionPeptides = option.MatchedPeptides!.Select(match => match.Item1.ModifiedTarget).ToHashSet();
+            if (_peptides.Count == 0 || _peptides.Count(peptide => regressionPeptides.Contains(peptide.Target)) >= regressionPeptides.Count / 2)
+            {
+                if (!await UseResults())
+                    _regression.SelectedIndex = 0;
+                return;
+            }
+        }
+        // Between lines through fixed points, those chosen stay
+        if (option.IsFixedPoint && _minPeptide.ItemCount == _peptides.Count)
+            UpdateEquation();
+        else
+            ShowPeptides(_peptides.ToList());
+    }
+
+    /// <summary>
+    /// As CalibrateIrtDlg.SetCalibrationPeptides: picks the standard peptides from the measured times of the
+    /// document's peptides, those of the standard calibrated against left out, after saying when there are too few of
+    /// them, and asking when there are fewer than suggested. False when none were picked.
+    /// </summary>
+    private async Task<bool> UseResults()
     {
         if (!_document.Settings.HasResults)
         {
             ShowError("The document must contain results to calibrate a standard.");
-            return;
+            return false;
         }
+        var exclude = SelectedOption.MatchedPeptides?.Select(match => match.Item2.ModifiedTarget).ToHashSet() ?? new HashSet<Target>();
+        string notInStandard = exclude.Count > 0 ? " not in this standard" : string.Empty;
         int count = _document.Molecules.Where(nodePep => nodePep.SchedulingTime.HasValue)
-            .Select(nodePep => nodePep.ModifiedTarget).Distinct().Count();
+            .Select(nodePep => nodePep.ModifiedTarget).Distinct().Count(target => !exclude.Contains(target));
         if (count < MIN_STANDARD_PEPTIDES)
         {
             ShowError(string.Format(CultureInfo.CurrentCulture,
-                "The document contains results for {0} peptides, which is less than the minimum requirement of {1} to calibrate a standard.",
-                count, MIN_STANDARD_PEPTIDES));
-            return;
+                "The document contains results for {0} peptides{2}, which is less than the minimum requirement of {1} to calibrate a standard.",
+                count, MIN_STANDARD_PEPTIDES, notInStandard));
+            return false;
         }
         if (count > MAX_STANDARD_PEPTIDES_WITHOUT_ASKING)
         {
-            new AddIrtStandardsDlg(count, string.Format(CultureInfo.CurrentCulture,
-                "The current document contains {0} peptides with measured retention times. It is suggested that you use a small number of peptides that can be easily measured in a single injection for an iRT standard. You can do this by editing the document to contain only the desired peptides, or by choosing a number of peptides below to have Skyline select automatically from the current document.",
-                count)).ShowDialog<int?>(this).ContinueWith(task =>
-            {
-                if (task.Result is { } chosen)
-                    PickPeptides(chosen);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-            return;
+            var chosen = await new AddIrtStandardsDlg(count, string.Format(CultureInfo.CurrentCulture,
+                "The current document contains {0} peptides{1} with measured retention times. It is suggested that you use a small number of peptides that can be easily measured in a single injection for an iRT standard. You can do this by editing the document to contain only the desired peptides, or by choosing a number of peptides below to have Skyline select automatically from the current document.",
+                count, notInStandard)).ShowDialog<int?>(this);
+            if (chosen == null)
+                return false;
+            count = chosen.Value;
         }
-        if (count < MIN_SUGGESTED_STANDARD_PEPTIDES)
+        else if (count < MIN_SUGGESTED_STANDARD_PEPTIDES && !await MultiButtonMsgDlg.ShowYesNo(this, string.Format(CultureInfo.CurrentCulture,
+                     "The document contains results for {0} peptides{2}, but using fewer than {1} standard peptides is not recommended. Are you sure you want to continue?",
+                     count, MIN_SUGGESTED_STANDARD_PEPTIDES, notInStandard)))
         {
-            string message = string.Format(CultureInfo.CurrentCulture,
-                "The document contains results for {0} peptides, but using fewer than {1} standard peptides is not recommended. Are you sure you want to continue?",
-                count, MIN_SUGGESTED_STANDARD_PEPTIDES);
-            MessageDialog.ShowAsync(this, message, MainWindow.AppName, MessageButtons.YesNo).ContinueWith(task =>
-            {
-                if (task.Result == MessageResult.Yes)
-                    PickPeptides(count);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-            return;
+            return false;
         }
-        PickPeptides(count);
+        return await PickPeptides(count, exclude);
     }
 
-    // As CalibrationGridViewDriver.Recalculate for a fixed point regression, without the CiRT peptides
-    private void PickPeptides(int count)
+    /// <summary>
+    /// As CalibrationGridViewDriver.Recalculate: picks evenly spaced peptides, from the CiRT peptides when the document
+    /// has enough of them and the user wants them, which makes them a way of calculating the iRT values.
+    /// </summary>
+    private async Task<bool> PickPeptides(int count, ICollection<Target> exclude)
     {
         if (!_picker.HasScoredPeptides)
             _picker.ScorePeptides(_document, new SilentProgressMonitor());
-        var picked = _picker.Pick(count, null, null);
-        // As StandardsChanged: the fixed point peptides are the first and last by retention time
-        SetPeptides(picked.Select(peptide => new StandardPeptide(peptide.Target, peptide.RetentionTime)).ToList(), 0, picked.Count - 1);
+        var option = SelectedOption;
+        bool isCirtOption = option.Name == CIRT_OPTION_NAME;
+        IrtPeptidePicker.CirtRegressionResult? cirtResult = _picker.GetCirtRegressionResult(count);
+        RegressionLine? cirtRegression = null;
+        List<Tuple<DbIrtPeptide, PeptideDocNode>>? cirtPeptides = null;
+        bool usePredefined = false;
+        if (cirtResult.Valid)
+        {
+            cirtRegression = cirtResult.Regression;
+            cirtPeptides = cirtResult.DbIrtPeptides.Zip(cirtResult.NodePeps, Tuple.Create).ToList();
+            switch (await MultiButtonMsgDlg.ShowYesNoCancel(this, string.Format(CultureInfo.CurrentCulture,
+                        "This document contains {0} CiRT peptides. Would you like to use {1} of them as your iRT standards?",
+                        _picker.CirtPeptideCount, count)))
+            {
+                case MessageResult.Yes:
+                    if (!option.IsFixedPoint && !isCirtOption)
+                        break;
+                    var answer = await MultiButtonMsgDlg.ShowYesNoCancel(this,
+                        "Would you like to use the predefined iRT values or calculate new iRT values based on the regression?",
+                        "Predefined values", "Calculate from regression");
+                    if (answer != MessageResult.Yes && answer != MessageResult.No)
+                        return false;
+                    usePredefined = answer == MessageResult.Yes;
+                    break;
+                case MessageResult.No:
+                    if (!isCirtOption)
+                        cirtRegression = null;
+                    cirtResult = null;
+                    break;
+                default:
+                    return false;
+            }
+        }
+        else if (_picker.CirtPeptideCount >= count)
+        {
+            await ShowCirtUnusable(cirtResult);
+        }
+
+        var picked = _picker.Pick(count, exclude, cirtResult);
+        if (cirtRegression == null || !option.IsFixedPoint && !isCirtOption)
+        {
+            ShowPeptides(picked.Select(peptide => new StandardPeptide(peptide.Target, peptide.RetentionTime)).ToList());
+            return true;
+        }
+        var cirtOption = new RegressionOption(CIRT_OPTION_NAME, cirtRegression)
+        {
+            MatchedPeptides = cirtPeptides,
+            StandardPeptides = picked.Select(peptide => new StandardPeptide(peptide.Target, peptide.RetentionTime)
+            {
+                PredefinedIrt = usePredefined ? _picker.CirtIrt(peptide.Target).GetValueOrDefault() : null,
+            }).ToList(),
+        };
+        int index = _options.FindIndex(existing => existing.Name == CIRT_OPTION_NAME);
+        if (index < 0)
+        {
+            index = _options.Count;
+            _options.Add(cirtOption);
+            _regression.Items.Add(cirtOption.Name);
+        }
+        else
+        {
+            _options[index] = cirtOption;
+        }
+        // The peptides picked replace those of a standard being recalibrated
+        _peptides.Clear();
+        if (_regression.SelectedIndex == index)
+            await RegressionChanged();
+        else
+            _regression.SelectedIndex = index;
+        return true;
     }
+
+    private async Task ShowCirtUnusable(IrtPeptidePicker.CirtRegressionResult cirtResult)
+    {
+        if (cirtResult.Regression == null)
+        {
+            await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture,
+                "{0} CiRT peptides were found, but a valid regression could not be calculated.", _picker.CirtPeptideCount));
+            return;
+        }
+        var lines = new List<string>
+        {
+            string.Format(CultureInfo.CurrentCulture,
+                "{0} CiRT peptides were found and a regression was calculated using {1} of them, but they did not sufficiently span the retention time range {2:0.#} to {3:0.#} minutes:",
+                _picker.CirtPeptideCount, cirtResult.Count, cirtResult.MinRt, cirtResult.MaxRt),
+            string.Empty,
+        };
+        lines.AddRange(cirtResult.Peptides.OrderBy(peptide => peptide.Time).Select(peptide =>
+            string.Format(CultureInfo.CurrentCulture, "{0} ({1})", peptide.NodePep.ModifiedTarget, Format(peptide.Time))));
+        await MessageDlg.Show(this, string.Join(Environment.NewLine, lines));
+    }
+
+    // Shows the peptides, with the first and last by retention time as the fixed points
+    private void ShowPeptides(IReadOnlyCollection<StandardPeptide> peptides) => SetPeptides(peptides, 0, peptides.Count - 1);
 
     // Shows the peptides, with the fixed points at these places in the order PeptidesSorted has them
     private void SetPeptides(IEnumerable<StandardPeptide> peptides, int minIndex, int maxIndex)
@@ -276,14 +407,15 @@ internal sealed class CalibrateIrtDlg : Window
         _peptides.Clear();
         _peptides.AddRange(peptides);
         _count.Text = _peptides.Count == 1 ? "1 peptide" : string.Format(CultureInfo.CurrentCulture, "{0} peptides", _peptides.Count);
-        var names = PeptidesSorted.Select(peptide => peptide.Target.ToString()).ToList();
+        // Another standard's line leaves no fixed points to choose
+        var names = SelectedOption.IsFixedPoint ? PeptidesSorted.Select(peptide => peptide.Target.ToString()).ToList() : new List<string>();
         _updating = true;
         try
         {
             _minPeptide.ItemsSource = names;
             _maxPeptide.ItemsSource = names.ToList();
-            _minPeptide.SelectedIndex = minIndex;
-            _maxPeptide.SelectedIndex = maxIndex;
+            _minPeptide.SelectedIndex = names.Count == 0 ? -1 : minIndex;
+            _maxPeptide.SelectedIndex = names.Count == 0 ? -1 : maxIndex;
         }
         finally
         {
@@ -292,11 +424,13 @@ internal sealed class CalibrateIrtDlg : Window
         UpdateEquation();
     }
 
-    /// <summary>As CalibrateIrtDlg.TryGetRegression: the line through the fixed points, or null with the reason.</summary>
+    /// <summary>As CalibrateIrtDlg.TryGetRegression: the line through the fixed points or of a standard, or null with the reason.</summary>
     private IIrtRegression? TryGetRegression(out string? error)
     {
         error = null;
-        var regression = SelectedRegression;
+        var regression = SelectedOption.Regression;
+        if (!SelectedOption.IsFixedPoint)
+            return regression;
         if (!double.TryParse(_minIrt.Text?.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out double minIrt))
         {
             error = "Min iRT value must contain a decimal value.";
@@ -345,8 +479,9 @@ internal sealed class CalibrateIrtDlg : Window
             return;
         var regression = TryGetRegression(out _);
         foreach (var peptide in _peptides)
-            peptide.Irt = regression?.GetY(peptide.CalibrateFrom) ?? double.NaN;
-        _equation.Text = regression?.DisplayEquation ?? string.Empty;
+            peptide.Irt = peptide.PredefinedIrt ?? regression?.GetY(peptide.CalibrateFrom) ?? double.NaN;
+        // Predefined iRT values do not follow from the line
+        _equation.Text = _peptides.Any(peptide => peptide.PredefinedIrt.HasValue) ? string.Empty : regression?.DisplayEquation ?? string.Empty;
         _grid.SetRows(_peptides.Select(peptide => (IReadOnlyList<string>)new[]
         {
             peptide.Target.ToString(),
@@ -368,10 +503,17 @@ internal sealed class CalibrateIrtDlg : Window
             ShowError(error!);
             return;
         }
+        if (SelectedOption.MatchedPeptides is { } matchedPeptides)
+        {
+            ShowGraph("Regression equation calculation",
+                matchedPeptides.Select(match => (double)match.Item2.PercentileMeasuredRetentionTime!.Value).ToArray(),
+                matchedPeptides.Select(match => match.Item1.Irt).ToArray(), regression, false);
+            return;
+        }
         var sorted = PeptidesSorted;
         var fixedPoints = new[] { sorted[_minPeptide.SelectedIndex], sorted[_maxPeptide.SelectedIndex] };
-        ShowGraph("Calibration", fixedPoints.Select(peptide => peptide.CalibrateFrom).ToArray(),
-            fixedPoints.Select(peptide => peptide.Irt).ToArray(), regression);
+        ShowGraph("Regression equation calculation", fixedPoints.Select(peptide => peptide.CalibrateFrom).ToArray(),
+            fixedPoints.Select(peptide => peptide.Irt).ToArray(), regression, IsRecalibration);
     }
 
     /// <summary>As CalibrateIrtDlg.GraphIrts: every standard peptide's measured time against its iRT value.</summary>
@@ -383,15 +525,15 @@ internal sealed class CalibrateIrtDlg : Window
             ShowError(error!);
             return;
         }
-        ShowGraph("iRT values", _peptides.Select(peptide => peptide.CalibrateFrom).ToArray(),
-            _peptides.Select(peptide => peptide.Irt).ToArray(), regression);
+        ShowGraph("Calibrated iRT values", _peptides.Select(peptide => peptide.CalibrateFrom).ToArray(),
+            _peptides.Select(peptide => peptide.Irt).ToArray(), regression, IsRecalibration);
     }
 
-    private void ShowGraph(string title, double[] times, double[] irts, IIrtRegression regression)
+    private void ShowGraph(string title, double[] times, double[] irts, IIrtRegression regression, bool isRecalibration)
     {
         new GraphRegression(new[]
         {
-            new GraphRegression.Data(title, IsRecalibration ? "Old iRT" : "Measured", IsRecalibration ? "New iRT" : "iRT", times, irts, regression as RegressionLine, null),
+            new GraphRegression.Data(title, isRecalibration ? "Old iRT" : "Measured", isRecalibration ? "New iRT" : "iRT", times, irts, regression as RegressionLine, null),
         }).ShowDialog(this);
     }
 
@@ -435,6 +577,18 @@ internal sealed class CalibrateIrtDlg : Window
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
     }
 
+    /// <summary>
+    /// A way of calculating iRT values from retention times: a line through two fixed points the user sets, or, with
+    /// the peptides it was fit to, that of another standard.
+    /// </summary>
+    private sealed record RegressionOption(string Name, IIrtRegression Regression)
+    {
+        public IReadOnlyList<Tuple<DbIrtPeptide, PeptideDocNode>>? MatchedPeptides { get; init; }
+        /// <summary>The peptides picked for the standard along with the line, or null.</summary>
+        public IReadOnlyCollection<StandardPeptide>? StandardPeptides { get; init; }
+        public bool IsFixedPoint => MatchedPeptides == null;
+    }
+
     private sealed class StandardPeptide
     {
         public StandardPeptide(Target target, double retentionTime)
@@ -447,6 +601,8 @@ internal sealed class CalibrateIrtDlg : Window
         public double RetentionTime { get; }
         /// <summary>The iRT value of the standard being recalibrated, or null for a new standard.</summary>
         public double? OriginalIrt { get; init; }
+        /// <summary>The iRT value to use whatever the line gives, or null.</summary>
+        public double? PredefinedIrt { get; init; }
         /// <summary>What the new iRT value is calculated from.</summary>
         public double CalibrateFrom => OriginalIrt ?? RetentionTime;
         public double Irt { get; set; } = double.NaN;
