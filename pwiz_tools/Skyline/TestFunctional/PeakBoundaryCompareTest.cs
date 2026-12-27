@@ -59,6 +59,9 @@ namespace pwiz.SkylineTestFunctional
         {
             var documentBase = TestFilesDir.GetTestPath("AQUA4_Human_picked_napedro2_short.sky");
             var peakBoundariesFile = GetLocalizedFile("OpenSwathPeaks.csv");
+            // First, while the table holds only what Skyline's startup put there: the verification
+            // clears it, and everything the rest of this test adds must be left for TestRunner's check.
+            VerifyToolTipTableCheck();
             RunUI(() => SkylineWindow.OpenFile(documentBase));
             WaitForDocumentLoaded();
             AddTrainedModels();
@@ -69,7 +72,6 @@ namespace pwiz.SkylineTestFunctional
             AddModel(comparePeakPickingDlg, "full model");
             CheckNumberComparisons(comparePeakPickingDlg, 3, 3, 3, 3);
             CheckGridRowsShared(comparePeakPickingDlg);
-            VerifyToolTipTableCheck();
 
             int numberResults = 0;
             RunUI(() =>
@@ -423,6 +425,10 @@ namespace pwiz.SkylineTestFunctional
             {
                 var saveMaxCapacity = KeyboardToolTipTableCheck.MaxCapacity;
                 var saveFailTests = KeyboardToolTipTableCheck.FailTests;
+                // Clearing the table must never erase growth that TestRunner would report.
+                var capacityBefore = KeyboardToolTipTableCheck.GetSize().Capacity;
+                Assert.IsTrue(capacityBefore < KeyboardToolTipTableCheck.LOG_CAPACITY,
+                    string.Format("Table already at {0} slots before the verification would clear it", capacityBefore));
                 try
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
