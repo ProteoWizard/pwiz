@@ -18,7 +18,9 @@
  * limitations under the License.
  */
 
+using System.Collections.Generic;
 using System.Linq;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -29,6 +31,9 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public class GraphSelection
     {
+        /// <summary>The most peptides a graph of several shows, as Skyline's.</summary>
+        public const int MAX_PEPTIDES_DISPLAYED = 100;
+
         /// <summary>
         /// The selection's graph, or null when the selection is not a peptide or below it, such as
         /// a protein, or is no longer in the document.
@@ -38,6 +43,41 @@ namespace pwiz.Skyline.Model.Results
             if (selectedPath == null || selectedPath.Length <= (int)SrmDocument.Level.Molecules || document.FindNode(selectedPath) == null)
                 return null;
             return new GraphSelection(document, selectedPath);
+        }
+
+        /// <summary>
+        /// The peptides a graph of several shows, as PeptidesAndTransitionGroups.Get finds them: all of a selected protein's,
+        /// and the peptide of any other node selected. Null when only one peptide and no protein is selected.
+        /// </summary>
+        public static IList<IdentityPath> GetPeptidePaths(SrmDocument document, IEnumerable<IdentityPath> selection)
+        {
+            if (!Settings.Default.AllowMultiplePeptideSelection)
+                return null;
+            bool proteinSelected = false;
+            var peptidePaths = new List<IdentityPath>();
+            var seen = new HashSet<IdentityPath>();
+            foreach (var path in selection.Where(path => path != null && !path.IsRoot))
+            {
+                if (path.Length == 1)
+                {
+                    if (!(document.FindNode(path) is PeptideGroupDocNode protein))
+                        continue;
+                    proteinSelected = true;
+                    foreach (var peptide in protein.Molecules)
+                    {
+                        var peptidePath = new IdentityPath(path, peptide.Id);
+                        if (seen.Add(peptidePath))
+                            peptidePaths.Add(peptidePath);
+                    }
+                }
+                else
+                {
+                    var peptidePath = path.GetPathTo((int) SrmDocument.Level.Molecules);
+                    if (seen.Add(peptidePath))
+                        peptidePaths.Add(peptidePath);
+                }
+            }
+            return proteinSelected || peptidePaths.Count > 1 ? peptidePaths : null;
         }
 
         private GraphSelection(SrmDocument document, IdentityPath selectedPath)

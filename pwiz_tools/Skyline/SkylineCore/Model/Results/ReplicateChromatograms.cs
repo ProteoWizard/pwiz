@@ -478,46 +478,11 @@ namespace pwiz.Skyline.Model.Results
                 CalculateAllIons(AllIonsExtractor.Value, selection.FirstOrDefault(), replicateIndex);
                 return;
             }
-            var peptidePaths = GetPeptidePaths(selection);
+            var peptidePaths = GraphSelection.GetPeptidePaths(Document, selection);
             if (peptidePaths == null)
                 Calculate(selection.FirstOrDefault(), replicateIndex);
             else
                 CalculatePeptides(peptidePaths, replicateIndex);
-        }
-
-        /// <summary>
-        /// The peptides to show summed, as PeptidesAndTransitionGroups.Get finds them: all of a selected protein's,
-        /// and the peptide of any other node selected. Null when only one peptide and no protein is selected.
-        /// </summary>
-        private IList<IdentityPath> GetPeptidePaths(IList<IdentityPath> selection)
-        {
-            if (!Settings.Default.AllowMultiplePeptideSelection)
-                return null;
-            bool proteinSelected = false;
-            var peptidePaths = new List<IdentityPath>();
-            var seen = new HashSet<IdentityPath>();
-            foreach (var path in selection.Where(path => path != null && !path.IsRoot))
-            {
-                if (path.Length == 1)
-                {
-                    if (!(Document.FindNode(path) is PeptideGroupDocNode protein))
-                        continue;
-                    proteinSelected = true;
-                    foreach (var peptide in protein.Molecules)
-                    {
-                        var peptidePath = new IdentityPath(path, peptide.Id);
-                        if (seen.Add(peptidePath))
-                            peptidePaths.Add(peptidePath);
-                    }
-                }
-                else
-                {
-                    var peptidePath = path.GetPathTo((int) SrmDocument.Level.Molecules);
-                    if (seen.Add(peptidePath))
-                        peptidePaths.Add(peptidePath);
-                }
-            }
-            return proteinSelected || peptidePaths.Count > 1 ? peptidePaths : null;
         }
 
         private void CalculatePeptides(IList<IdentityPath> peptidePaths, int replicateIndex)
@@ -582,7 +547,7 @@ namespace pwiz.Skyline.Model.Results
             // The tallest peaks only, the smallest drawn first, so the tallest are on top
             var curves = new List<ChromatogramCurve>();
             foreach (var summed in summedPeptides.OrderByDescending(summed => summed.BestPeak.Height)
-                         .Take(MAX_PEPTIDES_DISPLAYED).Reverse())
+                         .Take(GraphSelection.MAX_PEPTIDES_DISPLAYED).Reverse())
             {
                 var times = summed.Sum.Times;
                 double start = System.Math.Max(summed.BestPeak.StartRetentionTime, times[0]);
@@ -683,9 +648,6 @@ namespace pwiz.Skyline.Model.Results
             SetSinglePane();
             Status = GraphStatus.Ok;
         }
-
-        // As Skyline's: at most this many peptides are summed into one graph
-        private const int MAX_PEPTIDES_DISPLAYED = 100;
 
         private static double? ApexTime(TimeIntensities timeIntensities, double start, double end)
         {

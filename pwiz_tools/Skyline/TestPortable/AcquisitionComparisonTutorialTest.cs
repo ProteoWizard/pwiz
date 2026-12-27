@@ -122,7 +122,7 @@ namespace TestPerf
                 Completed(App.ClickMainMenuItem("View > Library Match"));
                 var libraryMatch = App.OpenWindows.Single(window => window.FormId.Contains("Library Match"));
                 TakeScreenshot(App.MainWindow, 3, 926, 610);
-                Completed(libraryMatch.ClickMenuItem(null, "Ion Types > B"));
+                Completed(libraryMatch.ClickMenuItem(null, "B"));
                 Completed(App.ClickMainMenuItem("Edit > Expand All > Precursors"));
                 TakeTopLeftScreenshot(TargetsForm, 4, 262, 306);
             }

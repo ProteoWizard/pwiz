@@ -251,6 +251,8 @@ internal sealed class RetentionTimeRegressionView : GraphView
         double margin = (xs.Max() - xs.Min()) * X_MARGIN;
         double xMin = xs.Min() - margin, xMax = xs.Max() + margin;
         FullXRangeProvider = () => (xMin, xMax);
+        // A peptide without a measured time may be placed below zero, which is out of sight
+        YAxisMin = ResidualsConversion == null ? 0 : null;
         ShowPlot();
     }
 
@@ -272,6 +274,9 @@ internal sealed class RetentionTimeRegressionView : GraphView
 
     private void AddPoints(Plot plot, IReadOnlyCollection<DataPoint> points, string? label, Color color, float size)
     {
+        // A point without both a score and a time has no residual
+        if (ResidualsConversion != null)
+            points = points.Where(point => point.X.HasValue && point.Y.HasValue).ToList();
         if (points.Count == 0)
             return;
         var scatter = plot.Add.ScatterPoints(points.Select(GetX).ToArray(), points.Select(GetY).ToArray(), color);

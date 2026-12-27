@@ -53,6 +53,8 @@ internal sealed class PasteDlg : Window
     private readonly TabControl _tabs = new();
     private readonly EditableGrid _proteinGrid;
     private readonly EditableGrid _peptideGrid;
+    // The rows and names already looked for in the background proteome
+    private readonly HashSet<(int, string)> _proteinNamesSought = new();
 
     public PasteDlg(SrmDocument document, IdentityPath? selectedPath, TABS tab = TABS.PeptideList)
     {
@@ -81,6 +83,8 @@ internal sealed class PasteDlg : Window
             new EditableGridColumn("Protein Description", IsReadOnly: true),
         });
         _peptideGrid.RowsPasted += AssociatePastedPeptides;
+        _proteinGrid.RowsPasted += (_, _) => FillProteins();
+        _proteinGrid.CurrentCellChanged += (_, _) => FillProteins();
 
         var insert = new Button { Content = "Insert", IsDefault = true, MinWidth = 80 };
         insert.Click += (_, _) => OkDialog();
@@ -188,6 +192,36 @@ internal sealed class PasteDlg : Window
             }
         }
         return associated;
+    }
+
+    /// <summary>
+    /// As PasteDlg.gridViewProteins_CellValueChanged: a protein which has only a name gets its sequence and the rest from
+    /// the background proteome, once for each name.
+    /// </summary>
+    private void FillProteins()
+    {
+        var backgroundProteome = _document.Settings.PeptideSettings.BackgroundProteome;
+        if (backgroundProteome.IsNone)
+            return;
+        var rows = _proteinGrid.Rows;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            string name = rows[i][0].Trim();
+            if (name.Length == 0 || rows[i].Skip(1).Any(value => value.Length > 0) || !_proteinNamesSought.Add((i, name)))
+                continue;
+            // The name of a protein in the background proteome may have an extra "|" on the end
+            var fastaSequence = backgroundProteome.GetFastaSequence(name, out var metadata) ??
+                                backgroundProteome.GetFastaSequence(name + "|", out metadata);
+            if (fastaSequence == null)
+                continue;
+            var values = new[]
+            {
+                fastaSequence.Name, fastaSequence.Description, fastaSequence.Sequence, metadata?.Accession,
+                metadata?.PreferredName, metadata?.Gene, metadata?.Species,
+            };
+            for (int column = 0; column < values.Length; column++)
+                _proteinGrid.SetValue(column, i, values[column] ?? string.Empty);
+        }
     }
 
     /// <summary>The protein list as it is in its grid.</summary>

@@ -74,6 +74,9 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>True when the series stack on each other: the transitions of one precursor.</summary>
         public bool IsStacked { get; private set; }
 
+        /// <summary>True when each series is the area of a whole peptide, as when a protein or several peptides are selected.</summary>
+        public bool ShowsPeptides { get; private set; }
+
         /// <summary>The title of the value axis, which names the normalization.</summary>
         public string YAxisTitle { get; private set; }
 
@@ -104,6 +107,7 @@ namespace pwiz.Skyline.Model.Results
         {
             Series = ImmutableList<ReplicateSeries>.EMPTY;
             IsStacked = false;
+            ShowsPeptides = false;
             Expected = ExpectedSource.None;
             ExpectedValues = ImmutableList<double>.EMPTY;
             DotProducts = ImmutableList<double?>.EMPTY;
@@ -184,6 +188,42 @@ namespace pwiz.Skyline.Model.Results
             }
             Series = ImmutableList.ValueOf(series);
             Status = GraphStatus.Ok;
+        }
+
+        /// <summary>
+        /// Fills in one series for each peptide: the sum of its precursors' areas, or the mean of their ratios to the
+        /// standard. Shows the peptides with the largest areas when there are too many.
+        /// </summary>
+        public void CalculatePeptides(IEnumerable<IdentityPath> peptidePaths)
+        {
+            Calculate(null);
+            if (Status == GraphStatus.NoResults)
+                return;
+            ShowsPeptides = true;
+            Status = GraphStatus.Ok;
+            var normalizeOption = GetEffectiveNormalizeOption();
+            var calculator = new NormalizedValueCalculator(Document);
+            var series = new List<ReplicateSeries>();
+            foreach (var path in peptidePaths)
+            {
+                if (!(Document.FindNode(path) is PeptideDocNode peptide))
+                    continue;
+                var normalizationMethod = calculator.NormalizationMethodForMolecule(peptide, normalizeOption);
+                var selection = GraphSelection.Create(Document, path);
+                var precursors = peptide.TransitionGroups
+                    .Where(group => !NormalizationMethod.RatioToLabel.Matches(normalizationMethod, group.LabelType))
+                    .Select(group => GetPrecursorSeries(selection, calculator, normalizeOption, group)).ToList();
+                bool isRatio = normalizationMethod is NormalizationMethod.RatioToLabel;
+                var values = Enumerable.Range(0, ReplicateNames.Count).Select(i =>
+                {
+                    var present = precursors.Select(precursor => precursor.Values[i]).OfType<double>().ToList();
+                    if (present.Count == 0)
+                        return (double?)null;
+                    return isRatio ? present.Average() : present.Sum();
+                });
+                series.Add(new ReplicateSeries(peptide.ModifiedSequenceDisplay, peptide.Color, path, false, values));
+            }
+            Series = ImmutableList.ValueOf(series.OrderByDescending(s => s.Values.Max() ?? 0).Take(GraphSelection.MAX_PEPTIDES_DISPLAYED));
         }
 
         /// <summary>

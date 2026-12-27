@@ -44,7 +44,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
     protected override Window CreatePropertiesDlg() => new AreaChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
+        (state.Document, string.Join("|", state.Selection.Select(path => path.ToString())), state.ReplicateIndex,
          Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly,
          Settings.Default.AreaLogScale, GroupingKey(), Settings.Default.ShowLibraryPeakArea,
          Settings.Default.PeakAreaDotpDisplay, Settings.Default.PeakAreaDotpCutoffShow, Settings.Default.ShowTransitionGraphs,
@@ -56,7 +56,10 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
     {
         _document = state.Document;
         var panes = GetPanes(state.Document, state.Selection.FirstOrDefault());
-        _peakAreas = CalculatePane(state.Document, panes[0].Path, panes[0].Transitions);
+        var peptidePaths = GraphSelection.GetPeptidePaths(state.Document, state.Selection);
+        if (peptidePaths != null)
+            panes = panes.Take(1).ToList();
+        _peakAreas = CalculatePane(state.Document, panes[0].Path, panes[0].Transitions, peptidePaths);
         SetLowerPaneCount(_peakAreas.Status == ReplicatePeakAreas.GraphStatus.Ok ? panes.Count - 1 : 0);
         switch (_peakAreas.Status)
         {
@@ -75,7 +78,8 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         }
     }
 
-    private static ReplicatePeakAreas CalculatePane(SrmDocument document, IdentityPath? path, TransitionDisplay transitions)
+    private static ReplicatePeakAreas CalculatePane(SrmDocument document, IdentityPath? path, TransitionDisplay transitions,
+        IList<IdentityPath>? peptidePaths = null)
     {
         var peakAreas = new ReplicatePeakAreas(document)
         {
@@ -83,7 +87,10 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
             QuantitativeOnly = Settings.Default.ShowQuantitativeOnly,
             Transitions = transitions,
         };
-        peakAreas.Calculate(path);
+        if (peptidePaths != null)
+            peakAreas.CalculatePeptides(peptidePaths);
+        else
+            peakAreas.Calculate(path);
         return peakAreas;
     }
 
@@ -94,7 +101,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
                         Settings.Default.AreaNormalizeOption.Constrain(state.Document.Settings).AllowLogScale;
         pane.DrawBars(peakAreas.ReplicateNames, peakAreas.Series, peakAreas.IsStacked, peakAreas.YAxisTitle,
                       state.ReplicateIndex, logScale, CurrentGrouping(state.Document), GetExpectation(peakAreas),
-                      GetScaling(Settings.Default.AreaNormalizeOption));
+                      GetScaling(Settings.Default.AreaNormalizeOption), peakAreas.ShowsPeptides);
     }
 
     /// <summary>

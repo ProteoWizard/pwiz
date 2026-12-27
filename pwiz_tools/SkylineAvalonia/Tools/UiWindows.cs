@@ -131,8 +131,16 @@ internal sealed class UiWindows
                 form.InvalidateMeasure();
             }
         }
+        // A panel draws nothing where its window's background shows through, as beside the buttons over a graph
+        using var opaque = new RenderTargetBitmap(pixelSize, new Vector(96 * scale, 96 * scale));
+        using (var context = opaque.CreateDrawingContext())
+        {
+            var rect = new Rect(bitmap.Size);
+            context.FillRectangle((TopLevel.GetTopLevel(form) as Window)?.Background ?? Brushes.White, rect);
+            context.DrawImage(bitmap, rect);
+        }
         using var stream = new MemoryStream();
-        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        opaque.Save(stream, PngBitmapEncoderOptions.Default);
         return stream.ToArray();
     }
 
@@ -554,13 +562,15 @@ internal sealed class UiWindows
                     if (control == @"Targets" && _windows._mainWindow.TargetsMenu is { } targetsMenu)
                     {
                         // The tree's right-click menu, opened beneath the target selected
-                        var menu = targetsMenu.Build();
-                        var menuItems = menu.Items.ToList();
-                        menu.Items.Clear();
-                        flyout = new MenuFlyout { Placement = PlacementMode.Bottom };
-                        foreach (var menuItem in menuItems)
-                            flyout.Items.Add(menuItem);
+                        flyout = ToFlyout(targetsMenu.Build(), PlacementMode.Bottom);
                         flyout.ShowAt(_windows._mainWindow.TargetTree.SelectedRow);
+                        return;
+                    }
+                    if (string.IsNullOrEmpty(control) && new OpenForms(_windows._mainWindow).FindPlot(FormId) is { } plot)
+                    {
+                        // A graph's right-click menu, opened in the middle of the graph
+                        flyout = ToFlyout(plot.BuildContextMenu(), PlacementMode.Center);
+                        flyout.ShowAt(plot);
                         return;
                     }
                     var dropDown = _windows.Controls(FormId).Find(control, FormControls.HasMenu, @"drop-down menu");
@@ -619,6 +629,16 @@ internal sealed class UiWindows
                     flyout?.Hide();
                 });
             }
+        }
+
+        private static MenuFlyout ToFlyout(ContextMenu menu, PlacementMode placement)
+        {
+            var menuItems = menu.Items.ToList();
+            menu.Items.Clear();
+            var flyout = new MenuFlyout { Placement = placement };
+            foreach (var menuItem in menuItems)
+                flyout.Items.Add(menuItem);
+            return flyout;
         }
 
         // A menu once it shows its items: it opens, and lays its items out, in passes after the one that asked for it

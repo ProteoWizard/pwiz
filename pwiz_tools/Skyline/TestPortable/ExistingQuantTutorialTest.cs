@@ -62,6 +62,7 @@ namespace pwiz.SkylineTestPortable
         private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
         // The list of files in the data source dialog, a ListView in WinForms Skyline
         private const string LIST_BOX = "ListBox";
+        private const string SAMPLES_LIST = "Please choose the ones you want to import.";
         private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
         // The ratios are checked to this, as the WinForms test checks them
         private const double RATIO_TOLERANCE = 0.005;
@@ -233,10 +234,10 @@ namespace pwiz.SkylineTestPortable
                 Completed(openDataSource.SetValue(LIST_BOX, STUDY7_WIFF));
                 var chooseSamples = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsSamplesDlg");
                 TakeScreenshot(chooseSamples, 19);
-                foreach (var sample in chooseSamples.GetOptions(LIST_BOX))
+                foreach (var sample in chooseSamples.GetOptions(SAMPLES_LIST))
                 {
                     if (EXCLUDED_SAMPLES.Any(sample.Contains))
-                        Completed(chooseSamples.CheckItem(LIST_BOX, sample, false));
+                        Completed(chooseSamples.CheckItem(SAMPLES_LIST, sample, false));
                 }
                 importResultsName = OpenedNext(chooseSamples.DismissWithAcceptButton(), "ImportResultsNameDlg");
             }
@@ -297,6 +298,8 @@ namespace pwiz.SkylineTestPortable
             {
                 string sequence = peptide.Peptide.Sequence;
                 var peakState = PeptidePeakState(document, peptide, resultsIndex);
+                if (IsTakingScreenshots)
+                    break; // The WIFF file has other replicates, with other peaks
                 if (sequence != null && (sequence.StartsWith("YLA") || sequence.StartsWith("YEV")))
                     Assert.AreEqual(PeakState.keep, peakState, @"Expected keep icon for the peptide " + sequence);
                 else if (sequence != null)

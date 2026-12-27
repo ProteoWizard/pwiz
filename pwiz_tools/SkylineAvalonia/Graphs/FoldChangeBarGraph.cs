@@ -112,8 +112,7 @@ internal sealed class FoldChangeBarGraph : GraphView, IDisposable
         }
         plot.Add.Plottable(new BarsPlot(bars));
         plot.Add.HorizontalLine(0, 1, Colors.Black);
-        SetTargetTicks(plot, _labels, rows.Select(RowPath).ToList());
-        plot.XLabel(def.PerProtein ? "Protein" : "Peptide");
+        SetTargetTicks(plot, _labels, rows.Select(RowPath).ToList(), def.PerProtein ? "Protein" : "Peptide");
         plot.YLabel("Log 2 Fold Change");
         FullXRangeProvider = () => (-0.5, rows.Count - 0.5);
         ShowPlot();

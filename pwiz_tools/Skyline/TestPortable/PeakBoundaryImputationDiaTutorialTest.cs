@@ -201,6 +201,9 @@ namespace TestPerf
             App.SelectedResultsIndex = REPLICATE_ENRICHED;
             WaitForCondition(() => Regression().GetGraphPanes().Single().YAxisTitle.Contains(GetReplicateName(REPLICATE_ENRICHED)), LOAD_WAIT_MILLIS,
                 @"Expecting the regression of the enriched sample");
+            // The graph of the replicate chosen comes to the front
+            if (IsTakingScreenshots)
+                Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
             TakeScreenshot(Regression(), 15, 777, 593);
             Completed(Regression().DismissWithCancelButton());
             SelectPeptide(PEPTIDE_WELL_IMPUTED);
@@ -238,6 +241,7 @@ namespace TestPerf
                 LOAD_WAIT_MILLIS, @"Expecting the imputation settings to change");
             WaitForDocumentLoaded(LOAD_WAIT_MILLIS);
             WaitForCondition(() => PeptideMissingPeakCount == 0, LOAD_WAIT_MILLIS, @"Expecting the missing peaks to be imputed");
+            WaitForCondition(() => VolcanoPointCount > 0, LOAD_WAIT_MILLIS, @"Expecting the volcano plot of the imputed peaks");
             TakeScreenshot(App.MainWindow, 18, WINDOW_WIDTH, WINDOW_HEIGHT);
             TakeScreenshot(VolcanoPlot, 19, 500, 403);
             TakeCoverScreenshot();

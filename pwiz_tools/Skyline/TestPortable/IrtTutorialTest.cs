@@ -399,7 +399,7 @@ namespace pwiz.SkylineTestPortable
 
             var regression = App.OpenWindows.Single(IsRegressionGraph);
             Completed(regression.ClickMenuItem(null, TreePath("Calculator", IRT_CALC_NAME)));
-            TakeScreenshot(regression, 10, 612, 426);
+            TakeRegressionScreenshot(regression, 10, 612, 426);
             VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
             Assert.AreEqual(11, App.Document.PeptideCount - OutlierCount(regression));
         }
@@ -486,7 +486,7 @@ namespace pwiz.SkylineTestPortable
             WaitForDocumentLoaded();
 
             Assert.AreEqual(148, IrtDb.GetIrtDb(GetTestPath(IRT_CALC_NAME + IrtDb.EXT)).ReadPeptides().Count(peptide => !peptide.Standard));
-            TakeScreenshot(regression, 17, 612, 426);
+            TakeRegressionScreenshot(regression, 17, 612, 426);
             VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
             Assert.AreEqual(0, OutlierCount(regression));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
@@ -528,7 +528,7 @@ namespace pwiz.SkylineTestPortable
             var regression = ShowRegressionGraph();
             VerifyRTRegression(-1, 0.40, 24.77, 0.9998);
             Assert.AreEqual(147, OutlierCount(regression));
-            TakeScreenshot(regression, 19, 612, 426);
+            TakeRegressionScreenshot(regression, 19, 612, 426);
         }
 
         // Check scheduling graph, p. 20: the transitions measured at once with windows of 2, 5 and 10 minutes
@@ -585,7 +585,7 @@ namespace pwiz.SkylineTestPortable
 
             var regression = ShowRegressionGraph();
             VerifyRTRegression(-1, 0.358, 25.920, 0.91606);
-            TakeScreenshot(regression, 22, 612, 402);
+            TakeRegressionScreenshot(regression, 22, 612, 402);
             Assert.AreEqual(0, OutlierCount(regression));
 
             var threshold = Opened(regression.ClickMenuItem(null, "Set Threshold..."), "RegressionRTThresholdDlg");
@@ -593,7 +593,7 @@ namespace pwiz.SkylineTestPortable
             Completed(threshold.DismissWithAcceptButton());
             Assert.AreEqual(2, OutlierCount(regression));
             VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
-            TakeScreenshot(regression, 23, 612, 402);
+            TakeRegressionScreenshot(regression, 23, 612, 402);
 
             int peptideCount = App.Document.PeptideCount;
             Completed(regression.ClickMenuItem(null, "Remove Outliers"));
@@ -601,7 +601,7 @@ namespace pwiz.SkylineTestPortable
             Completed(regression.ClickMenuItem(null, "Plot > Residuals"));
             VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
             Assert.AreEqual(0, OutlierCount(regression));
-            TakeScreenshot(regression, 24, 612, 402);
+            TakeRegressionScreenshot(regression, 24, 612, 402);
             Completed(regression.ClickMenuItem(null, "Plot > Correlation"));
         }
 
@@ -739,6 +739,14 @@ namespace pwiz.SkylineTestPortable
                 Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
             WaitForCondition(() => App.OpenWindows.Any(IsRegressionGraph), message: @"Expecting the regression graph");
             return App.OpenWindows.Single(IsRegressionGraph);
+        }
+
+        // The graphs of runs just imported open in front of it
+        private void TakeRegressionScreenshot(IUiWindow regression, int number, int width, int height)
+        {
+            if (IsTakingScreenshots)
+                Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
+            TakeScreenshot(regression, number, width, height);
         }
 
         private static void AssertTextShown(IList<string> texts, string expected)

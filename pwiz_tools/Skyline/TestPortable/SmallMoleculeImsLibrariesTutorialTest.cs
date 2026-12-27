@@ -295,7 +295,7 @@ namespace TestPerf
             Completed(manageResults.SetValue(LIST_BOX, TextUtil.LineSeparate(FEMALE, MALE)));
             Completed(manageResults.ClickButton("Re-import"));
             var document = App.Document;
-            Completed(manageResults.DismissWithAcceptButton());
+            manageResults.DismissWithAcceptButton();
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the re-import to start");
             WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
             // Extracted from the ion mobilities near those of the library

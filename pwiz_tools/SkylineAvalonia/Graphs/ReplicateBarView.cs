@@ -58,7 +58,7 @@ internal abstract class ReplicateBarView : GraphView
     protected internal void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
                             bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false,
                             ReplicateGrouping? grouping = null, ReplicateExpectation? expectation = null,
-                            BarScaling scaling = BarScaling.None)
+                            BarScaling scaling = BarScaling.None, bool asLines = false)
     {
         var dotProducts = expectation?.DotProducts;
         if (grouping != null)
@@ -148,7 +148,10 @@ internal abstract class ReplicateBarView : GraphView
                     stackBase += value.Value;
             }
         }
-        plot.Add.Plottable(new BarsPlot(bars));
+        if (asLines)
+            AddLines(plot, series, logScale);
+        else
+            plot.Add.Plottable(new BarsPlot(bars));
 
         foreach (var oneSeries in series)
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
@@ -160,7 +163,7 @@ internal abstract class ReplicateBarView : GraphView
                                     Settings.Default.PeakAreaDotpDisplay == DOTP_LABEL;
         if (showDotProductLabels)
             plot.Add.Plottable(DotProductLabels(bars, dotProducts!, expectation!.DotProductLabel));
-        if (ShowsLegend)
+        if (ShowsLegend && !asLines)
             ShowLegendAbove(plot);
         else
             plot.HideLegend();
@@ -185,6 +188,20 @@ internal abstract class ReplicateBarView : GraphView
         YAxisMin = MinValueSetting != 0 ? MinValueSetting : null;
         YAxisMax = MaxValueSetting != 0 ? MaxValueSetting : null;
         ShowPlot();
+    }
+
+    // A line for each series across the replicates that have a value for it
+    private static void AddLines(Plot plot, IReadOnlyList<ReplicateSeries> series, bool logScale)
+    {
+        foreach (var oneSeries in series)
+        {
+            var points = Enumerable.Range(0, oneSeries.Values.Count)
+                .Where(i => oneSeries.Values[i].HasValue && (!logScale || oneSeries.Values[i] > 0)).ToList();
+            var values = points.Select(i => oneSeries.Values[i]!.Value).Select(value => logScale ? Math.Log10(value) : value);
+            var line = plot.Add.Scatter(points.Select(i => (double)i).ToArray(), values.ToArray(), Color.FromColor(oneSeries.Color));
+            line.LineWidth = 2;
+            line.MarkerSize = 6;
+        }
     }
 
     /// <summary>The bottom of the value axis the graph's properties set, or 0 for its own.</summary>

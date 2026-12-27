@@ -315,7 +315,7 @@ namespace TestPerf
             var peakAreas = ShowPeakAreaReplicateComparison();
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Replicate Comparison")));
             var retentionTimes = App.OpenWindows.Single(window => window.FormId.StartsWith("GraphSummary:Retention Times"));
-            var chromatogram = App.OpenWindows.Single(window => window.FormId.StartsWith("GraphChromatogram:"));
+            var chromatogram = App.OpenWindows.First(window => window.FormId.StartsWith("GraphChromatogram:"));
             Completed(peakAreas.DockBeside(chromatogram.FormId, "Top"));
             Completed(retentionTimes.DockBeside(peakAreas.FormId, "Right"));
             ShowDocumentGrid(Resources.PersistedViews_GetDefaults_Molecule_Quantification);

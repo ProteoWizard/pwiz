@@ -152,6 +152,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(1, chromatograms.Count);
             Assert.AreEqual(UNSCHEDULED, chromatograms[0].Name);
             Assert.IsNull(chromatograms[0].OptimizationFunction);
+            App.SelectedPath = document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, 0);
             TakeScreenshot(MainWindow, 3);
         }
 

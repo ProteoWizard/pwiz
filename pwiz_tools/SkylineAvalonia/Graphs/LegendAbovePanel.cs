@@ -26,24 +26,26 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// A legend in rows above the plot, centered over the whole graph, as Skyline's graphs show theirs. ScottPlot's own
 /// LegendPanel measures its height for the width of the last rendering's figure and then fits the legend into the
 /// narrower plot area, so a legend that wraps there into more rows is cut off: this one measures and draws the
-/// legend at one width, the figure's.
+/// legend at one width, the figure's. A figure too small for both the legend and its plot shows the plot alone.
 /// </summary>
 internal sealed class LegendAbovePanel : IPanel
 {
     // Space left at each side of the figure
     private const float SIDE_MARGIN = 8;
+    // The least height that shows a plot and its axes
+    private const float MIN_PLOT_HEIGHT = 180;
     // Tall enough for any legend: the layout only needs to wrap at the width
     private const int UNLIMITED_HEIGHT = 10000;
 
     private readonly Legend _legend;
-    private readonly Func<float> _figureWidth;
+    private readonly Func<PixelSize> _figureSize;
 
     /// <param name="legend">The plot's legend.</param>
-    /// <param name="figureWidth">The width of the figure being rendered, in pixels.</param>
-    public LegendAbovePanel(Legend legend, Func<float> figureWidth)
+    /// <param name="figureSize">The size of the figure being rendered, in pixels.</param>
+    public LegendAbovePanel(Legend legend, Func<PixelSize> figureSize)
     {
         _legend = legend;
-        _figureWidth = figureWidth;
+        _figureSize = figureSize;
     }
 
     public bool IsVisible { get; set; } = true;
@@ -55,13 +57,16 @@ internal sealed class LegendAbovePanel : IPanel
     /// <summary>Space above and below the legend, in pixels.</summary>
     public float VerticalPadding { get; set; } = 4;
 
-    private float LegendWidth => Math.Max(_figureWidth() - 2 * SIDE_MARGIN, 1);
+    private float LegendWidth => Math.Max(_figureSize().Width - 2 * SIDE_MARGIN, 1);
 
     private PixelRect? LegendRect(Paint paint)
     {
         if (!IsVisible || !_legend.GetItems().Any())
             return null;
-        return _legend.GetLayout(new PixelSize(LegendWidth, UNLIMITED_HEIGHT), paint).LegendRect;
+        var rect = _legend.GetLayout(new PixelSize(LegendWidth, UNLIMITED_HEIGHT), paint).LegendRect;
+        float figureHeight = _figureSize().Height;
+        // Before the first rendering starts, there is no figure to be too small
+        return figureHeight > 0 && figureHeight - rect.Height < MIN_PLOT_HEIGHT ? null : rect;
     }
 
     public float Measure(Paint paint)

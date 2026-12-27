@@ -212,6 +212,8 @@ internal sealed class AllChromatogramsGraph : Window
             _hide.Content = "Close";
             ShowRows();
         }
+        // The last of the graph, or the error of a file that failed, without waiting for the timer
+        OnTimer();
         // As AllChromatogramsGraph.Finish: with automatic retry chosen, a failed file is offered again soon
         if (Settings.Default.ImportResultsDoAutoRetry && HasErrors)
         {

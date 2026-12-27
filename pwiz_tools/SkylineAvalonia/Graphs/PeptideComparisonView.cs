@@ -121,8 +121,7 @@ internal abstract class PeptideComparisonView : GraphView
         }
 
         SetTargetTicks(plot, Comparison.Positions.Select(p => p.Label).ToList(),
-                       Comparison.Positions.Select(p => p.PeptidePath).ToList());
-        plot.XLabel("Peptide");
+                       Comparison.Positions.Select(p => p.PeptidePath).ToList(), "Peptide");
         plot.YLabel(YAxisTitle);
         FinishValueAxis(plot);
         FullXRangeProvider = () => (-0.5, count - 0.5);

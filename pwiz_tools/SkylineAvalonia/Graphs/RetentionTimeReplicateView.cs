@@ -59,7 +59,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
     protected override Window CreatePropertiesDlg() => new RTChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
+        (state.Document, string.Join("|", state.Selection.Select(path => path.ToString())), state.ReplicateIndex,
          GroupingKey(), Settings.Default.RTPeptideValue, Settings.Default.ShowTransitionGraphs,
          Settings.Default.ShowRetentionTimesLegend);
 
@@ -69,7 +69,10 @@ internal sealed class RetentionTimeReplicateView : GraphView
         _series = Array.Empty<RetentionTimeSeries>();
         _values = Array.Empty<ReplicateSeries>();
         var retentionTimes = new ReplicateRetentionTimes(state.Document) { Transitions = CurrentTransitionDisplay };
-        retentionTimes.Calculate(state.Selection.FirstOrDefault());
+        if (GraphSelection.GetPeptidePaths(state.Document, state.Selection) is { } peptidePaths)
+            retentionTimes.CalculatePeptides(peptidePaths);
+        else
+            retentionTimes.Calculate(state.Selection.FirstOrDefault());
         switch (retentionTimes.Status)
         {
             case ReplicateRetentionTimes.GraphStatus.NoResults:
@@ -96,7 +99,9 @@ internal sealed class RetentionTimeReplicateView : GraphView
         ShadePosition(plot, selectedReplicate, replicateCount);
 
         var series = _series;
-        double barWidth = series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
+        // The peaks of several peptides stand over each other, as they elute one after another
+        bool isOverlaid = retentionTimes.ShowsPeptides;
+        double barWidth = series.Count == 0 || isOverlaid ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
         var bars = new List<Bar>();
         var marks = new List<GraphAnnotation>();
         for (int iReplicate = 0; iReplicate < replicateCount; iReplicate++)
@@ -106,7 +111,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 var range = series[iSeries].Ranges[iReplicate];
                 if (range == null)
                     continue;
-                double position = iReplicate - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth;
+                double position = isOverlaid ? iReplicate : iReplicate - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth;
                 bars.Add(new Bar
                 {
                     Position = position,
@@ -116,6 +121,8 @@ internal sealed class RetentionTimeReplicateView : GraphView
                     FillColor = Color.FromColor(series[iSeries].Color),
                     LineWidth = 0,
                 });
+                if (isOverlaid)
+                    continue;
                 marks.Add(new GraphLine(position - barWidth / 2, range.RetentionTime, position + barWidth / 2, range.RetentionTime,
                                         CoordinateFrame.Data, AvaloniaColors.Black));
                 if (range.Fwhm > 0)
@@ -130,7 +137,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
         foreach (var oneSeries in series)
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
-        if (Settings.Default.ShowRetentionTimesLegend)
+        if (Settings.Default.ShowRetentionTimesLegend && !retentionTimes.ShowsPeptides)
             ShowLegendAbove(plot);
         else
             plot.HideLegend();
@@ -200,7 +207,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 errors.Color = Colors.Black;
             }
         }
-        if (Settings.Default.ShowRetentionTimesLegend)
+        if (Settings.Default.ShowRetentionTimesLegend && !retentionTimes.ShowsPeptides)
             ShowLegendAbove(plot);
         else
             plot.HideLegend();

@@ -53,11 +53,10 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     private object? _offerKey;
     private string? _title;
-    // The width of the figure being rendered, which a legend above the plot wraps to. Kept for each thread: the
+    // The size of the figure being rendered, to whose width a legend above the plot wraps. Kept for each thread: the
     // window draws the plot on Avalonia's render thread while a screenshot draws it on the UI thread at another
-    // size, and a width shared between them let one rendering wrap its legend to the other's width.
-    private readonly ThreadLocal<float> _renderWidth = new();
-    private float FigureWidth => _renderWidth.Value;
+    // size, and a size shared between them let one rendering wrap its legend to the other's width.
+    private readonly ThreadLocal<PixelSize> _renderSize = new();
     private readonly float _tickLabelFontSize;
     private readonly float _titleFontSize;
     private readonly float _axisLabelFontSize;
@@ -67,7 +66,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     private const float NORMAL_FONT_SIZE = 12;
     private const string SCIENTIFIC_NOTATION_FORMAT = "0.0#####e0";
     // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
-    private (int Count, int Longest, bool HasTitle)? _nameTicks;
+    private (int Count, int Longest)? _nameTicks;
 
     /// <summary>
     /// Raised when the graph names what it now shows, such as its replicate, for the window holding
@@ -95,7 +94,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         _legendFontSize = Plot.Legend.FontSize;
         Plot.RenderManager.RenderStarting += (_, rp) =>
         {
-            _renderWidth.Value = rp.FigureRect.Width;
+            _renderSize.Value = rp.FigureRect.Size;
         };
         // ScottPlot measures the axes before it raises RenderStarting, so the names are laid out for a new size
         // as the size changes, before the plot renders at it
@@ -318,6 +317,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>Chooses a replicate in the toolbar, as a click on its point in the graph does.</summary>
     protected void ChooseReplicate(int replicateIndex) => ReplicateChosen?.Invoke(replicateIndex);
 
+    // ScottPlot's own labels leave the decimals out of numbers over 1,000, so that ticks close together read alike
+    private static string FormatTick(double value) => Math.Round(value, 10).ToString("#,##0.##########", CultureInfo.CurrentCulture);
+
     /// <summary>Clears the plot for drawing; call <see cref="PlotView.ShowPlot"/> when done.</summary>
     protected Plot BeginPlot()
     {
@@ -328,12 +330,12 @@ internal abstract class GraphView : PlotView, ILiveReport
         foreach (var panel in Plot.Axes.GetPanels().Where(panel => panel is ScottPlot.Panels.ColorBar or ScottPlot.Panels.LegendPanel or LegendAbovePanel).ToList())
             Plot.Axes.Remove(panel);
         // Nor does it reset the axes, which a graph may have labelled for logs or names last time
-        var leftTicks = new ScottPlot.TickGenerators.NumericAutomatic();
+        var leftTicks = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = FormatTick };
         // As GraphHelper.FormatGraphPane
         if (Settings.Default.UsePowerOfTen)
             leftTicks.LabelFormatter = value => value.ToString(SCIENTIFIC_NOTATION_FORMAT, CultureInfo.CurrentCulture);
         Plot.Axes.Left.TickGenerator = leftTicks;
-        Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+        Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic { LabelFormatter = FormatTick };
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
         Plot.Axes.Title.Label.FontSize = _titleFontSize * FontScale;
@@ -374,7 +376,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         plot.Legend.Orientation = ScottPlot.Orientation.Horizontal;
         // The legend is drawn by the panel, not inside the plot area
         plot.Legend.IsVisible = false;
-        plot.Axes.AddPanel(new LegendAbovePanel(plot.Legend, () => FigureWidth));
+        plot.Axes.AddPanel(new LegendAbovePanel(plot.Legend, () => _renderSize.Value));
     }
 
     /// <summary>
@@ -632,11 +634,11 @@ internal abstract class GraphView : PlotView, ILiveReport
     }
 
     /// <summary>Labels the bottom axis with one target per whole number, its label standing on end.</summary>
-    protected void SetTargetTicks(Plot plot, IReadOnlyList<string> labels, IReadOnlyList<IdentityPath> paths)
+    protected void SetTargetTicks(Plot plot, IReadOnlyList<string> labels, IReadOnlyList<IdentityPath> paths, string axisTitle)
     {
         _replicatesAtPositions = Array.Empty<int>();
         _targetPaths = paths;
-        SetNameTicks(plot, labels, null);
+        SetNameTicks(plot, labels, axisTitle);
     }
 
     /// <summary>
@@ -649,11 +651,11 @@ internal abstract class GraphView : PlotView, ILiveReport
         _targetPaths = paths;
     }
 
-    private void SetNameTicks(Plot plot, IReadOnlyList<string> names, string? axisTitle)
+    private void SetNameTicks(Plot plot, IReadOnlyList<string> names, string axisTitle)
     {
-        plot.XLabel(axisTitle ?? string.Empty);
+        plot.XLabel(axisTitle);
         plot.Axes.Bottom.TickGenerator = new PositionTickGenerator(names);
-        _nameTicks = (names.Count, names.Count == 0 ? 0 : names.Max(name => name.Length), axisTitle != null);
+        _nameTicks = (names.Count, names.Count == 0 ? 0 : names.Max(name => name.Length));
         LayOutNameTicks();
     }
 
@@ -664,7 +666,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// </summary>
     private void LayOutNameTicks()
     {
-        if (_nameTicks is not var (count, longest, hasTitle) || count == 0)
+        if (_nameTicks is not var (count, longest) || count == 0)
             return;
         var bottom = Plot.Axes.Bottom;
         // Space the left and right axes take from the width, roughly
@@ -680,7 +682,6 @@ internal abstract class GraphView : PlotView, ILiveReport
         bottom.TickLabelStyle.FontSize = TickLabelFontSize * fontScale;
         bottom.TickLabelStyle.Rotation = across ? 0 : -90;
         bottom.TickLabelStyle.Alignment = across ? Alignment.UpperCenter : Alignment.MiddleRight;
-        bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) +
-                             (hasTitle ? AXIS_TITLE_HEIGHT : 0);
+        bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) + AXIS_TITLE_HEIGHT;
     }
 }

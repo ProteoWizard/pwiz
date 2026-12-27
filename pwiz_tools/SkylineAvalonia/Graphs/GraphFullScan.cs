@@ -740,6 +740,8 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             var plot = BeginPlot();
             plot.YLabel(yTitle);
             plot.XLabel(xTitle);
+            // The labels over the transitions name them, as in Skyline
+            plot.HideLegend();
             plot.Axes.Left.MinimumSize = plot.Axes.Left.MaximumSize = LEFT_AXIS_WIDTH;
             plot.Axes.Bottom.MinimumSize = plot.Axes.Bottom.MaximumSize = BOTTOM_AXIS_HEIGHT;
             plot.Axes.Right.MinimumSize = plot.Axes.Right.MaximumSize = RIGHT_MARGIN;

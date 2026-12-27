@@ -59,10 +59,32 @@ namespace pwiz.Skyline.Model.Results
         public ImmutableList<string> ReplicateNames { get; private set; }
         public ImmutableList<RetentionTimeSeries> Series { get; private set; }
 
+        /// <summary>True when the series are of several peptides, as when a protein or several peptides are selected.</summary>
+        public bool ShowsPeptides { get; private set; }
+
+        /// <summary>Fills in a series for each precursor of the peptides, in the color of its peptide.</summary>
+        public void CalculatePeptides(IEnumerable<IdentityPath> peptidePaths)
+        {
+            Calculate(null);
+            if (Status == GraphStatus.NoResults)
+                return;
+            ShowsPeptides = true;
+            Status = GraphStatus.Ok;
+            var series = new List<RetentionTimeSeries>();
+            foreach (var selection in peptidePaths.Take(GraphSelection.MAX_PEPTIDES_DISPLAYED)
+                         .Select(path => GraphSelection.Create(Document, path)).Where(selection => selection != null))
+            {
+                series.AddRange(selection.Peptide.TransitionGroups.Select(group => GetPrecursorSeries(selection, group))
+                    .Select(s => new RetentionTimeSeries(s.Label, selection.Peptide.Color, s.IdentityPath, false, s.Ranges)));
+            }
+            Series = ImmutableList.ValueOf(series);
+        }
+
         /// <summary>Fills in the series for the selected node, as <see cref="GraphSelection"/> reads it.</summary>
         public void Calculate(IdentityPath selectedPath)
         {
             Series = ImmutableList<RetentionTimeSeries>.EMPTY;
+            ShowsPeptides = false;
             var measuredResults = Document.Settings.MeasuredResults;
             if (measuredResults == null)
             {

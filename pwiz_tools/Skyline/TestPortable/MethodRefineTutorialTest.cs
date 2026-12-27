@@ -120,7 +120,7 @@ namespace pwiz.SkylineTestPortable
             var chromatogram = ShowReplicateChromatogram(UNREFINED);
             Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
             Completed(App.ClickMainMenuItem("View > Library Match"));
-            Completed(LibraryMatch.ClickMenuItem(null, "Ion Types > B"));
+            Completed(LibraryMatch.ClickMenuItem(null, "B"));
             Completed(LibraryMatch.DockBeside(chromatogram.FormId, "Right"));
             TakeScreenshot(App.MainWindow, 1, 1252, 729);
         }
@@ -506,7 +506,7 @@ namespace pwiz.SkylineTestPortable
             if (!IsTakingScreenshots)
                 return;
             var chromatogram = ShowReplicateChromatogram(@"REP01");
-            var retentionTimes = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times"));
+            var retentionTimes = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times - Replicate Comparison"));
             Completed(retentionTimes.DockBeside(chromatogram.FormId, "Bottom"));
             Completed(peakAreas.DockBeside(chromatogram.FormId, "Right"));
             Completed(App.ClickMainMenuItem("View > Arrange Graphs > Tiled"));
