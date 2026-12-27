@@ -250,6 +250,21 @@ namespace pwiz.Skyline.SettingsUI
             get { return _gridView.Rows.Count; }
         }
 
+        /// <summary>
+        /// Number of distinct row objects behind the grid's rows. A bound grid normally shares one
+        /// row object among many rows, but a row added through its own ItemAdded notification gets
+        /// a row object and cells of its own, and each of those cells registers with the WinForms
+        /// keyboard tooltip tracking, which makes every later garbage collection slower.
+        /// </summary>
+        public int DistinctRowObjectCount
+        {
+            get
+            {
+                var rows = _gridView.Rows;
+                return Enumerable.Range(0, rows.Count).Select(i => rows.SharedRow(i)).Distinct().Count();
+            }
+        }
+
         public int VisibleColumnCount
         {
             get { return _gridView.Columns.Cast<DataGridViewColumn>().Count(column => column.Visible); }
