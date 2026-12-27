@@ -212,7 +212,7 @@ namespace pwiz.Skyline.SettingsUI
 
             var selectedColumnDescriptor = GetSelectedColumnDescriptor();
             var annotationDef = new AnnotationDef(AnnotationName, AnnotationTargets,
-                GetListPropertyType(selectedColumnDescriptor, AggregateOperation), null);
+                ListPropertyType.FromColumn(selectedColumnDescriptor, AggregateOperation), null);
             var expression = new AnnotationExpression(selectedColumnDescriptor.PropertyPath);
             if (selectedColumnDescriptor.CollectionAncestor() != null)
             {
@@ -368,48 +368,7 @@ namespace pwiz.Skyline.SettingsUI
             }
             if (columnDescriptor != null)
             {
-                comboType.SelectedItem = GetListPropertyType(columnDescriptor, AggregateOperation);
-            }
-        }
-
-        public static ListPropertyType GetListPropertyType(ColumnDescriptor columnDescriptor, AggregateOperation aggregateOperation)
-        {
-            var propertyType = columnDescriptor.DataSchema.GetWrappedValueType(columnDescriptor.PropertyType);
-            if (aggregateOperation != null)
-            {
-                propertyType = aggregateOperation.GetPropertyType(propertyType);
-            }
-            if (propertyType == typeof(bool))
-            {
-                return ListPropertyType.TRUE_FALSE;
-            }
-
-            if (propertyType.IsPrimitive)
-            {
-                return ListPropertyType.NUMBER;
-            }
-
-            return ListPropertyType.TEXT;
-        }
-
-        private class BrowsingDataSchema : SkylineDataSchema
-        {
-            public static BrowsingDataSchema GetBrowsingDataSchema()
-            {
-                var memoryDocumentContainer = new MemoryDocumentContainer();
-                var document = new SrmDocument(SrmSettingsList.GetDefault());
-                memoryDocumentContainer.SetDocument(document, memoryDocumentContainer.Document);
-                return new BrowsingDataSchema(memoryDocumentContainer, GetLocalizedSchemaLocalizer());
-            }
-            private BrowsingDataSchema(IDocumentContainer documentContainer, DataSchemaLocalizer dataSchemaLocalizer) :
-                base(documentContainer, dataSchemaLocalizer)
-            {
-
-            }
-
-            public override bool IsRootTypeSelectable(Type type)
-            {
-                return false;
+                comboType.SelectedItem = ListPropertyType.FromColumn(columnDescriptor, AggregateOperation);
             }
         }
     }

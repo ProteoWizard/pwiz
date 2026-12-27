@@ -1091,7 +1091,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                             var irtDb = IrtDb.GetIrtDb(irtCalc.DatabasePath, monitor, ref status);
 
                             irtAverages = ProcessRetentionTimes(monitor,
-                                new[] { new IrtRetentionTimeProvider(!irtCalc.Name.Equals(AddIrtCalculatorDlg.DEFAULT_NAME) ? irtCalc.Name : Path.GetFileName(irtCalc.DatabasePath), irtDb) },
+                                new[] { new IrtDbRetentionTimeProvider(!irtCalc.Name.Equals(AddIrtCalculatorDlg.DEFAULT_NAME) ? irtCalc.Name : Path.GetFileName(irtCalc.DatabasePath), irtDb) },
                                 RegressionType);
                         });
                         if (status.IsError)
@@ -1111,33 +1111,6 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 }
 
                 AddToLibrary(irtAverages);
-            }
-
-            private sealed class IrtRetentionTimeProvider : IRetentionTimeProvider
-            {
-                public string Name { get; }
-                private readonly TargetMap<DbIrtPeptide> _dictSequenceToPeptide;
-
-                public IrtRetentionTimeProvider(string name, IrtDb irtDb)
-                {
-                    Name = name;
-                    _dictSequenceToPeptide = new TargetMap<DbIrtPeptide>(irtDb.ReadPeptides().ToDictionary(peptide => peptide.ModifiedTarget));
-                }
-
-                public double? GetRetentionTime(Target sequence)
-                {
-                    return _dictSequenceToPeptide.TryGetValue(sequence, out var peptide) ? peptide.Irt : null;
-                }
-
-                public TimeSource? GetTimeSource(Target sequence)
-                {
-                    return _dictSequenceToPeptide.TryGetValue(sequence, out var peptide) ? (TimeSource?) peptide.TimeSource : null;
-                }
-
-                public IEnumerable<MeasuredRetentionTime> PeptideRetentionTimes
-                {
-                    get { return _dictSequenceToPeptide.Select(p => new MeasuredRetentionTime(p.Key, p.Value.Irt, true)); }
-                }
             }
 
             private ProcessedIrtAverages ProcessRetentionTimes(IProgressMonitor monitor, IRetentionTimeProvider[] providers, IrtRegressionType regressionType)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Properties;
 
@@ -57,6 +58,29 @@ namespace pwiz.Skyline.Model.DocSettings
                 }
                 return LookupPrefix + Lookup;
             }
+        }
+
+        /// <summary>
+        /// The type of the values of a column, or of what an operation makes of them when it is not null.
+        /// </summary>
+        public static ListPropertyType FromColumn(ColumnDescriptor columnDescriptor, AggregateOperation aggregateOperation)
+        {
+            var propertyType = columnDescriptor.DataSchema.GetWrappedValueType(columnDescriptor.PropertyType);
+            if (aggregateOperation != null)
+            {
+                propertyType = aggregateOperation.GetPropertyType(propertyType);
+            }
+            if (propertyType == typeof(bool))
+            {
+                return TRUE_FALSE;
+            }
+
+            if (propertyType.IsPrimitive)
+            {
+                return NUMBER;
+            }
+
+            return TEXT;
         }
 
         public static string GetAnnotationTypeName(AnnotationDef.AnnotationType annotationType)

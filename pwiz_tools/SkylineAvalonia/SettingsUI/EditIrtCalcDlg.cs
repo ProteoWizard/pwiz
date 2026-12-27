@@ -131,7 +131,9 @@ internal sealed class EditIrtCalcDlg : Window
         addResults.Click += (_, _) => AddResults();
         var addLibrary = new MenuItem { Header = "Add Spectral Library..." };
         addLibrary.Click += (_, _) => AddSpectralLibrary();
-        var add = new Button { Content = "Add...", Flyout = new MenuFlyout { Items = { addResults, addLibrary } } };
+        var addDatabase = new MenuItem { Header = "Add iRT Database..." };
+        addDatabase.Click += async (_, _) => await AddIrtDatabase();
+        var add = new Button { Content = "Add...", Flyout = new MenuFlyout { Items = { addResults, addLibrary, addDatabase } } };
         var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         libraryRow.Children.Add(add);
         _numPeptides.VerticalAlignment = VerticalAlignment.Center;
@@ -516,6 +518,34 @@ internal sealed class EditIrtCalcDlg : Window
                 foreach (var pooledStream in library.ReadStreams)
                     pooledStream.CloseStream();
             }
+        }
+        AddToLibrary(irtAverages);
+    }
+
+    /// <summary>
+    /// Add iRT Database, as LibraryGridViewDriver.AddIrtDatabase: the iRT values of a database chosen in an
+    /// <see cref="AddIrtCalculatorDlg"/>, regressed against the standards, added to the other peptides.
+    /// </summary>
+    private async Task AddIrtDatabase()
+    {
+        var calculators = Settings.Default.RTScoreCalculatorList.OfType<RCalcIrt>();
+        if (await new AddIrtCalculatorDlg(calculators) { FileDialogs = FileDialogs }.ShowDialog<RCalcIrt?>(this) is not { } calculator)
+            return;
+        ProcessedIrtAverages irtAverages;
+        try
+        {
+            IProgressStatus status = new ProgressStatus();
+            var irtDb = IrtDb.GetIrtDb(calculator.DatabasePath, new SilentProgressMonitor(), ref status);
+            if (irtDb == null)
+                throw status.ErrorException;
+            irtAverages = ProcessRetentionTimes(new IRetentionTimeProvider[] { new IrtDbRetentionTimeProvider(calculator.Name, irtDb) },
+                _standardPeptides.ToArray());
+        }
+        catch (Exception x)
+        {
+            ShowError(TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture,
+                "An error occurred attempting to load the iRT database file {0}.", calculator.DatabasePath), x.Message));
+            return;
         }
         AddToLibrary(irtAverages);
     }

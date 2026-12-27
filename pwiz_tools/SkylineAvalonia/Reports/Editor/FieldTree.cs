@@ -47,7 +47,7 @@ internal sealed class FieldTree : UserControl, ITextValueControl, IScrollToCurre
     private const string PATH_SEPARATOR = " > ";
 
     private readonly TreeView _tree = new();
-    private readonly List<FieldNode> _roots = new();
+    private List<FieldNode> _roots = new();
     private ColumnDescriptor? _rootColumn;
     private PropertyPath _sublistId = PropertyPath.Root;
     private HashSet<PropertyPath> _checkedColumns = new();
@@ -321,7 +321,8 @@ internal sealed class FieldTree : UserControl, ITextValueControl, IScrollToCurre
         });
         var selected = SelectedNode?.TreeColumn.PropertyPath;
         _currentNode = null;
-        _roots.Clear();
+        // The tree still counts on the nodes it shows while it is given others
+        _roots = new List<FieldNode>();
         if (_rootColumn != null)
         {
             if (_rootColumn.DataSchema.IsRootTypeSelectable(_rootColumn.PropertyType))
@@ -343,7 +344,6 @@ internal sealed class FieldTree : UserControl, ITextValueControl, IScrollToCurre
             if (node != null)
                 node.IsExpanded = true;
         }
-        _tree.ItemsSource = null;
         _tree.ItemsSource = _roots;
         if (selected != null)
             SelectColumn(selected);

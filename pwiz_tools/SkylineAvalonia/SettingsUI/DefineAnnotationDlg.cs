@@ -22,17 +22,20 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Reports.Editor;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
 /// Defines an annotation, as Skyline's DefineAnnotationDlg (Define Annotation): its name, its type, which
-/// may be a lookup into a list, the values of a value list, and what it applies to. Only the Editable tab
-/// of Skyline's dialog is here: an annotation calculated from a column keeps its column when edited.
+/// may be a lookup into a list, the values of a value list, and what it applies to; or, on the Calculated tab,
+/// the column its values are calculated from.
 /// Closing with OK gives the annotation; Cancel gives null.
 /// </summary>
 internal sealed class DefineAnnotationDlg : Window
@@ -59,6 +62,13 @@ internal sealed class DefineAnnotationDlg : Window
     private readonly TextBox _values = new() { AcceptsReturn = true, Height = 100, TextWrapping = Avalonia.Media.TextWrapping.NoWrap };
     private readonly CheckedListBox _appliesTo = new() { Height = 150 };
 
+    private readonly TabControl _tabs = new() { Name = "tabControl1" };
+    private readonly TabItem _calculatedTab = new() { Header = "Calculated" };
+    private readonly ComboBox _calculatedAppliesTo = new() { Name = "comboAppliesTo", MinWidth = 180 };
+    private readonly FieldTree _columns = new(false) { Name = "availableFieldsTree1", Height = 220 };
+    private readonly ComboBox _aggregateOperation = new() { Name = "comboAggregateOperation", MinWidth = 180, IsEnabled = false };
+    private readonly SkylineDataSchema _dataSchema = BrowsingDataSchema.GetBrowsingDataSchema();
+
     /// <param name="existing">The annotations already defined, whose names a new one must not repeat.</param>
     /// <param name="modeUI">The kind of document, which names what an annotation applies to in its terms.</param>
     public DefineAnnotationDlg(IEnumerable<AnnotationDef> existing, SrmDocument.DOCUMENT_TYPE modeUI)
@@ -76,6 +86,9 @@ internal sealed class DefineAnnotationDlg : Window
         _type.ItemsSource = _types;
         _type.SelectionChanged += (_, _) => _values.IsEnabled = AnnotationType == AnnotationDef.AnnotationType.value_list;
         _appliesTo.SetItems(TARGETS.Select(TargetText), Array.Empty<string>());
+        _calculatedAppliesTo.ItemsSource = TARGETS.Select(TargetText).ToList();
+        _calculatedAppliesTo.SelectionChanged += (_, _) => ShowColumns();
+        _columns.SelectedNodeChanged += (_, _) => ShowAggregateOperations();
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -88,12 +101,24 @@ internal sealed class DefineAnnotationDlg : Window
         var panel = new StackPanel { Margin = new Thickness(10), Spacing = 4 };
         panel.Children.Add(new TextBlock { Text = "Name:" });
         panel.Children.Add(_name);
-        panel.Children.Add(new TextBlock { Text = "Type:", Margin = new Thickness(0, 6, 0, 0) });
-        panel.Children.Add(_type);
-        panel.Children.Add(new TextBlock { Text = "Values:", Margin = new Thickness(0, 6, 0, 0) });
-        panel.Children.Add(_values);
-        panel.Children.Add(new TextBlock { Text = "Applies to:", Margin = new Thickness(0, 6, 0, 0) });
-        panel.Children.Add(_appliesTo);
+        var editable = new StackPanel { Spacing = 4 };
+        editable.Children.Add(new TextBlock { Text = "Type:", Margin = new Thickness(0, 6, 0, 0) });
+        editable.Children.Add(_type);
+        editable.Children.Add(new TextBlock { Text = "Values:", Margin = new Thickness(0, 6, 0, 0) });
+        editable.Children.Add(_values);
+        editable.Children.Add(new TextBlock { Text = "Applies to:", Margin = new Thickness(0, 6, 0, 0) });
+        editable.Children.Add(_appliesTo);
+        var calculated = new StackPanel { Spacing = 4 };
+        calculated.Children.Add(new TextBlock { Text = "Applies to:", Margin = new Thickness(0, 6, 0, 0) });
+        calculated.Children.Add(_calculatedAppliesTo);
+        calculated.Children.Add(new TextBlock { Text = "Value:", Margin = new Thickness(0, 6, 0, 0) });
+        calculated.Children.Add(_columns);
+        calculated.Children.Add(new TextBlock { Text = "Aggregate operation:", Margin = new Thickness(0, 6, 0, 0) });
+        calculated.Children.Add(_aggregateOperation);
+        _calculatedTab.Content = calculated;
+        _tabs.Items.Add(new TabItem { Header = "Editable", Content = editable });
+        _tabs.Items.Add(_calculatedTab);
+        panel.Children.Add(_tabs);
         panel.Children.Add(buttons);
         Content = panel;
 
@@ -111,6 +136,43 @@ internal sealed class DefineAnnotationDlg : Window
         ListPropertyType = annotationDef?.ListPropertyType ?? ListPropertyType.TEXT;
         AnnotationTargets = annotationDef?.AnnotationTargets ?? AnnotationDef.AnnotationTargetSet.EMPTY;
         Items = annotationDef?.Items ?? (IList<string>)Array.Empty<string>();
+        if (annotationDef?.Expression is not { } expression)
+        {
+            _tabs.SelectedIndex = 0;
+            return;
+        }
+        _tabs.SelectedItem = _calculatedTab;
+        _calculatedAppliesTo.SelectedIndex = annotationDef.AnnotationTargets.Count == 1
+            ? Array.IndexOf(TARGETS, annotationDef.AnnotationTargets.First()) : -1;
+        _columns.SelectColumn(expression.Column);
+        if (expression.AggregateOperation != null)
+            _aggregateOperation.SelectedItem = expression.AggregateOperation;
+    }
+
+    private bool IsCalculated => ReferenceEquals(_tabs.SelectedItem, _calculatedTab);
+
+    private ColumnDescriptor? SelectedColumn => _columns.SelectedNode?.ValueColumn;
+
+    /// <summary>Shows the columns of what the annotation applies to.</summary>
+    private void ShowColumns()
+    {
+        int index = _calculatedAppliesTo.SelectedIndex;
+        _columns.RootColumn = index < 0 ? null : ColumnDescriptor.RootColumn(_dataSchema,
+            AnnotationCalculator.RowTypeFromAnnotationTarget(TARGETS[index]), UiModes.FromDocumentType(_modeUI));
+        ShowAggregateOperations();
+    }
+
+    /// <summary>A column with many values for a row needs an operation to make one of them.</summary>
+    private void ShowAggregateOperations()
+    {
+        var column = SelectedColumn;
+        var operations = column?.CollectionAncestor() == null ? new List<AggregateOperation>()
+            : AggregateOperation.ALL.Where(op => op.IsValidForType(_dataSchema, column.PropertyType)).ToList();
+        var selected = _aggregateOperation.SelectedItem as AggregateOperation;
+        _aggregateOperation.ItemsSource = operations;
+        _aggregateOperation.SelectedIndex = selected == null ? Math.Min(0, operations.Count - 1)
+            : Math.Max(operations.IndexOf(selected), Math.Min(0, operations.Count - 1));
+        _aggregateOperation.IsEnabled = operations.Count > 0;
     }
 
     public AnnotationDef.AnnotationType AnnotationType => ListPropertyType.AnnotationType;
@@ -155,13 +217,18 @@ internal sealed class DefineAnnotationDlg : Window
         set => _values.Text = string.Join(Environment.NewLine, value);
     }
 
-    /// <summary>The annotation as defined, keeping the column of one calculated from a column.</summary>
+    /// <summary>The annotation as defined.</summary>
     public AnnotationDef GetAnnotationDef()
     {
-        var annotationDef = new AnnotationDef(_name.Text?.Trim() ?? string.Empty, AnnotationTargets, ListPropertyType, Items);
-        if (_annotationDef?.Expression != null)
-            annotationDef = annotationDef.ChangeExpression(_annotationDef.Expression);
-        return annotationDef;
+        var name = _name.Text?.Trim() ?? string.Empty;
+        if (!IsCalculated || SelectedColumn is not { } column || _calculatedAppliesTo.SelectedIndex < 0)
+            return new AnnotationDef(name, AnnotationTargets, ListPropertyType, Items);
+        var operation = _aggregateOperation.SelectedItem as AggregateOperation;
+        var expression = new AnnotationExpression(column.PropertyPath);
+        if (operation != null)
+            expression = expression.ChangeAggregateOperation(operation);
+        var target = AnnotationDef.AnnotationTargetSet.Singleton(TARGETS[_calculatedAppliesTo.SelectedIndex]);
+        return new AnnotationDef(name, target, ListPropertyType.FromColumn(column, operation), null).ChangeExpression(expression);
     }
 
     /// <summary>As DefineAnnotationDlg.OkDialog, with its messages.</summary>
@@ -176,6 +243,16 @@ internal sealed class DefineAnnotationDlg : Window
         if ((_annotationDef == null || name != _annotationDef.Name) && _existing.Any(def => def.Name == name))
         {
             ShowError(string.Format("There is already an annotation defined named '{0}'.", name), _name);
+            return;
+        }
+        if (IsCalculated)
+        {
+            if (_calculatedAppliesTo.SelectedIndex < 0)
+                ShowError("Choose a type for this annotation to apply to.", _calculatedAppliesTo);
+            else if (SelectedColumn == null)
+                ShowError("Choose a value for this annotation.", _columns);
+            else
+                Close(GetAnnotationDef());
             return;
         }
         if (_appliesTo.CheckedTexts.Count == 0)
