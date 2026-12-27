@@ -75,7 +75,7 @@ internal sealed class VolcanoPlotFormattingDlg : Window
     };
 
     private readonly MatchExpressionBuilder _builder;
-    private readonly ICutoffSettings _cutoffSettings;
+    private readonly ICutoffSettings? _cutoffSettings;
     private readonly bool _hasFoldChangeResults;
     private readonly Action<IReadOnlyList<MatchRgbHexColor>> _updateGraph;
     private readonly Action<IdentityPath> _select;
@@ -89,7 +89,7 @@ internal sealed class VolcanoPlotFormattingDlg : Window
     private readonly List<string[]> _shownValues = new();
     private bool _updating;
 
-    public VolcanoPlotFormattingDlg(MatchExpressionBuilder builder, ICutoffSettings cutoffSettings, bool hasFoldChangeResults,
+    public VolcanoPlotFormattingDlg(MatchExpressionBuilder builder, ICutoffSettings? cutoffSettings, bool hasFoldChangeResults,
         IEnumerable<MatchRgbHexColor> rules, Action<IReadOnlyList<MatchRgbHexColor>> updateGraph, Action<IdentityPath> select)
     {
         _builder = builder;

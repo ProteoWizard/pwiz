@@ -23,7 +23,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia.EditUI;
 
@@ -448,6 +450,59 @@ internal sealed class ChromChartPropertyDlg : ChartPropertyDlg
             Settings.Default.LockYChrom = true;
         Settings.Default.ChromatogramDisplayRTDigits = (int)(_rtDigits.Value ?? 1);
         Settings.Default.AllowMultiplePeptideSelection = _showMultiplePeptides.IsChecked == true;
+        return true;
+    }
+}
+
+/// <summary>
+/// As Skyline's CalibrationCurveOptionsDlg: the width of the lines, the text size, the scales of the axes, and what
+/// the calibration curve shows.
+/// </summary>
+internal sealed class CalibrationCurveOptionsDlg : ChartPropertyDlg
+{
+    private readonly TextBox _lineWidth = new() { Width = 80 };
+    private readonly CheckBox _logXAxis = new() { Content = "Logarithmic X Axis" };
+    private readonly CheckBox _logYAxis = new() { Content = "Logarithmic Y Axis" };
+    private readonly CheckedListBox _sampleTypes = new() { Name = "checkedListBoxSampleTypes", Height = 130 };
+    private readonly CheckBox _singleBatch = new() { Content = "Show replicates from only one batch" };
+    private readonly CheckBox _showLegend = new() { Content = "Show legend" };
+    private readonly CheckBox _showFiguresOfMerit = new() { Content = "Show figures of merit" };
+
+    public CalibrationCurveOptionsDlg() : base("Calibration Curve Display Options")
+    {
+        var options = Settings.Default.CalibrationCurveOptions;
+        _lineWidth.Text = FormatLimit(options.LineWidth);
+        _logXAxis.IsChecked = options.LogXAxis;
+        _logYAxis.IsChecked = options.LogYAxis;
+        _sampleTypes.SetItems(SampleType.ALL.Select(type => type.ToString()), options.DisplaySampleTypes.Select(type => type.ToString()).ToList());
+        _singleBatch.IsChecked = options.SingleBatch;
+        _showLegend.IsChecked = options.ShowLegend;
+        _showFiguresOfMerit.IsChecked = options.ShowFiguresOfMerit;
+        CreateContent(null, new[] { Field("Line width:", _lineWidth, new TextBlock()) }, null, new Control[]
+        {
+            _logXAxis, _logYAxis, new TextBlock { Text = "Show sample types:" }, _sampleTypes, _singleBatch, _showLegend, _showFiguresOfMerit
+        });
+    }
+
+    protected override float FontSizeSetting
+    {
+        get => Settings.Default.CalibrationCurveOptions.FontSize;
+        set => Settings.Default.CalibrationCurveOptions = Settings.Default.CalibrationCurveOptions.ChangeFontSize(value);
+    }
+
+    protected override bool ValidateAndSaveLimits(double maxCv)
+    {
+        if (ValidateLimit(_lineWidth, "Line width", 0, 100) is not { } lineWidth)
+            return false;
+        var sampleTypes = _sampleTypes.CheckedTexts;
+        Settings.Default.CalibrationCurveOptions = Settings.Default.CalibrationCurveOptions
+            .ChangeLineWidth((float) lineWidth)
+            .ChangeLogXAxis(_logXAxis.IsChecked == true)
+            .ChangeLogYAxis(_logYAxis.IsChecked == true)
+            .ChangeDisplaySampleTypes(SampleType.ALL.Where(type => sampleTypes.Contains(type.ToString())))
+            .ChangeSingleBatch(_singleBatch.IsChecked == true)
+            .ChangeShowLegend(_showLegend.IsChecked == true)
+            .ChangeShowFiguresOfMerit(_showFiguresOfMerit.IsChecked == true);
         return true;
     }
 }

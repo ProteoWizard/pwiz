@@ -38,7 +38,7 @@ using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI
 {
-    public partial class ManageResultsDlg : FormEx, IAuditLogModifier<ManageResultsDlg.ManageResultsSettings>
+    public partial class ManageResultsDlg : FormEx, IAuditLogModifier<ManageResultsSettings>
     {
         // ReSharper disable InconsistentNaming
         // ReSharper disable UnusedMember.Local
@@ -65,29 +65,11 @@ namespace pwiz.Skyline.FileUI
                 listResults.SelectedIndices.Add(0);
             }
 
-            DocumentLibrarySpecs = new List<LibrarySpec>();
-            DocumentLibraries = new List<Library>();
-
-            var libraries = settings.PeptideSettings.Libraries;
-            if (libraries.HasLibraries && (libraries.HasDocumentLibrary || libraries.HasMidasLibrary))
-            {
-                foreach (var documentLibrarySpec in libraries.LibrarySpecs.Where(x => x.IsDocumentLibrary || x is MidasLibSpec))
-                {
-                    var documentLibrary = libraryManager.TryGetLibrary(documentLibrarySpec);
-                    if (null != documentLibrary)
-                    {
-                        DocumentLibrarySpecs.Add(documentLibrarySpec);
-                        DocumentLibraries.Add(documentLibrary);
-                        foreach (var dataFile in documentLibrary.LibraryFiles.FilePaths)
-                        {
-                            listLibraries.Items.Add(dataFile);
-                        }
-                    }
-                }
-
-                if (listLibraries.Items.OfType<object>().Any())
-                    listLibraries.SelectedIndices.Add(0);
-            }
+            DocumentLibrarySpecs = DocumentLibraryRuns.GetDocumentLibrarySpecs(settings);
+            foreach (var dataFile in DocumentLibraryRuns.GetRuns(DocumentLibrarySpecs, libraryManager))
+                listLibraries.Items.Add(dataFile);
+            if (listLibraries.Items.Count > 0)
+                listLibraries.SelectedIndices.Add(0);
             if (listLibraries.Items.Count == 0)
             {
                 checkBoxRemoveLibraryRuns.Visible = false;
@@ -110,75 +92,6 @@ namespace pwiz.Skyline.FileUI
             LibraryRunsRemovedList = new List<string>();
             ChromatogramsRemovedList = new List<ChromatogramSet>();
             _renamedReplicates = new Dictionary<string, string>();
-        }
-
-        public class ManageResultsSettings : AuditLogOperationSettings<ManageResultsSettings>, IAuditLogComparable
-        {
-            private readonly bool _removedAllReplicates;
-            private readonly bool _removedAllLibraryRuns;
-
-            public override MessageInfo MessageInfo
-            {
-                get { return new MessageInfo(MessageType.managed_results, SrmDocument.DOCUMENT_TYPE.none); }
-            }
-
-            public ManageResultsSettings(List<RenamedReplicate> renamedReplicates, List<string> removedReplicates, List<string> removedLibraryRuns,
-                bool removedAllReplicates, bool removedAllLibraryRuns, bool removeCorrespondingReplicates, bool removeCorrespondingLibraryRuns)
-            {
-                RenamedReplicates = renamedReplicates;
-                RemovedReplicates = removedReplicates;
-                RemovedLibraryRuns = removedLibraryRuns;
-                _removedAllReplicates = removedAllReplicates;
-                _removedAllLibraryRuns = removedAllLibraryRuns;
-                RemoveCorrespondingReplicates = removeCorrespondingReplicates;
-                RemoveCorrespondingLibraryRuns = removeCorrespondingLibraryRuns;
-            }
-
-            protected override AuditLogEntry CreateEntry(SrmDocumentPair docPair)
-            {
-                var entry = base.CreateEntry(docPair);
-
-                if (RenamedReplicates.Count != 0)
-                {
-                    entry = entry.AppendAllInfo(RenamedReplicates.Select(r => DetailLogMessage.FromLogMessage(r.ToMessage(LogLevel.all_info))));
-                }
-
-                if (_removedAllLibraryRuns)
-                {
-                    entry = entry.AppendAllInfo(new[] { new MessageInfo(MessageType.removed_all_libraries, docPair.OldDocumentType) });
-                }
-                else
-                {
-                    entry = entry.AppendAllInfo(RemovedLibraryRuns.Select(run =>
-                        new MessageInfo(MessageType.removed_library_run, docPair.OldDocumentType, run)).ToList());
-                }
-
-                if (_removedAllReplicates)
-                {
-                    entry = entry.AppendAllInfo(new[] { new MessageInfo(MessageType.removed_all_replicates, docPair.OldDocumentType) });
-                }
-                else
-                {
-                    entry = entry.AppendAllInfo(RemovedReplicates.Select(repl =>
-                        new MessageInfo(MessageType.removed_replicate, docPair.OldDocumentType, repl)).ToList());
-                }
-
-                return entry;
-            }
-
-            public List<RenamedReplicate> RenamedReplicates { get; private set; }
-            public List<string> RemovedReplicates { get; private set; }
-            public List<string> RemovedLibraryRuns { get; private set; }
-
-            [Track]
-            public bool RemoveCorrespondingReplicates { get; private set; }
-            [Track]
-            public bool RemoveCorrespondingLibraryRuns { get; private set; }
-
-            public object GetDefaultObject(ObjectInfo<object> info)
-            {
-                return new ManageResultsSettings(null, null, null, false, false, false, false);
-            }
         }
 
         public ManageResultsSettings FormSettings
@@ -204,8 +117,7 @@ namespace pwiz.Skyline.FileUI
         }
 
         public IDocumentUIContainer DocumentUIContainer { get; private set; }
-        public List<LibrarySpec> DocumentLibrarySpecs { get; private set; }
-        public List<Library> DocumentLibraries { get; private set; }
+        public IList<LibrarySpec> DocumentLibrarySpecs { get; private set; }
         public List<string> LibraryRunsRemovedList { get; private set; }
         public IEnumerable<ChromatogramSet> ChromatogramsRemovedList { get; private set; } 
 
@@ -298,58 +210,22 @@ namespace pwiz.Skyline.FileUI
 
         private void RemoveCorrespondingLibraryRunsForReplicates()
         {
-            if (listLibraries.Items.Count != 0)
+            foreach (var dataFile in DocumentLibraryRuns.FindRunsOfReplicates(LibraryRuns.ToList(), ChromatogramsRemovedList))
             {
-                foreach (var chrom in ChromatogramsRemovedList)
-                {
-                    foreach (var chromFileInfo in chrom.MSDataFileInfos)
-                    {
-                        foreach (var documentLibrary in DocumentLibraries)
-                        {
-                            foreach (var dataFile in documentLibrary.LibraryFiles.FilePaths)
-                            {
-                                if (MeasuredResults.IsBaseNameMatch(chromFileInfo.FilePath.GetFileNameWithoutExtension(),
-                                    Path.GetFileNameWithoutExtension(dataFile)))
-                                {
-                                    int foundIndex = listLibraries.FindString(dataFile);
-                                    if (ListBox.NoMatches != foundIndex)
-                                    {
-                                        LibraryRunsRemovedList.Add(dataFile);
-                                        listLibraries.Items.RemoveAt(foundIndex);
-                                        if (listLibraries.Items.Count == 0)
-                                            return;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                LibraryRunsRemovedList.Add(dataFile);
+                listLibraries.Items.Remove(dataFile);
             }
         }
 
         private void RemoveCorrespondingReplicatesForLibraryRuns()
         {
-            if (listResults.Items.Count != 0)
+            var removed = DocumentLibraryRuns.FindReplicatesOfRuns(DocumentUIContainer.Document.MeasuredResults, LibraryRunsRemovedList);
+            foreach (var action in listResults.Items.Cast<ManageResultsAction>()
+                         .Where(action => removed.Any(chromatograms => ReferenceEquals(chromatograms.Id, action.Chromatograms.Id))).ToArray())
             {
-                var newChromRemList = new List<ChromatogramSet>(ChromatogramsRemovedList);
-                foreach (var dataFile in LibraryRunsRemovedList)
-                {
-                    var matchingFile =
-                        DocumentUIContainer.Document.Settings.MeasuredResults.FindMatchingMSDataFile(MsDataFileUri.Parse(dataFile));
-                    if (null != matchingFile)
-                    {
-                        int foundIndex = listResults.FindString(matchingFile.Chromatograms.Name);
-                        if (ListBox.NoMatches != foundIndex)
-                        {
-                            newChromRemList.Add(matchingFile.Chromatograms);
-                            listResults.Items.RemoveAt(foundIndex);
-                            if (listResults.Items.Count == 0)
-                                break;
-                        }
-                    }
-                }
-                ChromatogramsRemovedList = newChromRemList;
+                listResults.Items.Remove(action);
             }
+            ChromatogramsRemovedList = ChromatogramsRemovedList.Concat(removed).ToList();
         }
 
         private void btnOk_Click(object sender, EventArgs e)
@@ -515,23 +391,6 @@ namespace pwiz.Skyline.FileUI
                 }
             }
             listResults.Focus();
-        }
-
-        public class RenamedReplicate
-        {
-            public RenamedReplicate(string oldName, string newName)
-            {
-                OldName = oldName;
-                NewName = newName;
-            }
-
-            public LogMessage ToMessage(LogLevel level)
-            {
-                return new MessageInfo(MessageType.renamed_replicate, SrmDocument.DOCUMENT_TYPE.none, OldName, NewName).ToMessage(level);
-            }
-
-            public string OldName { get; set; }
-            public string NewName { get; set; }
         }
 
         private void btnReimport_Click(object sender, EventArgs e)

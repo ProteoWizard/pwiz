@@ -8,7 +8,7 @@ using pwiz.Skyline.Model.GroupComparison;
 
 namespace pwiz.Skyline.Model
 {
-    class GroupComparisonRefinementData
+    public class GroupComparisonRefinementData
     {
         private List<List<GroupComparisonRow>> Data { get; set; }
 

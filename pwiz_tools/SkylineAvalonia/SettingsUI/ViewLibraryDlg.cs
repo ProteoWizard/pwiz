@@ -80,6 +80,11 @@ internal sealed class ViewLibraryDlg : Window
     private readonly Button _add = new() { Content = "Add", MinWidth = 80 };
     private readonly Button _addAll = new() { Content = "Add All...", MinWidth = 80 };
     private readonly CheckBox _associateProteins = new() { Content = "Associate proteins" };
+    private readonly GlobalQValueFilterPanel _qValueFilter = new();
+    private readonly CheckBox _showModMasses = new()
+    {
+        Name = "cbShowModMasses", Content = "Show modification masses", IsChecked = Settings.Default.ShowModMassesInExplorer
+    };
 
     private Library? _selectedLibrary;
     private LibrarySpec? _selectedSpec;
@@ -136,6 +141,20 @@ internal sealed class ViewLibraryDlg : Window
         var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8) };
         libraryRow.Children.Add(new TextBlock { Text = "Library:", VerticalAlignment = VerticalAlignment.Center });
         libraryRow.Children.Add(_comboLibrary);
+        var details = new Button { Name = "btnLibDetails", Content = "..." };
+        ToolTip.SetTip(details, "Library Details");
+        details.Click += (_, _) =>
+        {
+            if (_selectedLibrary != null)
+                _ = new SpectrumLibraryInfoDlg(_selectedLibrary.LibraryDetails).ShowDialog(this);
+        };
+        libraryRow.Children.Add(details);
+        libraryRow.Children.Add(_showModMasses);
+        _showModMasses.IsCheckedChanged += (_, _) =>
+        {
+            Settings.Default.ShowModMassesInExplorer = _showModMasses.IsChecked == true;
+            ShowEntries(_listPeptide.SelectedIndex);
+        };
 
         var filterRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         filterRow.Children.Add(new TextBlock { Text = "Filter:", VerticalAlignment = VerticalAlignment.Center });
@@ -179,6 +198,7 @@ internal sealed class ViewLibraryDlg : Window
         addButtons.Children.Add(_add);
         addButtons.Children.Add(_addAll);
         addButtons.Children.Add(_associateProteins);
+        addButtons.Children.Add(_qValueFilter);
         buttons.Children.Add(close);
         buttons.Children.Add(addButtons);
 
@@ -614,6 +634,8 @@ internal sealed class ViewLibraryDlg : Window
     /// </summary>
     private IReadOnlyList<PeptideTextRun> GetTextRuns(ViewLibraryPepInfo pepInfo)
     {
+        if (_showModMasses.IsVisible && Settings.Default.ShowModMassesInExplorer)
+            return new[] { new PeptideTextRun(pepInfo.AnnotatedDisplayText, PeptideTextStyle.plain, System.Drawing.Color.Black) };
         if (pepInfo.PeptideNode != null)
         {
             var settings = _shownSettings ?? Document.Settings;
@@ -638,7 +660,7 @@ internal sealed class ViewLibraryDlg : Window
         bool isSequenceLibrary = _selectedLibrary != null && _selectedLibrary is not MidasLibrary;
         _addAll.IsEnabled = isSequenceLibrary;
         _add.IsEnabled = isSequenceLibrary && _listPeptide.SelectedItem != null;
-        _associateProteins.IsVisible = _peptides == null || _peptides.All(entry => entry.Key.IsProteomicKey);
+        _associateProteins.IsVisible = _showModMasses.IsVisible = _peptides == null || _peptides.All(entry => entry.Key.IsProteomicKey);
         _labelFile.Text = string.Empty;
         _labelRT.Text = string.Empty;
         var spectrum = new LibraryMatchSpectrum(Document);
@@ -795,6 +817,7 @@ internal sealed class ViewLibraryDlg : Window
         var matcher = _matcher;
         var pepMatcher = new ViewLibraryPepMatching(broadRangeDocument, _selectedLibrary, _selectedSpec, matcher, _peptides);
         var entryCreators = new AuditLogEntryCreatorList();
+        entryCreators.Add(new ViewLibrarySettings(AssociateProteins, null).EntryCreator);
         entryCreators.Add(AuditLogEntry.SettingsLogFunction);
         if (!await EnsureBackgroundProteome(startingDocument, pepMatcher, false, entryCreators))
             return;
@@ -879,6 +902,8 @@ internal sealed class ViewLibraryDlg : Window
 
     private async Task AddAllPeptides(SrmDocument startingDocument)
     {
+        if (!_qValueFilter.TryGetFilter(this, out var qValueFilter))
+            return;
         var matcher = _matcher;
         var startingDocumentImplicitMods = startingDocument;
         if (matcher.HasMatches)
@@ -886,8 +911,12 @@ internal sealed class ViewLibraryDlg : Window
             startingDocumentImplicitMods = startingDocumentImplicitMods.ChangeSettings(
                 startingDocument.Settings.ChangePeptideModifications(_ => matcher.SafeMergeImplicitMods(startingDocument)));
         }
-        var pepMatcher = new ViewLibraryPepMatching(startingDocumentImplicitMods, _selectedLibrary, _selectedSpec, matcher, _peptides);
+        var pepMatcher = new ViewLibraryPepMatching(startingDocumentImplicitMods, _selectedLibrary, _selectedSpec, matcher, _peptides)
+        {
+            QValueFilter = qValueFilter
+        };
         var entryCreators = new AuditLogEntryCreatorList();
+        entryCreators.Add(new ViewLibrarySettings(AssociateProteins, qValueFilter).EntryCreator);
         entryCreators.Add(AuditLogEntry.SettingsLogFunction);
         if (!await EnsureBackgroundProteome(startingDocument, pepMatcher, true, entryCreators))
             return;
@@ -976,6 +1005,11 @@ internal sealed class ViewLibraryDlg : Window
                         ? "{0} and {1} library {2} will be ignored."
                         : "{0}{1} library {2} will be ignored.",
                     duplicatePeptides, unmatchedPeptides, entrySuffix));
+        }
+        if (pepMatcher.QValueFilteredCount > 0)
+        {
+            msg = TextUtil.LineSeparate(msg, string.Empty, string.Format(CultureInfo.CurrentCulture,
+                "{0} library entries fail the global cutoff and will not be added.", pepMatcher.QValueFilteredCount));
         }
         MultiButtonMsgDlg.ShowOkCancel(this, msg, "Add All").ContinueWith(task =>
         {

@@ -39,7 +39,7 @@ namespace pwiz.Skyline.EditUI
         private BindingList<PeptideRow> _peptideRows;
         private BindingList<CrosslinkRow> _crosslinkRows;
         private PeptideStructure _originalPeptideStructure;
-        private IDictionary<string, StaticMod> _crosslinkers;
+        private LinkedPeptidesEditor _editor;
         private Tuple<DataGridView, int, DataGridViewColumn> _pendingFocus;
         private Dictionary<Point, string> _crosslinkerErrors;
         public EditLinkedPeptidesDlg(SrmSettings settings, PeptideStructure peptideStructure)
@@ -61,8 +61,8 @@ namespace pwiz.Skyline.EditUI
                 column.ValueMember = @"Value";
             }
 
-            _crosslinkers = AvailableCrosslinkers(settings, peptideStructure).ToDictionary(mod => mod.Name);
-            var availableCrosslinkers = _crosslinkers.Values
+            _editor = new LinkedPeptidesEditor(settings, peptideStructure);
+            var availableCrosslinkers = _editor.Crosslinkers.Values
                 .OrderBy(mod => mod.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(mod=>new KeyValuePair<string, string>(mod.Name, mod.Name));
             ReplaceDropdownItems(colCrosslinker, availableCrosslinkers);
@@ -184,7 +184,7 @@ namespace pwiz.Skyline.EditUI
             var aaChoices = Enumerable.Range(0, longestPeptideSequence)
                 .Concat(_crosslinkRows.SelectMany(row => row.ListSites().Select(site => site.Value))).Append(-1)
                 .Distinct().OrderBy(aaIndex => aaIndex)
-                .Select(i=>MakeAaIndexOption(null, i)).ToList();
+                .Select(i => LinkedPeptidesEditor.MakeAaIndexOption(null, i)).ToList();
             ReplaceDropdownItems(colAminoAcid1, aaChoices);
             ReplaceDropdownItems(colAminoAcid2, aaChoices);
         }
@@ -227,31 +227,6 @@ namespace pwiz.Skyline.EditUI
             public ExplicitMods ExplicitMods { get; set; }
         }
 
-        public class CrosslinkRow
-        {
-            public CrosslinkRow()
-            {
-                PeptideIndex1 = -1;
-                PeptideIndex2 = -1;
-                AaIndex1 = -1;
-                AaIndex2 = -1;
-            }
-            public string Crosslinker { get; set; }
-            public int PeptideIndex1 { get; set; }
-            public int AaIndex1 { get; set; }
-            public int PeptideIndex2 { get; set; }
-            public int AaIndex2 { get; set; }
-
-            public IReadOnlyList<KeyValuePair<int, int>> ListSites()
-            {
-                return ImmutableList.ValueOf(new[]
-                {
-                    new KeyValuePair<int, int>(PeptideIndex1, AaIndex1),
-                    new KeyValuePair<int, int>(PeptideIndex2, AaIndex2)
-                });
-            }
-        }
-
         private void dataGridViewLinkedPeptides_CellErrorTextNeeded(object sender, DataGridViewCellErrorTextNeededEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex >= _peptideRows.Count)
@@ -278,25 +253,6 @@ namespace pwiz.Skyline.EditUI
             }
         }
 
-        public static IEnumerable<StaticMod> AvailableCrosslinkers(SrmSettings settings, PeptideStructure peptideStructure)
-        {
-            var names = new HashSet<string>();
-            var crosslinkers = settings.PeptideSettings.Modifications.StaticModifications
-                .Concat(Settings.Default.StaticModList)
-                .Where(mod => mod.IsCrosslinker);
-            // Also, include any non-crosslinker modifications which are currently being used as a crosslinker in this peptide
-            crosslinkers = crosslinkers.Concat(peptideStructure.Crosslinks.Select(link => link.Crosslinker));
-            foreach (var mod in crosslinkers)
-            {
-                if (!names.Add(mod.Name))
-                {
-                    continue;
-                }
-
-                yield return mod;
-            }
-        }
-
         private void dataGridViewCrosslinks_EditingControlShowing(object sender, DataGridViewEditingControlShowingEventArgs e)
         {
             var comboBoxControl = e.Control as ComboBox;
@@ -315,7 +271,7 @@ namespace pwiz.Skyline.EditUI
             StaticMod crosslinker = null;
             if (null != crosslinkRow.Crosslinker)
             {
-                _crosslinkers.TryGetValue(crosslinkRow.Crosslinker, out crosslinker);
+                _editor.Crosslinkers.TryGetValue(crosslinkRow.Crosslinker, out crosslinker);
             }
             var columnIndex = dataGridViewCrosslinks.CurrentCellAddress.X;
             if (columnIndex == colAminoAcid1.Index || columnIndex == colAminoAcid2.Index)
@@ -346,7 +302,7 @@ namespace pwiz.Skyline.EditUI
                 var items = new List<KeyValuePair<string, int>>();
                 if (peptideSequence == null || crosslinker == null)
                 {
-                    items.Add(MakeAaIndexOption(null, -1));
+                    items.Add(LinkedPeptidesEditor.MakeAaIndexOption(null, -1));
                 }
                 else
                 {
@@ -358,7 +314,7 @@ namespace pwiz.Skyline.EditUI
                             continue;
                         }
 
-                        items.Add(MakeAaIndexOption(peptideSequence, aaIndex));
+                        items.Add(LinkedPeptidesEditor.MakeAaIndexOption(peptideSequence, aaIndex));
                     }
                 }
 
@@ -366,7 +322,7 @@ namespace pwiz.Skyline.EditUI
                 int selectedIndex = IndexOfValue(items, chosenAaIndex);
                 if (selectedIndex < 0)
                 {
-                    items.Insert(0, MakeAaIndexOption(peptideSequence, chosenAaIndex));
+                    items.Insert(0, LinkedPeptidesEditor.MakeAaIndexOption(peptideSequence, chosenAaIndex));
                     selectedIndex = 0;
                 }
                 comboBoxControl.Items.Clear();
@@ -398,24 +354,6 @@ namespace pwiz.Skyline.EditUI
             }
 
             return -1;
-        }
-
-        public static KeyValuePair<string, int> MakeAaIndexOption(string peptideSequence, int aaIndex)
-        {
-            string displayText;
-            if (aaIndex == -1)
-            {
-                displayText = "";
-            }
-            else if (peptideSequence == null || peptideSequence.Length <= aaIndex)
-            {
-                displayText = @"<" + (aaIndex + 1) + @">";
-            }
-            else
-            {
-                displayText = (aaIndex + 1) + @":" + peptideSequence[aaIndex];
-            }
-            return new KeyValuePair<string, int>(displayText, aaIndex);
         }
 
         private void dataGridViewCrosslinks_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
@@ -450,7 +388,7 @@ namespace pwiz.Skyline.EditUI
                     peptideSequence = peptideSequences[peptideIndex];
                 }
 
-                e.Value = MakeAaIndexOption(peptideSequence, aaIndex).Key;
+                e.Value = LinkedPeptidesEditor.MakeAaIndexOption(peptideSequence, aaIndex).Key;
                 e.FormattingApplied = true;
             }
         }
@@ -517,75 +455,16 @@ namespace pwiz.Skyline.EditUI
                 }
             }
 
-            var aaIndexesByPeptideIndex = crosslinks.SelectMany(link => link.Sites).Distinct()
-                .ToLookup(site => site.PeptideIndex, site => site.AaIndex);
-            for (int i = 0; i < linkedExplicitMods.Count; i++)
-            {
-                if (null == linkedExplicitMods[i])
-                {
-                    linkedExplicitMods[i] =
-                        GetDefaultExplicitMods(linkedPeptides[i], aaIndexesByPeptideIndex[i + 1].ToHashSet());
-                }
-            }
-            var crosslinkStructure = new CrosslinkStructure(linkedPeptides, linkedExplicitMods, crosslinks);
-            if (!crosslinkStructure.IsConnected())
+            var explicitMods = _editor.MakeExplicitMods(linkedPeptides, linkedExplicitMods, crosslinks);
+            if (explicitMods == null)
             {
                 MessageDlg.Show(this, Resources.EditLinkedPeptidesDlg_OkDialog_Some_crosslinked_peptides_are_not_connected_);
                 return;
             }
 
-            var mainPeptide = _originalPeptideStructure.Peptides[0];
-            var mainExplicitMods = _originalPeptideStructure.ExplicitModList[0];
-            if (mainExplicitMods == null)
-            {
-                mainExplicitMods = GetDefaultExplicitMods(mainPeptide, aaIndexesByPeptideIndex[0].ToHashSet());
-            }
-
-            ExplicitMods = RemoveModificationsOnCrosslinks(mainExplicitMods.ChangeCrosslinkStructure(crosslinkStructure));
+            ExplicitMods = explicitMods;
             DialogResult = DialogResult.OK;
         }
-
-        private ExplicitMods RemoveModificationsOnCrosslinks(ExplicitMods explicitMods)
-        {
-            var originalCrosslinkSites =
-                _originalPeptideStructure.Crosslinks.SelectMany(link => link.Sites).ToHashSet();
-            var newCrosslinkSites = explicitMods.CrosslinkStructure.Crosslinks.SelectMany(link => link.Sites)
-                .Except(originalCrosslinkSites).ToHashSet();
-            explicitMods = RemoveStaticModsFromSites(explicitMods, 0, newCrosslinkSites);
-            var peptideStructure = explicitMods.GetPeptideStructure();
-            var newLinkedExplicitMods = new List<ExplicitMods>();
-            for (int peptideIndex = 1; peptideIndex < peptideStructure.Peptides.Count; peptideIndex++)
-            {
-                newLinkedExplicitMods.Add(RemoveStaticModsFromSites(peptideStructure.ExplicitModList[peptideIndex], peptideIndex, newCrosslinkSites));
-            }
-
-            if (!ArrayUtil.ReferencesEqual(explicitMods.CrosslinkStructure.LinkedExplicitMods, newLinkedExplicitMods))
-            {
-                explicitMods = explicitMods.ChangeCrosslinkStructure(new CrosslinkStructure(explicitMods.CrosslinkStructure.LinkedPeptides,
-                    newLinkedExplicitMods, explicitMods.CrosslinkStructure.Crosslinks));
-            }
-
-            return explicitMods;
-        }
-
-        private static ExplicitMods RemoveStaticModsFromSites(ExplicitMods explicitMods, int peptideIndex,
-            HashSet<CrosslinkSite> sites)
-        {
-            if (explicitMods?.StaticModifications == null)
-            {
-                return explicitMods;
-            }
-
-            var newStaticMods = explicitMods.StaticModifications.Where(mod => !sites.Contains(new CrosslinkSite(peptideIndex, mod.IndexAA))).ToList();
-            if (newStaticMods.Count == explicitMods.StaticModifications.Count)
-            {
-                return explicitMods;
-            }
-
-            return explicitMods.ChangeStaticModifications(newStaticMods);
-        }
-
-        
 
         public void SetGridFocus(DataGridView dataGridView, int rowIndex, DataGridViewColumn column)
         {
@@ -601,15 +480,6 @@ namespace pwiz.Skyline.EditUI
             {
                 _pendingFocus = Tuple.Create(dataGridView, rowIndex, column);
             }
-        }
-
-        public ExplicitMods GetDefaultExplicitMods(Peptide peptide, ICollection<int> crosslinkedAaIndexes)
-        {
-            var modifiedSequence = ModifiedSequence.GetModifiedSequence(SrmSettings, peptide.Sequence, null, IsotopeLabelType.light);
-            var staticMods = modifiedSequence.ExplicitMods.Where(mod => !crosslinkedAaIndexes.Contains(mod.IndexAA))
-                .Select(mod=>mod.ExplicitMod)
-                .ToList();
-            return new ExplicitMods(peptide, staticMods, null);
         }
 
         private void btnOk_Click(object sender, EventArgs e)
@@ -638,41 +508,7 @@ namespace pwiz.Skyline.EditUI
                 return;
             }
 
-            int peptideIndex = rowIndex + 1;
-            var crosslinkedSites = new Dictionary<int, StaticMod>();
-            foreach (var row in _crosslinkRows)
-            {
-                StaticMod crosslinker;
-                if (string.IsNullOrEmpty(row.Crosslinker) || !_crosslinkers.TryGetValue(row.Crosslinker, out crosslinker))
-                {
-                    continue;
-                }
-
-                foreach (var siteKvp in row.ListSites().Where(kvp=>kvp.Key == peptideIndex))
-                {
-                    int aaIndex = siteKvp.Value;
-                    if (crosslinkedSites.ContainsKey(aaIndex) || !crosslinker.IsApplicableCrosslink(peptide.Sequence, aaIndex))
-                    {
-                        continue;
-                    }
-                    crosslinkedSites.Add(aaIndex, crosslinker);
-                }
-            }
-
-            var explicitMods = peptideRow.ExplicitMods;
-            if (explicitMods == null)
-            {
-                explicitMods = GetDefaultExplicitMods(peptide, crosslinkedSites.Keys);
-            }
-
-            explicitMods = explicitMods.ChangeStaticModifications((explicitMods.StaticModifications ?? new ExplicitMod[0])
-                .Where(mod => !crosslinkedSites.ContainsKey(mod.IndexAA)).ToList());
-            explicitMods = explicitMods.ChangeCrosslinkStructure(new CrosslinkStructure(new Peptide[0],
-                crosslinkedSites.Select(kvp =>
-                    new Crosslink(kvp.Value, ImmutableList.Singleton(new CrosslinkSite(0, kvp.Key))))));
-
-
-            var peptideDocNode = new PeptideDocNode(peptide, explicitMods);
+            var peptideDocNode = _editor.MakeLinkedPeptideNode(peptide, rowIndex + 1, peptideRow.ExplicitMods, _crosslinkRows);
             using (var editPepModsDlg = new EditPepModsDlg(SrmSettings, peptideDocNode, false))
             {
                 if (editPepModsDlg.ShowDialog(this) == DialogResult.OK)
@@ -742,76 +578,52 @@ namespace pwiz.Skyline.EditUI
             e.ErrorText = errorMessage;
         }
 
-        public Crosslink MakeCrosslink(HashSet<CrosslinkSite> allSites, CrosslinkRow crosslinkRow, List<ColumnMessage> errors)
+        private Crosslink MakeCrosslink(HashSet<CrosslinkSite> allSites, CrosslinkRow crosslinkRow, List<ColumnMessage> errors)
         {
-            StaticMod crosslinker = null;
-            if (string.IsNullOrEmpty(crosslinkRow.Crosslinker))
+            var problems = new List<LinkedPeptidesEditor.Problem>();
+            var crosslink = _editor.MakeCrosslink(GetPeptideSequences(), allSites, crosslinkRow, problems);
+            errors.AddRange(problems.Select(problem => new ColumnMessage(GetColumn(problem.Column), GetMessage(problem.Type, crosslinkRow))));
+            return crosslink;
+        }
+
+        private DataGridViewColumn GetColumn(LinkedPeptidesEditor.Column column)
+        {
+            switch (column)
             {
-                return null;
+                case LinkedPeptidesEditor.Column.peptide1:
+                    return colPeptide1;
+                case LinkedPeptidesEditor.Column.amino_acid1:
+                    return colAminoAcid1;
+                case LinkedPeptidesEditor.Column.peptide2:
+                    return colPeptide2;
+                case LinkedPeptidesEditor.Column.amino_acid2:
+                    return colAminoAcid2;
+                default:
+                    return colCrosslinker;
             }
-            _crosslinkers.TryGetValue(crosslinkRow.Crosslinker, out crosslinker);
-            if (crosslinker == null)
+        }
+
+        private static string GetMessage(LinkedPeptidesEditor.ProblemType problemType, CrosslinkRow crosslinkRow)
+        {
+            switch (problemType)
             {
-                errors.Add(new ColumnMessage(colCrosslinker, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_Invalid_crosslinker));
+                case LinkedPeptidesEditor.ProblemType.invalid_crosslinker:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_Invalid_crosslinker;
+                case LinkedPeptidesEditor.ProblemType.invalid_peptide:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_peptide_is_not_valid_;
+                case LinkedPeptidesEditor.ProblemType.blank_position:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_amino_acid_position_cannot_be_blank_;
+                case LinkedPeptidesEditor.ProblemType.invalid_position:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_is_not_a_valid_amino_acid_position_in_this_peptide_;
+                case LinkedPeptidesEditor.ProblemType.cannot_attach:
+                    return string.Format(EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_The_crosslinker___0___cannot_attach_to_this_amino_acid_position_, crosslinkRow.Crosslinker);
+                case LinkedPeptidesEditor.ProblemType.same_ends:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_Both_ends_of_this_crosslink_cannot_be_the_same_;
+                case LinkedPeptidesEditor.ProblemType.position_used:
+                    return EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_amino_acid_position_in_this_peptide_is_already_being_used_by_another_crosslink_;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(problemType), problemType, null);
             }
-
-            var siteTuples = new[]
-            {
-                Tuple.Create(new KeyValuePair<int, int>(crosslinkRow.PeptideIndex1, crosslinkRow.AaIndex1), colPeptide1, colAminoAcid1),
-                Tuple.Create(new KeyValuePair<int, int>(crosslinkRow.PeptideIndex2, crosslinkRow.AaIndex2), colPeptide2, colAminoAcid2)
-            };
-
-            var peptideSequences = GetPeptideSequences();
-            bool singlePeptide = peptideSequences.Count == 1;
-            var sites = new List<CrosslinkSite>();
-            foreach (var siteTuple in siteTuples)
-            {
-                int peptideIndex = singlePeptide ? 0 : siteTuple.Item1.Key;
-                if (peptideIndex < 0 || peptideIndex >= peptideSequences.Count)
-                {
-                    errors.Add(new ColumnMessage(siteTuple.Item2, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_peptide_is_not_valid_));
-                    continue;
-                }
-
-                var peptideSequence = peptideSequences[peptideIndex];
-                int aaIndex = siteTuple.Item1.Value;
-                if (aaIndex < 0)
-                {
-                    errors.Add(new ColumnMessage(siteTuple.Item3, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_amino_acid_position_cannot_be_blank_));
-                    continue;
-                }
-                if (aaIndex >= peptideSequence.Length)
-                {
-                    errors.Add(new ColumnMessage(siteTuple.Item3, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_is_not_a_valid_amino_acid_position_in_this_peptide_));
-                    continue;
-                }
-
-                if (crosslinker != null && !crosslinker.IsApplicableCrosslink(peptideSequence, aaIndex))
-                {
-                    errors.Add(new ColumnMessage(siteTuple.Item3, string.Format(EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_The_crosslinker___0___cannot_attach_to_this_amino_acid_position_, crosslinker.Name)));
-                }
-
-                if (errors.Count == 0)
-                {
-                    var site = new CrosslinkSite(peptideIndex, aaIndex);
-                    if (sites.Contains(site))
-                    {
-                        errors.Add(new ColumnMessage(siteTuple.Item3, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_Both_ends_of_this_crosslink_cannot_be_the_same_));
-                    }
-                    sites.Add(site);
-                    if (!allSites.Add(site))
-                    {
-                        errors.Add(new ColumnMessage(siteTuple.Item3, EditUIResources.EditLinkedPeptidesDlg_MakeCrosslink_This_amino_acid_position_in_this_peptide_is_already_being_used_by_another_crosslink_));
-                    }
-                }
-            }
-
-            if (errors.Count == 0 && crosslinker != null && sites.Count == 2)
-            {
-                return new Crosslink(crosslinker, sites);
-            }
-
-            return null;
         }
 
         public struct ColumnMessage

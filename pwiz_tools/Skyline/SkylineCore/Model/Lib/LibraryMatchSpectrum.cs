@@ -464,6 +464,21 @@ namespace pwiz.Skyline.Model.Lib
             }
         }
 
+        /// <summary>
+        /// Matches and ranks the peaks of a scan of a results file against a precursor of the document, as the Full Scan
+        /// graph annotates them.
+        /// </summary>
+        public void CalculateScan(PeptideDocNode peptide, TransitionGroupDocNode precursor, SpectrumPeaksInfo peaksInfo,
+            TransitionDocNode selectedTransition)
+        {
+            Peptide = peptide;
+            Precursor = precursor;
+            Spectrum = null;
+            RankedSpectrum = RankPeaks(Document.Settings, peptide, precursor, null, peaksInfo, selectedTransition, out var peaks);
+            Peaks = peaks;
+            Status = GraphStatus.Ok;
+        }
+
         private void RankSpectrum(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
             SpectrumDisplayInfo spectrum, TransitionDocNode selectedTransition)
         {
@@ -502,10 +517,10 @@ namespace pwiz.Skyline.Model.Lib
             }
             showAdducts.AddRange(adducts.Where(a => charges.Contains(Math.Abs(a.AdductCharge)) && !showAdducts.Contains(a)));
 
-            double? score = (spectrum.SpectrumInfo as SpectrumInfoLibrary)?.SpectrumHeaderInfo?.Score;
+            double? score = (spectrum?.SpectrumInfo as SpectrumInfoLibrary)?.SpectrumHeaderInfo?.Score;
             var rankedSpectrum = LibraryRankedSpectrumInfo.NewLibraryRankedSpectrumInfo(spectrumPeaks,
                 // A library spectrum not looked up by label type is the precursor's
-                spectrum.LabelType ?? group.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
+                spectrum?.LabelType ?? group.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
                 showAdducts, types, rankAdducts, rankTypes, score);
 
             var labeler = new PeakLabeler(types, charges, ShownLosses, peptide.IsProteomic, selectedTransition);

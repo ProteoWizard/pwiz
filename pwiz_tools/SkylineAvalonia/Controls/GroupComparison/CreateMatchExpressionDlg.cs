@@ -36,7 +36,7 @@ namespace pwiz.SkylineAvalonia.Controls.GroupComparison;
 internal sealed class CreateMatchExpressionDlg : Window
 {
     private readonly MatchExpressionBuilder _builder;
-    private readonly ICutoffSettings _cutoffSettings;
+    private readonly ICutoffSettings? _cutoffSettings;
     private readonly TextBox _expression = new() { MinWidth = 200 };
     private readonly ComboBox _match = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _foldChange = new() { MinWidth = 150 };
@@ -44,7 +44,7 @@ internal sealed class CreateMatchExpressionDlg : Window
     private readonly ListBox _matchingRows = new() { MinHeight = 160 };
     private CancellationTokenSource _cancellationTokenSource = new();
 
-    public CreateMatchExpressionDlg(MatchExpressionBuilder builder, ICutoffSettings cutoffSettings, bool hasFoldChangeResults,
+    public CreateMatchExpressionDlg(MatchExpressionBuilder builder, ICutoffSettings? cutoffSettings, bool hasFoldChangeResults,
         MatchExpression expression, Action<IdentityPath> select)
     {
         _builder = builder;

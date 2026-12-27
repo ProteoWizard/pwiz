@@ -32,6 +32,7 @@ using pwiz.Common.Graph;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Properties;
@@ -63,6 +64,9 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
 
     private readonly MsDataFileScanHelper _scanHelper;
     private readonly FullScanSpectra _spectra;
+    private SrmDocument? _document;
+    private TransitionDocNode? _selectedTransition;
+    private object? _annotationKey;
     private readonly ComboBox _scanType = new() { MinWidth = 90, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly ComboBox _peakType = new() { MinWidth = 130, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly TextBlock _peakTypeLabel = NewLabel("Peak Type:");
@@ -206,8 +210,24 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             return;
         var chromatograms = state.Document.Settings.MeasuredResults?.Chromatograms;
         if (chromatograms == null || !chromatograms.Any(set => set.MSDataFilePaths.Contains(filePath)))
+        {
             ShowScan(null);
+            return;
+        }
+        _document = state.Document;
+        _selectedTransition = GraphSelection.Create(state.Document, state.Selection.FirstOrDefault())?.SelectedTransition;
+        // Annotated peaks follow the document, the selection and the ions the user chose to see
+        if (IsAnnotated && !Equals(_annotationKey, AnnotationKey))
+            Draw();
     }
+
+    private object? AnnotationKey => (_document, _selectedTransition?.Id, LibraryMatchView.GetIonSettingsKey(),
+        string.Join(",", Menus.SpectrumIonMenu.ShownLosses ?? Array.Empty<string>()));
+
+    // As GraphFullScan's Show Peak Annotations: the peaks of an MS/MS scan are labeled with the ions they match
+    private bool CanAnnotate => HasSpectra && _scanHelper.Source == ChromSource.fragment;
+
+    private bool IsAnnotated => CanAnnotate && Settings.Default.ShowFullScanAnnotations;
 
     public void ShowMessage(string message)
     {
@@ -468,6 +488,12 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         var plot = _spectrumPane.StartPlot("Intensity", IsHeatMapShown ? string.Empty : "m/z");
         _spectra.GetPeaks(out var mzs, out var intensities);
         AddExtractionBoxes(plot);
+        if (IsAnnotated)
+        {
+            AddAnnotatedPeaks(plot, mzs, intensities);
+            FinishSpectrum();
+            return;
+        }
 
         // Each peak is drawn in the color of the first transition that extracts it, or gray
         var transitions = ScanTransitions.Where(_spectra.AppliesToScan).ToList();
@@ -491,6 +517,29 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             });
         }
         AddTransitionLabels(plot, Settings.Default.ShowFullScanMassError ? _spectra.GetMeanMzs(mzs, intensities) : null);
+        FinishSpectrum();
+    }
+
+    // As GraphFullScan.CreateSingleScanInPane with annotations: the peaks which match ions of the precursor in the colors
+    // of the ion types, and all of them gray once the precursor is no longer in the document
+    private void AddAnnotatedPeaks(Plot plot, IList<double> mzs, IList<double> intensities)
+    {
+        _annotationKey = AnnotationKey;
+        var peaksInfo = new SpectrumPeaksInfo(mzs.Select((mz, i) => new SpectrumPeaksInfo.MI { Mz = mz, Intensity = (float)intensities[i] }).ToArray());
+        var nodePath = _document == null ? null : DocNodePath.GetNodePath(_scanHelper.CurrentTransition?.Id, _document);
+        if (nodePath?.Precursor == null)
+        {
+            LibraryMatchView.AddPeaks(plot, peaksInfo.Peaks.Select(peak => new LibraryMatchPeak(peak.Mz, peak.Intensity, 0, null, null, false)).ToList(), 1);
+            return;
+        }
+        var spectrum = new LibraryMatchSpectrum(_document) { ShownLosses = Menus.SpectrumIonMenu.ShownLosses };
+        bool isSelected = _selectedTransition != null && ReferenceEquals(_selectedTransition.Transition.Group, nodePath.Precursor.TransitionGroup);
+        spectrum.CalculateScan(nodePath.Peptide, nodePath.Precursor, peaksInfo, isSelected ? _selectedTransition : null);
+        LibraryMatchView.AddPeaks(plot, spectrum.Peaks, 1);
+    }
+
+    private void FinishSpectrum()
+    {
         _spectrumPane.FullXRangeProvider = GetMzRange;
         _spectrumPane.FitYToVisibleCurves = _zoom.IsChecked == true;
         _spectrumPane.FixedYRange = _zoom.IsChecked == true ? null : (0, _maxIntensity > 0 ? _maxIntensity * HEADROOM : 1);
@@ -715,6 +764,14 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         {
             if (ReferenceEquals(this, _owner._spectrumPane))
             {
+                if (_owner.CanAnnotate)
+                {
+                    options.Add(OptionItem("Show Peak Annotations", Settings.Default.ShowFullScanAnnotations, value =>
+                    {
+                        Settings.Default.ShowFullScanAnnotations = value;
+                        _owner.Draw();
+                    }));
+                }
                 options.Add(OptionItem("Mass Error", Settings.Default.ShowFullScanMassError, value =>
                 {
                     Settings.Default.ShowFullScanMassError = value;

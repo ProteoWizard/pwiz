@@ -99,6 +99,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     {
         MinWidth = 180, ItemsSource = new[] { string.Empty, DecoyGeneration.SHUFFLE_SEQUENCE, DecoyGeneration.REVERSE_SEQUENCE }, SelectedIndex = 0,
     };
+    private readonly SettingsUI.GlobalQValueFilterPanel _qValueFilter = new();
     private readonly TextBox _numDecoys = new() { Width = 60, IsEnabled = false, Text = 1.ToString(CultureInfo.CurrentCulture) };
     private readonly CheckBox _autoTrain = new() { Content = "Automatically train mProphet model", IsEnabled = false };
 
@@ -212,7 +213,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
                 break;
         }
         if (CurrentPage == LastPage)
-            WizardFinish();
+            _ = WizardFinish();
         else
             ShowNextPage();
     }
@@ -663,6 +664,9 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
             panel.Children.Add(Row(Field("Decoy generation method:", _decoyMethod), Field("Decoys per target:", _numDecoys)));
             panel.Children.Add(_autoTrain);
         }
+        _qValueFilter.Levels = _document.Settings.PeptideSettings.Libraries.Libraries.Append(_importPeptideSearch.DocLib).Where(library => library != null)
+            .SelectMany(library => library.GlobalQValueLevels).Distinct().OrderBy(level => level).ToList();
+        panel.Children.Add(_qValueFilter);
         return panel;
     }
 
@@ -708,13 +712,15 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     /// given, becomes the open one with the results files added as replicates, as one change; the results load
     /// in the background, as File > Import > Results loads them.
     /// </summary>
-    private void WizardFinish()
+    private async Task WizardFinish()
     {
         Settings.Default.ImportResultsSimultaneousFiles = _simultaneousFiles.SelectedIndex;
         Settings.Default.ImportResultsDoAutoRetry = _autoRetry.IsChecked == true;
-        var namedResults = ImportPeptideSearch.EnsureUniqueNames(_foundResultsFiles)
+        var namedResults = await ImportResultsLockMassDlg.ChooseLockMass(this, _document, ImportPeptideSearch.EnsureUniqueNames(_foundResultsFiles)
             .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new MsDataFileUri[] { new MsDataFilePath(file.Path) }))
-            .ToList();
+            .ToList());
+        if (namedResults == null)
+            return;
         string? fastaPath = _pagesToSkip.Contains(Pages.import_fasta_page) || string.IsNullOrWhiteSpace(_fastaFile.Text) ? null : _fastaFile.Text;
         // As ImportFastaControl.ImportFasta without FASTA content: a document without peptides needs the FASTA's
         if (fastaPath == null && !_pagesToSkip.Contains(Pages.import_fasta_page) && _document.PeptideCount == 0)
@@ -723,7 +729,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
                 "Please import FASTA to add peptides to the document."), _fastaFile);
             return;
         }
-        if (!TryGetDecoysPerTarget(out double decoysPerTarget))
+        if (!TryGetDecoysPerTarget(out double decoysPerTarget) || !_qValueFilter.TryGetFilter(this, out var qValueFilter))
             return;
         string decoyMethod = DecoyMethod;
         bool autoTrain = _autoTrain.IsChecked == true;
@@ -731,12 +737,13 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         var document = fastaPath != null ? UpdateDigestSettings(_document) : _document;
         _next.IsEnabled = false;
         var monitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
-        Task.Run(() =>
+        _ = Task.Run(() =>
         {
             if (fastaPath == null)
                 return document;
             var docFasta = ImportPeptideSearch.PrepareImportFasta(document);
-            return ImportPeptideSearch.ImportFasta(docFasta, fastaPath, irtStandard, monitor, null, out _, out _, out _);
+            docFasta = ImportPeptideSearch.ImportFasta(docFasta, fastaPath, irtStandard, monitor, null, out _, out _, out var newPeptideGroups);
+            return qValueFilter == null ? docFasta : qValueFilter.FilterDocument(docFasta, newPeptideGroups);
         }).ContinueWith(task =>
         {
             _next.IsEnabled = true;

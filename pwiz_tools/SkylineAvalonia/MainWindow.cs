@@ -59,6 +59,7 @@ using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Controls.AuditLog;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
@@ -154,6 +155,7 @@ internal sealed partial class MainWindow : Window
     // The user revision of the document as last opened or saved, which tells whether it has unsaved changes
     private int _savedRevisionIndex;
     private DocumentFormat _savedDocumentFormat = DocumentFormat.CURRENT;
+    private bool _replacingTargets;
     private bool _settingReplicates;
     private bool _closeConfirmed;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -197,6 +199,8 @@ internal sealed partial class MainWindow : Window
         ApplyTextZoom();
         _tree.SelectionChanged += (_, _) =>
         {
+            if (_replacingTargets)
+                return;
             ShowProperties(_tree.SelectedNode);
             if (_state != null)
                 SetState(_state with { Selection = _tree.SelectedNodes.Select(node => node.Path).ToList() });
@@ -1159,10 +1163,13 @@ internal sealed partial class MainWindow : Window
         if (Document == null || !await CheckForExistingResultsBeforeImporting(Document, documentPath))
             return;
         var dlg = new FileUI.ImportResultsDlg(Document, documentPath) { FileDialogs = FileDialogs };
-        var namedResults = await dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this);
-        if (namedResults == null || namedResults.Length == 0 || Document == null)
+        var chosenResults = await dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this);
+        if (chosenResults == null || chosenResults.Length == 0 || Document == null)
             return;
-        string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
+        var namedResults = await FileUI.ImportResultsLockMassDlg.ChooseLockMass(this, Document, chosenResults);
+        if (namedResults == null || Document == null)
+            return;
+        string description = namedResults.Count == 1 ? "Import " + namedResults[0].Key : "Import results";
         // The audit log entry Skyline makes of the import: the files, and what the user chose
         _documentWindow.ModifyDocument(description,
             doc => ResultsImport.AddResults(ResultsImport.ChangeAutoTrain(doc), documentPath, namedResults, dlg.OptimizationName, false),
@@ -1275,17 +1282,18 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Edit > Manage Results, as SkylineWindow.ManageResults for the replicates: on OK the document keeps the
-    /// replicates left, in their new order, or none.
+    /// Edit > Manage Results, as SkylineWindow.ManageResults: on OK the document keeps the replicates left, in their
+    /// new order, or none, and the libraries which belong to it the runs left.
     /// </summary>
     private async void ShowManageResultsDlg()
     {
-        if (Document is not { } document || !document.Settings.HasResults)
+        if (_documentContainer is not { } container || Document is not { } document ||
+            !document.Settings.HasResults && !document.Settings.HasDocumentLibrary)
         {
             _ = MessageDialog.ShowAsync(this, "The document must contain mass spec data to manage results.", AppName);
             return;
         }
-        var dlg = new FileUI.ManageResultsDlg(document, DocumentFilePath)
+        var dlg = new FileUI.ManageResultsDlg(document, DocumentFilePath, container.LibraryManager)
         {
             ShowRescore = ShowRescoreResultsDlg,
             ShowMinimize = owner => new FileUI.MinimizeResultsDlg(this).ShowDialog<bool>(owner),
@@ -1297,15 +1305,33 @@ internal sealed partial class MainWindow : Window
         var reimport = dlg.ReimportChromatograms;
         if (reimport.Count > 0 && !await ReimportChromatograms(document, reimport))
             return;
-        _documentWindow.ModifyDocument("Manage results", doc =>
+        bool unloadLibraries = false;
+        try
         {
-            var results = doc.Settings.MeasuredResults;
-            if (results == null || ArrayUtil.ReferencesEqual(results.Chromatograms, chromatograms))
-                return doc;
-            doc = doc.ChangeMeasuredResults(chromatograms.Count > 0 ? results.ChangeChromatograms(chromatograms) : null);
-            doc.ValidateResults();
-            return doc;
-        }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType));
+            if (dlg.RemovedRuns.Count > 0 && !dlg.IsRemoveAllRuns)
+            {
+                var removeRuns = new ProgressWaitBroker(progressMonitor =>
+                    unloadLibraries = DocumentLibraryRuns.RemoveRuns(document.Settings, dlg.RemovedRuns.ToArray(), progressMonitor));
+                await Controls.LongWaitDlg.PerformWork(this, AppName, "Removing library runs from document library.", removeRuns.PerformWork);
+            }
+            if (Document == null)
+                return;
+            _documentWindow.ModifyDocument("Manage results", doc =>
+            {
+                if (dlg.IsRemoveAllRuns)
+                    doc = DocumentLibraryRuns.RemoveLibraries(doc);
+                else if (unloadLibraries)
+                    doc = DocumentLibraryRuns.UnloadLibraries(doc, container.LibraryManager);
+                return DocumentLibraryRuns.ChangeReplicates(doc, chromatograms, dlg.RemovedRuns);
+            }, dlg.FormSettings.EntryCreator.Create);
+            // The change to the document has closed the files
+            if (dlg.IsRemoveAllRuns && DocumentFilePath != null)
+                DocumentLibraryRuns.DeleteLibraryFiles(DocumentFilePath);
+        }
+        catch (Exception e)
+        {
+            await Alerts.MessageDlg.Show(this, e.Message);
+        }
     }
 
     /// <summary>
@@ -1949,7 +1975,8 @@ internal sealed partial class MainWindow : Window
         var path = SelectedPeptidePath;
         if (Document is not { } document || path == null || document.FindNode(path) is not PeptideDocNode { Peptide.IsCustomMolecule: false } nodePep)
             return;
-        new EditPepModsDlg(document.Settings, nodePep).ShowDialog<object?>(this).ContinueWith(task =>
+        var dlg = new EditPepModsDlg(document.Settings, nodePep);
+        dlg.ShowDialog<object?>(this).ContinueWith(task =>
         {
             if (ReferenceEquals(task.Result, EditPepModsDlg.Cancelled) || Document is not { } docCurrent)
                 return;
@@ -1957,7 +1984,7 @@ internal sealed partial class MainWindow : Window
             var listStaticMods = Settings.Default.StaticModList.ToArray();
             var listHeavyMods = Settings.Default.HeavyModList.ToArray();
             ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Modify {0}", nodePep.ModifiedSequenceDisplay),
-                docCurrent.ChangePeptideMods(path, explicitMods, false, listStaticMods, listHeavyMods));
+                docCurrent.ChangePeptideMods(path, explicitMods, dlg.IsCreateCopy, listStaticMods, listHeavyMods));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -3390,7 +3417,7 @@ internal sealed partial class MainWindow : Window
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            await Task.Run(() => OpenDocument(path));
+            await Task.Run(() => OpenDocument(path, AskForLogEntry));
         }
         catch (SharedFileException e)
         {
@@ -3406,17 +3433,28 @@ internal sealed partial class MainWindow : Window
         _status.Text = string.Format(CultureInfo.CurrentCulture, "Opened {0} in {1:N1} s", Path.GetFileName(path), stopwatch.Elapsed.TotalSeconds);
     }
 
+    // As SkylineWindow.AskForLogEntry. Not on the UI thread, which shows the dialogs while this waits.
+    private AuditLogEntry? AskForLogEntry() => Dispatcher.UIThread.InvokeAsync(async () =>
+    {
+        bool describe = await MultiButtonMsgDlg.ShowYesNo(this,
+            AuditLogStrings.SkylineWindow_AskForLogEntry_The_audit_log_does_not_match_the_current_document__Would_you_like_to_add_a_log_entry_describing_the_changes_made_to_the_document_);
+        return describe ? await new DocumentChangeLogEntryDlg().ShowDialog<AuditLogEntry?>(this) : null;
+    }).GetAwaiter().GetResult();
+
     /// <summary>
     /// Opens the document at <paramref name="path"/> in place of the one open, and returns it loaded. Not on
     /// the UI thread: the document loads on the calling thread, and the window is updated on the UI thread.
     /// A shared .sky.zip is extracted beside itself, as Skyline extracts one, and the document it holds opened.
     /// </summary>
-    public SrmDocument OpenDocument(string path)
+    /// <param name="path">The document, or a shared one</param>
+    /// <param name="askForLogEntry">Gives the entry for changes the document's audit log does not have, or null
+    /// for one saying only that there were such changes</param>
+    public SrmDocument OpenDocument(string path, Func<AuditLogEntry?>? askForLogEntry = null)
     {
         // As Skyline's OpenDocumentFilePath: a .zip by name, or a zip renamed, as a download can be
         if (PathEx.HasExtension(path, SrmDocumentSharing.EXT) || SrmDocumentSharing.IsZipFile(path))
             path = ExtractSharedFile(path);
-        var (document, container) = LoadDocument(path);
+        var (document, container) = LoadDocument(path, askForLogEntry);
         var nodes = TargetNode.ForDocument(document);
         Dispatcher.UIThread.Invoke(() => ReplaceDocument(container, nodes, path));
         return document;
@@ -3494,7 +3532,17 @@ internal sealed partial class MainWindow : Window
     private void ShowChangedDocument(SrmDocument document, string? path)
     {
         UpdateModeUI(document, false);
-        _tree.ReplaceRoots(TargetNode.ForDocument(document));
+        // The views show the selection with the changed document below. With the document before it, they would open
+        // the files of libraries which have been closed.
+        _replacingTargets = true;
+        try
+        {
+            _tree.ReplaceRoots(TargetNode.ForDocument(document));
+        }
+        finally
+        {
+            _replacingTargets = false;
+        }
         ShowProperties(_tree.SelectedNode);
         var before = _state?.Document;
         SetReplicates(document, _replicates.SelectedItem as string);
@@ -4032,11 +4080,11 @@ internal sealed partial class MainWindow : Window
     /// iRT and optimization databases - which the grids' results and spectra need. The container
     /// holds the cache open, so it is kept until the next document replaces it.
     /// </summary>
-    private (SrmDocument, ResultsMemoryDocumentContainer) LoadDocument(string path)
+    private (SrmDocument, ResultsMemoryDocumentContainer) LoadDocument(string path, Func<AuditLogEntry?>? askForLogEntry)
     {
         var output = new StringWriter();
         SrmDocument? document;
-        using (var commandLine = new CommandLine(new CommandStatusWriter(output)))
+        using (var commandLine = new CommandLine(new CommandStatusWriter(output)) { AskForLogEntry = askForLogEntry })
         {
             document = commandLine.OpenSkyFile(path) ? commandLine.Document : null;
         }

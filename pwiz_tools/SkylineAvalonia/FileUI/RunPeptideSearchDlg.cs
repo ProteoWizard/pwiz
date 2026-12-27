@@ -370,7 +370,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
                     return UpdateFullScanSettings();
                 // The modifications may have changed since the search settings page gave them to the engine
                 SetEngineModifications();
-                return UpdateFullScanSettings() && HasIsolationWindows() && await PrepareSearchFasta() && await AskOverwriteDocumentLibrary();
+                return UpdateFullScanSettings() && HasIsolationWindows() && await ChooseLockMass() && await PrepareSearchFasta() && await AskOverwriteDocumentLibrary();
             default:
                 return false;
         }
@@ -1277,7 +1277,21 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
 
     #region Search page
 
+    // The files to import once searched, by the names of their replicates
+    private List<KeyValuePair<string, MsDataFileUri[]>> _namedResults = new();
+
     private void AddLogLine(string message) => _searchProgress.AddLogLine(message);
+
+    /// <summary>Names the results files, with the lockmass correction chosen for them; false when the user cancels.</summary>
+    private async Task<bool> ChooseLockMass()
+    {
+        var namedResults = await ImportResultsLockMassDlg.ChooseLockMass(this, _document, ImportPeptideSearch.EnsureUniqueNames(_resultsFiles)
+            .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new[] { MsDataFileUri.Parse(file.Path) })).ToList());
+        if (namedResults == null)
+            return false;
+        _namedResults = namedResults;
+        return true;
+    }
 
     /// <summary>
     /// As RunPeptideSearchDlg.AskOverwriteDocumentLibrary: whether the run's library replaces the document's or is added
@@ -1519,11 +1533,9 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
         Settings.Default.SpectralLibraryList = _isFeatureDetection ? libraries.ChangeAdd(result.LibrarySpec) : libraries.ChangeInsert(0, result.LibrarySpec);
         if (result.RetentionTimePredictor != null)
             ImportPeptideSearch.SaveRetentionTimePredictor(result.RetentionTimePredictor);
-        var namedResults = ImportPeptideSearch.EnsureUniqueNames(_resultsFiles)
-            .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new[] { MsDataFileUri.Parse(file.Path) })).ToList();
         var document = _isFeatureDetection ? ChangeFeatureDetectionResolution(result.Document) : result.Document;
         _mainWindow.DocumentWindow.ModifyDocument("Run Peptide Search",
-            _ => ResultsImport.AddResults(document, _documentPath, namedResults, ExportOptimize.NONE, false),
+            _ => ResultsImport.AddResults(document, _documentPath, _namedResults, ExportOptimize.NONE, false),
             AuditLogEntry.SettingsLogFunction);
         _document = document;
         if (_isFeatureDetection && !result.NoFeaturesDetected)

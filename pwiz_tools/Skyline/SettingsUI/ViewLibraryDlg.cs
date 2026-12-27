@@ -64,7 +64,7 @@ namespace pwiz.Skyline.SettingsUI
     /// from a drop-down, view and search the list of peptides, and view the
     /// spectrum for peptide selected in the list.
     /// </summary>
-    public partial class ViewLibraryDlg : FormEx, IAuditLogModifier<ViewLibraryDlg.ViewLibrarySettings>, IGraphContainer, ITipDisplayer
+    public partial class ViewLibraryDlg : FormEx, IAuditLogModifier<ViewLibrarySettings>, IGraphContainer, ITipDisplayer
     {
         // Used to parse the modification string in a given sequence
         private const string COLON_SEP = ": ";
@@ -2037,29 +2037,6 @@ namespace pwiz.Skyline.SettingsUI
         public ViewLibrarySettings FormSettings
         {
             get { return new ViewLibrarySettings(cbAssociateProteins.Checked, null); }
-        }
-
-        public class ViewLibrarySettings : AuditLogOperationSettings<ViewLibrarySettings>//, IAuditLogComparable
-        {
-            public ViewLibrarySettings(bool associateProteins, GlobalQValueFilter qValueFilter)
-            {
-                AssociateProteins = associateProteins;
-                QValueFilter = qValueFilter;
-            }
-
-            [Track(defaultValues:typeof(DefaultValuesFalse))]
-            public bool AssociateProteins { get; private set; }
-
-            /// <summary>
-            /// The filter Add All applied, null when adding a single entry or when there was none.
-            /// </summary>
-            [TrackChildren(defaultValues: typeof(DefaultValuesNull))]
-            public GlobalQValueFilter QValueFilter { get; private set; }
-
-            /*public object GetDefaultObject(ObjectInfo<object> info)
-            {
-                return new ViewLibrarySettings(false);
-            }*/
         }
 
         private static AuditLogEntry CreateAddPeptideEntry(SrmDocumentPair docPair, MessageType type, AuditLogEntryCreatorList entryCreatorList, params object[] args)

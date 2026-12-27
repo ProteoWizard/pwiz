@@ -23,6 +23,7 @@ using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -68,6 +69,10 @@ internal sealed class CalibrationCurveView : GraphView
         Clicked += (_, e) => ChooseNearestPoint(e);
     }
 
+    protected override float FontSizeSetting => Settings.Default.CalibrationCurveOptions.FontSize;
+
+    protected override Window CreatePropertiesDlg() => new CalibrationCurveOptionsDlg();
+
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.CalibrationCurveOptions);
@@ -110,6 +115,7 @@ internal sealed class CalibrationCurveView : GraphView
             var curvePoints = data.CurvePoints.Where(p => Shown(p.X, p.Y)).ToList();
             var curve = plot.Add.ScatterLine(curvePoints.Select(p => X(p.X)).ToArray(),
                                              curvePoints.Select(p => Y(p.Y)).ToArray(), Colors.Gray);
+            curve.LineWidth = Settings.Default.CalibrationCurveOptions.LineWidth;
             curve.LegendText = "Calibration Curve";
         }
         foreach (var series in data.Series)
@@ -174,6 +180,7 @@ internal sealed class CalibrationCurveView : GraphView
             return;
         var line = plot.Add.ScatterLine(new[] { X(limit.Value), X(limit.Value) }, new[] { Y(data.MinY), Y(data.MaxY) }, Colors.Black);
         line.LinePattern = pattern;
+        line.LineWidth = Settings.Default.CalibrationCurveOptions.LineWidth;
         line.LegendText = label;
     }
 

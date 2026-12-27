@@ -25,6 +25,7 @@ using System.Linq;
 using System.Text;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -73,6 +74,29 @@ namespace pwiz.Skyline.Model.Results
     {
         /// <summary>The shortest prefix or suffix of replicate names worth offering to remove.</summary>
         public const int MIN_COMMON_PREFIX_LENGTH = 3;
+
+        /// <summary>
+        /// Whether chromatograms would be extracted from Waters files which may need lockmass correction. This opens
+        /// each Waters file.
+        /// </summary>
+        public static bool IsLockMassCorrectionCandidate(SrmDocument document, IEnumerable<KeyValuePair<string, MsDataFileUri[]>> namedResults)
+        {
+            return document.Settings.TransitionSettings.FullScan.IsEnabled &&
+                   namedResults.Any(namedResult => namedResult.Value.Any(file => file.IsWatersLockmassCorrectionCandidate()));
+        }
+
+        /// <summary>
+        /// The files with the lockmass correction given for those which may need it, and with none for the others.
+        /// Null parameters are for no correction.
+        /// </summary>
+        public static List<KeyValuePair<string, MsDataFileUri[]>> ChangeLockMassParameters(
+            IEnumerable<KeyValuePair<string, MsDataFileUri[]>> namedResults, LockMassParameters lockMassParameters)
+        {
+            bool isEmpty = lockMassParameters == null || lockMassParameters.IsEmpty;
+            return namedResults.Select(namedResult => new KeyValuePair<string, MsDataFileUri[]>(namedResult.Key,
+                namedResult.Value.Select(file => file.ChangeLockMassParameters(
+                    isEmpty || !file.IsWatersLockmassCorrectionCandidate() ? LockMassParameters.EMPTY : lockMassParameters)).ToArray())).ToList();
+        }
 
         private static readonly string[] SUFFIX_COMMON_CONCENTRATIONS =
         {

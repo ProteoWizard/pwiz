@@ -23,6 +23,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Util;
@@ -54,11 +55,15 @@ internal sealed class EditStaticModDlg : Window
     private readonly TextBox _aminoAcids = new() { Width = 120 };
     private readonly ComboBox _terminus = new() { MinWidth = 70 };
     private readonly CheckBox _variable = new() { Content = "Variable" };
+    private readonly CheckBox _crosslinker = new() { Name = "cbCrosslinker", Content = "Crosslinker" };
     private readonly TextBox _formula = new() { Width = 220 };
     private readonly CheckBox _label13C = new() { Content = "13C" };
     private readonly CheckBox _label15N = new() { Content = "15N" };
     private readonly CheckBox _label18O = new() { Content = "18O" };
     private readonly CheckBox _label2H = new() { Content = "2H" };
+    // Offered only for a modification which already has one of them, as Skyline's are
+    private readonly CheckBox _label37Cl = new() { Content = "37Cl", IsVisible = false };
+    private readonly CheckBox _label81Br = new() { Content = "81Br", IsVisible = false };
     private readonly TextBox _monoMass = new() { Width = 120 };
     private readonly TextBox _averageMass = new() { Width = 120 };
     private readonly ComboBox _relativeRT = new() { MinWidth = 160 };
@@ -114,6 +119,9 @@ internal sealed class EditStaticModDlg : Window
         {
             _variable.Margin = new Thickness(0, 6, 0, 0);
             panel.Children.Add(_variable);
+            panel.Children.Add(_crosslinker);
+            _variable.IsEnabled = _crosslinker.IsChecked != true;
+            _crosslinker.IsCheckedChanged += (_, _) => _variable.IsEnabled = _crosslinker.IsChecked != true;
         }
         else
         {
@@ -122,6 +130,8 @@ internal sealed class EditStaticModDlg : Window
             labels.Children.Add(_label15N);
             labels.Children.Add(_label18O);
             labels.Children.Add(_label2H);
+            labels.Children.Add(_label37Cl);
+            labels.Children.Add(_label81Br);
             panel.Children.Add(labels);
         }
         AddField(panel, "Chemical formula:", _formula);
@@ -168,6 +178,9 @@ internal sealed class EditStaticModDlg : Window
             _label15N.IsChecked = (modification.LabelAtoms & LabelAtoms.N15) != 0;
             _label18O.IsChecked = (modification.LabelAtoms & LabelAtoms.O18) != 0;
             _label2H.IsChecked = (modification.LabelAtoms & LabelAtoms.H2) != 0;
+            _label37Cl.IsChecked = _label37Cl.IsVisible = modification.Label37Cl;
+            _label81Br.IsChecked = _label81Br.IsVisible = modification.Label81Br;
+            _crosslinker.IsChecked = modification.CrosslinkerSettings != null;
             bool showMasses = string.IsNullOrEmpty(modification.Formula) && modification.LabelAtoms == LabelAtoms.None;
             _monoMass.Text = showMasses ? FormatMass(modification.MonoisotopicMass) : string.Empty;
             _averageMass.Text = showMasses ? FormatMass(modification.AverageMass) : string.Empty;
@@ -301,6 +314,10 @@ internal sealed class EditStaticModDlg : Window
             labelAtoms |= LabelAtoms.O18;
         if (_label2H.IsChecked == true)
             labelAtoms |= LabelAtoms.H2;
+        if (_label37Cl.IsChecked == true)
+            labelAtoms |= LabelAtoms.Cl37;
+        if (_label81Br.IsChecked == true)
+            labelAtoms |= LabelAtoms.Br81;
         return labelAtoms;
     }
 
@@ -386,6 +403,8 @@ internal sealed class EditStaticModDlg : Window
         try
         {
             newMod = new StaticMod(name, aas, term, isVariable, formula, labelAtoms, relativeRT, monoMass, avgMass, losses);
+            if (!_heavy && _crosslinker.IsChecked == true)
+                newMod = newMod.ChangeCrosslinkerSettings(CrosslinkerSettings.EMPTY);
         }
         catch (Exception x)
         {

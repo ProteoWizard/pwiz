@@ -42,6 +42,8 @@ internal sealed class VolcanoPlotPropertiesDlg : Window
     private readonly TextBox _pValue = new() { Width = 100 };
     private readonly TextBlock _pValueUnit = new() { Text = "-Log10", VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _log = new() { Content = "Log", IsChecked = true };
+    private readonly CheckBox _filter = new() { Name = "checkBoxFilter", Content = "Filter insignificant points" };
+    private readonly bool _oldFilter;
     private readonly double _oldLog2FoldChangeCutoff;
     private readonly double _oldPValueCutoff;
     private readonly Action _preview;
@@ -73,6 +75,13 @@ internal sealed class VolcanoPlotPropertiesDlg : Window
         _foldChange.TextChanged += (_, _) => Preview();
         _pValue.TextChanged += (_, _) => Preview();
         _log.IsCheckedChanged += (_, _) => LogChanged();
+        _oldFilter = Settings.Default.FilterVolcanoPlotPoints;
+        _filter.IsChecked = _oldFilter;
+        _filter.IsCheckedChanged += (_, _) =>
+        {
+            Settings.Default.FilterVolcanoPlotPoints = _filter.IsChecked == true;
+            _preview();
+        };
 
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 4 };
         panel.Children.Add(new TextBlock { Text = "Fold change cutoff:" });
@@ -86,6 +95,7 @@ internal sealed class VolcanoPlotPropertiesDlg : Window
         pValueRow.Children.Add(_pValueUnit);
         panel.Children.Add(pValueRow);
         panel.Children.Add(_log);
+        panel.Children.Add(_filter);
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -104,6 +114,7 @@ internal sealed class VolcanoPlotPropertiesDlg : Window
             {
                 Settings.Default.Log2FoldChangeCutoff = _oldLog2FoldChangeCutoff;
                 Settings.Default.PValueCutoff = _oldPValueCutoff;
+                Settings.Default.FilterVolcanoPlotPoints = _oldFilter;
             }
             _preview();
         };

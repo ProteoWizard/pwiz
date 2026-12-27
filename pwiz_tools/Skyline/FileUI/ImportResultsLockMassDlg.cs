@@ -20,11 +20,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Windows.Forms;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Properties;
@@ -36,19 +36,16 @@ namespace pwiz.Skyline.FileUI
         /// <summary>
         /// Updates the parameters for a list of named results. Including a check to see if any of the files
         /// are Waters files in potential need of lockmass correction. If lockmass correction is desired,
-        /// the MsDataFileUri values in namedResults are modified.
-        /// 
-        /// CONSIDER: Move this to a more general location, since it now does more than just lockmass correction.
+        /// namedResults is replaced by a list with it.
         /// </summary>
         /// <param name="parent">Parent window to make owner of <see cref="ImportResultsLockMassDlg"/></param>
         /// <param name="doc">we only do lockmass correction if doc has full scan settings</param>
-        /// <param name="namedResults">list of files to be checked - lockmass settings may be modified by this call</param>
+        /// <param name="namedResults">list of files to be checked - replaced by those with their lockmass settings</param>
         /// <returns>false iff cancelled by user</returns>
         public static bool UpdateNamedResultsParameters(Control parent, SrmDocument doc, ref List<KeyValuePair<string, MsDataFileUri[]>> namedResults)
         {
             LockMassParameters lockMassParameters = null;
-            if (doc.Settings.TransitionSettings.FullScan.IsEnabled &&
-                namedResults.Any(n => n.Value.Any(m => m.IsWatersLockmassCorrectionCandidate())))
+            if (ResultsImport.IsLockMassCorrectionCandidate(doc, namedResults))
             {
                 // We have at least one Waters file possibly needing lockspray correction
                 using (var dlgLockMass = new ImportResultsLockMassDlg())
@@ -61,32 +58,8 @@ namespace pwiz.Skyline.FileUI
                     lockMassParameters = dlgLockMass.LockMassParameters;
                 }
             }
-            namedResults = ChangeLockMassParameters(namedResults, lockMassParameters, doc);
+            namedResults = ResultsImport.ChangeLockMassParameters(namedResults, lockMassParameters);
             return true; // Success
-        }
-
-        public static List<KeyValuePair<string, MsDataFileUri[]>> ChangeLockMassParameters(IList<KeyValuePair<string, MsDataFileUri[]>> namedResults, LockMassParameters lockMassParameters, SrmDocument doc)
-        {
-            var result = new List<KeyValuePair<string, MsDataFileUri[]>>();
-            foreach (var namedResult in namedResults)
-            {
-                result.Add(ChangeLockMassParameters(namedResult, lockMassParameters, doc));
-            }
-            return result;
-        }
-
-        private static KeyValuePair<string, MsDataFileUri[]> ChangeLockMassParameters(KeyValuePair<string, MsDataFileUri[]> namedResult, LockMassParameters lockMassParameters, SrmDocument doc)
-        {
-            var result = new KeyValuePair<string, MsDataFileUri[]>(namedResult.Key, namedResult.Value);
-            for (var i = 0; i < namedResult.Value.Length; i++)
-            {
-                var msDataFileUri = result.Value[i];
-                if (lockMassParameters == null || lockMassParameters.IsEmpty || !msDataFileUri.IsWatersLockmassCorrectionCandidate())
-                    result.Value[i] = msDataFileUri.ChangeLockMassParameters(LockMassParameters.EMPTY);
-                else
-                    result.Value[i] = msDataFileUri.ChangeLockMassParameters(lockMassParameters);
-            }
-            return result;
         }
 
         public ImportResultsLockMassDlg()

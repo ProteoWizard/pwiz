@@ -175,6 +175,32 @@ internal sealed class EditableGrid : UserControl
         }
     }
 
+    /// <summary>
+    /// Offers again what <see cref="EditableGridColumn.RowChoices"/> says of each row, after a change to it. A value that
+    /// is no longer one of the choices stays, as one more of them.
+    /// </summary>
+    public void UpdateChoices()
+    {
+        _updating = true;
+        for (int row = 0; row < _rowControls.Count; row++)
+        {
+            for (int column = 0; column < _columns.Count; column++)
+            {
+                if (_columns[column].RowChoices == null || _rowControls[row][column] is not ComboBox comboBox)
+                    continue;
+                var choices = Choices(column, row)!;
+                string value = _values[row][column];
+                if (value.Length > 0 && !choices.Contains(value))
+                    choices = choices.Append(value).ToList();
+                if (comboBox.ItemsSource is IEnumerable<string> current && current.SequenceEqual(choices))
+                    continue;
+                comboBox.ItemsSource = choices;
+                comboBox.SelectedItem = value.Length == 0 ? null : value;
+            }
+        }
+        _updating = false;
+    }
+
     private bool IsReadOnly(int column, int row) =>
         _columns[column].IsReadOnly || _columns[column].IsColorSwatch || _columns[column].ButtonClicked != null || _columns[column].RowReadOnly?.Invoke(row) == true;
 

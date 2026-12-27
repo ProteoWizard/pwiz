@@ -25,19 +25,32 @@ using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
+using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.GroupComparison;
+using pwiz.SkylineAvalonia.Controls.GroupComparison;
 
 namespace pwiz.SkylineAvalonia.Graphs;
 
 /// <summary>
 /// View > Peak Areas > Relative Abundance: every protein, or every peptide, as a point at its rank,
-/// most abundant first, the selected one red and named. A click selects the point's target.
+/// most abundant first, the selected ones red and named, and the others as the document's formatting rules say. A click
+/// selects the point's target.
 /// </summary>
 internal sealed class RelativeAbundanceView : GraphView
 {
+    // The most points shown as selected
+    private const int MAX_SELECTED = 100;
+
     private RelativeAbundance? _abundance;
+    private LiveReportState? _state;
+    // The formatting rules as the formatting dialog now has them, or null when it is not showing
+    private IReadOnlyList<MatchRgbHexColor>? _previewRules;
+    private int _rulesVersion;
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(),
+        (state.Document, string.Join("|", state.Selection.Select(path => path.ToString())), _rulesVersion,
+         Settings.Default.ShowReplicateSelection, Settings.Default.GroupComparisonAvoidLabelOverlap,
          ReplicateDisplay == REPLICATES_SINGLE ? state.ReplicateIndex : -1, ReplicateDisplay,
          Settings.Default.AreaProteinTargets, Settings.Default.RelativeAbundanceLogScale,
          Settings.Default.ExcludePeptideListsFromAbundanceGraph, Settings.Default.ExcludeStandardsFromAbundanceGraph);
@@ -45,6 +58,7 @@ internal sealed class RelativeAbundanceView : GraphView
     protected override void Offer(LiveReportState state)
     {
         _abundance = null;
+        _state = state;
         if (!state.Document.Settings.HasResults)
         {
             ShowMessage("The document has no results.");
@@ -73,22 +87,15 @@ internal sealed class RelativeAbundanceView : GraphView
         double Y(double value) => logScale ? Math.Log10(value) : value;
 
         var plot = BeginPlot();
-        var scatter = plot.Add.ScatterPoints(shown.Select(i => (double)i).ToArray(),
-                                             shown.Select(i => Y(points[i].Value)).ToArray(), Colors.Gray);
-        scatter.MarkerSize = 4;
-
-        int selected = SelectedIndex(points, state.Selection.FirstOrDefault());
-        if (selected >= 0 && (!logScale || points[selected].Value > 0))
-        {
-            var marker = plot.Add.Marker(selected, Y(points[selected].Value), MarkerShape.FilledCircle, 8, Colors.Red);
-            marker.LegendText = string.Empty;
-            var label = plot.Add.Text(points[selected].Label, selected, Y(points[selected].Value));
-            label.LabelFontColor = Colors.Red;
-            // Named toward the middle, so the name of a point near either end stays in view
-            bool rightHalf = selected > points.Count / 2;
-            label.LabelAlignment = rightHalf ? Alignment.LowerRight : Alignment.LowerLeft;
-            label.LabelOffsetX = rightHalf ? -6 : 6;
-        }
+        var paths = points.Select(point => point.Path).ToHashSet();
+        var selectedPaths = Settings.Default.ShowReplicateSelection
+            ? state.Selection.Select(path => PathOfPoint(path, paths)).Where(path => path != null).Take(MAX_SELECTED).ToHashSet()
+            : new HashSet<IdentityPath?>();
+        var formattedPoints = new FormattedPoints<int>(plot, i => i, i => Y(points[i].Value), i => points[i].Label);
+        formattedPoints.Add(shown.Where(i => !selectedPaths.Contains(points[i].Path)).ToList(),
+            _previewRules ?? state.Document.Settings.DataSettings.RelativeAbundanceFormatting.ColorRows,
+            (i, expression) => expression.Matches(state.Document, points[i].Protein, points[i].Peptide, null, null), PointSize.normal);
+        formattedPoints.AddSelected(shown.Where(i => selectedPaths.Contains(points[i].Path)).ToList());
 
         bool proteins = abundance.ProteinLevel && !state.Document.HasSmallMolecules;
         plot.XLabel(proteins ? "Protein Rank" : state.Document.HasSmallMolecules ? "Molecule Rank" : "Peptide Rank");
@@ -109,18 +116,10 @@ internal sealed class RelativeAbundanceView : GraphView
         ShowPlot();
     }
 
-    // The point of the selected target, or of the protein holding it
-    private static int SelectedIndex(IReadOnlyList<AbundancePoint> points, IdentityPath? selection)
+    // The point of a selected target, or of the protein holding it
+    private static IdentityPath? PathOfPoint(IdentityPath selection, HashSet<IdentityPath> paths)
     {
-        if (selection == null)
-            return -1;
-        for (int i = 0; i < points.Count; i++)
-        {
-            var path = points[i].Path;
-            if (selection.Length >= path.Length && Equals(selection.GetPathTo(path.Length - 1), path))
-                return i;
-        }
-        return -1;
+        return Enumerable.Range(1, selection.Length).Select(length => selection.GetPathTo(length - 1)).FirstOrDefault(paths.Contains);
     }
 
     /// <summary>A line per point, most abundant first: its rank, its name and its abundance.</summary>
@@ -136,8 +135,52 @@ internal sealed class RelativeAbundanceView : GraphView
         }
     }
 
+    private RelativeAbundanceFormatting? Formatting => _state?.Document.Settings.DataSettings.RelativeAbundanceFormatting;
+
+    /// <summary>
+    /// As SummaryRelativeAbundanceGraphPane.ShowFormattingDialog: the graph shows the rules as they change, and OK keeps
+    /// them in the document.
+    /// </summary>
+    private void ShowFormattingDialog()
+    {
+        if (_abundance == null || Formatting is not { } formatting || OwnerWindow is not { } owner || _state?.DataSchema.SkylineWindow is not { } documentWindow)
+            return;
+        var builder = new MatchExpressionBuilder(_state.Document, _abundance.ProteinLevel, _abundance.Points);
+        var dlg = new VolcanoPlotFormattingDlg(builder, null, false, formatting.ColorRows, PreviewRules, ChooseTarget);
+        dlg.ShowDialog<bool>(owner).ContinueWith(task =>
+        {
+            if (task.Result)
+            {
+                documentWindow.ModifyDocument("Change relative abundance formatting", doc =>
+                {
+                    var formattingNew = doc.Settings.DataSettings.RelativeAbundanceFormatting.ChangeColorRows(dlg.Rules);
+                    return Equals(formattingNew, doc.Settings.DataSettings.RelativeAbundanceFormatting)
+                        ? doc
+                        : doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.ChangeRelativeAbundanceFormatting(formattingNew)));
+                }, AuditLogEntry.SettingsLogFunction);
+            }
+            PreviewRules(null);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void PreviewRules(IReadOnlyList<MatchRgbHexColor>? rules)
+    {
+        _previewRules = rules;
+        _rulesVersion++;
+        if (_state != null)
+            Update(_state);
+    }
+
     protected override void AddOptions(IList<MenuItem> options)
     {
+        options.Add(OptionItem("Selection", Settings.Default.ShowReplicateSelection,
+            value => Settings.Default.ShowReplicateSelection = value));
+        options.Add(OptionItem("Auto Arrange Labels", Settings.Default.GroupComparisonAvoidLabelOverlap,
+            value => Settings.Default.GroupComparisonAvoidLabelOverlap = value));
+        var formatting = new MenuItem { Header = "Formatting..." };
+        formatting.Click += (_, _) => ShowFormattingDialog();
+        options.Add(formatting);
+
         var targets = new MenuItem { Header = "Targets" };
         targets.Items.Add(ChoiceItem("Peptides", !Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = false));
         targets.Items.Add(ChoiceItem("Proteins", Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = true));

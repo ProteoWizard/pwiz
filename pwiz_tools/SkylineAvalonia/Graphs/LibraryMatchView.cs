@@ -138,15 +138,17 @@ internal sealed class LibraryMatchView : GraphView
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), IonSettingsKey());
 
+    private string IonSettingsKey() => string.Join(",", GetIonSettingsKey(), UseKoina, _predictionCount);
+
     // The choices of ions to show, which change the matching and the labels
-    private string IonSettingsKey()
+    public static string GetIonSettingsKey()
     {
         var set = Settings.Default;
         return string.Join(",", set.ShowAIons, set.ShowBIons, set.ShowCIons, set.ShowXIons, set.ShowYIons,
             set.ShowZIons, set.ShowZHIons, set.ShowZHHIons, set.ShowPrecursorIon, set.ShowSpecialIons,
             set.ShowFragmentIons, set.ShowCharge1, set.ShowCharge2, set.ShowCharge3, set.ShowCharge4,
             set.ShowLosses, set.ShowRanks, set.ShowIonMz, set.ShowObservedMz, set.ShowDuplicateIons, set.ShowFullScanMassError,
-            set.LibMatchMirror, UseKoina, set.KoinaNCE, set.KoinaIntensityModel, set.KoinaRetentionTimeModel, _predictionCount);
+            set.LibMatchMirror, set.KoinaNCE, set.KoinaIntensityModel, set.KoinaRetentionTimeModel);
     }
 
     protected override void Offer(LiveReportState state)
@@ -355,7 +357,7 @@ internal sealed class LibraryMatchView : GraphView
     }
 
     /// <summary>Draws peaks and their labels, up from zero for a <paramref name="direction"/> of 1, or down for -1.</summary>
-    private static void AddPeaks(ScottPlot.Plot plot, IReadOnlyList<LibraryMatchPeak> peaks, int direction)
+    public static void AddPeaks(ScottPlot.Plot plot, IReadOnlyList<LibraryMatchPeak> peaks, int direction)
     {
         var unmatched = peaks.Where(peak => !peak.IsMatched).ToList();
         plot.Add.Plottable(new CurvePlot(ToPoints(unmatched, direction))

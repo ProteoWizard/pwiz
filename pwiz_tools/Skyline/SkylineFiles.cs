@@ -2982,93 +2982,13 @@ namespace pwiz.Skyline
                     ModifyDocument(SkylineResources.SkylineWindow_ManageResults_Manage_results, doc =>
                     {
                         if (dlg.IsRemoveAllLibraryRuns)
+                            doc = DocumentLibraryRuns.RemoveLibraries(doc);
+                        else if (dlg.LibraryRunsRemovedList.Count > 0 &&
+                                 DocumentLibraryRuns.RemoveRuns(doc.Settings, dlg.LibraryRunsRemovedList.ToArray(), this))
                         {
-                            doc = doc.ChangeSettings(doc.Settings.ChangePeptideLibraries(lib =>
-                            {
-                                var libSpecs = new List<LibrarySpec>(lib.LibrarySpecs);
-                                var libs = new List<Library>(lib.Libraries);
-                                for (int i = 0; i < libSpecs.Count; i++)
-                                {
-                                    if (libSpecs[i].IsDocumentLibrary || libSpecs[i] is MidasLibSpec)
-                                    {
-                                        libSpecs.RemoveAt(i);
-                                        libs.RemoveAt(i);
-                                    }
-                                }
-                                return lib.ChangeDocumentLibrary(false)
-                                          .ChangeLibraries(libSpecs.ToArray(), libs.ToArray());
-                            }));
+                            doc = DocumentLibraryRuns.UnloadLibraries(doc, _libraryManager);
                         }
-                        else if (dlg.LibraryRunsRemovedList.Count > 0)
-                        {
-                            var releaseLibraries = false;
-                            BiblioSpecLiteLibrary docBlib;
-                            if (DocumentUI.Settings.PeptideSettings.Libraries.TryGetDocumentLibrary(out docBlib))
-                            {
-                                try
-                                {
-                                    docBlib.DeleteDataFiles(dlg.LibraryRunsRemovedList.ToArray(), this);
-                                    releaseLibraries = true;
-                                }
-                                catch (Exception x)
-                                {
-                                    throw new IOException(TextUtil.LineSeparate(SkylineResources.SkylineWindow_ManageResults_Failed_to_remove_library_runs_from_the_document_library_, x.Message));
-                                }
-                            }
-
-                            foreach (var midasLib in DocumentUI.Settings.PeptideSettings.Libraries.MidasLibraries)
-                            {
-                                try
-                                {
-                                    midasLib.RemoveResultsFiles(dlg.LibraryRunsRemovedList.ToArray());
-                                    releaseLibraries = true;
-                                }
-                                catch (Exception x)
-                                {
-                                    throw new IOException(TextUtil.LineSeparate(SkylineResources.SkylineWindow_ManageResults_Failed_to_remove_library_runs_from_the_MIDAS_library_, x.Message));
-                                }
-                            }
-
-                            if (releaseLibraries)
-                            {
-                                var libSpecs = dlg.DocumentLibrarySpecs.ToArray();
-                                var libSpecNames = libSpecs.Select(libSpec => libSpec.Name);
-                                _libraryManager.ReleaseLibraries(libSpecs);
-                                var settings = doc.Settings.ChangePeptideLibraries(lib =>
-                                {
-                                    var listLib = new List<Library>(lib.Libraries);
-                                    var i = lib.LibrarySpecs.IndexOf(spec => libSpecNames.Contains(spec.Name));
-                                    if (i != -1)
-                                        listLib[i] = null;
-                                    return lib.ChangeLibraries(listLib);
-                                });
-                                doc = doc.ChangeSettings(settings);
-                            }
-                        }
-
-                        var results = doc.Settings.MeasuredResults;
-                        var listChrom = dlg.Chromatograms.ToArray();
-                        if (results == null && listChrom.Length == 0)
-                            return doc;
-
-                        // Set HasMidasSpectra = false for file infos
-                        listChrom = MidasLibrary.UnflagFiles(listChrom, dlg.LibraryRunsRemovedList.Select(Path.GetFileName)).ToArray();
-
-                        if (ArrayUtil.ReferencesEqual(results?.Chromatograms, listChrom))
-                            return doc;
-
-                        MeasuredResults resultsNew = null;
-                        if (listChrom.Length > 0)
-                        {
-                            if (results == null)
-                                resultsNew = new MeasuredResults(listChrom);
-                            else
-                                resultsNew = results.ChangeChromatograms(listChrom.ToArray());
-                        }
-                        doc = doc.ChangeMeasuredResults(resultsNew);
-                        doc.ValidateResults();
-
-                        return doc;
+                        return DocumentLibraryRuns.ChangeReplicates(doc, dlg.Chromatograms, dlg.LibraryRunsRemovedList);
                     }, dlg.FormSettings.EntryCreator.Create);
 
                     // Modify document will have closed the streams by now.  So, it is safe to delete the files.
@@ -3076,14 +2996,7 @@ namespace pwiz.Skyline
                     {
                         try
                         {
-                            string docLibPath = BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath);
-                            FileEx.SafeDelete(docLibPath);
-
-                            string redundantDocLibPath = BiblioSpecLiteSpec.GetRedundantName(docLibPath);
-                            FileEx.SafeDelete(redundantDocLibPath);
-
-                            string midasLibPath = MidasLibSpec.GetLibraryFileName(DocumentFilePath);
-                            FileEx.SafeDelete(midasLibPath);
+                            DocumentLibraryRuns.DeleteLibraryFiles(DocumentFilePath);
                         }
                         catch (FileEx.DeleteException deleteException)
                         {

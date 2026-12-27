@@ -24,15 +24,16 @@ using pwiz.Skyline.Model;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 
 namespace pwiz.SkylineAvalonia.FileUI;
 
 /// <summary>
-/// Edit > Manage Results, as Skyline's ManageResultsDlg with its Replicates tab: the document's replicates,
-/// which are removed, renamed, put in another order, or marked, with a star, to be imported again. Closes with
-/// the replicates kept, in their new order and with their new names, or null when cancelled. The Library Runs tab is not
-/// here yet.
+/// Edit > Manage Results, as Skyline's ManageResultsDlg: the document's replicates, which are removed, renamed, put
+/// in another order, or marked, with a star, to be imported again, and the runs in the libraries which belong to the
+/// document, which are removed. Closes with the replicates kept, in their new order and with their new names, or null
+/// when cancelled.
 /// </summary>
 internal sealed class ManageResultsDlg : Window
 {
@@ -50,17 +51,25 @@ internal sealed class ManageResultsDlg : Window
     private readonly Button _reimport = new() { Content = "Re-import" };
     private readonly Button _rescore = new() { Content = "Re-score...", IsVisible = false };
     private readonly Button _minimize = new() { Content = "Minimize...", IsVisible = false };
+    private readonly CheckBox _removeCorrespondingRuns = new() { Content = "Remove corresponding library runs", Margin = new Thickness(0, 6, 0, 0) };
+    private readonly List<string> _runs;
+    private readonly List<string> _removedRuns = new();
+    private readonly ListBox _runList = new() { Name = "listLibraries", SelectionMode = SelectionMode.Multiple, MinHeight = 220, MinWidth = 260 };
+    private readonly Button _removeRun = new() { Name = "btnRemoveLibRun", Content = "Remove" };
+    private readonly Button _removeAllRuns = new() { Name = "btnRemoveAllLibs", Content = "Remove All" };
+    private readonly CheckBox _removeCorrespondingReplicates = new() { Content = "Remove corresponding replicates", Margin = new Thickness(0, 6, 0, 0) };
     private Func<Window, Task<bool>>? _showRescore;
     private Func<Window, Task<bool>>? _showMinimize;
 
-    public ManageResultsDlg(SrmDocument document, string? documentFilePath)
+    public ManageResultsDlg(SrmDocument document, string? documentFilePath, LibraryManager libraryManager)
     {
         _document = document;
         _documentFilePath = documentFilePath;
-        _chromatograms = document.Settings.MeasuredResults.Chromatograms.ToList();
+        _chromatograms = (document.Settings.MeasuredResults?.Chromatograms ?? Enumerable.Empty<ChromatogramSet>()).ToList();
+        _runs = DocumentLibraryRuns.GetRuns(DocumentLibraryRuns.GetDocumentLibrarySpecs(document.Settings), libraryManager).ToList();
         Title = "Manage Results";
         Width = 420;
-        Height = 370;
+        Height = 420;
         MinWidth = 340;
         MinHeight = 260;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -78,7 +87,7 @@ internal sealed class ManageResultsDlg : Window
         _minimize.Click += (_, _) => CloseIfDone(ShowMinimize);
 
         var ok = new Button { Content = "OK", IsDefault = true };
-        ok.Click += (_, _) => Close(_chromatograms.ToList());
+        ok.Click += (_, _) => OkDialog();
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         cancel.Click += (_, _) => Close(null);
 
@@ -93,11 +102,122 @@ internal sealed class ManageResultsDlg : Window
         var replicates = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, PanelDock.Right);
         replicates.Children.Add(buttons);
+        DockPanel.SetDock(_removeCorrespondingRuns, PanelDock.Bottom);
+        _removeCorrespondingRuns.IsVisible = _runs.Count > 0;
+        replicates.Children.Add(_removeCorrespondingRuns);
         replicates.Children.Add(_list);
         var tabs = new TabControl();
-        tabs.Items.Add(new TabItem { Header = "Replicates", Content = replicates });
+        // Only the tabs with something in them; without either the replicates, which there are none of
+        if (_chromatograms.Count > 0 || _runs.Count == 0)
+            tabs.Items.Add(new TabItem { Header = "Replicates", Content = replicates });
+        if (_runs.Count > 0)
+            tabs.Items.Add(new TabItem { Header = "Library Runs", Content = CreateRunsPage(_chromatograms.Count == 0 ? new[] { ok, cancel } : null) });
         Content = tabs;
         ShowItems(_chromatograms.Count > 0 ? new[] { 0 } : Array.Empty<int>());
+    }
+
+    /// <param name="closeButtons">The buttons that close the dialog, when they are on no other page</param>
+    private Control CreateRunsPage(Button[]? closeButtons)
+    {
+        if (closeButtons == null)
+        {
+            var ok = new Button { Content = "OK" };
+            ok.Click += (_, _) => OkDialog();
+            var cancel = new Button { Content = "Cancel" };
+            cancel.Click += (_, _) => Close(null);
+            closeButtons = new[] { ok, cancel };
+        }
+        var buttons = new StackPanel { Spacing = 4, Width = 90, Margin = new Thickness(8, 0, 0, 0) };
+        foreach (var button in closeButtons.Concat(new[] { _removeRun, _removeAllRuns }))
+        {
+            (button.Parent as Panel)?.Children.Remove(button);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            buttons.Children.Add(button);
+        }
+        _removeRun.Margin = new Thickness(0, 12, 0, 0);
+        _removeRun.Click += (_, _) => RemoveRuns(_runList.Selection.SelectedIndexes.OrderBy(index => index).ToList());
+        _removeAllRuns.Click += (_, _) => RemoveRuns(Enumerable.Range(0, _runs.Count).ToList());
+        _runList.SelectionChanged += (_, _) => UpdateRunButtons();
+        _removeCorrespondingReplicates.IsVisible = _chromatograms.Count > 0;
+
+        var page = new DockPanel { Margin = new Thickness(10) };
+        DockPanel.SetDock(buttons, PanelDock.Right);
+        page.Children.Add(buttons);
+        DockPanel.SetDock(_removeCorrespondingReplicates, PanelDock.Bottom);
+        page.Children.Add(_removeCorrespondingReplicates);
+        page.Children.Add(_runList);
+        ShowRuns(0);
+        return page;
+    }
+
+    private void ShowRuns(int selected)
+    {
+        _runList.ItemsSource = _runs.ToList();
+        _runList.SelectedIndex = Math.Min(selected, _runs.Count - 1);
+        UpdateRunButtons();
+    }
+
+    private void UpdateRunButtons()
+    {
+        _removeRun.IsEnabled = _runList.Selection.SelectedIndexes.Count > 0;
+        _removeAllRuns.IsEnabled = _runs.Count > 0;
+    }
+
+    private void RemoveRuns(IReadOnlyList<int> indices)
+    {
+        if (indices.Count == 0)
+            return;
+        _removedRuns.AddRange(indices.Select(index => _runs[index]));
+        foreach (int index in indices.Reverse())
+            _runs.RemoveAt(index);
+        ShowRuns(indices[0]);
+    }
+
+    /// <summary>The runs to remove from the libraries which belong to the document.</summary>
+    public IReadOnlyList<string> RemovedRuns => _removedRuns;
+
+    public bool IsRemoveAllRuns => _runs.Count == 0 && _removedRuns.Count > 0;
+
+    /// <summary>What the audit log says of the changes chosen.</summary>
+    public ManageResultsSettings FormSettings
+    {
+        get
+        {
+            var original = _document.Settings.MeasuredResults?.Chromatograms ?? Enumerable.Empty<ChromatogramSet>();
+            var renamed = new List<RenamedReplicate>();
+            var removed = new List<string>();
+            foreach (var chromatograms in original)
+            {
+                var kept = _chromatograms.FirstOrDefault(other => ReferenceEquals(other.Id, chromatograms.Id));
+                if (kept == null)
+                    removed.Add(chromatograms.Name);
+                else if (kept.Name != chromatograms.Name)
+                    renamed.Add(new RenamedReplicate(chromatograms.Name, kept.Name));
+            }
+            return new ManageResultsSettings(renamed, removed, _removedRuns, _chromatograms.Count == 0 && removed.Count > 0, IsRemoveAllRuns,
+                _removeCorrespondingReplicates.IsChecked == true, _removeCorrespondingRuns.IsChecked == true);
+        }
+    }
+
+    /// <summary>As ManageResultsDlg.OkDialog: runs go with their replicates, and replicates with their runs, when asked.</summary>
+    private void OkDialog()
+    {
+        var results = _document.Settings.MeasuredResults;
+        if (_removeCorrespondingRuns.IsChecked == true && results != null)
+        {
+            var removed = results.Chromatograms.Where(set => !_chromatograms.Any(kept => ReferenceEquals(kept.Id, set.Id)));
+            foreach (var run in DocumentLibraryRuns.FindRunsOfReplicates(_runs, removed))
+            {
+                _runs.Remove(run);
+                _removedRuns.Add(run);
+            }
+        }
+        if (_removeCorrespondingReplicates.IsChecked == true)
+        {
+            var removed = DocumentLibraryRuns.FindReplicatesOfRuns(results, _removedRuns);
+            _chromatograms.RemoveAll(set => removed.Any(other => ReferenceEquals(other.Id, set.Id)));
+        }
+        Close(_chromatograms.ToList());
     }
 
     /// <summary>
@@ -140,7 +260,7 @@ internal sealed class ManageResultsDlg : Window
 
     /// <summary>The replicates of the document that are to be imported again.</summary>
     public IReadOnlyList<ChromatogramSet> ReimportChromatograms =>
-        _document.Settings.MeasuredResults.Chromatograms
+        (_document.Settings.MeasuredResults?.Chromatograms ?? Enumerable.Empty<ChromatogramSet>())
             .Where(set => _chromatograms.Any(kept => ReferenceEquals(kept.Id, set.Id)) && _reimportIds.Contains(set.Id.GlobalIndex)).ToList();
 
     /// <summary>As ManageResultsDlg.ReimportResults: marks the selected replicates to be imported again on OK.</summary>

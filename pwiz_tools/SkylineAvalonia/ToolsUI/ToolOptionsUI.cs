@@ -30,10 +30,12 @@ using pwiz.Skyline.Model.Koina.Config;
 using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Serialization;
+using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline;
 using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.SettingsUI;
 
 namespace pwiz.SkylineAvalonia.ToolsUI;
 
@@ -46,6 +48,7 @@ internal sealed class ToolOptionsUI : Window
 {
     private readonly MainWindow _mainWindow;
     private readonly ComboBox _colorScheme = new() { Name = "comboColorScheme", MinWidth = 240 };
+    private readonly SettingsListComboDriver<ColorScheme> _colorSchemes;
     private readonly ComboBox _compactFormat = new() { Name = "comboCompactFormatOption", MinWidth = 240 };
 
     private readonly ComboBox _intensityModel = new() { Name = "intensityModelCombo", MinWidth = 240 };
@@ -67,11 +70,14 @@ internal sealed class ToolOptionsUI : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
+        _colorSchemes = new SettingsListComboDriver<ColorScheme>(this, _colorScheme, () => Settings.Default.ColorSchemes,
+            schemes => Settings.Default.ColorSchemes = (ColorSchemeList) schemes,
+            (owner, scheme, existing) => new EditCustomThemeDlg(scheme, existing, mainWindow.RefreshViews).ShowDialog<ColorScheme?>(owner), null);
         LoadSettings();
         // As Skyline: the graphs show the colors as they are chosen
         _colorScheme.SelectionChanged += (_, _) =>
         {
-            if (_colorScheme.SelectedItem is string name && name != Settings.Default.CurrentColorScheme)
+            if (_colorSchemes.Selected?.Name is { } name && name != Settings.Default.CurrentColorScheme)
             {
                 Settings.Default.CurrentColorScheme = name;
                 _mainWindow.RefreshViews();
@@ -162,8 +168,7 @@ internal sealed class ToolOptionsUI : Window
 
     private void LoadSettings()
     {
-        _colorScheme.ItemsSource = Settings.Default.ColorSchemes.Select(scheme => scheme.Name).ToList();
-        _colorScheme.SelectedItem = Settings.Default.CurrentColorScheme;
+        _colorSchemes.LoadList(Settings.Default.CurrentColorScheme);
         _compactFormat.ItemsSource = CompactFormatOption.ALL_VALUES;
         _compactFormat.SelectedItem = CompactFormatOption.FromSettings();
         SetModels(_intensityModel, KoinaIntensityModel.Models, Settings.Default.KoinaIntensityModel);

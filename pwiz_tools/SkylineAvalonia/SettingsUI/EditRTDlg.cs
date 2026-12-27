@@ -84,11 +84,16 @@ internal sealed class EditRTDlg : Window
 
         var peptideTimes = PeptideTimes;
         var statistics = regression != null && peptideTimes.Count > 0 ? regression.CalcStatistics(peptideTimes.ToList(), null) : null;
-        var measured = new TextBlock
+        var measured = new Button
         {
-            Text = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", peptideTimes.Count,
+            Name = "labelRValue",
+            IsEnabled = statistics != null,
+            Content = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", peptideTimes.Count,
                 Math.Round(statistics?.R ?? 0, RetentionTimeRegression.ThresholdPrecision)),
         };
+
+        if (statistics != null)
+            measured.Click += (_, _) => _ = new RTDetails(statistics).ShowDialog(this);
 
         var fields = new StackPanel { Spacing = 4 };
         fields.Children.Add(new TextBlock { Text = "Name:" });

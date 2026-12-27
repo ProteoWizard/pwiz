@@ -120,6 +120,12 @@ namespace pwiz.Skyline
         public SrmDocument Document { get { return _doc; } }
 
         /// <summary>
+        /// Gives the entry for changes the audit log of a document being opened does not have. Without this, or when it
+        /// gives null, the entry says only that there were such changes.
+        /// </summary>
+        public Func<AuditLogEntry> AskForLogEntry { get; init; }
+
+        /// <summary>
         /// True if commands have changed the document since it was opened, or since the last
         /// <see cref="ResetBaselineDocument"/>. Loading a document does not change it.
         /// </summary>
@@ -1717,7 +1723,7 @@ namespace pwiz.Skyline
                 sequentialReadStream.CopyTo(Stream.Null);
                 var hash = hashingStream.Done();
 
-                SetDocument(_doc.ReadAuditLog(skylineFile, hash, () => null));
+                SetDocument(_doc.ReadAuditLog(skylineFile, hash, () => AskForLogEntry?.Invoke()));
 
                 // Update settings for this file
                 _doc.Settings.UpdateLists(skylineFile);

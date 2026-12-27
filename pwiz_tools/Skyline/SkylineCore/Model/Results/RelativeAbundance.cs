@@ -71,7 +71,7 @@ namespace pwiz.Skyline.Model.Results
                 {
                     var protein = new Protein(schema, new IdentityPath(IdentityPath.ROOT, group.PeptideGroup));
                     var values = protein.GetProteinAbundances().ToLookup(pair => pair.Key, pair => pair.Value.Raw);
-                    points.Add(new AbundancePoint(group.Name, protein.IdentityPath, GetValue(values), values));
+                    points.Add(new AbundancePoint(group.Name, protein, null, GetValue(values), values));
                 }
                 else
                 {
@@ -81,7 +81,7 @@ namespace pwiz.Skyline.Model.Results
                         var values = peptide.Results.Values.ToLookup(
                             result => result.ResultFile.Replicate.ReplicateIndex,
                             result => result.GetQuantificationResult()?.NormalizedArea?.Raw ?? 0);
-                        points.Add(new AbundancePoint(molecule.ModifiedTarget.DisplayName, peptide.IdentityPath, GetValue(values), values));
+                        points.Add(new AbundancePoint(molecule.ModifiedTarget.DisplayName, peptide.Protein, peptide, GetValue(values), values));
                     }
                 }
             }
@@ -103,16 +103,20 @@ namespace pwiz.Skyline.Model.Results
     /// <summary>A protein or a peptide and its abundance.</summary>
     public class AbundancePoint
     {
-        public AbundancePoint(string label, IdentityPath path, double value, ILookup<int, double> replicateValues)
+        public AbundancePoint(string label, Protein protein, PeptideEntity peptide, double value, ILookup<int, double> replicateValues)
         {
             Label = label;
-            Path = path;
+            Protein = protein;
+            Peptide = peptide;
             Value = value;
             ReplicateValues = replicateValues;
         }
 
         public string Label { get; }
-        public IdentityPath Path { get; }
+        public Protein Protein { get; }
+        /// <summary>The peptide or molecule, or null when the point is of the whole protein.</summary>
+        public PeptideEntity Peptide { get; }
+        public IdentityPath Path => Peptide?.IdentityPath ?? Protein.IdentityPath;
         public double Value { get; }
         /// <summary>The abundance in each replicate, by the index of the replicate.</summary>
         public ILookup<int, double> ReplicateValues { get; }
