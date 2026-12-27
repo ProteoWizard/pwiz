@@ -814,6 +814,15 @@ internal sealed class UiWindows
                     new MenuClicker(_windows._mainWindow.TargetsMenu.Build(), @"the Targets tree's right-click menu").Click(menuPath);
                     return;
                 }
+                if (string.IsNullOrEmpty(control) && openForms.FindForm(FormId) is Controls.IContextMenuHost menuHost)
+                {
+                    var contextMenu = menuHost.BuildContextMenu();
+                    if (MenuClicker.HasItem(contextMenu.Items.OfType<MenuItem>(), menuPath))
+                    {
+                        new MenuClicker(contextMenu, @"the right-click menu of " + FormId).Click(menuPath);
+                        return;
+                    }
+                }
                 var controls = _windows.Controls(FormId);
                 var reportGrid = _windows.TryFindReportGrid(FormId);
                 Control? dropDown = null;

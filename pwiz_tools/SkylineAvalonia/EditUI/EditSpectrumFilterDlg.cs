@@ -84,7 +84,7 @@ internal sealed class EditSpectrumFilterDlg : Window
             var spectrumClassFilter = SpectrumClassFilter.FromFilterPages(newFilterPages);
             bool copy = dlg.CreateCopy;
             mainWindow.DocumentWindow.ModifyDocument("Change spectrum filter",
-                doc => ChangeSpectrumFilter(doc, transitionGroupPaths, spectrumClassFilter, copy),
+                doc => ChangeSpectrumFilter(doc, transitionGroupPaths, spectrumClassFilter, copy, out _),
                 docPair => AuditLogEntry.CreateSimpleEntry(MessageType.added_spectrum_filter, docPair.NewDocumentType));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -93,10 +93,12 @@ internal sealed class EditSpectrumFilterDlg : Window
     /// As EditMenu.ChangeSpectrumFilter: each precursor (label type and adduct) of the paths given the filter,
     /// unless one of the peptide's precursors of that kind already has it. With <paramref name="copy"/>, a new
     /// precursor with the filter is added beside the others; else the selected one takes the filter.
+    /// <paramref name="changeCount"/> is the number of precursors added or changed.
     /// </summary>
     public static SrmDocument ChangeSpectrumFilter(SrmDocument document, IEnumerable<IdentityPath> precursorIdentityPaths,
-        SpectrumClassFilter spectrumClassFilter, bool copy)
+        SpectrumClassFilter spectrumClassFilter, bool copy, out int changeCount)
     {
+        changeCount = 0;
         var originalDocument = document;
         foreach (var peptidePathGroup in precursorIdentityPaths.GroupBy(path => path.Parent))
         {
@@ -135,6 +137,7 @@ internal sealed class EditSpectrumFilterDlg : Window
                     peptideDocNode.ExplicitMods, SrmSettingsDiff.ALL);
                 newTransitionGroups.Add(transitionGroupToAdd);
                 changed = true;
+                changeCount++;
             }
             if (!changed)
                 continue;

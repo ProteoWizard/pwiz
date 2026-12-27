@@ -16,17 +16,23 @@
  * limitations under the License.
  */
 
+using System.Globalization;
+using Avalonia.Controls;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Attributes;
+using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.Spectra;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Spectra;
+using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.EditUI;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 
 namespace pwiz.SkylineAvalonia.Reports;
@@ -37,16 +43,115 @@ namespace pwiz.SkylineAvalonia.Reports;
 /// with a column per replicate counting its spectra of the class. As SpectrumGridForm, it reads
 /// the spectrum metadata the results cache keeps, so it needs no raw files; when targets are
 /// selected it keeps the classes whose precursor m/z matches one of their precursors.
-/// Unlike SpectrumGridForm it cannot add raw files, choose the class columns, or add spectrum
-/// filters: it shows the columns whose values vary, as that form does until a column is checked.
+/// Properties chooses the scan properties: those checked always tell classes apart, those cleared never do, and
+/// the others, as all are at first, do when their values vary. Add Spectrum Filter gives the selected precursors the
+/// filters of the classes of the rows selected. Unlike SpectrumGridForm it cannot add raw files.
 /// </summary>
 internal sealed class SpectrumGridView : LiveReportView
 {
+    private readonly Button _addSpectrumFilter = new() { Name = "btnAddSpectrumFilter", Content = "Add Spectrum Filter...", IsEnabled = false };
+    private readonly DropDownButton _properties = new() { Content = "Properties" };
+    // Whether each scan property tells classes apart, null when that is up to its values
+    private readonly Dictionary<SpectrumClassColumn, bool?> _columnStates = SpectrumClassColumn.ALL.ToDictionary(column => column, _ => (bool?)null);
+    private IReadOnlyList<SpectrumClassColumn> _activeColumns = Array.Empty<SpectrumClassColumn>();
+    private ICollection<IdentityPath> _precursorPaths = Array.Empty<IdentityPath>();
+    private SrmDocument? _document;
+
+    public SpectrumGridView()
+    {
+        _addSpectrumFilter.Click += async (_, _) => await AddSpectrumFilters();
+        AddToolbarItem(_addSpectrumFilter);
+        var columns = new StackPanel { Spacing = 2 };
+        foreach (var column in SpectrumClassColumn.ALL)
+        {
+            var checkBox = new CheckBox { Content = column.ToString(), IsThreeState = true, IsChecked = null };
+            checkBox.IsCheckedChanged += (_, _) =>
+            {
+                _columnStates[column] = checkBox.IsChecked;
+                ReportsChanged(ReportName);
+            };
+            columns.Children.Add(checkBox);
+        }
+        _properties.Flyout = new Flyout { Content = columns, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        ToolTip.SetTip(_properties, "The scan properties which tell classes of spectra apart: always when checked, never when cleared, and otherwise when their values vary");
+        AddToolbarItem(_properties);
+    }
+
+    /// <summary>
+    /// As SpectrumGridForm.AddSpectrumFilters: for each class of the rows selected, a copy of each of the selected
+    /// precursors its spectra are of, which takes only spectra with the values of the class.
+    /// </summary>
+    private async Task AddSpectrumFilters()
+    {
+        if (_document is not { } document || OwnerWindow is not { } owner || ReportDataSchema is not SkylineDataSchema { SkylineWindow: { } documentWindow })
+            return;
+        var transitionSettings = document.Settings.TransitionSettings;
+        var filters = new List<KeyValuePair<FilterClause, List<IdentityPath>>>();
+        var rows = SelectedRowValues.OfType<SpectrumClassRow>().ToList();
+        if (rows.Count == 0)
+            return;
+        foreach (var row in rows)
+        {
+            var filter = MakeFilter(row);
+            if (filter.FilterSpecs.Count == 0)
+                continue;
+            var spectrum = row.Files.Values.SelectMany(file => file.GetSpectra()).FirstOrDefault();
+            filters.Add(new KeyValuePair<FilterClause, List<IdentityPath>>(filter, _precursorPaths.Where(path =>
+                spectrum == null || document.FindNode(path) is TransitionGroupDocNode transitionGroup &&
+                Matches(transitionSettings, spectrum, transitionGroup)).ToList()));
+        }
+        if (filters.Count == 0)
+        {
+            await MessageDlg.Show(owner, rows.Count == 1 ? "The selected row does not have any filters" : "The selected rows do not have any filters");
+            return;
+        }
+        if (filters.All(filter => filter.Value.Count == 0))
+        {
+            await MessageDlg.Show(owner, "There were no matching precursors to add any filters to.");
+            return;
+        }
+        AddFilters(document, filters, out int addedCount);
+        if (addedCount == 0)
+        {
+            await MessageDlg.Show(owner, "No spectrum filters were added to the document.");
+            return;
+        }
+        if (!await MultiButtonMsgDlg.ShowOkCancel(owner, addedCount == 1
+                ? "One spectrum filter will be added to the document."
+                : string.Format(CultureInfo.CurrentCulture, "{0} spectrum filters will be added to the document.", addedCount)))
+            return;
+        documentWindow.ModifyDocument("Change spectrum filter", doc => AddFilters(doc, filters, out _),
+            docPair => AuditLogEntry.CreateSimpleEntry(MessageType.added_spectrum_filter, docPair.NewDocumentType));
+    }
+
+    private static SrmDocument AddFilters(SrmDocument document, IEnumerable<KeyValuePair<FilterClause, List<IdentityPath>>> filters, out int addedCount)
+    {
+        addedCount = 0;
+        foreach (var filter in filters)
+        {
+            bool anyMs1 = filter.Value.Select(document.FindNode).OfType<TransitionGroupDocNode>()
+                .Any(transitionGroup => transitionGroup.Transitions.Any(transition => transition.IsMs1));
+            document = EditSpectrumFilterDlg.ChangeSpectrumFilter(document, filter.Value,
+                anyMs1 ? SpectrumClassFilter.Ms2Filter(filter.Key) : new SpectrumClassFilter(filter.Key), true, out int changeCount);
+            addedCount += changeCount;
+        }
+        return document;
+    }
+
+    // As SpectrumGridForm.MakeFilter: the values of the class in each column shown
+    private FilterClause MakeFilter(SpectrumClassRow row)
+    {
+        return new FilterClause(_activeColumns.Select(column => new FilterSpec(column.PropertyPath,
+            FilterPredicate.Create(FilterOperations.OP_EQUALS, Convert.ToString(column.GetValue(row.Properties), CultureInfo.InvariantCulture)))));
+    }
+
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, string.Join("|", state.Selection.Select(p => p.ToString())));
 
     protected override void Offer(LiveReportState state)
     {
+        _document = null;
+        _addSpectrumFilter.IsEnabled = false;
         var ds = state.DataSchema;
         var document = state.Document;
         var spectrumLists = SpectrumLists(document);
@@ -63,9 +168,14 @@ internal sealed class SpectrumGridView : LiveReportView
 
         var tolerance = document.Settings.TransitionSettings.Instrument.MzMatchTolerance;
         var shownColumns = SpectrumClassColumn.ALL
-            .Where(column => spectrumLists.Any(entry => HasMultipleValues(entry.Spectra, column, tolerance)))
+            .Where(column => _columnStates[column] ?? spectrumLists.Any(entry => HasMultipleValues(entry.Spectra, column, tolerance)))
             .ToList();
-        var rows = new LazyRowSource(() => Rows(ds, document, spectrumLists, precursorPaths));
+        var classColumns = ImmutableList.ValueOf(SpectrumClassColumn.ALL.Where(column => _columnStates[column] != false));
+        var rows = new LazyRowSource(() => Rows(ds, document, spectrumLists, precursorPaths, classColumns));
+        _document = document;
+        _activeColumns = shownColumns;
+        _precursorPaths = precursorPaths;
+        _addSpectrumFilter.IsEnabled = precursorPaths.Count > 0;
 
         var columns = new List<ColumnSpec>();
         if (precursorPaths.Count > 0)
@@ -106,10 +216,9 @@ internal sealed class SpectrumGridView : LiveReportView
 
     /// <summary>As SpectrumGridForm.UpdateSpectrumRows.</summary>
     private static List<SpectrumClassRow> Rows(SkylineDataSchema ds, SrmDocument document, List<ReplicateSpectra> spectrumLists,
-                                               HashSet<IdentityPath> precursorPaths)
+                                               HashSet<IdentityPath> precursorPaths, ImmutableList<SpectrumClassColumn> classColumns)
     {
         var transitionSettings = document.Settings.TransitionSettings;
-        var classColumns = ImmutableList.ValueOf(SpectrumClassColumn.ALL);
         List<TransitionGroupDocNode>? precursors = null;
         List<PrecursorClass>? precursorClasses = null;
         if (precursorPaths.Count > 0)

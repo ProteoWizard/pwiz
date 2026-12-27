@@ -71,7 +71,7 @@ internal sealed record ReportChoice(string Name, ViewInfo ViewInfo, ViewLayout? 
 /// When the replicates are pivoted into columns, the columns that are the same in every row, as the
 /// replicate's own, are shown in a grid of their own above the rows, as Skyline shows them.
 /// </summary>
-internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
+internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows, IContextMenuHost
 {
     /// <summary>The name the AI Connector knows the grid of rows by, its name in Skyline.</summary>
     public const string MAIN_GRID_NAME = "boundDataGridView";
@@ -145,15 +145,22 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
         _table.SelectionChanged += (_, _) => SelectedRowChanged?.Invoke(this, EventArgs.Empty);
         _table.SelectionChanged += (_, _) => ShowRecordPosition();
         _deleteButton.Click += (_, _) => DeleteSelectedRows();
-        // As BoundDataGridView, whose Delete key deletes the selected rows' targets
+        // As BoundDataGridView, whose Delete key deletes the selected rows' targets, and clears cells in other grids
         _table.KeyDown += (_, e) =>
         {
-            if (e.Key == Avalonia.Input.Key.Delete && e.KeyModifiers == Avalonia.Input.KeyModifiers.None && CanDeleteRows)
+            if (e.Key == Avalonia.Input.Key.Delete && e.KeyModifiers == Avalonia.Input.KeyModifiers.None && (CanDeleteRows || CanClearCells))
             {
-                DeleteSelectedRows();
+                if (CanDeleteRows)
+                    DeleteSelectedRows();
+                else
+                    ChangeSelectedCells(ClearCells);
                 e.Handled = true;
             }
         };
+        var contextMenu = new ContextMenu();
+        contextMenu.Opening += (_, _) => FillContextMenu(contextMenu);
+        FillContextMenu(contextMenu); // A menu without items does not open
+        _table.ContextMenu = contextMenu;
         // As BoundDataGridView: Ctrl+C copies the selected rows, and Ctrl+V pastes at the current cell. A box
         // being typed in keeps its own copy and paste.
         KeyDown += (_, e) =>
@@ -241,6 +248,9 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
 
     /// <summary>The row selected in the grid, as the report's row object (a Peptide, an AuditLogRow...).</summary>
     public object? SelectedRowValue => (_table.SelectedItem as ReportRow)?.Item.Value;
+
+    /// <summary>The row objects of the rows selected, in the order the grid shows them.</summary>
+    protected IEnumerable<object?> SelectedRowValues => SelectedRowsInOrder().Select(row => row.Item.Value);
 
     public event EventHandler? SelectedRowChanged;
 
@@ -443,7 +453,7 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
     /// Edits the report shown, as NavBar.CustomizeView: a built-in report is edited as a new report without a
     /// name, and is saved among the user's reports (the Main group).
     /// </summary>
-    private void EditReport()
+    protected void EditReport()
     {
         var current = _current;
         if (current == null || OwnerWindow is not { } owner)
@@ -824,7 +834,7 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
             selectedItems.Add(_shown[row]);
         if (rows.Count > 0)
         {
-            CurrentCell = (0, rows[0]);
+            CurrentCell = (Math.Min(CurrentCell.Column, Math.Max(0, _shownColumns.Count - 1)), rows[0]);
             _table.ScrollIntoView(rows[0]);
         }
     }
@@ -852,6 +862,120 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
         var lines = _shown.Where(selected.Contains)
             .Select(row => string.Join("\t", _shownColumns.Select(column => Text(row, column))));
         SetClipboardText(string.Join(Environment.NewLine, lines) + Environment.NewLine);
+    }
+
+    /// <summary>The right-click menu of the rows. Its cell commands are for the current cell's column in the rows selected.</summary>
+    public ContextMenu BuildContextMenu()
+    {
+        var menu = new ContextMenu();
+        FillContextMenu(menu);
+        return menu;
+    }
+
+    protected virtual void FillContextMenu(ContextMenu menu)
+    {
+        menu.Items.Clear();
+        AddMenuItem(menu, "Copy", _table.SelectedItems?.Count > 0, CopySelectedRows);
+        AddMenuItem(menu, "Paste", _current != null, PasteFromClipboard);
+        AddMenuItem(menu, "Fill Down", CanFillDown, () => ChangeSelectedCells(FillDown));
+        AddMenuItem(menu, "Clear Cells", CanClearCells, () => ChangeSelectedCells(ClearCells));
+    }
+
+    protected static MenuItem AddMenuItem(ContextMenu menu, string header, bool isEnabled, Action action)
+    {
+        var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+        item.Click += (_, _) => action();
+        menu.Items.Add(item);
+        return item;
+    }
+
+    private DataPropertyDescriptor? CurrentColumn =>
+        CurrentCell.Column < _shownColumns.Count ? _columns[_shownColumns[CurrentCell.Column]] : null;
+
+    /// <summary>The rows selected, in the order the grid shows them.</summary>
+    private IList<ReportRow> SelectedRowsInOrder()
+    {
+        var selected = (_table.SelectedItems?.OfType<ReportRow>() ?? Enumerable.Empty<ReportRow>()).ToHashSet();
+        return _shown.Where(selected.Contains).ToList();
+    }
+
+    private bool CanClearCells => !IsRunning && DataSchema is SkylineDataSchema && CurrentColumn is { IsReadOnly: false } && _table.SelectedItems?.Count > 0;
+
+    private bool CanFillDown => CanClearCells && _table.SelectedItems?.Count > 1;
+
+    /// <summary>
+    /// As DataboundGridControl.FillDown: gives the current column of each row selected the value it has in the first
+    /// of them, as one change of the document. Returns how many cells were set.
+    /// </summary>
+    public int FillDown()
+    {
+        if (!CanFillDown)
+            return 0;
+        var column = CurrentColumn!;
+        var rows = SelectedRowsInOrder();
+        var value = column.GetValue(rows[0].Item);
+        return ModifyCells(@"Fill Down", new BatchModifyInfo(BatchModifyAction.FillDown, ReportName, TopRowFilter), () =>
+        {
+            foreach (var row in rows.Skip(1))
+                column.SetValue(row.Item, value);
+            return rows.Count - 1;
+        });
+    }
+
+    /// <summary>
+    /// As the Delete key of WinForms' grid: empties the current column of the rows selected, as one change of the
+    /// document. Returns how many cells were set.
+    /// </summary>
+    public int ClearCells()
+    {
+        if (!CanClearCells)
+            return 0;
+        var column = CurrentColumn!;
+        var rows = SelectedRowsInOrder();
+        return ModifyCells(@"Clear cells", new BatchModifyInfo(BatchModifyAction.Clear, ReportName, TopRowFilter), () =>
+        {
+            foreach (var row in rows)
+                column.SetValue(row.Item, ConvertValue(string.Empty, column));
+            return rows.Count;
+        });
+    }
+
+    // Shows the user why cells could not be changed
+    private void ChangeSelectedCells(Func<int> change)
+    {
+        try
+        {
+            change();
+        }
+        catch (Exception e)
+        {
+            if (OwnerWindow is { } owner)
+                _ = MessageDialog.ShowAsync(owner, e.Message, @"Skyline");
+        }
+    }
+
+    /// <summary>
+    /// Changes cells as one change of the document, or none of them when one cannot be set or
+    /// <paramref name="setCells"/> gives zero as the number it set.
+    /// </summary>
+    private int ModifyCells(string description, BatchModifyInfo batchModifyInfo, Func<int> setCells)
+    {
+        var dataSchema = (SkylineDataSchema)DataSchema!;
+        dataSchema.BeginBatchModifyDocument();
+        try
+        {
+            int cellCount = setCells();
+            if (cellCount == 0)
+                dataSchema.RollbackBatchModifyDocument();
+            else
+                dataSchema.CommitBatchModifyDocument(description, batchModifyInfo);
+            return cellCount;
+        }
+        catch (Exception)
+        {
+            dataSchema.RollbackBatchModifyDocument();
+            throw;
+        }
     }
 
     private void SetClipboardText(string text)
@@ -991,10 +1115,9 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
             throw new InvalidOperationException(@"The report " + report.Name + @" cannot be changed.");
         var lines = text.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
         var (firstColumn, firstRow) = CurrentCell;
-        int cellCount = 0;
-        dataSchema.BeginBatchModifyDocument();
-        try
+        return ModifyCells(@"Paste", new BatchModifyInfo(BatchModifyAction.Paste, report.Name, RowFilter.Empty, text), () =>
         {
+            int cellCount = 0;
             for (int i = 0; i < lines.Length && (CanAddRows || firstRow + i < _shown.Count); i++)
             {
                 bool isNewRow = firstRow + i >= _shown.Count;
@@ -1011,20 +1134,8 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
                 if (isNewRow)
                     CommitNewRow(dataSchema, item);
             }
-            if (cellCount == 0)
-            {
-                dataSchema.RollbackBatchModifyDocument();
-                return 0;
-            }
-            dataSchema.CommitBatchModifyDocument(@"Paste",
-                new BatchModifyInfo(BatchModifyAction.Paste, report.Name, RowFilter.Empty, text));
             return cellCount;
-        }
-        catch (Exception)
-        {
-            dataSchema.RollbackBatchModifyDocument();
-            throw;
-        }
+        });
     }
 
     /// <summary>

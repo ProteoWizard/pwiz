@@ -125,10 +125,21 @@ internal sealed class ResultsGridView : LiveReportView
         // As LiveResultsGrid: the row selected is the selected replicate's, each following the other
         SelectedRowChanged += (_, _) =>
         {
-            if (!_followingReplicate && ReplicateIndexOf(SelectedRowValue) is { } replicateIndex && replicateIndex != _replicateIndex)
+            if (Settings.Default.ResultsGridSynchSelection && !_followingReplicate && ReplicateIndexOf(SelectedRowValue) is { } replicateIndex && replicateIndex != _replicateIndex)
                 ReplicateChosen?.Invoke(replicateIndex);
         };
         RowsShown += SelectReplicateRow;
+    }
+
+    protected override void FillContextMenu(ContextMenu menu)
+    {
+        base.FillContextMenu(menu);
+        menu.Items.Add(new Separator());
+        AddMenuItem(menu, "Choose Columns...", ReportName != null, EditReport);
+        var synchronize = AddMenuItem(menu, "Synchronize Selection", true,
+            () => Settings.Default.ResultsGridSynchSelection = !Settings.Default.ResultsGridSynchSelection);
+        synchronize.ToggleType = MenuItemToggleType.CheckBox;
+        synchronize.IsChecked = Settings.Default.ResultsGridSynchSelection;
     }
 
     /// <summary>Raised with the index of its replicate when the user selects a row of another replicate's results.</summary>
