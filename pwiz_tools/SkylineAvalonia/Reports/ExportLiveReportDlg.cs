@@ -166,35 +166,55 @@ internal sealed class ExportLiveReportDlg : Window
         }).ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully && task.Result is { } path)
-                Export(reportName.Value, path);
+                _ = Export(reportName.Value, path);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    /// <summary>Writes the report to the file, in the format its extension names, and closes the dialog.</summary>
-    public void Export(ViewName reportName, string path)
+    /// <summary>
+    /// Writes the report to the file, in the format its extension names, and closes the dialog. A long export shows its
+    /// progress and can go on in the background, once the dialog has closed.
+    /// </summary>
+    private async Task Export(ViewName reportName, string path)
     {
         try
         {
             var document = _mainWindow.Document ?? throw new InvalidOperationException("There is no document to export a report from.");
             var localizer = IsInvariant ? DataSchemaLocalizer.INVARIANT : SkylineDataSchema.GetLocalizedSchemaLocalizer();
             var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, _mainWindow.DocumentWindow.ModeUI);
-            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
             var exporter = ReportExporters.ForFilenameExtension(localizer, Path.GetExtension(path), TextUtil.EXT_CSV);
-            using (var saver = new FileSaver(path, true))
+            // The work disposes this, because it may still be running when this method returns
+            var saver = new FileSaver(path, true);
+            if (!saver.CanSave())
             {
-                if (!saver.CanSave())
-                    throw new IOException("Cannot write to " + path);
-                IProgressStatus status = new ProgressStatus(string.Empty);
-                rowFactories.ExportReport(saver.Stream, reportName, exporter,
-                    new SilentProgressMonitor(), ref status);
-                saver.Commit();
+                saver.Dispose();
+                throw new IOException("Cannot write to " + path);
+            }
+            if (!await LongWaitDlg.StartJob(this, "Generating Report", "Building report...",
+                    string.Format("Exporting report '{0}'", reportName.Name), monitor => WriteReport(saver, dataSchema, reportName, exporter, monitor)))
+            {
+                return;
             }
         }
         catch (Exception e)
         {
-            _ = MessageDialog.ShowAsync(this, "Failed to export the report " + reportName.Name + ": " + e.Message, MainWindow.AppName);
+            await MessageDialog.ShowAsync(this, "Failed to export the report " + reportName.Name + ": " + e.Message, MainWindow.AppName);
             return;
         }
         Close();
+    }
+
+    private static void WriteReport(FileSaver saver, SkylineDataSchema dataSchema, ViewName reportName, IReportExporter exporter,
+        IProgressMonitor progressMonitor)
+    {
+        using (saver)
+        {
+            IProgressStatus status = new ProgressStatus("Building report...");
+            var cancellationToken = (progressMonitor as IProgressMonitorWithCancellationToken)?.CancellationToken ?? CancellationToken.None;
+            var rowFactories = RowFactories.GetRowFactories(cancellationToken, dataSchema);
+            rowFactories.ExportReport(saver.Stream, reportName, exporter, progressMonitor, ref status);
+            // A canceled export stops part way through the file, so it must not be kept
+            if (!progressMonitor.IsCanceled)
+                saver.Commit();
+        }
     }
 }

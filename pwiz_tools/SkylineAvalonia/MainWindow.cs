@@ -3973,13 +3973,42 @@ internal sealed partial class MainWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeConfirmed || !Dirty)
+        if (_closeConfirmed || !Dirty && BackgroundJobs.Running.Length == 0)
             return;
         e.Cancel = true;
-        if (!await ConfirmDiscardChangesAsync())
+        if (!await ConfirmDiscardChangesAsync() || !await StopBackgroundJobsAsync())
             return;
         _closeConfirmed = true;
         Close();
+    }
+
+    /// <summary>
+    /// As Skyline when it exits: asks whether to stop the background jobs still running, and waits for them to end. False to
+    /// stay open.
+    /// </summary>
+    private async Task<bool> StopBackgroundJobsAsync()
+    {
+        var uncanceled = BackgroundJobs.Running.Where(job => !BackgroundJobs.IsCancelRequested(job.JobId)).ToArray();
+        if (uncanceled.Length > 0)
+        {
+            string message = uncanceled.Length == 1
+                ? string.Format(
+                    SkylineResources.SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting___0__is_still_running__Do_you_want_to_stop_it_,
+                    uncanceled[0].Description)
+                : string.Format(
+                    SkylineResources.SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting__Do_you_want_to_stop_the__0__jobs_that_are_still_running_,
+                    uncanceled.Length);
+            if (!await Alerts.MultiButtonMsgDlg.ShowOkCancel(this, message))
+                return false;
+        }
+        if (!BackgroundJobs.CancelAll())
+            return true;
+        return await LongWaitDlg.PerformWork(this, AppName,
+            SkylineResources.SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end, broker =>
+            {
+                while (!broker.IsCanceled && BackgroundJobs.CancelAll())
+                    Thread.Sleep(100);
+            }, 500);
     }
 
     // An item whose shortcut a key handler of the window takes, so the item only shows it
@@ -4066,7 +4095,12 @@ internal sealed partial class MainWindow : Window
         public UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
             string message = GetMessage(status);
-            Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(message));
+            Dispatcher.UIThread.Post(() =>
+            {
+                _mainWindow.ShowStatus(message);
+                if (status is JobProgressStatus { IsError: true } jobStatus)
+                    _ = Alerts.MessageDlg.Show(_mainWindow, jobStatus.Description + ": " + message);
+            });
             return UpdateProgressResponse.normal;
         }
 

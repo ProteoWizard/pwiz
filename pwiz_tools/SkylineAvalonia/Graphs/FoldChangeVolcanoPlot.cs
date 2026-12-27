@@ -65,6 +65,7 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
     public void Dispose()
     {
         _grid.RowsShown -= GridRowsShown;
+        _grid.FilterRows(null, null);
     }
 
     private void GridRowsShown()
@@ -87,10 +88,19 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
     private GroupComparisonDef? GroupComparisonDef => _state?.Document.Settings.DataSettings.GroupComparisonDefs
         .FirstOrDefault(def => def.Name == _grid.GroupComparisonName);
 
-    // As the filter Skyline adds to the grid
-    private bool IsBelowCutoffs(FoldChangeRow row) =>
-        _cutoffs.FoldChangeCutoffValid && row.FoldChangeResult.AbsLog2FoldChange <= _cutoffs.Log2FoldChangeCutoff ||
-        _cutoffs.PValueCutoffValid && row.FoldChangeResult.AdjustedPValue >= Math.Pow(10, -_cutoffs.PValueCutoff);
+    // As FoldChangeVolcanoPlot.UpdateFilter: the grid leaves out the points that fail a cutoff, and so the plot does too
+    private void FilterGrid()
+    {
+        double? foldChangeCutoff = _cutoffs.FoldChangeCutoffValid ? _cutoffs.Log2FoldChangeCutoff : null;
+        double? pValueCutoff = _cutoffs.PValueCutoffValid ? Math.Pow(10, -_cutoffs.PValueCutoff) : null;
+        if (!Settings.Default.FilterVolcanoPlotPoints || foldChangeCutoff == null && pValueCutoff == null)
+        {
+            _grid.FilterRows(null, null);
+            return;
+        }
+        _grid.FilterRows((foldChangeCutoff, pValueCutoff), row =>
+            !(row.FoldChangeResult.AbsLog2FoldChange <= foldChangeCutoff) && !(row.FoldChangeResult.AdjustedPValue >= pValueCutoff));
+    }
 
     private sealed class SettingsCutoffs : ICutoffSettings
     {
@@ -134,7 +144,7 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
         var indices = GroupComparisonRefinementData.IndicesBelowCutoff(
             _cutoffs.PValueCutoffValid ? Math.Pow(10, -_cutoffs.PValueCutoff) : double.NaN,
             _cutoffs.FoldChangeCutoffValid ? Math.Abs(_cutoffs.Log2FoldChangeCutoff) : double.NaN,
-            double.NaN, _grid.FoldChangeRows.ToArray()).ToArray();
+            double.NaN, _grid.UnfilteredFoldChangeRows.ToArray()).ToArray();
         documentWindow.ModifyDocument("Remove peptides below cutoffs", doc => (SrmDocument)doc.RemoveAll(indices),
             docPair => AuditLogEntry.CreateSimpleEntry(
                 indices.Length == 1 ? MessageType.removed_single_below_cutoffs : MessageType.removed_below_cutoffs,
@@ -174,12 +184,13 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
     protected override void Offer(LiveReportState state)
     {
         _state = state;
+        FilterGrid();
         if (_grid.IsRunning)
         {
             ShowMessage("Calculating...");
             return;
         }
-        var rows = _grid.FoldChangeRows.Where(row => !Settings.Default.FilterVolcanoPlotPoints || !IsBelowCutoffs(row)).OrderBy(row => row.FoldChangeResult.AdjustedPValue).ToList();
+        var rows = _grid.FoldChangeRows.OrderBy(row => row.FoldChangeResult.AdjustedPValue).ToList();
         _rows = rows;
         var plot = BeginPlot();
         var selected = new List<FoldChangeRow>();

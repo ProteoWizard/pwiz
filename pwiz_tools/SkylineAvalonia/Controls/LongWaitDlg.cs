@@ -23,8 +23,10 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Util;
+using System.Runtime.ExceptionServices;
 
 namespace pwiz.SkylineAvalonia.Controls;
 
@@ -36,13 +38,22 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
 {
     private readonly TextBlock _messageText = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 16, IsIndeterminate = true };
-    private readonly Button _cancel = new() { Content = "Cancel", IsCancel = true, MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Button _cancel = new() { Content = "Cancel", IsCancel = true, MinWidth = 80 };
     private readonly CancellationTokenSource _cancellation = new();
     private readonly object _lock = new();
     private string _message;
     private int _progressValue = -1;
     private bool _updatePending;
     private bool _finished;
+
+    // What the work is called in the background, or null when it cannot be sent there
+    private string? _jobDescription;
+    private readonly Button _background = new() { Content = "Run in Background", IsVisible = false };
+    private readonly TaskCompletionSource _sentToBackground = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // The job the work became when the user pressed Run in Background. The work goes on reporting its progress to it
+    // after this window has closed.
+    private BackgroundJob? _job;
+    private bool _workEnded;
 
     private LongWaitDlg(string title, string message)
     {
@@ -55,6 +66,7 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         _cancel.Click += (_, _) => CancelWork();
+        _background.Click += (_, _) => RunInBackground();
         Closing += (_, e) =>
         {
             if (_finished)
@@ -65,7 +77,10 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 10 };
         panel.Children.Add(_messageText);
         panel.Children.Add(_progress);
-        panel.Children.Add(_cancel);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(_background);
+        buttons.Children.Add(_cancel);
+        panel.Children.Add(buttons);
         Content = panel;
     }
 
@@ -78,23 +93,88 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
         int delayMillis = 1000)
     {
         var dlg = new LongWaitDlg(title, message);
-        var work = Task.Run(() => performWork(dlg));
+        return await dlg.WaitForWork(owner, Task.Run(() => performWork(dlg)), delayMillis);
+    }
+
+    /// <summary>
+    /// Does work which the user may send to the background, as Skyline's LongWaitDlg.StartJob: "Run in Background" closes
+    /// this window and makes this return while the work goes on as a job, which shows in the status bar and can be stopped
+    /// from Tools > Running Jobs. So the work has to do everything itself that finishes the operation, such as committing
+    /// a file, and must not change the document. Gives false when the user canceled it. UI thread only.
+    /// </summary>
+    public static async Task<bool> StartJob(Window owner, string title, string message, string jobDescription,
+        Action<IProgressMonitor> performWork, int delayMillis = 1500)
+    {
+        var dlg = new LongWaitDlg(title, message) { _jobDescription = jobDescription };
+        dlg._background.IsVisible = true;
+        var work = Task.Factory.StartNew(() => dlg.DoJobWork(performWork), CancellationToken.None, TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+        return await dlg.WaitForWork(owner, work, delayMillis);
+    }
+
+    private void DoJobWork(Action<IProgressMonitor> performWork)
+    {
+        Exception? exception = null;
+        try
+        {
+            new ProgressWaitBroker(performWork).PerformWork(this);
+        }
+        catch (Exception e)
+        {
+            exception = e;
+        }
+        BackgroundJob? job;
+        lock (_lock)
+        {
+            _workEnded = true;
+            job = _job;
+        }
+        if (job == null)
+        {
+            if (exception != null)
+                ExceptionDispatchInfo.Throw(exception);
+            return;
+        }
+        // Nothing is waiting for the work now, so the job tells the user how it ended
+        if (exception != null && !IsCanceled)
+            job.Failed(exception);
+        job.Dispose();
+    }
+
+    private void RunInBackground()
+    {
+        lock (_lock)
+        {
+            if (_workEnded || _job != null || IsCanceled || _jobDescription == null)
+                return;
+            _job = BackgroundJobs.Start(_jobDescription);
+            // Inside the lock, because after that the work can end and dispose the job
+            _job.CancellationToken.Register(_cancellation.Cancel);
+            _job.UpdateProgress(_message, _progressValue);
+        }
+        _sentToBackground.TrySetResult();
+    }
+
+    private async Task<bool> WaitForWork(Window owner, Task work, int delayMillis)
+    {
         owner.IsHitTestVisible = false;
         try
         {
             await Task.WhenAny(work, Task.Delay(delayMillis));
             if (!work.IsCompleted && owner.IsVisible)
             {
-                var shown = dlg.ShowDialog(owner);
-                await Task.WhenAny(work);
-                dlg._finished = true;
-                dlg.Close();
+                var shown = ShowDialog(owner);
+                await Task.WhenAny(work, _sentToBackground.Task);
+                _finished = true;
+                Close();
                 await shown;
             }
+            if (_sentToBackground.Task.IsCompleted)
+                return true;
             await work;
-            return !dlg.IsCanceled;
+            return !IsCanceled;
         }
-        catch (OperationCanceledException) when (dlg.IsCanceled)
+        catch (OperationCanceledException) when (IsCanceled)
         {
             return false;
         }
@@ -122,7 +202,7 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
             lock (_lock)
             {
                 _progressValue = value;
-                PostUpdate();
+                ReportProgress();
             }
         }
     }
@@ -134,7 +214,7 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
             lock (_lock)
             {
                 _message = value;
-                PostUpdate();
+                ReportProgress();
             }
         }
     }
@@ -145,6 +225,13 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
     {
         CancellationToken.ThrowIfCancellationRequested();
         ProgressValue = (int)(step * 100L / Math.Max(1, totalSteps));
+    }
+
+    private void ReportProgress()
+    {
+        _job?.UpdateProgress(_message, _progressValue);
+        if (!_finished)
+            PostUpdate();
     }
 
     // One update at a time, as work may report its progress far more often than it can be drawn
@@ -168,6 +255,7 @@ internal sealed class LongWaitDlg : Window, ILongWaitBroker
     private void CancelWork()
     {
         _cancel.IsEnabled = false;
+        _background.IsEnabled = false;
         _cancellation.Cancel();
     }
 }

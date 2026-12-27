@@ -432,6 +432,10 @@ internal sealed class GroupComparisonView : LiveReportView
     private readonly string _name;
     private LiveReportState? _state;
     private EditGroupComparisonDlg? _settingsDlg;
+    // Computed once, on the query's thread, the first time a view needs the rows
+    private Lazy<IList<FoldChangeRow>>? _allRows;
+    private object? _rowFilterKey;
+    private Func<FoldChangeRow, bool>? _rowFilter;
 
     public GroupComparisonView(string name)
     {
@@ -499,9 +503,28 @@ internal sealed class GroupComparisonView : LiveReportView
     public IReadOnlyList<FoldChangeRow> FoldChangeRows =>
         RowValues.OfType<AbstractFoldChangeRow>().SelectMany(row => row.GetFoldChangeRows()).ToList();
 
+    /// <summary>The fold changes the grid would show without the filter of the volcano plot.</summary>
+    public IReadOnlyList<FoldChangeRow> UnfilteredFoldChangeRows =>
+        _rowFilter != null && _allRows is { IsValueCreated: true } rows ? rows.Value.ToList() : FoldChangeRows;
+
+    /// <summary>
+    /// Shows only the fold changes <paramref name="rowFilter"/> accepts, or all of them when it is null. The rows are
+    /// chosen again only when <paramref name="key"/>, which stands for the filter, is another than last time.
+    /// </summary>
+    public void FilterRows(object? key, Func<FoldChangeRow, bool>? rowFilter)
+    {
+        if (Equals(key, _rowFilterKey))
+            return;
+        _rowFilterKey = key;
+        _rowFilter = rowFilter;
+        if (_state != null && _allRows != null)
+            OfferRows(_state, _allRows);
+    }
+
     protected override void Offer(LiveReportState state)
     {
         _state = state;
+        _allRows = null;
         _settingsDlg?.ShowDocument(state.Document);
         var ds = state.DataSchema;
         var def = state.Document.Settings.DataSettings.GroupComparisonDefs.FirstOrDefault(d => d.Name == _name);
@@ -510,14 +533,22 @@ internal sealed class GroupComparisonView : LiveReportView
             ShowMessage("The document has no group comparison named " + _name + ".");
             return;
         }
-        // Computed once, on the query's thread, the first time either view needs the rows.
-        var rows = new Lazy<IList<FoldChangeRow>>(() =>
+        _allRows = new Lazy<IList<FoldChangeRow>>(() =>
         {
             var factory = new FoldChangeRowFactory(CancellationToken.None, ds);
             return factory.GetFoldChangeRows(def, factory.GetResults(def).ToList()).ToList();
         });
-        var foldChanges = new LazyRowSource(() => rows.Value);
-        var details = new LazyRowSource(() => new FoldChangeRowFactory(CancellationToken.None, ds).GetFoldChangeDetailRows(rows.Value).ToList());
+        OfferRows(state, _allRows);
+    }
+
+    private void OfferRows(LiveReportState state, Lazy<IList<FoldChangeRow>> allRows)
+    {
+        var ds = state.DataSchema;
+        var def = state.Document.Settings.DataSettings.GroupComparisonDefs.First(d => d.Name == _name);
+        var rowFilter = _rowFilter;
+        IList<FoldChangeRow> GetRows() => rowFilter == null ? allRows.Value : allRows.Value.Where(rowFilter).ToList();
+        var foldChanges = new LazyRowSource(GetRows);
+        var details = new LazyRowSource(() => new FoldChangeRowFactory(CancellationToken.None, ds).GetFoldChangeDetailRows(GetRows()).ToList());
 
         var defaultView = DefaultViewSpec(def, ds);
         var reports = new List<ReportChoice>

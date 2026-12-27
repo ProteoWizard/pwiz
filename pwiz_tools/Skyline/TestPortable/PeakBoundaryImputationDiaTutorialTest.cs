@@ -189,13 +189,13 @@ namespace TestPerf
         {
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
             IUiWindow Regression() => FindSummary("Score To Run");
-            Completed(Regression().ClickMenuItem(null, "Calculator > Library ExtracellularVesicalMagNet"));
-            Completed(Regression().ClickMenuItem(null, "Regression Method > Loess"));
+            ClickRegressionMenuItem("Calculator > Library ExtracellularVesicalMagNet");
+            ClickRegressionMenuItem("Regression Method > Loess");
             WaitForCondition(() => Regression().GetGraphPanes().Single().Curves.Any(curve => curve.X.Count > 1000), LOAD_WAIT_MILLIS,
                 @"Expecting the regression");
             TakeScreenshot(Regression(), 13, 777, 593);
             string correlationTitle = Regression().GetGraphPanes().Single().YAxisTitle;
-            Completed(Regression().ClickMenuItem(null, "Plot > Residuals"));
+            ClickRegressionMenuItem("Plot > Residuals");
             WaitForCondition(() => Regression().GetGraphPanes().Single().YAxisTitle != correlationTitle, LOAD_WAIT_MILLIS, @"Expecting the residuals");
             TakeScreenshot(Regression(), 14, 777, 593);
             App.SelectedResultsIndex = REPLICATE_ENRICHED;
@@ -205,6 +205,23 @@ namespace TestPerf
             Completed(Regression().DismissWithCancelButton());
             SelectPeptide(PEPTIDE_WELL_IMPUTED);
             TakeScreenshot(App.MainWindow, 16, WINDOW_WIDTH, WINDOW_HEIGHT);
+        }
+
+        // Nothing is clicked while the graph is still calculating, which can take longer than one click waits for it
+        private void ClickRegressionMenuItem(string menuPath)
+        {
+            WaitForCondition(() =>
+            {
+                try
+                {
+                    Completed(FindSummary("Score To Run").ClickMenuItem(null, menuPath));
+                    return true;
+                }
+                catch (TimeoutException)
+                {
+                    return false;
+                }
+            }, LOAD_WAIT_MILLIS, @"Expecting the regression to be calculated");
         }
 
         // Imputing boundaries for missing peaks: every replicate then has a peak for the peptide
