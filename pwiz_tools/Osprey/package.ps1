@@ -149,6 +149,12 @@ if (-not (Test-Path $ospreyCsproj)) {
 
 . (Join-Path $scriptRoot 'version.ps1')
 $version = Get-OspreyVersion -RepoPath $scriptRoot
+# The binaries of a modified tree report "<version> (<hash>-dirty)"; say what was modified.
+$treeChanges = @(Get-OspreyTreeChanges -RepoPath $scriptRoot)
+if ($treeChanges) {
+    Write-Warning "Osprey --version will end in -dirty, because the source tree is not a clean commit:"
+    $treeChanges | ForEach-Object { Write-Warning "  $_" }
+}
 
 if (-not $OutputDir) { $OutputDir = Join-Path $scriptRoot 'dist' }
 # Absolute, because it is handed to ISCC, which resolves relative paths against the script.
@@ -276,6 +282,14 @@ function New-OspreyStage {
     Add-OspreyDocs -StageDir $stageDir
     if ($IAgreeToVendorLicenses) {
         Add-VendorEulas -StageDir $stageDir
+    }
+
+    # The .NET runtime pack ships createdump readable but not executable for anyone except
+    # its owner (744), so a crash under another account would write no dump. The ZIP keeps
+    # the mode the file has here.
+    $createDump = Join-Path $stageDir 'createdump'
+    if (-not $IsWindows -and (Test-Path $createDump)) {
+        & chmod 755 $createDump
     }
 
     # Sign the Windows exe inside the stage before zipping/Setup packaging.
