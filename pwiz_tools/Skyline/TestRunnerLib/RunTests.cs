@@ -1246,9 +1246,9 @@ namespace TestRunnerLib
         }
 
         /// <summary>
-        /// Handles all post-test profiling: GC leak checks, dotMemory snapshots,
-        /// and ProfilingComplete signaling. Returns the exception to propagate
-        /// (may be the original or a new GC-LEAK exception).
+        /// Handles all post-test profiling: GC leak checks, the keyboard tooltip table check,
+        /// dotMemory snapshots, and ProfilingComplete signaling. Returns the exception to
+        /// propagate (may be the original or a new GC-LEAK or GC-COST exception).
         /// </summary>
         private Exception HandlePostTestProfiling(string testName, int pass, int testNumber, Exception exception)
         {
@@ -1261,6 +1261,12 @@ namespace TestRunnerLib
                 Log("!!! {0} GC-LEAK {1}\n", testName, gcLeakMessage);
                 exception = new Exception(gcLeakMessage);
             }
+
+            // Report a test that filled WinForms' keyboard tooltip table, which would slow every
+            // later collection, then empty the table for the next test.
+            var toolTipTableMessage = KeyboardToolTipTableCheck.CheckAfterTest(testName, Log);
+            if (toolTipTableMessage != null)
+                exception ??= new Exception(toolTipTableMessage);
 
             _process.Refresh();
 

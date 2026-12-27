@@ -18,8 +18,10 @@
  */
 
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.EditUI;
@@ -31,6 +33,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
+using TestRunnerLib;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -66,6 +69,7 @@ namespace pwiz.SkylineTestFunctional
             AddModel(comparePeakPickingDlg, "full model");
             CheckNumberComparisons(comparePeakPickingDlg, 3, 3, 3, 3);
             CheckGridRowsShared(comparePeakPickingDlg);
+            VerifyToolTipTableCheck();
 
             int numberResults = 0;
             RunUI(() =>
@@ -401,6 +405,70 @@ namespace pwiz.SkylineTestFunctional
                     string.Format("Compare grid has {0} row objects for {1} rows",
                         comparePeakPickingDlg.CountCompareGridRowObjects, comparePeakPickingDlg.CountCompareGridEntries));
             });
+        }
+
+        /// <summary>
+        /// Verifies that TestRunner itself can perform its keyboard tooltip table check
+        /// (<see cref="KeyboardToolTipTableCheck"/>), which runs after every test so that any grid
+        /// filled one ItemAdded notification per row fails the test that filled it, whatever the
+        /// dialog. The check reaches WinForms internals by reflection, so this proves on the current
+        /// WinForms that it can still read and clear the table, that it reports a bound grid filled
+        /// that way, and that it does not report one filled with a single binding reset. The grid
+        /// here is a throwaway, since the dialog above no longer fills its grids the bad way.
+        /// </summary>
+        private static void VerifyToolTipTableCheck()
+        {
+            const int maxCapacity = 1024;
+            RunUI(() =>
+            {
+                var saveMaxCapacity = KeyboardToolTipTableCheck.MaxCapacity;
+                var saveFailTests = KeyboardToolTipTableCheck.FailTests;
+                try
+                {
+                    KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
+                    KeyboardToolTipTableCheck.FailTests = true;
+                    var message = FillGridAndCheck(false, out var capacity);
+                    Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported", capacity));
+                    Assert.IsTrue(KeyboardToolTipTableCheck.GetSize().Capacity <= maxCapacity, "Table was not cleared");
+                    message = FillGridAndCheck(true, out _);
+                    Assert.IsNull(message, message);
+                }
+                finally
+                {
+                    KeyboardToolTipTableCheck.MaxCapacity = saveMaxCapacity;
+                    KeyboardToolTipTableCheck.FailTests = saveFailTests;
+                }
+            });
+        }
+
+        private static string FillGridAndCheck(bool singleReset, out int capacity)
+        {
+            const int rowCount = 1000;
+            using (var form = new Form())
+            {
+                var grid = new DataGridView { Dock = DockStyle.Fill, AllowUserToAddRows = false };
+                form.Controls.Add(grid);
+                var items = new BindingList<GridItem>();
+                grid.DataSource = new BindingSource { DataSource = items };
+                form.Show();
+                KeyboardToolTipTableCheck.Clear();
+                items.RaiseListChangedEvents = !singleReset;
+                for (int i = 0; i < rowCount; i++)
+                    items.Add(new GridItem { Name = @"Row" + i, Value = i });
+                if (singleReset)
+                {
+                    items.RaiseListChangedEvents = true;
+                    items.ResetBindings();
+                }
+                capacity = KeyboardToolTipTableCheck.GetSize().Capacity;
+                return KeyboardToolTipTableCheck.CheckAfterTest(@"FillGridAndCheck", (format, args) => { });
+            }
+        }
+
+        public class GridItem
+        {
+            public string Name { get; set; }
+            public double Value { get; set; }
         }
 
         private static void CheckNumberResults(ComparePeakPickingDlg comparePeakPickingDlg, int numResults)
