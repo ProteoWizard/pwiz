@@ -39,6 +39,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -1635,8 +1636,39 @@ namespace pwiz.Skyline.ToolsUI
     /// controls: a button, a checkbox and a radio button all carry their label in Text.</summary>
     internal class ButtonElement : ControlElement
     {
+        // The menu each button dropped down that Windows closed before an item was chosen
+        private static readonly ConditionalWeakTable<Control, ContextMenuStrip> _menusClosedByFocusChange =
+            new ConditionalWeakTable<Control, ContextMenuStrip>();
+
         public ButtonElement(Control control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
         public override string Label => Control.Text;
+
+        public override void ClickNow()
+        {
+            _menusClosedByFocusChange.Remove(Control);
+            base.ClickNow();
+            var menu = FindDroppedDownMenu();
+            if (menu != null)
+                menu.Closed += DroppedDownMenu_Closed;
+        }
+
+        // Windows closes a menu dropped down while another program is the active one. The user of that program did
+        // not dismiss it, and its items can be clicked while it is hidden, so it still counts as open.
+        private void DroppedDownMenu_Closed(object sender, ToolStripDropDownClosedEventArgs e)
+        {
+            var menu = (ContextMenuStrip) sender;
+            menu.Closed -= DroppedDownMenu_Closed;
+            if (e.CloseReason != ToolStripDropDownCloseReason.AppFocusChange)
+                return;
+            _menusClosedByFocusChange.AddOrUpdate(Control, menu);
+            menu.ItemClicked += ClosedMenu_ItemClicked;
+        }
+
+        private void ClosedMenu_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
+        {
+            ((ContextMenuStrip) sender).ItemClicked -= ClosedMenu_ItemClicked;
+            _menusClosedByFocusChange.Remove(Control);
+        }
 
         // A button's menu is the one its click drops down beside it (e.g. Copy on Manage Reports, Add on
         // Configure Tools), once that click has opened it. It is found among the open menus rather than opened
@@ -1645,16 +1677,21 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (Control.ContextMenuStrip != null)
                 return base.BuildContextMenu();
-            var droppedDown = User32.EnumThreadWindows((uint) Kernel32.GetCurrentThreadId())
-                .Select(Control.FromHandle).OfType<ContextMenuStrip>()
-                .FirstOrDefault(menu => menu.Visible &&
-                                        (ReferenceEquals(menu.SourceControl, Control) ||
-                                         ReferenceEquals(menu.SourceControl, Control.Parent)));
-            if (droppedDown == null)
+            var droppedDown = FindDroppedDownMenu();
+            if (droppedDown == null && !_menusClosedByFocusChange.TryGetValue(Control, out droppedDown))
                 throw new ArgumentException(LlmInstruction.Format(
                     @"{0} has no menu open. Click it first (skyline_click_form_button) to drop its menu down.",
                     NullIfEmpty(Label) ?? NullIfEmpty(Name) ?? ElementType.Name));
             return droppedDown;
+        }
+
+        private ContextMenuStrip FindDroppedDownMenu()
+        {
+            return User32.EnumThreadWindows((uint) Kernel32.GetCurrentThreadId())
+                .Select(Control.FromHandle).OfType<ContextMenuStrip>()
+                .FirstOrDefault(menu => menu.Visible &&
+                                        (ReferenceEquals(menu.SourceControl, Control) ||
+                                         ReferenceEquals(menu.SourceControl, Control.Parent)));
         }
     }
 
