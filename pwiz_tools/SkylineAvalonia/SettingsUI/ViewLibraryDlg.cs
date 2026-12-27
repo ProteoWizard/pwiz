@@ -402,6 +402,8 @@ internal sealed class ViewLibraryDlg : Window
         _currentRange = Array.Empty<int>();
         _listPeptide.Items.Clear();
         var library = _selectedLibrary;
+        // Hidden when the library has none
+        _qValueFilter.Levels = library?.GlobalQValueLevels.ToList() ?? new List<GlobalQValueLevel>();
         if (library is not (null or MidasLibrary))
         {
             await MatchModifications(library);
