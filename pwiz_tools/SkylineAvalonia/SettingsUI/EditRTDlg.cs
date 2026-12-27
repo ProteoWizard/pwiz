@@ -23,11 +23,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
+using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
@@ -35,9 +40,8 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// <summary>
 /// Edit Retention Time Predictor, as Skyline's EditRTDlg: the name, the calculator, chosen from the user's
 /// calculators or added or edited from the list, the slope and intercept or a regression calculated from the
-/// measured peptides, and the time window. A new predictor starts empty; the retention time regression graph's
-/// Create Regression gives one made from measured times. Closes with the regression, or null when cancelled.
-/// The calculators' Edit list, and editing and calculating from the measured peptides, are not here yet.
+/// measured peptides, and the time window. The measured peptides are typed or pasted, or are those of the document's
+/// results. Closes with the regression, or null when cancelled.
 /// </summary>
 internal sealed class EditRTDlg : Window
 {
@@ -53,7 +57,20 @@ internal sealed class EditRTDlg : Window
     private readonly TextBox _slope = new() { Width = 100 };
     private readonly TextBox _intercept = new() { Width = 100 };
     private readonly TextBox _timeWindow = new() { Width = 100 };
+    private readonly EditableGrid _peptides = new(new[]
+    {
+        new EditableGridColumn("Modified Sequence", "2*"),
+        new EditableGridColumn("Retention time"),
+    }) { Name = "gridPeptides", Height = 180, Width = 340 };
+    private readonly Button _calculate = new() { Name = "btnCalculate" };
+    private readonly Button _peptideCount = new() { Name = "labelRValue" };
+    private readonly Button _showGraph = new() { Content = "Show Graph..." };
+    private readonly StackPanel _peptidePanel = new() { Spacing = 4 };
+    private RetentionTimeStatistics? _statistics;
+    // The peptides last put in the grid, which shows their times rounded
+    private IReadOnlyList<MeasuredRetentionTime> _shownPeptides = Array.Empty<MeasuredRetentionTime>();
     private string? _calculatorLast;
+    private bool _choosingCalculator;
 
     public EditRTDlg(SrmDocument document, RetentionTimeRegression? regression, IReadOnlyCollection<string> existingNames)
     {
@@ -70,8 +87,9 @@ internal sealed class EditRTDlg : Window
         LoadCalculators(regression?.Calculator.Name ?? Settings.Default.RTScoreCalculatorList.FirstOrDefault()?.Name);
         _calculator.SelectionChanged += (_, _) => CalculatorChosen();
         var line = regression?.Conversion as RegressionLineElement;
-        // A new predictor's regression is calculated unless the user enters it
-        _autoCalc.IsChecked = regression == null || regression.IsAutoCalculated || line == null;
+        // Only an iRT calculator has a regression calculated from each run
+        _autoCalc.IsEnabled = SelectedCalculator is RCalcIrt;
+        _autoCalc.IsChecked = regression == null ? _autoCalc.IsEnabled : regression.IsAutoCalculated || line == null;
         if (line != null)
         {
             _slope.Text = line.Slope.ToString(CultureInfo.CurrentCulture);
@@ -79,21 +97,18 @@ internal sealed class EditRTDlg : Window
         }
         if (regression != null)
             _timeWindow.Text = string.Format(CultureInfo.CurrentCulture, @"{0:F04}", regression.TimeWindow);
-        _autoCalc.IsCheckedChanged += (_, _) => UpdateAutoCalc();
-        UpdateAutoCalc();
-
-        var peptideTimes = PeptideTimes;
-        var statistics = regression != null && peptideTimes.Count > 0 ? regression.CalcStatistics(peptideTimes.ToList(), null) : null;
-        var measured = new Button
+        SetPeptides(regression?.PeptideTimes ?? (IEnumerable<MeasuredRetentionTime>)Array.Empty<MeasuredRetentionTime>());
+        _statistics = regression != null && _shownPeptides.Count > 0 ? regression.CalcStatistics(_shownPeptides.ToList(), null) : null;
+        ShowPeptideCount(_shownPeptides.Count);
+        _peptideCount.Click += (_, _) =>
         {
-            Name = "labelRValue",
-            IsEnabled = statistics != null,
-            Content = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", peptideTimes.Count,
-                Math.Round(statistics?.R ?? 0, RetentionTimeRegression.ThresholdPrecision)),
+            if (_statistics != null)
+                new RTDetails(_statistics).ShowDialog(this);
         };
-
-        if (statistics != null)
-            measured.Click += (_, _) => _ = new RTDetails(statistics).ShowDialog(this);
+        _calculate.Click += (_, _) => ShowPeptides(!_peptidePanel.IsVisible);
+        _showGraph.Click += async (_, _) => await ShowGraph();
+        var useResults = new Button { Content = "Use Results", IsEnabled = document.Settings.HasResults };
+        useResults.Click += async (_, _) => await UseResults();
 
         var fields = new StackPanel { Spacing = 4 };
         fields.Children.Add(new TextBlock { Text = "Name:" });
@@ -110,8 +125,16 @@ internal sealed class EditRTDlg : Window
         window.Children.Add(_timeWindow);
         window.Children.Add(new TextBlock { Text = "min", VerticalAlignment = VerticalAlignment.Center });
         fields.Children.Add(Field("Time window:", window));
-        fields.Children.Add(new TextBlock { Text = "Measured peptides:", Margin = new Thickness(0, 6, 0, 0) });
-        fields.Children.Add(measured);
+        _calculate.Margin = new Thickness(0, 6, 0, 0);
+        fields.Children.Add(_calculate);
+        _peptidePanel.Children.Add(new TextBlock { Text = "Measured peptides:" });
+        _peptidePanel.Children.Add(_peptides);
+        var peptideButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        peptideButtons.Children.Add(useResults);
+        peptideButtons.Children.Add(_showGraph);
+        peptideButtons.Children.Add(_peptideCount);
+        _peptidePanel.Children.Add(peptideButtons);
+        fields.Children.Add(_peptidePanel);
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -126,13 +149,13 @@ internal sealed class EditRTDlg : Window
         panel.Children.Add(buttons);
         panel.Children.Add(fields);
         Content = panel;
+        ShowPeptides(_shownPeptides.Count > 0 || Settings.Default.EditRTVisible);
+        _autoCalc.IsCheckedChanged += (_, _) => UpdateAutoCalc();
+        UpdateAutoCalc();
     }
 
     /// <summary>Asks for files, for the editor of the calculators.</summary>
     public FileDialogs FileDialogs { get; set; } = new();
-
-    private IList<MeasuredRetentionTime> PeptideTimes =>
-        _regression?.PeptideTimes ?? (IList<MeasuredRetentionTime>)Array.Empty<MeasuredRetentionTime>();
 
     private static Control Field(string label, Control control)
     {
@@ -152,9 +175,12 @@ internal sealed class EditRTDlg : Window
         var names = Settings.Default.RTScoreCalculatorList.Select(calc => calc.Name).ToList();
         if (_regression != null && !names.Contains(_regression.Calculator.Name))
             names.Add(_regression.Calculator.Name);
+        bool choosing = _choosingCalculator;
+        _choosingCalculator = true;
         _calculatorLast = selected;
         _calculator.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT }).ToList();
         _calculator.SelectedItem = selected;
+        _choosingCalculator = choosing;
     }
 
     /// <summary>
@@ -167,7 +193,10 @@ internal sealed class EditRTDlg : Window
             return;
         if (chosen != ADD_ITEM && chosen != EDIT_CURRENT)
         {
+            bool isChanged = _calculatorLast != chosen;
             _calculatorLast = chosen;
+            if (isChanged && !_choosingCalculator)
+                _ = CalculatorChanged();
             return;
         }
         _calculator.SelectedItem = _calculatorLast;
@@ -194,8 +223,10 @@ internal sealed class EditRTDlg : Window
         }
         EditCalculator(this, _document, (RCalcIrt?)calc, FileDialogs).ContinueWith(task =>
         {
-            if (task.Result is { } edited)
-                LoadCalculators(edited.Name);
+            if (task.Result is not { } edited)
+                return;
+            LoadCalculators(edited.Name);
+            _ = CalculatorChanged();
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -221,10 +252,216 @@ internal sealed class EditRTDlg : Window
         return edited;
     }
 
+    // As EditRTDlg.cbAutoCalc_CheckedChanged: a regression calculated from each run has no line or peptides of its own
     private void UpdateAutoCalc()
     {
-        _slope.IsEnabled = _intercept.IsEnabled = _autoCalc.IsChecked != true;
+        bool isAutoCalc = _autoCalc.IsChecked == true;
+        _slope.IsEnabled = _intercept.IsEnabled = _calculate.IsEnabled = !isAutoCalc;
+        if (!isAutoCalc)
+            return;
+        ShowPeptides(false);
+        _slope.Text = _intercept.Text = string.Empty;
+        SetPeptides(Array.Empty<MeasuredRetentionTime>());
     }
+
+    #region Measured peptides
+
+    private void ShowPeptides(bool visible)
+    {
+        _peptidePanel.IsVisible = visible;
+        _calculate.Content = visible ? "<< Calculate" : "Calculate >>";
+    }
+
+    private static string FormatTime(double time) => time.ToString(@"0.##", CultureInfo.CurrentCulture);
+
+    private void SetPeptides(IEnumerable<MeasuredRetentionTime> peptides)
+    {
+        _shownPeptides = peptides.ToList();
+        _peptides.SetRows(_shownPeptides.Select(peptide => (IReadOnlyList<string>)new[] { peptide.PeptideSequence.ToString(), FormatTime(peptide.RetentionTime) }));
+    }
+
+    /// <summary>
+    /// The peptides of the grid. A row that still shows a peptide put there keeps the time it has beyond what the grid
+    /// shows. Says what is wrong with a row, and gives null, for one without a peptide and a time.
+    /// </summary>
+    private IList<MeasuredRetentionTime>? GetPeptides()
+    {
+        var peptides = new List<MeasuredRetentionTime>();
+        var targets = new HashSet<Target>();
+        var rows = _peptides.Rows;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            string targetText = rows[i][0].Trim();
+            string timeText = rows[i][1].Trim();
+            if (targetText.Length == 0 && timeText.Length == 0)
+                continue;
+            var peptide = i < _shownPeptides.Count ? _shownPeptides[i] : null;
+            if (peptide == null || peptide.PeptideSequence.ToString() != targetText || FormatTime(peptide.RetentionTime) != timeText)
+            {
+                var error = MeasuredPeptide.ValidateSequence(new Target(targetText)) ?? MeasuredPeptide.ValidateRetentionTime(timeText, false);
+                if (error != null)
+                {
+                    ShowError(error, _peptides);
+                    return null;
+                }
+                peptide = new MeasuredRetentionTime(new Target(targetText), double.Parse(timeText, CultureInfo.CurrentCulture));
+            }
+            if (!targets.Add(peptide.PeptideSequence))
+            {
+                ShowError(string.Format(CultureInfo.CurrentCulture, "The peptide {0} appears multiple times in the list.", peptide.PeptideSequence), _peptides);
+                return null;
+            }
+            peptides.Add(peptide);
+        }
+        return peptides;
+    }
+
+    private void ShowPeptideCount(int count)
+    {
+        _peptideCount.IsEnabled = _statistics != null;
+        _peptideCount.Content = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", count,
+            Math.Round(_statistics?.R ?? 0, RetentionTimeRegression.ThresholdPrecision));
+    }
+
+    /// <summary>
+    /// As EditRTDlg.CalculatorChanged: fills in what is still empty for an iRT calculator, which only can have its
+    /// regression calculated from each run, and calculates the regression of the measured peptides.
+    /// </summary>
+    private async Task CalculatorChanged()
+    {
+        if (SelectedCalculator is not { } calculator)
+            return;
+        _autoCalc.IsEnabled = calculator is RCalcIrt;
+        if (calculator is RCalcIrt)
+        {
+            if (string.IsNullOrWhiteSpace(_name.Text))
+                _name.Text = Helpers.GetUniqueName(calculator.Name, name => !_existingNames.Contains(name));
+            if (string.IsNullOrEmpty(_slope.Text) && string.IsNullOrEmpty(_intercept.Text))
+                _autoCalc.IsChecked = true;
+            if (string.IsNullOrEmpty(_timeWindow.Text))
+                _timeWindow.Text = ImportPeptideSearch.DEFAULT_RT_WINDOW.ToString(CultureInfo.CurrentCulture);
+        }
+        else
+        {
+            _autoCalc.IsChecked = false;
+        }
+        if (GetPeptides() is { Count: > 0 } peptides && await Calculate(calculator, peptides) is { } chosen)
+            SetPeptides(chosen);
+    }
+
+    /// <summary>Use Results, as EditRTDlg.AddResults: the document's measured peptides, with the calculator that fits them best.</summary>
+    private async Task UseResults()
+    {
+        var peptides = MeasuredPeptideRegression.GetDocumentPeptides(_document).ToList();
+        SetPeptides(await Calculate(null, peptides) ?? peptides);
+    }
+
+    /// <summary>
+    /// As EditRTDlg.UpdateCalculator: shows the regression of the peptides with a calculator, or, for null, with the
+    /// one of the user's calculators that fits them best, which is then chosen. Gives the peptides the calculator
+    /// uses, or null when there is no regression.
+    /// </summary>
+    private async Task<IList<MeasuredRetentionTime>?> Calculate(RetentionScoreCalculatorSpec? calculator, IList<MeasuredRetentionTime> peptides)
+    {
+        if (peptides.Count == 0)
+            return null;
+        var calculators = calculator == null ? Settings.Default.RTScoreCalculatorList.ToArray() : new[] { calculator };
+        MeasuredPeptideRegression? result = null;
+        IList<MeasuredRetentionTime> chosen = peptides;
+        try
+        {
+            if (!await InitializeCalculators(calculators))
+                return null;
+            if (calculator != null && !calculators[0].IsUsable)
+            {
+                await MessageDlg.Show(this, "The calculator cannot be used to score peptides. Please check its settings.");
+                return null;
+            }
+            await LongWaitDlg.PerformWork(this, Title!, "Calculating the regression", _ =>
+            {
+                result = calculator == null ? MeasuredPeptideRegression.CalculateBest(calculators, peptides)
+                    : MeasuredPeptideRegression.Calculate(calculators, peptides);
+                if (result != null)
+                    chosen = MeasuredPeptideRegression.ChoosePeptides(result.Calculator, peptides);
+            });
+        }
+        catch (CalculatorException x)
+        {
+            await MessageDlg.Show(this, x.Message);
+            return null;
+        }
+        if (result == null)
+        {
+            _slope.Text = _intercept.Text = _timeWindow.Text = string.Empty;
+            return null;
+        }
+        if (chosen.Count == 0)
+        {
+            await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture, "The {0} calculator cannot score any of the peptides.", result.Calculator.Name));
+            return null;
+        }
+        _statistics = result.Statistics;
+        if (result.Regression != null)
+        {
+            if (result.Regression.Conversion is RegressionLineElement line)
+            {
+                _slope.Text = line.Slope.ToString(CultureInfo.CurrentCulture);
+                _intercept.Text = line.Intercept.ToString(CultureInfo.CurrentCulture);
+            }
+            _timeWindow.Text = string.Format(CultureInfo.CurrentCulture, @"{0:F01}", result.Regression.TimeWindow);
+        }
+        ShowPeptideCount(result.PeptideCount);
+        if (calculator == null)
+        {
+            LoadCalculators(result.Calculator.Name);
+            _autoCalc.IsEnabled = result.Calculator is RCalcIrt;
+        }
+        return chosen;
+    }
+
+    /// <summary>
+    /// Opens the databases of the calculators which are not open yet, in place, and keeps them open in the user's
+    /// settings. Gives false when the user canceled it.
+    /// </summary>
+    private async Task<bool> InitializeCalculators(RetentionScoreCalculatorSpec[] calculators)
+    {
+        if (calculators.All(calculator => calculator.IsUsable))
+            return true;
+        RetentionScoreCalculatorSpec[] initialized = calculators;
+        var broker = new ProgressWaitBroker(monitor => initialized = RTScoreCalculatorList.Initialize(calculators, monitor));
+        if (!await LongWaitDlg.PerformWork(this, "Initializing", "Initializing calculators", broker.PerformWork))
+            return false;
+        for (int i = 0; i < calculators.Length; i++)
+        {
+            Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.SetInitializedValue(calculators[i], initialized[i]);
+            calculators[i] = initialized[i];
+        }
+        return true;
+    }
+
+    /// <summary>As EditRTDlg.ShowGraph: the measured times against the calculator's scores, with the best line and the one entered.</summary>
+    private async Task ShowGraph()
+    {
+        if (SelectedCalculator is not { } calculator || GetPeptides() is not { } peptides)
+            return;
+        var calculators = new[] { calculator };
+        if (!await InitializeCalculators(calculators))
+            return;
+        calculator = calculators[0];
+        if (!TryGetDecimal(_slope, "Slope", out double slope) || !TryGetDecimal(_intercept, "Intercept", out double intercept))
+            return;
+        var times = peptides.Select(peptide => peptide.RetentionTime).ToArray();
+        var scores = peptides.Select(peptide => calculator.ScoreSequence(peptide.PeptideSequence) ?? calculator.UnknownScore).ToArray();
+        var statTimes = new Statistics(times);
+        var statScores = new Statistics(scores);
+        await new GraphRegression(new[]
+        {
+            new GraphRegression.Data("Retention Times by Score", calculator.Name, "Measured Time", scores, times,
+                new RegressionLine(statTimes.Slope(statScores), statTimes.Intercept(statScores)), new RegressionLine(slope, intercept)),
+        }).ShowDialog(this);
+    }
+
+    #endregion
 
     /// <summary>As EditRTDlg.OkDialog.</summary>
     private void OkDialog()
@@ -260,7 +497,9 @@ internal sealed class EditRTDlg : Window
             ShowError("Retention time prediction requires a calculator algorithm.", _calculator);
             return;
         }
-        Close(new RetentionTimeRegression(name, calculator, slope, intercept, window, PeptideTimes));
+        if (GetPeptides() is not { } peptides)
+            return;
+        Close(new RetentionTimeRegression(name, calculator, slope, intercept, window, peptides));
     }
 
     private bool TryGetDecimal(TextBox textBox, string label, out double value)

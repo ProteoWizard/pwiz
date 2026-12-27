@@ -442,31 +442,7 @@ namespace pwiz.Skyline.SettingsUI
 
         public IEnumerable<MeasuredRetentionTime> GetDocumentPeptides()
         {
-            var document = Program.ActiveDocumentUI;
-            if (!document.Settings.HasResults)
-                yield break; // This shouldn't be possible, but just to be safe.
-            if (!document.Settings.MeasuredResults.IsLoaded)
-                yield break;
-
-            var setPeps = new HashSet<Target>();
-            foreach(var nodePep in document.Molecules)
-            {
-                var modSeq = document.Settings.GetModifiedSequence(nodePep);
-                // If a document contains the same peptide twice, make sure it
-                // only gets added once.
-                if (setPeps.Contains(modSeq))
-                    continue;
-                setPeps.Add(modSeq);
-
-                if (nodePep.AveragePeakCountRatio < 0.5)
-                    continue;
-
-                double? retentionTime = nodePep.SchedulingTime;
-                if (!retentionTime.HasValue)
-                    continue;
-
-                yield return new MeasuredRetentionTime(modSeq, retentionTime.Value);
-            }
+            return MeasuredPeptideRegression.GetDocumentPeptides(Program.ActiveDocumentUI);
         }
 
         /// <summary>
@@ -516,7 +492,7 @@ namespace pwiz.Skyline.SettingsUI
             if (calculator == null)
             {
                 // this will not update the calculator
-                calculator = RecalcRegression(activePeptides);
+                calculator = ShowRegression(MeasuredPeptideRegression.CalculateBest(Settings.Default.RTScoreCalculatorList, activePeptides));
                 if (calculator == null)
                     return null;
             }
@@ -536,11 +512,7 @@ namespace pwiz.Skyline.SettingsUI
                 RecalcRegression(calculator, activePeptides);
             }
 
-            var usePeptides = new HashSet<Target>(calculator.ChooseRegressionPeptides(
-                activePeptides.Select(pep => pep.PeptideSequence), out _));
-            //now go back and get the MeasuredPeptides corresponding to the strings chosen by the calculator
-            var tablePeptides = activePeptides.Where(measuredRT =>
-                usePeptides.Contains(measuredRT.PeptideSequence)).ToList();
+            var tablePeptides = MeasuredPeptideRegression.ChoosePeptides(calculator, activePeptides);
 
             if (tablePeptides.Count == 0 && activePeptides.Count != 0)
             {
@@ -560,53 +532,26 @@ namespace pwiz.Skyline.SettingsUI
             return tablePeptides;
         }
 
-        private RetentionScoreCalculatorSpec RecalcRegression(IList<MeasuredRetentionTime> peptides)
-        {
-            var tryCalcs = Settings.Default.RTScoreCalculatorList.ToList();
-            RetentionScoreCalculatorSpec calculator = null;
-            while (calculator == null && tryCalcs.Count > 0)
-            {
-                try
-                {
-                    calculator = RecalcRegression(tryCalcs, peptides);
-                    break;
-                }
-                catch (IncompleteStandardException e)
-                {
-                    tryCalcs.Remove(e.Calculator);
-                }
-            }
-            return calculator;
-        }
-
         private void RecalcRegression(RetentionScoreCalculatorSpec calculator, IList<MeasuredRetentionTime> peptides)
         {
-            RecalcRegression(new[] { calculator }, peptides);
+            ShowRegression(MeasuredPeptideRegression.Calculate(new[] { calculator }, peptides));
         }
 
-        private RetentionScoreCalculatorSpec RecalcRegression(IList<RetentionScoreCalculatorSpec> calculators, IList<MeasuredRetentionTime> peptidesTimes)
+        private RetentionScoreCalculatorSpec ShowRegression(MeasuredPeptideRegression result)
         {
-            var summary = RetentionTimeRegression.CalcBestRegressionLongOperationRunner(XmlNamedElement.NAME_INTERNAL, calculators, peptidesTimes,
-                null, false, RegressionMethodRT.linear, CancellationToken.None);
-            var regression = summary.Best.Regression;
-            var statistics = summary.Best.Statistics;
-            var calculatorSpec = summary.Best.Calculator;
+            if (result == null)
+            {
+                textSlope.Text = string.Empty;
+                textIntercept.Text = string.Empty;
+                textTimeWindow.Text = string.Empty;
+                comboCalculator.SelectedIndex = -1;
+
+                return null;
+            }
 
             double r = 0;
-            if (regression == null)
-            {
-                if (calculators.Count > 1)
-                {
-                    textSlope.Text = string.Empty;
-                    textIntercept.Text = string.Empty;
-                    textTimeWindow.Text = string.Empty;
-                    comboCalculator.SelectedIndex = -1;
-
-                    return null;
-                }
-                calculatorSpec = calculators.First();
-            }
-            else
+            var regression = result.Regression;
+            if (regression != null)
             {
                 var regressionLine = regression.Conversion as RegressionLineElement;
                 if (regressionLine != null)
@@ -616,22 +561,17 @@ namespace pwiz.Skyline.SettingsUI
                 }
                 textTimeWindow.Text = string.Format(@"{0:F01}", regression.TimeWindow);
 
-                // Select best calculator match.
-                calculatorSpec = regression.Calculator;
-
                 // Save statistics to show in RTDetails form.
-                _statistics = statistics;
-                r = statistics.R;
+                _statistics = result.Statistics;
+                r = result.Statistics.R;
             }
 
-            var pepCount = calculatorSpec.ChooseRegressionPeptides(peptidesTimes.Select(mrt => mrt.PeptideSequence), out _).Count();
-
-            labelRValue.Text = string.Format(SettingsUIResources.EditRTDlg_RecalcRegression__0__peptides_R__1__, pepCount,
+            labelRValue.Text = string.Format(SettingsUIResources.EditRTDlg_RecalcRegression__0__peptides_R__1__, result.PeptideCount,
                                              Math.Round(r, RetentionTimeRegression.ThresholdPrecision));
             // Right align with the peptide grid.
             labelRValue.Left = gridPeptides.Right - labelRValue.Width;
 
-            return calculatorSpec;
+            return result.Calculator;
         }
 
         private void btnOk_Click(object sender, EventArgs e)
