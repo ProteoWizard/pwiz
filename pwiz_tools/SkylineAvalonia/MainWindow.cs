@@ -124,7 +124,7 @@ internal sealed partial class MainWindow : Window
     private readonly ProportionalDock _layout;
     private readonly DockControl _dockControl;
     private readonly Document _summaryDocument;
-    private readonly Dictionary<string, (Document Dockable, ILiveReport View)> _liveReports = new();
+    private readonly Dictionary<string, (IDockable Dockable, ILiveReport View)> _liveReports = new();
     private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
     // As SkylineWindow._listGraphChrom: the open chromatogram graphs, one to a replicate, the most recently shown last
     private readonly List<Document> _chromatogramGraphs = new();
@@ -687,6 +687,7 @@ internal sealed partial class MainWindow : Window
         UpdateUndoRedoItems();
 
         var view = new MenuItem { Header = "_View" };
+        view.Items.Add(LiveReportItem("_Files", FILES_TREE_ID, "Files", () => new Controls.FilesTreeView(this)));
         view.Items.Add(CreateProteinsDisplayMenu());
         view.Items.Add(CreateTextZoomMenu());
         view.Items.Add(new Separator());
@@ -1087,6 +1088,13 @@ internal sealed partial class MainWindow : Window
         return true;
     }
 
+    /// <summary>View > Live Reports > Audit Log.</summary>
+    public void ShowAuditLog()
+    {
+        var (title, create) = _reportFactories[AUDIT_LOG_ID];
+        ShowLiveReport(AUDIT_LOG_ID, title, create);
+    }
+
     /// <summary>Tools > Immediate Window.</summary>
     public void ShowImmediateWindow()
     {
@@ -1285,7 +1293,7 @@ internal sealed partial class MainWindow : Window
     /// Edit > Manage Results, as SkylineWindow.ManageResults: on OK the document keeps the replicates left, in their
     /// new order, or none, and the libraries which belong to it the runs left.
     /// </summary>
-    private async void ShowManageResultsDlg()
+    public async void ShowManageResultsDlg()
     {
         if (_documentContainer is not { } container || Document is not { } document ||
             !document.Settings.HasResults && !document.Settings.HasDocumentLibrary)
@@ -2360,7 +2368,7 @@ internal sealed partial class MainWindow : Window
     {
         var liveReports = new MenuItem { Header = "Li_ve Reports" };
         liveReports.Items.Add(LiveReportItem("_Document Grid", "DocumentGridForm", "Document Grid", () => new DocumentGridView()));
-        liveReports.Items.Add(LiveReportItem("_Audit Log", "AuditLogForm", "Audit Log", () => new AuditLogView()));
+        liveReports.Items.Add(LiveReportItem("_Audit Log", AUDIT_LOG_ID, "Audit Log", () => new AuditLogView()));
         liveReports.Items.Add(_groupComparisonsMenu);
         var resultsGrid = new MenuItem { Header = "_Results Grid" };
         resultsGrid.Click += (_, _) => ShowResultsGrid();
@@ -2691,7 +2699,9 @@ internal sealed partial class MainWindow : Window
         if (!_liveReports.TryGetValue(id, out var entry))
         {
             var view = create();
-            var dockable = new Document { Id = id, Title = title, Content = view };
+            IDockable dockable = view is Controls.FilesTreeView
+                ? new Tool { Id = id, Title = title, Content = view }
+                : new Document { Id = id, Title = title, Content = view };
             if (view is ReportGridView grid)
             {
                 if (string.IsNullOrEmpty(grid.DataGridTitle))
@@ -2715,7 +2725,7 @@ internal sealed partial class MainWindow : Window
                 chromatogram.ScanClicked += ShowGraphFullScan;
                 chromatogram.SpectrumPicked += PickSpectrum;
                 chromatogram.SelectedSpectrum = SelectedSpectrum;
-                _chromatogramGraphs.Add(dockable);
+                _chromatogramGraphs.Add((Document)dockable);
             }
             // As SkylineWindow.SynchMzScaleToolStripMenuItemClick: the spectra which can share an m/z range
             if (view is GraphSpectrum { Graph: LibraryMatchView libraryMatch })
@@ -2756,7 +2766,8 @@ internal sealed partial class MainWindow : Window
             }
             entry = (dockable, view);
             _liveReports.Add(id, entry);
-            _factory.AddDockable(_documents, entry.Dockable);
+            // As in Skyline, the Files view goes behind the targets tree
+            _factory.AddDockable(dockable is Tool && _targetsTool.Owner is IDock targetsDock ? targetsDock : _documents, dockable);
             if (_state != null)
                 view.Update(_state);
             else
@@ -2810,7 +2821,7 @@ internal sealed partial class MainWindow : Window
     private void ShowChromatogramGraph(string replicate)
     {
         ShowLiveReport(ChromatogramGraphId(replicate), replicate, () => new ChromatogramView { ReplicateName = replicate });
-        MoveToMostRecent(_liveReports[ChromatogramGraphId(replicate)].Dockable);
+        MoveToMostRecent((Document)_liveReports[ChromatogramGraphId(replicate)].Dockable);
     }
 
     /// <summary>
@@ -2869,7 +2880,7 @@ internal sealed partial class MainWindow : Window
         if (_liveReports.TryGetValue(ChromatogramGraphId(replicate), out var entry))
         {
             _factory.SetActiveDockable(entry.Dockable);
-            MoveToMostRecent(entry.Dockable);
+            MoveToMostRecent((Document)entry.Dockable);
         }
         else if (_chromatogramGraphs.Count > 0)
         {

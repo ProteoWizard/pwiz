@@ -249,6 +249,7 @@ namespace pwiz.Skyline.Model.Layout
         {
             string className = type switch
             {
+                DockLayoutWindowType.Files => FILES_TREE_FORM,
                 DockLayoutWindowType.Spectrum => GRAPH_SPECTRUM,
                 DockLayoutWindowType.FullScan => GRAPH_FULL_SCAN,
                 DockLayoutWindowType.ResultsGrid => LIVE_RESULTS_GRID,

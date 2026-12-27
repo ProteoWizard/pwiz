@@ -31,6 +31,8 @@
     <AvaloniaResource Include="..\Skyline\Resources\Skyline_Release.ico" Link="Resources\Skyline_Release.ico" />
     <AvaloniaResource Include="..\Skyline\Resources\Protein.bmp;..\Skyline\Resources\ProteinDecoy.bmp;..\Skyline\Resources\PeptideList.bmp;..\Skyline\Resources\MoleculeList.bmp;..\Skyline\Resources\Peptide.bmp;..\Skyline\Resources\PeptideLib.bmp;..\Skyline\Resources\PeptideDecoy.bmp;..\Skyline\Resources\Molecule.bmp;..\Skyline\Resources\TransitionGroup.bmp;..\Skyline\Resources\TransitionGroupLib.bmp;..\Skyline\Resources\TransitionGroupDecoy.bmp;..\Skyline\Resources\Fragment.bmp;..\Skyline\Resources\FragmentLib.bmp;..\Skyline\Resources\FragmentDecoy.bmp;..\Skyline\Resources\Peak.bmp;..\Skyline\Resources\PeakBlank.bmp;..\Skyline\Resources\NoPeak.bmp;..\Skyline\Resources\Keep.bmp"
                        Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\Skyline\Resources\Folder.png;..\Skyline\Resources\FolderMissing.png;..\Skyline\Resources\File.png;..\Skyline\Resources\FileMissing.png;..\Skyline\Resources\Replicate.bmp;..\Skyline\Resources\ReplicateMissing.png;..\Skyline\Resources\DataProcessing.*;..\Skyline\Resources\Skyline_FilesTree.bmp;..\Skyline\Resources\AuditLog.png;..\Skyline\Resources\CacheFile.png;..\Skyline\Resources\ViewFile.png;..\Skyline\Resources\ProtDB.png;..\Skyline\Resources\ImsDB.png;..\Skyline\Resources\OptDB.png;..\Skyline\Resources\IrtCalculator.png"
+                       Link="Resources\%(Filename)%(Extension)" />
     <!-- The icon of a tool in the Tool Store without its own -->
     <AvaloniaResource Include="..\Skyline\Resources\ExternalTool.bmp" Link="Resources\ExternalTool.bmp" />
     <!-- The start page's pictures -->

@@ -42,7 +42,14 @@ internal static class NodeIcons
     {
         var uri = new Uri("avares://SkylineAvalonia/Resources/" + name + ".bmp");
         if (!AssetLoader.Exists(uri))
-            return null;
+        {
+            // Skyline's newer icons are transparent themselves
+            uri = new Uri("avares://SkylineAvalonia/Resources/" + name + ".png");
+            if (!AssetLoader.Exists(uri))
+                return null;
+            using var pngStream = AssetLoader.Open(uri);
+            return new Bitmap(pngStream);
+        }
         using var stream = AssetLoader.Open(uri);
         using var source = new Bitmap(stream);
         var size = source.PixelSize;

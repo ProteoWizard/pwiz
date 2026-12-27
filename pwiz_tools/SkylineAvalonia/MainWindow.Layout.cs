@@ -66,13 +66,16 @@ internal sealed partial class MainWindow
     private const string RESULTS_GRID_ID = "LiveResultsGrid";
     private const string DOCUMENT_GRID_ID = "DocumentGridForm";
     private const string IMMEDIATE_WINDOW_ID = "ImmediateWindow";
+    private const string AUDIT_LOG_ID = "AuditLogForm";
+    private const string FILES_TREE_ID = "FilesTreeForm";
 
     private static readonly (DockLayoutWindowType Type, string Id)[] SIMPLE_WINDOWS =
     {
         (DockLayoutWindowType.Spectrum, "GraphSpectrum:LibraryMatch"),
         (DockLayoutWindowType.ResultsGrid, RESULTS_GRID_ID),
         (DockLayoutWindowType.DocumentGrid, DOCUMENT_GRID_ID),
-        (DockLayoutWindowType.AuditLog, "AuditLogForm"),
+        (DockLayoutWindowType.AuditLog, AUDIT_LOG_ID),
+        (DockLayoutWindowType.Files, FILES_TREE_ID),
         (DockLayoutWindowType.Immediate, IMMEDIATE_WINDOW_ID),
         (DockLayoutWindowType.CandidatePeaks, "CandidatePeakForm"),
         (DockLayoutWindowType.Calibration, "CalibrationForm:CalibrationCurve"),
@@ -93,7 +96,7 @@ internal sealed partial class MainWindow
     private readonly Dictionary<string, (string Title, Func<ILiveReport> Create)> _reportFactories = new();
 
     /// <summary>
-    /// The windows of the layout loaded that Avalonia does not show, as the Files tree, by a panel that shared their
+    /// The windows of the layout loaded that Avalonia does not show, as the Find Results, by a panel that shared their
     /// pane: saving puts them back in that panel's pane, so that Skyline shows them again.
     /// </summary>
     private readonly Dictionary<IDockable, List<string>> _layoutPassengers = new();

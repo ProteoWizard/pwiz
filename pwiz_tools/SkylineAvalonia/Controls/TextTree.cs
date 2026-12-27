@@ -18,6 +18,9 @@
 
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Layout;
+using Avalonia.Styling;
 
 namespace pwiz.SkylineAvalonia.Controls;
 
@@ -33,7 +36,7 @@ internal sealed class TextTree : UserControl, ITextValueControl
 
     public TextTree()
     {
-        _tree.ItemTemplate = new FuncTreeDataTemplate<TextTreeNode>((node, _) => new TextBlock { Text = node.Text }, node => node.Children);
+        _tree.ItemTemplate = new FuncTreeDataTemplate<TextTreeNode>((node, _) => CreateContent(node), node => node.Children);
         _tree.SelectionChanged += (_, e) =>
         {
             // As a WinForms TreeView whose BeforeSelect cancels the selection, a node that cannot be selected
@@ -45,12 +48,53 @@ internal sealed class TextTree : UserControl, ITextValueControl
             }
             SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
         };
-        _tree.ContainerPrepared += (_, e) =>
+        _tree.Styles.Add(new Style(x => x.OfType<TreeViewItem>())
         {
-            if (e.Container is TreeViewItem item)
-                item.IsExpanded = true;
-        };
+            Setters = { new Setter(TreeViewItem.IsExpandedProperty, new Binding(nameof(TextTreeNode.IsExpanded)) { Mode = BindingMode.TwoWay }) }
+        });
         Content = _tree;
+    }
+
+    private static Control CreateContent(TextTreeNode node)
+    {
+        Control content = new TextBlock { Text = node.Text };
+        if (node.Icon != null)
+        {
+            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            panel.Children.Add(new Image { Source = NodeIcons.Get(node.Icon), Width = 16, Height = 16 });
+            panel.Children.Add(content);
+            content = panel;
+        }
+        if (node.Tip != null)
+            ToolTip.SetTip(content, node.Tip);
+        return content;
+    }
+
+    public SelectionMode SelectionMode
+    {
+        get => _tree.SelectionMode;
+        set => _tree.SelectionMode = value;
+    }
+
+    public static IEnumerable<TextTreeNode> SelfAndDescendants(TextTreeNode node) =>
+        new[] { node }.Concat(node.Children.SelectMany(SelfAndDescendants));
+
+    public IEnumerable<TextTreeNode> AllNodes => _roots.SelectMany(SelfAndDescendants);
+
+    /// <summary>The nodes selected, in the order of the tree.</summary>
+    public IReadOnlyList<TextTreeNode> SelectedNodes
+    {
+        get
+        {
+            var selected = _tree.SelectedItems.OfType<TextTreeNode>().ToHashSet();
+            return AllNodes.Where(selected.Contains).ToList();
+        }
+        set
+        {
+            _tree.SelectedItems.Clear();
+            foreach (var node in value)
+                _tree.SelectedItems.Add(node);
+        }
     }
 
     public IReadOnlyList<TextTreeNode> Roots
@@ -119,7 +163,15 @@ internal sealed class TextTreeNode
     }
 
     public string Text { get; }
-    public object? Tag { get; }
+    public object? Tag { get; set; }
+
+    /// <summary>The name of the image shown before the text, or null for none.</summary>
+    public string? Icon { get; init; }
+
+    public string? Tip { get; init; }
+
+    public bool IsExpanded { get; set; } = true;
+
     public TextTreeNode? Parent { get; }
     public IReadOnlyList<TextTreeNode> Children => _children;
 
