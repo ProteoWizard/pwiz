@@ -591,7 +591,7 @@ namespace pwiz.Osprey
         /// what is digested and what is predicted. No m/z filter here: the prediction applies the
         /// window per charge.
         /// </summary>
-        private EntrapmentFastaSettings DigestSettings(LibrarySettings library, bool entrapment)
+        internal EntrapmentFastaSettings DigestSettings(LibrarySettings library, bool entrapment)
         {
             var build = _config.LibraryBuild;
             return new EntrapmentFastaSettings
@@ -599,6 +599,7 @@ namespace pwiz.Osprey
                 InputFasta = build.FastaPath,
                 AddEntrapment = entrapment,
                 AddDecoys = true,
+                SwapDecoys = _config.DecoyMethod != DecoyMethod.Reverse,
                 ApplyMzFilter = false,
                 Charges = library.Charges,
                 MinMz = library.MinPrecursorMz,

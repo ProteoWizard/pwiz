@@ -62,7 +62,8 @@ namespace pwiz.Osprey.Scoring
 
     /// <summary>
     /// Generates decoy peptide sequences for target-decoy scoring.
-    /// Maps to osprey-scoring/src/lib.rs DecoyGenerator in the Rust implementation.
+    /// Derived from osprey-scoring/src/lib.rs DecoyGenerator in the Rust implementation, which
+    /// has no swap: its output matches only under <see cref="DecoyMethod.Reverse"/>.
     /// </summary>
     public class DecoyGenerator
     {

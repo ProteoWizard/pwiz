@@ -103,9 +103,6 @@
   <data name="DecoyMethodExtension_LOCALIZED_VALUES_reverse_sequence" xml:space="preserve">
     <value>reverse-sequence</value>
   </data>
-  <data name="DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence" xml:space="preserve">
-    <value>shuffled-sequence</value>
-  </data>
   <data name="DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence" xml:space="preserve">
     <value>swapped-sequence</value>
   </data>
