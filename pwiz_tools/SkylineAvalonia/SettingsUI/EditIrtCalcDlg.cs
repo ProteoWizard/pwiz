@@ -43,15 +43,14 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Edit iRT Calculator, as Skyline's EditIrtCalcDlg: the name, the iRT database file, created or opened, the
 /// standard peptides, chosen from the iRT standards or calibrated from the document's results, and the other
 /// peptides with their iRT values, each a grid the user can type or paste into. OK saves the peptides to the
-/// database and closes with the calculator, or null when cancelled. Choose Standards, adding an iRT database and
-/// the redundant values' histories are not here yet.
+/// database and closes with the calculator, or null when cancelled.
 /// </summary>
 internal sealed class EditIrtCalcDlg : Window
 {
     private const string ADD_ITEM = "<Add...>";
     private const string EDIT_CURRENT = "<Edit current...>";
     // As EditIrtCalcDlg.IRT_TOLERANCE
-    private const double IRT_TOLERANCE = 0.001;
+    private const double IRT_TOLERANCE = 0.01;
 
     private readonly SrmDocument _document;
     private readonly IReadOnlyCollection<RetentionScoreCalculatorSpec> _existingCalcs;
@@ -77,6 +76,9 @@ internal sealed class EditIrtCalcDlg : Window
     private readonly ComboBox _regressionType = new() { MinWidth = 160 };
     private readonly CheckBox _redundant = new() { Content = "Store redundant iRT values" };
     private IrtDb? _originalDb;
+    private IrtHistoryChanges _historyChanges = new(null);
+    // The values the user typed for the other peptides, which are added to their histories when they are saved
+    private readonly Dictionary<Target, double> _typedIrts = new();
     private DbIrtPeptide[]? _originalPeptides;
     private string _standardLast = IrtStandard.EMPTY.GetKey();
     private bool _loading;
@@ -349,7 +351,7 @@ internal sealed class EditIrtCalcDlg : Window
     {
         if (_loading)
             return;
-        ReadPeptides(_gridLibrary, _libraryPeptides, false);
+        ReadPeptides(_gridLibrary, _libraryPeptides, false, peptide => _typedIrts[peptide.ModifiedTarget] = peptide.Irt);
         UpdateNumPeptides();
     }
 
@@ -358,23 +360,27 @@ internal sealed class EditIrtCalcDlg : Window
     /// and value keeps the peptide, with the value it has beyond what the grid shows, and any other row is a
     /// peptide with the target and value typed.
     /// </summary>
-    private static void ReadPeptides(EditableGrid grid, List<DbIrtPeptide> peptides, bool standard)
+    private static void ReadPeptides(EditableGrid grid, List<DbIrtPeptide> peptides, bool standard, Action<DbIrtPeptide>? peptideTyped = null)
     {
         var rows = grid.Rows;
         var read = new List<DbIrtPeptide>();
+        var peptidesByTarget = peptides.ToLookup(peptide => peptide.ModifiedTarget.ToString());
         for (int i = 0; i < rows.Count; i++)
         {
             string targetText = rows[i][0].Trim();
             string irtText = rows[i][1].Trim();
             if (targetText.Length == 0 && irtText.Length == 0)
                 continue;
-            if (i < peptides.Count && Equals(peptides[i].ModifiedTarget.ToString(), targetText) && Equals(FormatIrt(peptides[i].Irt), irtText))
+            var shown = peptidesByTarget[targetText].FirstOrDefault(peptide => Equals(FormatIrt(peptide.Irt), irtText));
+            if (shown != null)
             {
-                read.Add(peptides[i]);
+                read.Add(shown);
                 continue;
             }
             double irt = double.TryParse(irtText, NumberStyles.Float, CultureInfo.CurrentCulture, out double value) ? value : double.NaN;
-            read.Add(new DbIrtPeptide(new Target(targetText), irt, standard, TimeSource.peak));
+            var peptide = new DbIrtPeptide(new Target(targetText), irt, standard, TimeSource.peak);
+            read.Add(peptide);
+            peptideTyped?.Invoke(peptide);
         }
         peptides.Clear();
         peptides.AddRange(read);
@@ -635,7 +641,8 @@ internal sealed class EditIrtCalcDlg : Window
             var existing = _libraryPeptides[index];
             if (IsRedundant || action == AddIrtPeptidesAction.replace || setOverwrite.Contains(target))
             {
-                existing.Irt = peptide.Irt;
+                existing.Irt = IsRedundant ? _historyChanges.AddIrt(target, peptide.Irt) : peptide.Irt;
+                _typedIrts.Remove(target);
                 existing.TimeSource = peptide.TimeSource;
             }
             else if (action == AddIrtPeptidesAction.average && !Equals(peptide, existing))
@@ -669,6 +676,8 @@ internal sealed class EditIrtCalcDlg : Window
     {
         _database.Text = path;
         _originalDb = db;
+        _historyChanges = new IrtHistoryChanges(db);
+        _typedIrts.Clear();
         _originalPeptides = peptides;
     }
 
@@ -812,6 +821,14 @@ internal sealed class EditIrtCalcDlg : Window
         try
         {
             var docXml = _originalDb?.DocumentXml;
+            if (IsRedundant)
+            {
+                foreach (var peptide in _libraryPeptides)
+                {
+                    if (_typedIrts.TryGetValue(peptide.ModifiedTarget, out double typedIrt))
+                        peptide.Irt = _historyChanges.AddIrt(peptide.ModifiedTarget, typedIrt);
+                }
+            }
             if (DatabaseChanged)
             {
                 using var fileSaver = new FileSaver(path);
@@ -827,6 +844,8 @@ internal sealed class EditIrtCalcDlg : Window
                 }
                 db = db.SetRedundant(IsRedundant);
                 db = db.UpdatePeptides(AllPeptides.ToArray());
+                if (IsRedundant)
+                    db = db.AddHistories(_historyChanges.GetHistoriesToAdd(_libraryPeptides, db, IRT_TOLERANCE));
                 // Add docxml to the database if it had none, or if there are new standard peptides
                 bool putDocXml = string.IsNullOrEmpty(docXml);
                 if (!putDocXml)

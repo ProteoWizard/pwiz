@@ -42,7 +42,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Names a new spectral library and chooses what it is built from, as Skyline's BuildLibraryDlg: first its name,
 /// output path and data source. For search results its input files follow, each with its score type and threshold;
 /// Koina predicts the spectra of the document's precursors. Finish closes with true and gives the <see cref="Builder"/>, or the library file the user chose to add
-/// as it is; Cancel closes with false. The Carafe source and Add Directory are not here yet.
+/// as it is; Cancel closes with false. The Carafe source is not here.
 /// </summary>
 internal sealed class BuildLibraryDlg : Window
 {
@@ -201,12 +201,15 @@ internal sealed class BuildLibraryDlg : Window
         var label = new TextBlock { Text = "Input Files:", Margin = new Thickness(0, 0, 0, 3) };
         var addFiles = new Button { Content = "Add Files...", HorizontalAlignment = HorizontalAlignment.Stretch };
         addFiles.Click += (_, _) => AddFiles();
+        var addDirectory = new Button { Content = "Add Directory...", HorizontalAlignment = HorizontalAlignment.Stretch };
+        addDirectory.Click += (_, _) => AddDirectory();
         var addPaths = new Button { Content = "Add Paths...", HorizontalAlignment = HorizontalAlignment.Stretch };
         addPaths.Click += (_, _) => AddPaths();
         var remove = new Button { Content = "Remove", HorizontalAlignment = HorizontalAlignment.Stretch };
         remove.Click += (_, _) => _grid.RemoveFile();
         var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(8, 0, 0, 0) };
         buttons.Children.Add(addFiles);
+        buttons.Children.Add(addDirectory);
         buttons.Children.Add(addPaths);
         buttons.Children.Add(remove);
         var panel = new DockPanel { Margin = new Thickness(12) };
@@ -312,6 +315,30 @@ internal sealed class BuildLibraryDlg : Window
             return;
         Settings.Default.LibraryResultsDirectory = Path.GetDirectoryName(paths[0]);
         await AddInputFiles(paths);
+    }
+
+    /// <summary>As BuildLibraryDlg.AddDirectory: adds the input files found in a folder and the folders in it.</summary>
+    private async void AddDirectory()
+    {
+        if (await FileDialogs.ShowFolderDialog(this, "Add Input Directory", Settings.Default.LibraryResultsDirectory) is not { } folder)
+            return;
+        Settings.Default.LibraryResultsDirectory = folder;
+        var inputFiles = new List<string>();
+        try
+        {
+            if (!await LongWaitDlg.PerformWork(this, "Find Input Files", "Finding library input files in",
+                    broker => LibraryInputFiles.Find(folder, inputFiles, "Finding library input files in", broker), 800))
+            {
+                return;
+            }
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, TextUtil.LineSeparate(
+                string.Format(CultureInfo.CurrentCulture, "An error occurred reading files in the directory {0}.", folder), x.Message));
+            return;
+        }
+        await AddInputFiles(inputFiles);
     }
 
     private async void AddPaths()

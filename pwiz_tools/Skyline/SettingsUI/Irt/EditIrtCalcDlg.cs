@@ -828,9 +828,9 @@ namespace pwiz.Skyline.SettingsUI.Irt
             {
                 SetRequiredColumns(COLUMN_SEQUENCE, COLUMN_TIME);
                 AllowNegativeTime = true;
-                _newHistories = new Dictionary<Target, double>();
+                _historyChanges = new IrtHistoryChanges(null);
                 GridView.CellValueChanged += FireCellChanged;
-                GridView.UserDeletingRow += (_, e) => _newHistories.Remove(((DbIrtPeptide)e.Row.DataBoundItem).ModifiedTarget);
+                GridView.UserDeletingRow += (_, e) => _historyChanges.Remove(((DbIrtPeptide)e.Row.DataBoundItem).ModifiedTarget);
             }
 
             /// <summary>
@@ -847,33 +847,15 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 get => _originalDb;
                 set
                 {
-                    _newHistories.Clear();
+                    _historyChanges = new IrtHistoryChanges(value);
                     _originalDb = value;
                 }
             }
 
-            private readonly Dictionary<Target, double> _newHistories;
+            private IrtHistoryChanges _historyChanges;
             private void AddIrt(DbIrtPeptide pep, double newIrt)
             {
-                if (!RedundantDb || OriginalDb == null)
-                {
-                    pep.Irt = newIrt;
-                }
-                else
-                {
-                    // ReSharper disable PossibleMultipleEnumeration
-                    var hist = OriginalDb.GetHistory(pep.ModifiedTarget);
-                    if (hist != null && hist.Any())
-                    {
-                        _newHistories[pep.ModifiedTarget] = newIrt;
-                        pep.Irt = new Statistics(hist.Append(newIrt)).Median();
-                    }
-                    else
-                    {
-                        pep.Irt = newIrt;
-                    }
-                    // ReSharper restore PossibleMultipleEnumeration
-                }
+                pep.Irt = RedundantDb ? _historyChanges.AddIrt(pep.ModifiedTarget, newIrt) : newIrt;
             }
             public void FireCellChanged(object sender, DataGridViewCellEventArgs e)
             {
@@ -885,19 +867,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
             }
             public Dictionary<Target, double> GetHistoriesToAdd(IrtDb db)
             {
-                var histories = new Dictionary<Target, double>();
-                foreach (var pep in Items)
-                {
-                    var saveIrt = pep.Irt;
-                    if (db.TryGetLatestHistory(pep.ModifiedTarget, out var dbLatest))
-                    {
-                        saveIrt = (_newHistories.TryGetValue(pep.ModifiedTarget, out var irt) ? irt : (double?)null) ?? pep.Irt;
-                        if (Math.Abs(dbLatest - saveIrt) < IRT_TOLERANCE)
-                            continue; // don't add history if iRT value hasn't changed
-                    }
-                    histories[pep.ModifiedTarget] = saveIrt;
-                }
-                return histories;
+                return _historyChanges.GetHistoriesToAdd(Items, db, IRT_TOLERANCE);
             }
 
             protected override void DoPaste()

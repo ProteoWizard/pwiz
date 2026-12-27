@@ -48,10 +48,10 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Modifications and Quantification tabs are here. Digestion has the enzyme, the max missed cleavages, the
 /// background proteome, chosen from the saved ones without building one, and the peptide uniqueness it
 /// enforces. Prediction has the retention time predictor, chosen from the saved ones, and whether measured
-/// retention times are used, in what window; ion mobility and imputation are not here. Filter has the lengths of
+/// retention times are used, in what window, and how missing peaks are imputed. Filter has the lengths of
 /// the peptides, how many are left out at the N-terminal end, and the exclusions, a checked list of the saved
 /// ones which can be edited. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
-/// peptides are picked and ranked with them; building, exploring and filtering libraries are not here.
+/// peptides are picked and ranked with them.
 /// Modifications has the structural and isotope modifications, each a checked
 /// list of the modifications of the user's settings which can be edited, the isotope label type whose
 /// modifications are shown, the internal standard type, and the most variable modifications and neutral

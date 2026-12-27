@@ -209,8 +209,8 @@ internal sealed class RTChartPropertyDlg : ChartPropertyDlg
 }
 
 /// <summary>
-/// As Skyline's AreaChartPropertyDlg: the peak area graphs' area and CV limits and text size. The dot product
-/// display options are not here.
+/// As Skyline's AreaChartPropertyDlg: the peak area graphs' area and CV limits and text size, and how dot
+/// products are shown.
 /// </summary>
 internal sealed class AreaChartPropertyDlg : ChartPropertyDlg
 {
@@ -371,7 +371,7 @@ internal sealed class SpectrumChartPropertyDlg : ChartPropertyDlg
 
 /// <summary>
 /// As Skyline's ChromChartPropertyDlg: the chromatogram graphs' line width, text size, Best Peak time range,
-/// intensity limits and the digits of the retention times they label. Show multiple peptides is not here.
+/// intensity limits, the digits of the retention times they label, and whether they show all the peptides selected.
 /// </summary>
 internal sealed class ChromChartPropertyDlg : ChartPropertyDlg
 {
