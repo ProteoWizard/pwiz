@@ -52,6 +52,8 @@ internal sealed class ToolOptionsUI : Window
     private readonly ComboBox _retentionTimeModel = new() { Name = "iRTModelCombo", MinWidth = 240 };
     private readonly ComboBox _collisionEnergy = new() { Name = "ceCombo", MinWidth = 80, ItemsSource = CollisionEnergies };
     private readonly TextBlock _koinaStatus = new() { Name = "koinaServerStatusLabel", VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _showStartPage = new() { Content = "_Show start page" };
+    private readonly CheckBox _scientificNotation = new() { Content = "_Always use scientific notation on graphs" };
     private readonly SrmSettings _pingSettings;
     private KoinaPingRequest? _pingRequest;
 
@@ -94,6 +96,7 @@ internal sealed class ToolOptionsUI : Window
 
         var display = TabPanel();
         AddField(display, "Color scheme:", _colorScheme);
+        display.Children.Add(_scientificNotation);
 
         var settingsPath = new TextBox { Name = "tbxSettingsFilePath", Text = Settings.Default.SettingsFilePath, IsReadOnly = true, Width = 420 };
         var clearSettings = new Button { Content = "_Clear All Saved Settings" };
@@ -102,6 +105,7 @@ internal sealed class ToolOptionsUI : Window
         AddField(miscellaneous, "Use compact format when saving Skyline documents:", _compactFormat);
         AddField(miscellaneous, "Settings are stored in:", settingsPath);
         miscellaneous.Children.Add(clearSettings);
+        miscellaneous.Children.Add(_showStartPage);
 
         var tabs = new TabControl { Width = 460, Height = 310 };
         tabs.Items.Add(new TabItem { Header = "Panorama", Content = panorama });
@@ -165,6 +169,8 @@ internal sealed class ToolOptionsUI : Window
         SetModels(_intensityModel, KoinaIntensityModel.Models, Settings.Default.KoinaIntensityModel);
         SetModels(_retentionTimeModel, KoinaRetentionTimeModel.Models, Settings.Default.KoinaRetentionTimeModel);
         _collisionEnergy.SelectedItem = Settings.Default.KoinaNCE;
+        _showStartPage.IsChecked = Settings.Default.ShowStartupForm;
+        _scientificNotation.IsChecked = Settings.Default.UsePowerOfTen;
     }
 
     private static void SetModels(ComboBox comboBox, IEnumerable<string> models, string selected)
@@ -224,6 +230,8 @@ internal sealed class ToolOptionsUI : Window
         Settings.Default.KoinaRetentionTimeModel = _retentionTimeModel.SelectedItem as string;
         if (_collisionEnergy.SelectedItem is int collisionEnergy)
             Settings.Default.KoinaNCE = collisionEnergy;
+        Settings.Default.ShowStartupForm = _showStartPage.IsChecked == true;
+        Settings.Default.UsePowerOfTen = _scientificNotation.IsChecked == true;
         _mainWindow.RefreshViews();
         Close(true);
     }

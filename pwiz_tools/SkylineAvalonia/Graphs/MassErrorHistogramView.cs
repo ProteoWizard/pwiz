@@ -95,6 +95,14 @@ internal abstract class MassErrorHistogramBase : GraphView
         points.Items.Add(ChoiceItem("Decoys", PointsType == DECOYS, () => Settings.Default.MassErrorPointsType = DECOYS));
         options.Add(points);
 
+        var binWidth = new MenuItem { Header = "Bin Width" };
+        foreach (double ppm in new[] { 0.5, 1, 1.5, 2 })
+        {
+            binWidth.Items.Add(ChoiceItem(ppm.ToString("0.0", CultureInfo.CurrentCulture) + " ppm",
+                Settings.Default.MassErorrHistogramBinSize == ppm, () => Settings.Default.MassErorrHistogramBinSize = ppm));
+        }
+        options.Add(binWidth);
+
         var transitions = new MenuItem { Header = "Transitions" };
         transitions.Items.Add(ChoiceItem("All", TransitionChoice == ALL, () => Settings.Default.MassErrorHistogramTransition = ALL));
         transitions.Items.Add(ChoiceItem("Best", TransitionChoice == BEST, () => Settings.Default.MassErrorHistogramTransition = BEST));

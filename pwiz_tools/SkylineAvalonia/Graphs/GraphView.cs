@@ -26,6 +26,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Ui;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
+using System.Globalization;
 
 namespace pwiz.SkylineAvalonia.Graphs;
 
@@ -64,6 +65,7 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     // As GraphFontSize.NORMAL: the point size at which the plot's own text sizes are drawn
     private const float NORMAL_FONT_SIZE = 12;
+    private const string SCIENTIFIC_NOTATION_FORMAT = "0.0#####e0";
     // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
     private (int Count, int Longest, bool HasTitle)? _nameTicks;
 
@@ -139,7 +141,7 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     public void Update(LiveReportState state)
     {
-        var key = (OfferKey(state), SettingsKey);
+        var key = (OfferKey(state), SettingsKey, Settings.Default.UsePowerOfTen);
         if (Equals(key, _offerKey))
             return;
         _offerKey = key;
@@ -326,7 +328,11 @@ internal abstract class GraphView : PlotView, ILiveReport
         foreach (var panel in Plot.Axes.GetPanels().Where(panel => panel is ScottPlot.Panels.ColorBar or ScottPlot.Panels.LegendPanel or LegendAbovePanel).ToList())
             Plot.Axes.Remove(panel);
         // Nor does it reset the axes, which a graph may have labelled for logs or names last time
-        Plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+        var leftTicks = new ScottPlot.TickGenerators.NumericAutomatic();
+        // As GraphHelper.FormatGraphPane
+        if (Settings.Default.UsePowerOfTen)
+            leftTicks.LabelFormatter = value => value.ToString(SCIENTIFIC_NOTATION_FORMAT, CultureInfo.CurrentCulture);
+        Plot.Axes.Left.TickGenerator = leftTicks;
         Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;

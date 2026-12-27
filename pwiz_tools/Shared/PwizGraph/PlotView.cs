@@ -184,6 +184,9 @@ public class PlotView : Panel
     /// <summary>A click, not a drag, with the left button.</summary>
     public event EventHandler<PlotClickedEventArgs>? Clicked;
 
+    /// <summary>The pointer moved over the graph with no button down, or, with null, left it.</summary>
+    public event EventHandler<PlotClickedEventArgs?>? Hovered;
+
     /// <summary>Any button went down on the graph, for an owner that follows which graph is active.</summary>
     public event EventHandler? Pressed;
 
@@ -531,7 +534,10 @@ public class PlotView : Panel
     private void OnMoved(PointerEventArgs e)
     {
         if (!_pressed)
+        {
+            RaiseHovered(e.GetPosition(this));
             return;
+        }
         _dragCurrent = e.GetPosition(this);
         if (!_dragging && Math.Abs(_dragCurrent.X - _dragStart.X) < DRAG_THRESHOLD)
             return;
@@ -543,6 +549,20 @@ public class PlotView : Panel
             Zoom(min + shift, max + shift, false);
         }
         _gestures.InvalidateVisual();
+    }
+
+    private void RaiseHovered(Point? position)
+    {
+        if (Hovered == null)
+            return;
+        if (position is not { } point || !HasPlot || DataRect() is not { } dataRect || !dataRect.Contains(point))
+        {
+            Hovered.Invoke(this, null);
+            return;
+        }
+        var (x0, x1) = VisibleXRange();
+        Hovered.Invoke(this, new PlotClickedEventArgs(ToDataX(dataRect, point.X), ToDataY(dataRect, point.Y),
+            (x1 - x0) / dataRect.Width, Plot.Axes.GetLimits().VerticalSpan / dataRect.Height));
     }
 
     private void OnReleased(PointerReleasedEventArgs e)
@@ -680,6 +700,14 @@ public class PlotView : Panel
         {
             base.OnPointerMoved(e);
             _owner.OnMoved(e);
+        }
+
+        protected override void OnPointerExited(PointerEventArgs e)
+        {
+            base.OnPointerExited(e);
+            // A context menu opening over the graph takes the pointer from it too
+            if (_owner.ContextMenu?.IsOpen != true)
+                _owner.RaiseHovered(null);
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)

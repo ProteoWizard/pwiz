@@ -1779,7 +1779,7 @@ namespace pwiz.Skyline.Controls.Graphs
             if (!SpectrumGraphItem.RulersEnabled || (GraphItem != null && !GraphItem.RulersApplicable))
                 peakRmi = null;
 
-            var newKey = SpectrumGraphItem.GetBestSeriesKey(peakRmi);
+            var newKey = IonSeriesRuler.GetBestSeriesKey(peakRmi);
 
             // Only redraw when the hovered ion series actually changes.
             // Stable comparison prevents a repaint loop: Invalidate → drawLabels rebuilds

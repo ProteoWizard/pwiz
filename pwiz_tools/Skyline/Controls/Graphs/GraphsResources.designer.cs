@@ -2006,15 +2006,6 @@ namespace pwiz.Skyline.Controls.Graphs {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}-terminal z={1}.
-        /// </summary>
-        public static string RulerGroupKey_ToString__0__terminal_z__1_ {
-            get {
-                return ResourceManager.GetString("RulerGroupKey_ToString__0__terminal_z__1_", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Disable Rulers.
         /// </summary>
         public static string SequenceRulerMenu_DisableRulers {

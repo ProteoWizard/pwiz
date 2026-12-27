@@ -302,7 +302,7 @@ namespace pwiz.Skyline.SettingsUI
             if (!SpectrumGraphItem.RulersEnabled || (GraphItem != null && !GraphItem.RulersApplicable))
                 peakRmi = null;
 
-            var newKey = SpectrumGraphItem.GetBestSeriesKey(peakRmi);
+            var newKey = IonSeriesRuler.GetBestSeriesKey(peakRmi);
 
             if (GraphItem == null)
                 return;

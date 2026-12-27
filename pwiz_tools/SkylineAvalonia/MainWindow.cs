@@ -3309,6 +3309,7 @@ internal sealed partial class MainWindow : Window
 
     private void SetState(LiveReportState state)
     {
+        Menus.SpectrumIonMenu.UpdateLosses(_state?.Document, state.Document);
         _state = state;
         _tree.ReplicateIndex = state.ReplicateIndex;
         UpdateNodeCounts(state.Document, state.Selection.FirstOrDefault());

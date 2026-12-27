@@ -93,6 +93,37 @@ namespace pwiz.Skyline.Model.Lib
         /// </summary>
         public Func<PeptideDocNode, TransitionGroupDocNode, IsotopeLabelType, SpectrumDisplayInfo> PredictSpectrum { get; set; }
 
+        /// <summary>
+        /// The persistent names of the neutral losses whose ions are labeled, or null for all of them.
+        /// </summary>
+        public ICollection<string> ShownLosses { get; set; }
+
+        // The settings the spectrum was ranked with
+        private SrmSettings _rankSettings;
+
+        /// <summary>Whether <see cref="CreateRulers"/> can lay the sequence of the precursor out along the spectrum.</summary>
+        public bool RulersApplicable => Status == GraphStatus.Ok && IonSeriesRuler.IsApplicable(Peptide);
+
+        /// <summary>
+        /// The ion series that best explains one of the <see cref="Peaks"/> or <see cref="MirrorPeaks"/>, or null for none.
+        /// </summary>
+        public IonSeriesKey? GetSeriesKey(LibraryMatchPeak peak)
+        {
+            int index = Peaks.IndexOf(peak);
+            if (index >= 0)
+                return IonSeriesRuler.GetBestSeriesKey(RankedSpectrum.Peaks[index]);
+            index = MirrorPeaks.IndexOf(peak);
+            return index >= 0 ? IonSeriesRuler.GetBestSeriesKey(MirrorRankedSpectrum.Peaks[index]) : null;
+        }
+
+        /// <summary>Lays the sequence of the precursor out along the spectrum for each group of the given ion series.</summary>
+        public IList<IonSeriesRuler> CreateRulers(IEnumerable<IonSeriesKey> keys)
+        {
+            return RulersApplicable
+                ? IonSeriesRuler.CreateRulers(_rankSettings, Peptide, Precursor, keys, RankedSpectrum, MirrorRankedSpectrum).ToList()
+                : new List<IonSeriesRuler>();
+        }
+
         /// <summary>Why there is no predicted spectrum, or null.</summary>
         public string PredictionMessage { get; private set; }
 
@@ -440,10 +471,11 @@ namespace pwiz.Skyline.Model.Lib
             Peaks = peaks;
         }
 
-        private static LibraryRankedSpectrumInfo RankPeaks(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
+        private LibraryRankedSpectrumInfo RankPeaks(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
             SpectrumDisplayInfo spectrum, SpectrumPeaksInfo spectrumPeaks, TransitionDocNode selectedTransition,
             out ImmutableList<LibraryMatchPeak> peaks)
         {
+            _rankSettings = settings;
             var group = precursor.TransitionGroup;
             var types = GetShowIonTypes(group.IsProteomic);
             var adducts = (group.IsProteomic ? Transition.DEFAULT_PEPTIDE_LIBRARY_CHARGES : precursor.InUseAdducts).ToArray();
@@ -476,7 +508,7 @@ namespace pwiz.Skyline.Model.Lib
                 spectrum.LabelType ?? group.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
                 showAdducts, types, rankAdducts, rankTypes, score);
 
-            var labeler = new PeakLabeler(types, charges, peptide.IsProteomic, selectedTransition);
+            var labeler = new PeakLabeler(types, charges, ShownLosses, peptide.IsProteomic, selectedTransition);
             peaks = ImmutableList.ValueOf(rankedSpectrum.Peaks.Select(labeler.MakePeak));
             return rankedSpectrum;
         }
@@ -555,6 +587,7 @@ namespace pwiz.Skyline.Model.Lib
         {
             private readonly ICollection<IonType> _types;
             private readonly ICollection<int> _charges;
+            private readonly ICollection<string> _losses;
             private readonly bool _isProteomic;
             private readonly TransitionDocNode _selectedTransition;
             private readonly bool _showRanks;
@@ -563,11 +596,12 @@ namespace pwiz.Skyline.Model.Lib
             private readonly bool _showMassError;
             private readonly bool _showDuplicates;
 
-            public PeakLabeler(ICollection<IonType> types, ICollection<int> charges, bool isProteomic,
+            public PeakLabeler(ICollection<IonType> types, ICollection<int> charges, ICollection<string> losses, bool isProteomic,
                 TransitionDocNode selectedTransition)
             {
                 _types = types;
                 _charges = charges;
+                _losses = losses;
                 _isProteomic = isProteomic;
                 _selectedTransition = selectedTransition;
                 _showRanks = Settings.Default.ShowRanks;
@@ -602,7 +636,7 @@ namespace pwiz.Skyline.Model.Lib
             private bool IsVisibleIon(MatchedFragmentIon mfi)
             {
                 return (mfi.Ordinal > 0 || IonType.custom.Equals(mfi.IonType)) && _types.Contains(mfi.IonType) &&
-                       mfi.HasVisibleLoss(null) &&
+                       mfi.HasVisibleLoss(_losses) &&
                        (mfi.IonType == IonType.precursor || _charges.Contains(Math.Abs(mfi.Charge.AdductCharge)));
             }
 

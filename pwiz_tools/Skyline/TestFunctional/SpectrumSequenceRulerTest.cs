@@ -174,7 +174,7 @@ namespace pwiz.SkylineTestFunctional
             var peak2 = FindBestKeyPeak(item, k => !Equals(k.GroupKey, key1.GroupKey));
             if (peak2 != null)
             {
-                var key2 = SpectrumGraphItem.GetBestSeriesKey(peak2).Value;
+                var key2 = IonSeriesRuler.GetBestSeriesKey(peak2).Value;
                 hover(peak2);
                 Assert.AreEqual(key2, item.HoveredSeriesKey);
                 Assert.AreEqual(2, LadderCount(item)); // one pinned + one hovered
@@ -259,7 +259,7 @@ namespace pwiz.SkylineTestFunctional
         {
             foreach (var rmi in item.SpectrumInfo.PeaksMatched)
             {
-                var key = SpectrumGraphItem.GetBestSeriesKey(rmi);
+                var key = IonSeriesRuler.GetBestSeriesKey(rmi);
                 if (key.HasValue && match(key.Value))
                     return rmi;
             }

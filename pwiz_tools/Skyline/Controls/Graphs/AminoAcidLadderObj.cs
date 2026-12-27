@@ -23,49 +23,11 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Lib;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    /// <summary>
-    /// Holds drawing data for a single ion series within a ruler group.
-    /// </summary>
-    public class IonSeriesData
-    {
-        public IonType IonType { get; }
-        public Color Color { get; }
-
-        /// <summary>
-        /// m/z boundaries: indices 0..nSeq-1 are ions at ordinals 1..nSeq;
-        /// index nSeq is the molecular-ion endpoint.  Length = nSeq + 1.
-        /// </summary>
-        public double[] Boundaries { get; }
-
-        /// <summary>
-        /// Observed peak intensity in the main spectrum keyed by 1-based ordinal.
-        /// Absent entries have no matched peak in the main panel.
-        /// </summary>
-        public IReadOnlyDictionary<int, double> PeakIntensities { get; }
-
-        /// <summary>
-        /// Observed peak intensity in the mirror spectrum (positive values; the mirror
-        /// panel renders them inverted) keyed by 1-based ordinal. Null when there is no
-        /// mirror panel; absent entries have no matched peak in the mirror.
-        /// </summary>
-        public IReadOnlyDictionary<int, double> MirrorPeakIntensities { get; }
-
-        public IonSeriesData(IonType ionType, double[] boundaries,
-            IReadOnlyDictionary<int, double> peakIntensities,
-            IReadOnlyDictionary<int, double> mirrorPeakIntensities = null)
-        {
-            IonType = ionType;
-            Color = IonTypeExtension.GetTypeColor(ionType);
-            Boundaries = boundaries;
-            PeakIntensities = peakIntensities;
-            MirrorPeakIntensities = mirrorPeakIntensities;
-        }
-    }
-
     /// <summary>
     /// A ZedGraph GraphObj that draws a sequence ruler for a group of ion series sharing
     /// the same N/C-terminal direction and charge state above the spectrum chart area.
@@ -345,34 +307,6 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             shape  = string.Empty;
             coords = string.Empty;
-        }
-
-        /// <summary>
-        /// Splits a modified sequence display string (e.g. "PEPTM[+16.0]IDE") into
-        /// per-residue tokens, preserving bracket-notation modifications.
-        /// </summary>
-        internal static string[] ParseModifiedSequenceResidues(string modifiedSequence)
-        {
-            var residues = new List<string>();
-            int i = 0;
-            while (i < modifiedSequence.Length)
-            {
-                if (!char.IsUpper(modifiedSequence[i]))
-                {
-                    i++;
-                    continue;
-                }
-                int start = i++;
-                if (i < modifiedSequence.Length && modifiedSequence[i] == '[')
-                {
-                    while (i < modifiedSequence.Length && modifiedSequence[i] != ']')
-                        i++;
-                    if (i < modifiedSequence.Length)
-                        i++;
-                }
-                residues.Add(modifiedSequence.Substring(start, i - start));
-            }
-            return residues.ToArray();
         }
     }
 }

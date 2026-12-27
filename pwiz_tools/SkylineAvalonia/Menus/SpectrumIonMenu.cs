@@ -19,6 +19,7 @@
  */
 
 using Avalonia.Controls;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 
@@ -56,6 +57,7 @@ internal sealed class SpectrumIonMenu
         ionTypes.Items.Add(Option("Z\u2032", () => set.ShowZHHIons, show => set.ShowZHHIons = show));
         var fragments = Option("_Fragments", () => set.ShowFragmentIons, show => set.ShowFragmentIons = show);
         var specialIons = Option("_Special Ions", () => set.ShowSpecialIons, show => set.ShowSpecialIons = show);
+        var losses = new MenuItem { Header = "Neutral _Losses" };
         var charges = new MenuItem { Header = "_Charges" };
         charges.Items.Add(Option("_1", () => set.ShowCharge1, show => set.ShowCharge1 = show));
         charges.Items.Add(Option("_2", () => set.ShowCharge2, show => set.ShowCharge2 = show));
@@ -68,15 +70,67 @@ internal sealed class SpectrumIonMenu
         menu.Items.Add(specialIons);
         menu.Items.Add(Option("_Precursor", () => set.ShowPrecursorIon, show => set.ShowPrecursorIon = show));
         menu.Items.Add(charges);
+        menu.Items.Add(losses);
         menu.Items.Add(Option("_Ranks", () => set.ShowRanks, show => set.ShowRanks = show));
         menu.SubmenuOpened += (_, _) =>
         {
             var documentType = _getDocument()?.DocumentType ?? SrmDocument.DOCUMENT_TYPE.proteomic;
             ionTypes.IsVisible = specialIons.IsVisible = documentType != SrmDocument.DOCUMENT_TYPE.small_molecules;
             fragments.IsVisible = documentType is SrmDocument.DOCUMENT_TYPE.small_molecules or SrmDocument.DOCUMENT_TYPE.mixed;
+            FillLosses(losses);
             foreach (var option in _options)
                 option.Item.IsChecked = option.IsShown();
         };
+    }
+
+    /// <summary>The persistent names of the neutral losses whose ions the spectrum graphs label.</summary>
+    public static ICollection<string> ShownLosses
+    {
+        get => (Settings.Default.ShowLosses ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        private set => Settings.Default.ShowLosses = string.Join(",", value);
+    }
+
+    /// <summary>
+    /// Shows all the losses of a document newly opened, and those of modifications added to it since.
+    /// </summary>
+    public static void UpdateLosses(SrmDocument? previous, SrmDocument document)
+    {
+        if (ReferenceEquals(previous, document))
+            return;
+        var losses = document.Settings.PeptideSettings.Modifications.StaticModsLosses;
+        if (previous == null || !ReferenceEquals(previous.Id, document.Id))
+        {
+            ShownLosses = losses;
+            return;
+        }
+        var added = losses.Except(previous.Settings.PeptideSettings.Modifications.StaticModsLosses).ToList();
+        if (added.Count > 0)
+            ShownLosses = ShownLosses.Union(added).ToList();
+    }
+
+    // As the losses of IonTypeSelectionPanel, one for each formula of the document's modifications
+    private void FillLosses(MenuItem menu)
+    {
+        menu.Items.Clear();
+        foreach (var loss in _getDocument()?.Settings.PeptideSettings.Modifications.StaticModsDeduped ?? Enumerable.Empty<FragmentLoss>())
+        {
+            string name = loss.PersistentName;
+            var item = new MenuItem
+            {
+                Header = loss.ToString().Replace("_", "__"), ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = ShownLosses.Contains(name),
+            };
+            item.Click += (_, _) =>
+            {
+                ShownLosses = ShownLosses.Contains(name)
+                    ? ShownLosses.Where(shown => shown != name).ToList()
+                    : ShownLosses.Append(name).ToList();
+                item.IsChecked = ShownLosses.Contains(name);
+                _refresh();
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsVisible = menu.Items.Count > 0;
     }
 
     private MenuItem Option(string header, Func<bool> isShown, Action<bool> show)

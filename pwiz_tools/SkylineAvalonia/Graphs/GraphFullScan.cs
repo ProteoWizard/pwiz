@@ -713,6 +713,14 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
 
         protected override void AddOptions(IList<MenuItem> options)
         {
+            if (ReferenceEquals(this, _owner._spectrumPane))
+            {
+                options.Add(OptionItem("Mass Error", Settings.Default.ShowFullScanMassError, value =>
+                {
+                    Settings.Default.ShowFullScanMassError = value;
+                    _owner.Draw();
+                }));
+            }
             if (_owner.CanSynchronizeMz?.Invoke() != true || ReferenceEquals(this, _owner._mobilogramPane))
                 return;
             options.Add(OptionItem("Synchronize m/z Scale", Settings.Default.SyncMZScale, value =>

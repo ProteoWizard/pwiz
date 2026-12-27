@@ -47,7 +47,19 @@ internal sealed class LibraryMatchView : GraphView
     // As GraphFontSize.NORMAL, the text size at which the labels are LABEL_FONT_SIZE
     private const float NORMAL_FONT_SIZE = 12;
 
+    // The size of a ruler's text to that of the labels of the peaks
+    private const float RULER_FONT_SCALE = 0.9f;
+
     private LibraryMatchSpectrum? _spectrum;
+    // How near a peak, in pixels, the pointer must be to show the ruler of its ion series
+    private const double RULER_DISTANCE_X = 6;
+    // How far above the top of a peak, in pixels, its label can be
+    private const double RULER_DISTANCE_Y = 40;
+    private IonSeriesKey? _hoveredSeries;
+    private readonly List<IonSeriesKey> _pinnedSeries = new();
+    // The precursor whose ion series are pinned
+    private Identity? _pinnedPrecursor;
+    private IonSeriesRulerPlot? _rulers;
     private LibraryChromGroup? _chromatograms; // Drawn in place of the spectrum, when not null
 
     private readonly KoinaSpectrumPredictor _predictor;
@@ -62,6 +74,8 @@ internal sealed class LibraryMatchView : GraphView
         }));
         FitYToVisibleCurves = true;
         XRangeChanged += (_, _) => FireMzRangeChanged();
+        Hovered += (_, e) => HoverPeak(e);
+        Clicked += (_, e) => HoverPeak(e);
     }
 
     /// <summary>Raised when the user zooms the spectrum, for the graphs which share its m/z range.</summary>
@@ -131,7 +145,7 @@ internal sealed class LibraryMatchView : GraphView
         return string.Join(",", set.ShowAIons, set.ShowBIons, set.ShowCIons, set.ShowXIons, set.ShowYIons,
             set.ShowZIons, set.ShowZHIons, set.ShowZHHIons, set.ShowPrecursorIon, set.ShowSpecialIons,
             set.ShowFragmentIons, set.ShowCharge1, set.ShowCharge2, set.ShowCharge3, set.ShowCharge4,
-            set.ShowRanks, set.ShowIonMz, set.ShowObservedMz, set.ShowDuplicateIons, set.ShowFullScanMassError,
+            set.ShowLosses, set.ShowRanks, set.ShowIonMz, set.ShowObservedMz, set.ShowDuplicateIons, set.ShowFullScanMassError,
             set.LibMatchMirror, UseKoina, set.KoinaNCE, set.KoinaIntensityModel, set.KoinaRetentionTimeModel, _predictionCount);
     }
 
@@ -140,6 +154,7 @@ internal sealed class LibraryMatchView : GraphView
         _spectrum = new LibraryMatchSpectrum(state.Document) 
         {
             ChosenAdduct = ChosenAdduct, ChosenSpectrum = ChosenSpectrum, ChosenMirrorSpectrum = ChosenMirrorSpectrum,
+            ShownLosses = Menus.SpectrumIonMenu.ShownLosses,
             PredictSpectrum = !UseKoina ? null : (peptide, precursor, labelType) =>
                 _predictor.GetSpectrum(state.Document.Settings, peptide, precursor, labelType, Settings.Default.KoinaNCE),
         };
@@ -243,9 +258,87 @@ internal sealed class LibraryMatchView : GraphView
             ShowMessage(noSpectrumMessage);
     }
 
+    // As GraphSpectrum.UpdateHoveredPeak: shows the ruler of the ion series of the peak under the pointer
+    private void HoverPeak(PlotClickedEventArgs? e)
+    {
+        IonSeriesKey? key = null;
+        if (e != null && Settings.Default.SpectrumSequenceRulersEnabled && _chromatograms == null && _spectrum?.RulersApplicable == true)
+        {
+            var peak = (e.Y >= 0 ? _spectrum.Peaks : _spectrum.MirrorPeaks)
+                .Where(p => p.IsMatched && Math.Abs(p.Mz - e.X) <= RULER_DISTANCE_X * e.UnitsPerPixelX &&
+                            Math.Abs(e.Y) <= p.Intensity + RULER_DISTANCE_Y * e.UnitsPerPixelY)
+                .MinBy(p => Math.Abs(p.Mz - e.X));
+            if (peak != null)
+                key = _spectrum.GetSeriesKey(peak);
+        }
+        if (Equals(key, _hoveredSeries))
+            return;
+        _hoveredSeries = key;
+        UpdateRulers();
+    }
+
+    private void UpdateRulers()
+    {
+        if (_rulers == null || _spectrum == null)
+            return;
+        var keys = _pinnedSeries.ToList();
+        if (_hoveredSeries is { } hovered)
+            keys.Add(hovered);
+        _rulers.Rulers = Settings.Default.SpectrumSequenceRulersEnabled ? _spectrum.CreateRulers(keys) : Array.Empty<IonSeriesRuler>();
+        Refresh();
+    }
+
+    // As SpectrumGraphItem.AddRulerMenuItems
+    private void AddRulerOptions(IList<MenuItem> options)
+    {
+        if (_chromatograms != null || _spectrum?.RulersApplicable != true)
+            return;
+        var set = Settings.Default;
+        options.Add(RulerItem(set.SpectrumSequenceRulersEnabled ? "Disable Rulers" : "Enable Rulers", () =>
+        {
+            set.SpectrumSequenceRulersEnabled = !set.SpectrumSequenceRulersEnabled;
+            _hoveredSeries = null;
+            if (!set.SpectrumSequenceRulersEnabled)
+                _pinnedSeries.Clear();
+        }));
+        if (!set.SpectrumSequenceRulersEnabled)
+            return;
+        if (_hoveredSeries is { } key)
+        {
+            if (_pinnedSeries.Contains(key))
+                options.Add(RulerItem("Unpin Ruler", () => _pinnedSeries.Remove(key)));
+            else
+                options.Add(RulerItem("Pin Ruler", () => _pinnedSeries.Add(key)));
+        }
+        if (_pinnedSeries.Count > 0)
+            options.Add(RulerItem("Unpin All Rulers", _pinnedSeries.Clear));
+    }
+
+    private MenuItem RulerItem(string header, Action action)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) =>
+        {
+            action();
+            UpdateRulers();
+        };
+        return item;
+    }
+
     private void Draw(LibraryMatchSpectrum spectrum)
     {
+        if (!Equals(_pinnedPrecursor, spectrum.Precursor.Id))
+        {
+            _pinnedSeries.Clear();
+            _pinnedPrecursor = spectrum.Precursor.Id;
+        }
+        _hoveredSeries = null;
         var plot = BeginPlot();
+        // Behind the peaks
+        _rulers = new IonSeriesRulerPlot { FontSize = LABEL_FONT_SIZE * RULER_FONT_SCALE * Settings.Default.SpectrumFontSize / NORMAL_FONT_SIZE };
+        plot.Add.Plottable(_rulers);
+        if (Settings.Default.SpectrumSequenceRulersEnabled)
+            _rulers.Rulers = spectrum.CreateRulers(_pinnedSeries);
         AddPeaks(plot, spectrum.Peaks, 1);
         if (spectrum.MirrorPeaks.Count > 0)
         {
@@ -323,6 +416,7 @@ internal sealed class LibraryMatchView : GraphView
         charges.Items.Add(OptionItem("3", set.ShowCharge3, value => set.ShowCharge3 = value));
         charges.Items.Add(OptionItem("4", set.ShowCharge4, value => set.ShowCharge4 = value));
         options.Add(charges);
+        AddRulerOptions(options);
         options.Add(OptionItem("Ranks", set.ShowRanks, value => set.ShowRanks = value));
         options.Add(OptionItem("Ion m/z Values", set.ShowIonMz, value => set.ShowIonMz = value));
         options.Add(OptionItem("Observed m/z Values", set.ShowObservedMz, value => set.ShowObservedMz = value));
