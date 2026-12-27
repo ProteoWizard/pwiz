@@ -24,12 +24,19 @@
 ;     the machine and never asks for administrator rights. The NoNetRuntime
 ;     variant ships no runtime and refuses to install unless the .NET Desktop
 ;     Runtime is installed; see scripts\installer\common\.
+;   - {app}\cmd holds one executable, the command line under a name of the
+;     product's own (SkylineCmd, SkylineDailyCmd), which runs the SkylineCmd in
+;     {app}. An optional task puts that folder on the PATH, so the command works
+;     in any command prompt without Skyline and Skyline-daily colliding over one
+;     name, and without the other programs in {app} (msconvert, BlibBuild)
+;     shadowing a ProteoWizard install.
 ;   - /LAUNCH starts Skyline at the end of a silent (/SILENT or /VERYSILENT)
 ;     install, which has no finish page to offer it.
 ;
 ; build.ps1 stages the Skyline build output and invokes ISCC with:
 ;   /DSkylineAppName=Skyline|Skyline-daily   (the channel; from the staged exe)
 ;   /DProductName=...                        (from the staged config; see above)
+;   /DCmdLauncherName=...                    (the executable it put in the stage's cmd folder)
 ;   /DMyAppVersion=YY.N.B.DDD                (FileVersion of the staged exe)
 ;   /DMyAppInformationalVersion=...          (ProductVersion, with the git hash)
 ;   /DStagingDir=..., /DOutputDir=..., /DOutputBaseFilename=...
@@ -47,6 +54,15 @@
 ; channel when that setting is empty, or when compiling by hand.
 #ifndef ProductName
   #define ProductName SkylineAppName
+#endif
+; The command line's name on the PATH, which build.ps1 makes from the product
+; name. The channel's when compiling by hand.
+#ifndef CmdLauncherName
+  #if SkylineAppName == "Skyline"
+    #define CmdLauncherName "SkylineCmd"
+  #else
+    #define CmdLauncherName "SkylineDailyCmd"
+  #endif
 #endif
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0.0"
@@ -115,8 +131,7 @@ DisableProgramGroupPage=yes
 UsePreviousPrivileges=no
 UninstallDisplayName={#ProductName}
 UninstallDisplayIcon={app}\{#MyAppExe}
-; Shown for per-machine installs only (see ShouldSkipPage).
-LicenseFile=SkylineLicense.rtf
+; No license page: the license is agreed to on the web page that offers the download.
 SetupIconFile=..\..\Skyline.ico
 #ifdef SignSetup
 ; build.ps1 -SignKeyAlias defines the "skylinesign" tool on the ISCC command
@@ -136,6 +151,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 ; Explorer is told to refresh its association cache after install / uninstall.
 ChangesAssociations=yes
+; Setup broadcasts WM_SETTINGCHANGE after the PATH edit in [Code], so open
+; shells that re-read the environment (and new ones) see the change.
+ChangesEnvironment=yes
 ; A running Skyline holds its own files open; ask the user to close it rather
 ; than falling back to replace-on-restart.
 CloseApplications=yes
@@ -151,6 +169,8 @@ Name: "associate";   Description: "&Associate Skyline document files (.sky, .sky
     GroupDescription: "File associations:"
 Name: "desktopicon"; Description: "Create a &Desktop shortcut"; \
     GroupDescription: "Desktop shortcuts:"; Flags: unchecked
+Name: "addtopath";   Description: "Add the command line to the &PATH (so ""{#CmdLauncherName}"" works in any command prompt)"; \
+    GroupDescription: "Command line:"; Flags: unchecked
 
 [Files]
 ; The whole staged build output (build.ps1 strips XML doc files and the
@@ -185,6 +205,10 @@ Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#MyAppExe}"; WorkingDir:
 Type: filesandordirs; Name: "{app}\Tools"
 Type: files; Name: "{app}\user.config"
 Type: files; Name: "{app}\user.config.tmp"
+; The record the command line keeps of the newest version it has seen (see
+; CommandLineUpdateNotice), and a temporary file a run may have left beside it.
+Type: files; Name: "{app}\*.update-check.json"
+Type: files; Name: "{app}\*.update-check.json.*.tmp"
 
 [Registry]
 ; Where this product is installed, for SkylineRunner / SkylineBatch / the MCP
@@ -269,6 +293,10 @@ Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; \
 ; into the same %ProgramFiles% folder; refuse a per-machine install over it.
 #include "..\..\..\..\scripts\installer\common\LegacyMsi.iss"
 
+{ The PATH edits the "addtopath" task makes; see the file for how. This is [Code]
+  already, which the file above began. }
+#include "..\..\..\..\scripts\installer\common\EnvPath.iss"
+
 [Code]
 function IsOurPrivateRuntime(): Boolean;
 begin
@@ -337,14 +365,12 @@ begin
   end;
 end;
 
-{ The license and directory pages are per-machine-only, keeping the per-user
-  install as quick as the ClickOnce one was. A per-machine install over an
+{ The directory page is per-machine-only, keeping the per-user install as
+  quick as the ClickOnce one was. A per-machine install over an
   existing one is upgraded where it is (what DisableDirPage=auto would do). }
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   case PageID of
-    wpLicense:
-      Result := not IsAdminInstallMode;
     wpSelectDir:
       Result := (not IsAdminInstallMode) or (WizardForm.PrevAppDir <> '');
   else
@@ -377,6 +403,11 @@ begin
     RememberExtensionOwner('.skyd');
     RememberExtensionOwner('.skyp');
   end;
+  { Only the folder with the one launcher in it, never the install folder itself. An install
+    without the task leaves the PATH alone, so an update does not undo an entry
+    the user made by hand. }
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
+    EnvAddPath(ExpandConstant('{app}\cmd'));
 end;
 
 { Uninstall: give the extension back to its previous owner if it still names our
@@ -420,5 +451,8 @@ begin
     ReleaseExtension('.sky', '{#ProgIdDoc}', AppDir);
     ReleaseExtension('.skyd', '{#ProgIdData}', AppDir);
     ReleaseExtension('.skyp', '{#ProgIdPointer}', AppDir);
+    { Unconditional: removing an entry that was never added is a no-op, and the
+      uninstaller has no record of which tasks the install selected. }
+    EnvRemovePath(AppDir + '\cmd');
   end;
 end;

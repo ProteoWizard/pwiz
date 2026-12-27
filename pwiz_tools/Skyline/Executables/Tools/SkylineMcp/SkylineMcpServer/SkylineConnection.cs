@@ -90,6 +90,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     public UndoRedoEntry[] GetUndoRedo() { return CallClient(c => c.GetUndoRedo()); }
 
     // 1-arg methods
+    public string StartMcpConnection(string alwaysAtStartup = null) { return CallClient(c => c.StartMcpConnection(alwaysAtStartup)); }
     public string GetSelectedElementLocator(string elementType) { return CallClient(c => c.GetSelectedElementLocator(elementType)); }
     public string RunCommand(string[] args) { return CallClient(c => c.RunCommand(args)); }
     public string RunCommandSilent(string[] args) { return CallClient(c => c.RunCommandSilent(args)); }

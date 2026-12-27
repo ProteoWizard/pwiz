@@ -59,7 +59,42 @@ namespace pwiz.Osprey
     /// </summary>
     internal class OspreyCommandArgs
     {
-        private const int USAGE_WIDTH = 78;
+        // The width of the help when it is not shown in a terminal, as in a file or a pipe
+        internal const int DEFAULT_USAGE_WIDTH = 78;
+        // Below this a terminal is too narrow for the tables, which then keep the default width
+        internal const int MIN_USAGE_WIDTH = 40;
+
+        /// <summary>
+        /// The width the help is laid out to: that of the terminal it is shown in, as
+        /// SkylineCmd does, and <see cref="DEFAULT_USAGE_WIDTH"/> anywhere else.
+        /// </summary>
+        private static int UsageWidth
+        {
+            get
+            {
+                int? terminalWidth = null;
+                try
+                {
+                    if (!Console.IsOutputRedirected)
+                        terminalWidth = Console.BufferWidth;
+                }
+                catch (Exception)
+                {
+                    // No terminal to ask
+                }
+                return GetUsageWidth(terminalWidth);
+            }
+        }
+
+        /// <summary>
+        /// One less than the terminal's width, so that a full line does not wrap onto an empty one.
+        /// </summary>
+        internal static int GetUsageWidth(int? terminalWidth)
+        {
+            return terminalWidth.HasValue && terminalWidth.Value - 1 >= MIN_USAGE_WIDTH
+                ? terminalWidth.Value - 1
+                : DEFAULT_USAGE_WIDTH;
+        }
 
         // The --resolution values. auto, the default, measures the resolution from the data.
         public const string RESOLUTION_AUTO = @"auto";
@@ -740,15 +775,36 @@ namespace pwiz.Osprey
         public static readonly OspreyArgument ARG_HELP_ENV = new OspreyArgument(@"help-env",
             () => ArgumentBase.ValuesToExample(ArgUsage.FORMAT_ASCII, @"unicode"), (c, p) =>
             {
-                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, USAGE_WIDTH));
+                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, UsageWidth));
                 Environment.Exit(0);
             }) { OptionalValue = true };
         public static readonly OspreyArgument ARG_VERSION = new OspreyArgument(@"version",
             (c, p) =>
             {
                 Console.WriteLine(OspreyResources.Program_Run_Osprey_v_0_, OspreyVersion.DisplayVersion);
+                // The exit skips the end of Main, and asking for the version is when a newer
+                // one is most worth hearing of
+                Program.WriteUpdateNotice();
                 Environment.Exit(0);
             }) { ShortName = @"v" };
+        // Commands about a newer published version (OspreyUpdate). Each is the whole command
+        // line: Program runs it and exits with no search.
+        public static readonly OspreyArgument ARG_CHECK_FOR_UPDATES = new OspreyArgument(OspreyArgNames.CHECK_FOR_UPDATES,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.check; });
+        public static readonly OspreyArgument ARG_UPDATE = new OspreyArgument(OspreyArgNames.UPDATE,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.install; });
+        public static readonly OspreyArgument ARG_UPDATE_NOTICE = new OspreyArgument(OspreyArgNames.UPDATE_NOTICE,
+            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF },
+            (c, p) =>
+            {
+                // The parser does not hold a value to the listed ones
+                string value = p.Value.ToLowerInvariant();
+                if (value != OspreyArgNames.VALUE_ON && value != OspreyArgNames.VALUE_OFF)
+                    throw new ArgumentException(InvalidValueMessage(p, new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF }));
+                c._config.UpdateCommand = value == OspreyArgNames.VALUE_OFF
+                    ? OspreyUpdateCommand.notice_off
+                    : OspreyUpdateCommand.notice_on;
+            });
         // Skyline's --culture: run under a named culture instead of the OS one, for resource
         // lookup. Program applies it before anything is written (see Program.RunCommand), which
         // also reports a name .NET does not know; the parser only consumes the value. Shown in the
@@ -760,7 +816,8 @@ namespace pwiz.Osprey
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_INFO =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Diagnostics_Info, true,
-                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_INTERNAL_CULTURE);
+                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_CHECK_FOR_UPDATES, ARG_UPDATE,
+                ARG_UPDATE_NOTICE, ARG_INTERNAL_CULTURE);
 
         public static IEnumerable<IUsageBlock> UsageBlocks
         {
@@ -852,10 +909,20 @@ namespace pwiz.Osprey
             // Parse stops at a handler that returns false. No Osprey handler means to, so a false
             // here is a handler returning a bool by accident, and every argument after it would be
             // silently ignored (--no-prefilter dropped all that followed it this way).
-            if (!CreateParser().Parse(parser, args))
+            var commandLineParser = CreateParser();
+            if (!commandLineParser.Parse(parser, args))
                 throw new InvalidOperationException(@"An argument handler stopped the parse: " + CommandLineText.Format(@"Osprey", args));
             var config = parser.ToConfig(fdrModel);
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
+            if (config.UpdateCommand.HasValue && (commandLineParser.SeenArguments.Count > 1 || parser._inputFiles.Count > 0))
+            {
+                var updateArgument = commandLineParser.SeenArguments.First(arg =>
+                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATES) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE));
+                config.UpdateCommandNotAlone = updateArgument.ArgumentText;
+                config.UpdateCommandOtherArguments = commandLineParser.SeenArguments
+                    .Where(arg => !ReferenceEquals(arg, updateArgument)).Select(arg => arg.ArgumentText)
+                    .Concat(parser._inputFiles).ToArray();
+            }
             librarySettings = parser.InterpretLibraryBuild(config);
             return config;
         }
@@ -1271,8 +1338,9 @@ namespace pwiz.Osprey
                 writer.Write(BuildUsage(formatType));
         }
 
-        internal static string BuildUsage(string formatType)
+        internal static string BuildUsage(string formatType, int? width = null)
         {
+            int usageWidth = width ?? UsageWidth;
             var sb = new StringBuilder();
             if (string.Equals(formatType, @"sections", StringComparison.OrdinalIgnoreCase))
             {
@@ -1297,12 +1365,12 @@ namespace pwiz.Osprey
                     return string.Format(OspreyResources.OspreyCommandArgs_BuildUsage_No_help_section_matching___0___found__Use__1__to_list_available_sections_,
                         formatType, ARG_HELP.ArgumentText + @" sections") + Environment.NewLine;
                 for (int i = start; i < blocks.Count && (i == start || blocks[i] is TableUsageBlock); i++)
-                    sb.Append(blocks[i].ToString(USAGE_WIDTH, ArgUsage.FORMAT_NO_BORDERS));
+                    sb.Append(blocks[i].ToString(usageWidth, ArgUsage.FORMAT_NO_BORDERS));
                 return sb.ToString();
             }
 
             foreach (var block in UsageBlocks)
-                sb.Append(block.ToString(USAGE_WIDTH, renderFormat));
+                sb.Append(block.ToString(usageWidth, renderFormat));
             return sb.ToString();
         }
 

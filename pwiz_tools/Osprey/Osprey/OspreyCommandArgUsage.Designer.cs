@@ -867,6 +867,33 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Ask now whether a newer version of Osprey has been published, say which, and exit. A released copy also says so after a run at a terminal, from a check it makes about once a day.
+        /// </summary>
+        public static string _check_for_updates {
+            get {
+                return ResourceManager.GetString("_check_for_updates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Install the newer version when one has been published, and exit: download its installer, check that it is signed by the publisher of this program, and start it. A copy unpacked from a zip file is told where the newer one is.
+        /// </summary>
+        public static string _update {
+            get {
+                return ResourceManager.GetString("_update", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn off, or back on, the notice of a newer version and the checks behind it, for this user, and exit.
+        /// </summary>
+        public static string _update_notice {
+            get {
+                return ResourceManager.GetString("_update_notice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Show version.
         /// </summary>
         public static string _version {

@@ -342,6 +342,13 @@ namespace pwiz.Osprey.Tasks
                 // version. A term here would invalidate this task for a format that did not move,
                 // and invalidating FirstPassFDR costs a 5-hour Stage 5 re-run at 446 files.
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
+                // The reconciliation file's format version, which moves whenever the planner
+                // gains an action (v5: WidenPeak). This task writes that file and rescores by
+                // it, so a run rescored under an earlier plan is not current. The daily build
+                // version in the base key already separates most builds; this term covers a
+                // same-day rebuild and an OSPREY_VERSION_OVERRIDE resume from Stage 6, where
+                // the reconciled parquets would otherwise keep the earlier plan's boundaries.
+                + @";reconfile=" + ReconciliationFile.CurrentFormatVersion
                 + OspreyEnvironment.Pass2QValueValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TransferReconciliationValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TrainSampleValidityKeySuffix()
@@ -2232,8 +2239,11 @@ namespace pwiz.Osprey.Tasks
                 var idx = kvp.Key.Index;
                 // Keep: planner omits these from the map by design,
                 // but stay defensive -- skip rather than crash.
-                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration))
+                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration) &&
+                    !(kvp.Value is ReconcileAction.WidenPeak))
+                {
                     continue;
+                }
                 var (apex, start, end) = CwtCandidateRecompute.OverrideBounds(kvp.Value);
                 if (!perFileReconTargets.TryGetValue(fileName, out var list))
                 {

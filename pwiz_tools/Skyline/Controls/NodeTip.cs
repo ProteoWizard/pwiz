@@ -22,8 +22,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
 using System.Windows.Forms;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls
 {
@@ -210,7 +210,7 @@ namespace pwiz.Skyline.Controls
             }
             catch (Exception exception)
             {
-                ExceptionUtil.DisplayOrReportException(this, exception, ControlsResources.NodeTip_Timer_Tick_An_error_occurred_displaying_a_tooltip_);
+                ExceptionUtilUI.DisplayOrReportException(this, exception, ControlsResources.NodeTip_Timer_Tick_An_error_occurred_displaying_a_tooltip_);
             }
         }
 

@@ -31,9 +31,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
@@ -71,7 +72,7 @@ namespace pwiz.Skyline.Controls.Graphs
             base.OnLoad(e);
             if (DesignMode) return;
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             // Restore window placement.
             if (Program.DemoMode)
@@ -117,7 +118,7 @@ namespace pwiz.Skyline.Controls.Graphs
         protected override void CreateHandle()
         {
             Assume.IsFalse(_inCreateHandle);
-            if (Program.FunctionalTest && Program.MainWindow != null && Program.MainWindow.InvokeRequired)
+            if (ProgramContext.FunctionalTest && Program.MainWindow != null && Program.MainWindow.InvokeRequired)
             {
                 throw new ApplicationException(@"AllChromatogramsGraph.CreateHandle called on wrong thread");
             }
@@ -662,7 +663,7 @@ namespace pwiz.Skyline.Controls.Graphs
             }
             catch (Exception exception)
             {
-                ExceptionUtil.DisplayOrReportException(Program.MainWindow, exception);
+                ExceptionUtilUI.DisplayOrReportException(Program.MainWindow, exception);
             }
         }
 

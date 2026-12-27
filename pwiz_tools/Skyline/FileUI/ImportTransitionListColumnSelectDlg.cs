@@ -25,8 +25,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -38,6 +38,7 @@ using System.Windows.Forms;
 using pwiz.Common.Controls;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Util;
 using Protein = pwiz.ProteomeDatabase.API.Protein;
 
 namespace pwiz.Skyline.FileUI
@@ -1522,7 +1523,7 @@ namespace pwiz.Skyline.FileUI
                 }
                 catch (Exception exception)
                 {
-                    ExceptionUtil.DisplayOrReportException(this, exception);
+                    ExceptionUtilUI.DisplayOrReportException(this, exception);
                     Assume.IsTrue(errorCheckCanceled);
                 }
             }

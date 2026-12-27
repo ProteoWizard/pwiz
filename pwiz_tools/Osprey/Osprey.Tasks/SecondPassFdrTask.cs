@@ -294,6 +294,9 @@ namespace pwiz.Osprey.Tasks
                 // a resume keeps a blib the current build would not write.
                 + @";blibout=" + BlibSpectrum.FORMAT_VERSION
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
+                // The reconciliation file's format version, as PerFileRescoreTask carries it:
+                // the .blib and the 2nd-pass sidecars report the boundaries that plan assigned.
+                + @";reconfile=" + ReconciliationFile.CurrentFormatVersion
                 + OspreyEnvironment.Pass2QValueValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TransferReconciliationValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TrainSampleValidityKeySuffix()

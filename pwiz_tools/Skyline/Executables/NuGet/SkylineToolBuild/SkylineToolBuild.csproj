@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ProteoWizard.Skyline.ToolBuild: builds a Skyline external tool's tool-inf and installable zip
+       from its project. A tool's exe project references the package; build\*.props and *.targets do
+       the work, with the task in this assembly reading tool-inf\tool.json.
+
+       netstandard2.0 so that the task loads in both the .NET MSBuild of the dotnet CLI and the .NET
+       Framework MSBuild of Visual Studio. It reads JSON with JsonReaderWriterFactory, which both
+       have, because a task that brings its own System.Text.Json can clash with the one MSBuild has
+       already loaded. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.Skyline.ToolBuild</RootNamespace>
+    <AssemblyName>ProteoWizard.Skyline.ToolBuild</AssemblyName>
+    <PackageId>ProteoWizard.Skyline.ToolBuild</PackageId>
+    <Description>Builds a Skyline (skyline.ms) external tool: checks its tool-inf\tool.json, writes the info.properties the Tool Store reads, and makes the tool zip when the tool is published.</Description>
+    <PackageTags>Skyline;proteomics;mass-spectrometry;external-tool;msbuild</PackageTags>
+    <!-- Used only while building the tool, so a tool's own package or zip never depends on it -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- The task goes in tasks\, not lib\: a tool references no assembly from this package -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- NU5100: the task assembly is deliberately outside lib\ -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
+  </PropertyGroup>
+
+  <Import Project="..\ProteoWizardNuGet.props" />
+
+  <PropertyGroup>
+    <!-- A symbols package holds lib\ PDBs, and this package has no lib\ -->
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MSBuild provides these at run time -->
+    <PackageReference Include="Microsoft.Build.Framework" Version="17.14.28" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.14.28" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="build\**" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+  <Target Name="PackTaskAssembly" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(TargetPath)" Pack="true" PackagePath="tasks\$(TargetFramework)\" />
+    </ItemGroup>
+  </Target>
+
+</Project>

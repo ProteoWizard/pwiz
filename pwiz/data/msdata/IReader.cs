@@ -451,6 +451,15 @@ public interface IReader
     string TypeName { get; }
 
     /// <summary>
+    /// True when this build can read the format, false when it can only identify it. A vendor
+    /// reader built without its vendor's libraries still registers and still answers
+    /// <see cref="Identify"/>, but its <see cref="Read"/> throws
+    /// <see cref="VendorSupportNotEnabledException"/>; this lets a caller ask which case it is
+    /// without a file to try. Fixed when the reader is compiled.
+    /// </summary>
+    bool IsReadSupported => true;
+
+    /// <summary>
     /// CV accession for the file format this reader produces
     /// (e.g. <see cref="CVID.MS_mzML_format"/> / <see cref="CVID.MS_Mascot_MGF_format"/>).
     /// </summary>

@@ -1,8 +1,7 @@
 <Project>
 
   <!--
-    Override the NuGet-resolved Parquet.Net assembly (Parquet.dll) with the patched
-    build that lives next to this file, also as Parquet.dll.
+    pwiz's fork of Parquet.Net, ProteoWizard.Parquet.dll, which lives next to this file.
 
     SOURCE OF TRUTH for this binary: the `maccoss-developers` repo, path
     skylinedev/Parquet.Net6 - a SIBLING checkout under the same project root as pwiz,
@@ -12,43 +11,42 @@
     it in memory and appending it to the file (added public API; written bytes unchanged),
     a fix to the narrow integer encoders, which were not safe to run concurrently, and a
     fix to delta-packed uint columns, whose pages other Parquet readers refused when a value
-    had the high bit set or stepped down (6.1.0-osprey4).
+    had the high bit set or stepped down.
 
-    Every consumer references the NuGet package for its dependencies (ExcludeAssets="compile"),
-    and compiles against and deploys the patched Parquet.dll here. The target below drops
-    the package's own Parquet.dll from the copy-local items, which feed the build output,
-    the publish folder and deps.json. Copying the patched dll over it after the build is
-    not enough, because publishing copies the package's dll straight from the NuGet cache.
-    Excluding the package's runtime assets is not an option either: NuGet applies that to
-    its dependencies too. The patched dll has the same AssemblyVersion=6.0.0 as the stock
-    6.1.0 NuGet release, so nothing warns until a call to the patched API fails.
-    (It was checked in as ParquetNet.dll while a native parquet.dll, used by BiblioSpec,
-    owned the plain name in Skyline's output folder. That native DLL is gone.)
+    The fork has its own assembly name, so it loads beside the stock Parquet.Net package's
+    Parquet.dll rather than competing with it for the same file name and identity. The
+    namespace is still upstream's `Parquet`. (Through 6.1.0-osprey4 the fork was built as
+    Parquet.dll with the stock assembly identity, and this file removed the package's own
+    Parquet.dll from every build's output so that the patched one was the copy deployed.)
 
-    Imported by pwiz_tools/Directory.Build.targets and the root Directory.Build.targets.
+    Imported by pwiz_tools/Directory.Build.targets and the root Directory.Build.targets, and by
+    the Osprey and CarafeSharp trees' own Directory.Build.targets.
 
     A project that compiles against Parquet.Net sets ReferenceParquetNet=true and gets the
-    pair below: the package for its dependency graph, and the patched build to compile
-    against and deploy. The compile assets do not flow to a referencing project, so every
-    project with Parquet code in it opts in for itself.
+    items below: the fork to compile against and deploy, and the packages the fork depends
+    on. The fork is not a NuGet package, so nothing else brings those in; they are the
+    dependencies of Parquet.Net 6.1.0 for net10.0, at the versions the fork is built with
+    (src/Parquet/Parquet.csproj there). The compile reference does not flow to a referencing
+    project, so every project with Parquet code in it opts in for itself. A package the project
+    references itself is left alone: a second PackageReference to it is an error (NU1504).
   -->
   <ItemGroup Condition="'$(ReferenceParquetNet)' == 'true'">
-    <PackageReference Include="Parquet.Net" Version="6.1.0" ExcludeAssets="compile" />
-    <!-- A full path, not "Parquet" with a HintPath: a simple name lets ResolveAssemblyReference
-         bind to any Parquet.dll among a project's Content items first, and Skyline deploys
-         BlibBuild's output folder as Content. -->
-    <Reference Include="$(MSBuildThisFileDirectory)Parquet.dll">
+    <!-- A full path, not a simple name with a HintPath: a simple name lets
+         ResolveAssemblyReference bind to a dll of that name among a project's Content items
+         first, and Skyline deploys BlibBuild's output folder as Content. -->
+    <Reference Include="$(MSBuildThisFileDirectory)ProteoWizard.Parquet.dll">
       <Private>true</Private>
     </Reference>
+    <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity', 'CommunityToolkit.HighPerformance'))' == ''" />
+    <PackageReference Include="K4os.Compression.LZ4" Version="1.3.8"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity', 'K4os.Compression.LZ4'))' == ''" />
+    <PackageReference Include="Microsoft.IO.RecyclableMemoryStream" Version="3.0.1"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Microsoft.IO.RecyclableMemoryStream'))' == ''" />
+    <PackageReference Include="Snappier" Version="1.3.1"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Snappier'))' == ''" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity', 'ZstdSharp.Port'))' == ''" />
   </ItemGroup>
-
-  <!-- Unconditional, because a project that only references a ReferenceParquetNet project
-       still gets the package's Parquet.dll transitively. -->
-  <Target Name="RemoveNuGetParquetNet" AfterTargets="ResolvePackageAssets">
-    <ItemGroup>
-      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
-                             Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Parquet.Net'" />
-    </ItemGroup>
-  </Target>
 
 </Project>

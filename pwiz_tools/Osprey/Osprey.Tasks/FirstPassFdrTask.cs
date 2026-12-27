@@ -374,9 +374,8 @@ namespace pwiz.Osprey.Tasks
             // product, and this one describes a single panel over an accumulator that was never
             // fed; stamping it would let a ten-minute measurement stand in for the hour-long
             // answer, silently and permanently.
-            // No model view: each run trained its own model in PerFileScoring, and there is no
-            // analysis-wide model to describe, so the Model tab keeps its explanatory note.
-            ModelDiagnosticsReport.WriteFromAccumulator(accumulator, null,
+            // The Model tab from each run's own model file, as the in-flight report takes it.
+            ModelDiagnosticsReport.WriteFromAccumulator(accumulator, BuildRunModelsView(ctx, fileNames),
                 BuildCalibrationData(ctx, fileNames), config, ctx, coAssignment,
                 coAssignOnly ? null : ValidityKey(ctx));
             if (coAssignOnly)
@@ -818,6 +817,42 @@ namespace pwiz.Osprey.Tasks
         /// row carries an entrapment FDP curve; MassUnit is the per-run unit the byproduct
         /// stashed at capture (the row does not carry it).
         /// </summary>
+        /// <summary>
+        /// The Model tab's views: each run trained its own first-pass model in PerFileScoring, so
+        /// they come from every run's model file (<see cref="FirstPassModelIO.RunModelPathFor"/>),
+        /// which carries the run's <see cref="RunModelSummary"/>. Read from disk whether or not this
+        /// process scored the runs, so a report asked for after the analysis is the one the flag
+        /// would have given up front (doc 00, P16). Null, leaving the tab its note, when a run's
+        /// file is missing or was written before the summary was saved.
+        /// </summary>
+        private static ModelDiagnosticsData.ModelView BuildRunModelsView(PipelineContext ctx,
+            IReadOnlyList<string> orderedFileNames)
+        {
+            var config = ctx.Config;
+            var inputByName = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (config.InputFiles != null)
+            {
+                foreach (string inputFile in config.InputFiles)
+                    inputByName[Path.GetFileNameWithoutExtension(inputFile)] = inputFile;
+            }
+            var featureMask = PinFeatureMask.For(config);
+            return ModelDiagnosticsData.ModelView.FromRunModels(
+                LoadRunModels(orderedFileNames, inputByName, featureMask), ScoringTaskShared.FdrFeatureInfos(config));
+        }
+
+        /// <summary>Each run's own model, loaded as it is asked for: one model is megabytes.</summary>
+        private static IEnumerable<KeyValuePair<string, RunFirstPassModel>> LoadRunModels(
+            IReadOnlyList<string> orderedFileNames, Dictionary<string, string> inputByName, PinFeatureSelection featureMask)
+        {
+            foreach (string name in orderedFileNames)
+            {
+                var runModel = inputByName.TryGetValue(name, out string inputFile)
+                    ? FirstPassModelIO.LoadRunModel(FirstPassModelIO.RunModelPathFor(inputFile), featureMask)
+                    : null;
+                yield return new KeyValuePair<string, RunFirstPassModel>(name, runModel);
+            }
+        }
+
         private static ModelDiagnosticsData.CalibrationData BuildCalibrationData(
             PipelineContext ctx,
             IReadOnlyList<string> orderedFileNames)
@@ -1508,16 +1543,12 @@ namespace pwiz.Osprey.Tasks
 
             // --model-diagnostics: build the streaming report accumulator (entrapment
             // classification from the searched library) and hand it to the score-pass sink, which
-            // folds every pre-compaction row into it; capture the trained model for the Model tab.
-            // Null off the report path, so byte-neutral there.
+            // folds every pre-compaction row into it. Null off the report path, so byte-neutral there.
             var mdiagAccumulator = config.ModelDiagnostics
                 ? BuildModelDiagnosticsAccumulator(projections.PerFile.ConvertAll(kv => kv.Key),
                     ctx.Get<LibraryById>().Value, config, ctx)
                 : null;
-            FeatureContributions mdiagContributions = null;
-            Action<FeatureContributions> captureContributions = null;
-            if (mdiagAccumulator != null)
-                captureContributions = c => mdiagContributions = c;
+
 
             // Collapses the score pass's EXPERIMENT-scope columns to one record per distinct
             // entry_id (format v5, issue #4486). Protein FDR fills its protein q below, then
@@ -1739,7 +1770,7 @@ namespace pwiz.Osprey.Tasks
             aborted = PercolatorEngine.RunFirstPassStreaming(
                 projections.PerFile.ConvertAll(kv => kv.Key), streamFileRows, loadFileFeatures,
                 config, featureInfos, ctx, sink, BuildPercolatorDiagnostics(ctx.Diagnostics),
-                @"First-pass", captureContributions, null, tryStreamCompletedScores,
+                @"First-pass", null, null, tryStreamCompletedScores,
                 null, flushFileRunScope, ctx.RunPlan.FirstPassFdrLanes, tryLoadFeatureSums,
                 null, true);
             // How many files' 1st-pass sidecars are on disk after the score pass - written by it
@@ -1769,8 +1800,8 @@ namespace pwiz.Osprey.Tasks
             // --model-diagnostics: emit the pass-1 HTML report from the streamed accumulator.
             // Placed here, after first-pass Percolator and BEFORE first-pass protein FDR, so
             // the report reads no protein q it does not use.
-            // The CAL view comes from the Stage-3 per-file byproduct; the Model tab from the
-            // captured first-pass contributions.
+            // The CAL view comes from the Stage-3 per-file byproduct; the Model tab from each
+            // run's own model file.
             if (mdiagAccumulator != null)
             {
                 var cal = BuildCalibrationData(ctx, projections.PerFile.ConvertAll(kv => kv.Key));
@@ -1788,8 +1819,8 @@ namespace pwiz.Osprey.Tasks
                     mdiagAccumulator.ClassByBaseId, ctx.Get<LibraryById>().Value,
                     experiment.Records, ctx);
                 ModelDiagnosticsReport.WriteFromAccumulator(
-                    mdiagAccumulator, ModelDiagnosticsData.ModelView.From(mdiagContributions), cal, config, ctx, coAssignment,
-                    ValidityKey(ctx));
+                    mdiagAccumulator, BuildRunModelsView(ctx, projections.PerFile.ConvertAll(kv => kv.Key)), cal, config,
+                    ctx, coAssignment, ValidityKey(ctx));
             }
 
             // First-pass protein FDR streamed off the per-file sidecar + parquet scalars

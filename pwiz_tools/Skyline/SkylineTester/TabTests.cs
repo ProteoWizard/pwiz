@@ -117,17 +117,17 @@ namespace SkylineTester
                 {
                     var dockerImagesOutput = RunTests.RunCommand("docker", $"images {RunTests.DOCKER_IMAGE_NAME}", RunTests.IS_DOCKER_RUNNING_MESSAGE);
                     if (!dockerImagesOutput.Contains(RunTests.DOCKER_IMAGE_NAME))
-                    {
                         MainWindow.CommandShell.Log($"'{RunTests.DOCKER_IMAGE_NAME}' is missing; building it now.");
-                        if (!File.Exists(RunTests.ALWAYS_UP_SERVICE_EXE))
-                        {
-                            MainWindow.CommandShell.Log("Prompting for AlwaysUpCLT password. " +
-                                                        "Get it from https://skyline.ms/parallelmode.url");
-                            MainWindow.CommandShell.UpdateLog();
-                            var passwordDictionary = new Dictionary<string, string[]> { { "Password", new[] { "" } } };
-                            KeyValueGridDlg.Show(MainWindow, "Enter password for AlwaysUpCLT", passwordDictionary, v => v[0], (s, v) => v[0] = s);
-                            args.AppendFormat(" alwaysupcltpassword=\"{0}\"", passwordDictionary["Password"][0]);
-                        }
+                    // Ask even when there is an image: TestRunner deletes and rebuilds one that no longer
+                    // runs, and without a password it waits for one on a console nobody can see.
+                    if (!File.Exists(RunTests.ALWAYS_UP_SERVICE_EXE))
+                    {
+                        MainWindow.CommandShell.Log("Prompting for AlwaysUpCLT password. " +
+                                                    "Get it from https://skyline.ms/parallelmode.url");
+                        MainWindow.CommandShell.UpdateLog();
+                        var passwordDictionary = new Dictionary<string, string[]> { { "Password", new[] { "" } } };
+                        KeyValueGridDlg.Show(MainWindow, "Enter password for AlwaysUpCLT", passwordDictionary, v => v[0], (s, v) => v[0] = s);
+                        args.AppendFormat(" alwaysupcltpassword=\"{0}\"", passwordDictionary["Password"][0]);
                     }
                 }
                 catch (InvalidOperationException e)

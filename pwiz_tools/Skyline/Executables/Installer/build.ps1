@@ -18,7 +18,10 @@ Packaging pipeline on top of the Skyline build (build.bat):
      version's installer. Write the manifest and name the installer accordingly.
   4. Make a second stage with a private .NET runtime: the stage plus the pinned
      runtime from Microsoft's zips in a dotnet\ folder, and every .NET executable
-     rewritten to look for the runtime there.
+     rewritten to look for the runtime there. Give each stage a cmd\ folder holding
+     one executable, the command line under a name of the product's own (SkylineCmd,
+     SkylineDailyCmd), which runs the SkylineCmd beside Skyline; the installer offers
+     to put that folder on the PATH.
   5. Zip each stage, the installed tree under a <ProductName> folder, for running
      Skyline without installing it: <ProductName>-<version>.zip with the private
      runtime, <ProductName>-NoNetRuntime-<version>.zip without. Copy
@@ -27,7 +30,8 @@ Packaging pipeline on top of the Skyline build (build.bat):
      private-runtime stage, which needs no runtime on the machine and so never
      needs administrator rights, and <ProductName>-NoNetRuntime-Setup-<version>.exe,
      which only checks that the .NET 10 Desktop Runtime is installed.
-  7. Report, including the two URLs to upload the manifest and the installer to.
+  7. Record what was built in release-info.json (scripts\misc\Publish-InstallerRelease.ps1
+     -Mode Describe), which is what a release is later checked against, and report.
 
 The installer itself is described in Setup.iss. Test-Installer.ps1 exercises a built
 installer end to end (silent install, SkylineCmd smoke, uninstall).
@@ -43,12 +47,21 @@ A release build: the assemblies carry neither "(developer build)" nor "(automate
 (-p:OfficialBuild=true). Give build.bat --official for the build before this one, or the
 projects Skyline references are all rebuilt here.
 
+.PARAMETER TestName
+A test build, to hand to someone without touching their Skyline: the product is called
+<ProductName>-<TestName>, so it installs beside the real one and never replaces it, and its
+InstallUrl is the test subfolder of the real one, so it is never offered a release as an
+update. Not with -Official.
+
+.PARAMETER Commit
+The commit release-info.json records. Default: the checkout's HEAD.
+
 .PARAMETER SignKeyAlias
 The KeyLocker key alias to sign with; given together with -SignCertFile. Skyline's own
 executables are then signed in both stages, before the zips and the installers are made
 from them, and Inno signs each uninstaller and Setup.exe as it compiles, all through
-scripts\misc\Sign-WithKeyLocker.ps1. Each file signed uses one KeyLocker signature: ten
-for a release (three executables in each stage, two uninstallers, two installers).
+scripts\misc\Sign-WithKeyLocker.ps1. Each file signed uses one KeyLocker signature: twelve
+for a release (four executables in each stage, two uninstallers, two installers).
 Unsigned when omitted.
 
 .PARAMETER SignCertFile
@@ -65,11 +78,14 @@ param(
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Release',
     [string] $OutputDir,
     [switch] $Official,
+    [ValidatePattern('^[A-Za-z0-9]*$')] [string] $TestName,
+    [string] $Commit,
     [string] $SignKeyAlias,
     [string] $SignCertFile
 )
 $ErrorActionPreference = 'Stop'
 
+if ($Official -and $TestName) { throw "-TestName makes a test build, which cannot be -Official" }
 $sign = [bool]($SignKeyAlias -or $SignCertFile)
 if ($sign -and -not ($SignKeyAlias -and $SignCertFile)) {
     throw "-SignKeyAlias and -SignCertFile must be given together"
@@ -123,15 +139,15 @@ if ($Official -and $informationalVersion -match '\(.* build\)') {
 }
 
 # Signs Skyline's own executables in a stage, so the zip and the installer made from it carry
-# them signed: the application, SkylineCmd, and SkylineProcessRunner, which Windows names in
-# a UAC prompt. The other executables we build (BlibBuild, msconvert, the method builders,
+# them signed: the application, SkylineCmd, its launcher in cmd\, and SkylineProcessRunner,
+# which Windows names in a UAC prompt. The other executables we build (BlibBuild, msconvert, the method builders,
 # ...) and our DLLs are not signed yet, to keep the signature count low, and third-party
 # files (7za.exe, the .NET runtime, which Microsoft signed) are left as they came.
 $signScript = Join-Path $repoRoot 'scripts\misc\Sign-WithKeyLocker.ps1'
 function Sign-StageExecutables([string] $stageDir) {
     if (-not $sign) { return }
     Write-Host "`n==> sign Skyline's executables in $stageDir" -ForegroundColor Cyan
-    $toSign = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe') | ForEach-Object {
+    $toSign = @($channelExe, 'SkylineCmd.exe', $cmdLauncher, 'SkylineProcessRunner.exe') | ForEach-Object {
         $path = Join-Path $stageDir $_
         if (-not (Test-Path $path)) { throw "expected $_ in $stageDir to sign it, but it is missing" }
         $path
@@ -236,6 +252,16 @@ if ($installUrl -notmatch '^https?://.+/$') {
     throw "InstallUrl '$installUrl' must be an http(s) folder URL ending in /."
 }
 if (-not $productName) { $productName = $appName }
+if ($TestName) {
+    # Written to the staged config, which both stages, both zips and both installers are made
+    # from, so the installed test build is the one that reads them
+    $productName = "$productName-$TestName"
+    $installUrl += 'test/'
+    $productNode.InnerText = $productName
+    $urlNode.InnerText = $installUrl
+    $config.Save($configPath)
+    Write-Host "    test build: named and published apart from the release"
+}
 # Escaped as one path segment, the same as UpdateChecker and the download page do.
 $manifestUrl = $installUrl + [uri]::EscapeDataString("$productName.json")
 $installerUrl = $installUrl + [uri]::EscapeDataString("$productName-Setup-$appVersion.exe")
@@ -243,7 +269,15 @@ $lightInstallerUrl = $installUrl + [uri]::EscapeDataString("$productName-NoNetRu
 $manifestPath = Join-Path $OutputDir "$productName.json"
 if (-not (Test-Path $OutputDir)) { New-Item -ItemType Directory $OutputDir -Force | Out-Null }
 Set-Content -Path $manifestPath -Value (@{ version = $appVersion } | ConvertTo-Json)
+# The command line's name on the PATH: the product name without its punctuation, each part
+# capitalized, then Cmd. SkylineCmd for Skyline, SkylineDailyCmd for Skyline-daily (as
+# SkylineRunner and SkylineDailyRunner are named), and a name of its own for any other
+# product, so that every product installed side by side can be on the PATH at once.
+$cmdLauncherName = (($productName -split '[^A-Za-z0-9]+' | Where-Object { $_ } |
+    ForEach-Object { $_.Substring(0, 1).ToUpperInvariant() + $_.Substring(1) }) -join '') + 'Cmd'
+$cmdLauncher = "cmd\$cmdLauncherName.exe"
 Write-Host "    product  $productName"
+Write-Host "    command  $cmdLauncherName"
 Write-Host "    folder   $installUrl"
 Write-Host "    manifest $manifestPath"
 
@@ -270,6 +304,21 @@ if ($notRewritten) {
 # machine without one, so SkylineCmd must run and the host's own trace must say it used
 # the private one.
 Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir 'SkylineCmd.exe') -Arguments '--version' `
+    -ExpectedOutput $appVersion -TraceFile (Join-Path $OutputDir 'privateruntime-hosttrace.txt')
+
+# The command line for the PATH, in a folder of its own in each stage: the same SkylineCmd,
+# started by an executable that is alone in its folder and named for the product. Each must
+# run from where it is, the private stage's on the private runtime.
+Write-Host "`n==> command line launcher ($cmdLauncher)" -ForegroundColor Cyan
+foreach ($stage in @($stagingDir, $privateStageDir)) {
+    Add-DotNetLauncher -StageDir $stage -CacheDir $cacheDir -SdkProjectDir $skylineDir `
+        -AppAssembly 'SkylineCmd.dll' -Launcher $cmdLauncher
+}
+$launcherOutput = & (Join-Path $stagingDir $cmdLauncher) --version 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0 -or -not $launcherOutput.Contains($appVersion)) {
+    throw "$cmdLauncher --version did not report $appVersion (exit $LASTEXITCODE): $launcherOutput"
+}
+Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir $cmdLauncher) -Arguments '--version' `
     -ExpectedOutput $appVersion -TraceFile (Join-Path $OutputDir 'privateruntime-hosttrace.txt')
 
 # The private stage was copied from the plain one before either was signed, because writing
@@ -337,6 +386,7 @@ function Invoke-Iscc {
     $isccArgs += @(
         "/DSkylineAppName=$appName",
         "/DProductName=$productName",
+        "/DCmdLauncherName=$cmdLauncherName",
         "/DMyAppVersion=$appVersion",
         "/DMyAppInformationalVersion=$informationalVersion",
         "/DStagingDir=$StageDir",
@@ -355,7 +405,16 @@ $lightSetupName = "$productName-NoNetRuntime-Setup-$appVersion"
 Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
 Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
 
-# 7. Report.
+# 7. Record what was built, and report.
+#    Only a product named in letters, digits and hyphens can be released on TeamCity; a
+#    private build under any other name is still built, without the record.
+if ($productName -match '^[A-Za-z0-9-]+$') {
+    if (-not $Commit) { $Commit = (git -C $repoRoot rev-parse HEAD).Trim() }
+    & (Join-Path $repoRoot 'scripts\misc\Publish-InstallerRelease.ps1') -Mode Describe -Product $productName -Version $appVersion `
+        -InstallerDir $OutputDir -InstallUrl $installUrl -Commit $Commit
+    if ($LASTEXITCODE -ne 0) { throw "Recording the build in release-info.json failed (exit $LASTEXITCODE)" }
+}
+else { Write-Host "No release-info.json: '$productName' is not a name the TeamCity release takes (letters, digits, hyphens)." -ForegroundColor Yellow }
 Write-Host ""
 foreach ($base in @($setupName, $lightSetupName)) {
     $setupPath = Join-Path $OutputDir "$base.exe"

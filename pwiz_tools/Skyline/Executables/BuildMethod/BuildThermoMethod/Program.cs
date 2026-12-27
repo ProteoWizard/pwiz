@@ -1674,7 +1674,7 @@ namespace BuildThermoMethod
     }
 
     /// <summary>
-    /// Copied from Skyline.Util.Extensions.TextUtil
+    /// Copied from Skyline.Model.Util.Extensions.TextUtil
     /// </summary>
     internal static class TextUtil
     {

@@ -93,6 +93,23 @@ namespace pwiz.Osprey.FDR
         public double ProteinBestFloor { get; }
 
         /// <summary>
+        /// How the model looked on the run's own rows, for the diagnostics report, or null on a
+        /// model that carries none (a file written before the summary was saved).
+        /// </summary>
+        public RunModelSummary Summary { get; private set; }
+
+        /// <summary>This model with <paramref name="summary"/> as its <see cref="Summary"/>.</summary>
+        public RunFirstPassModel WithSummary(RunModelSummary summary)
+        {
+            var copy = ScoresProteinBonus
+                ? WithProteinBonus(ProteinBonusColumn, ProteinBonusThreshold)
+                : new RunFirstPassModel(Model, CalibrationThreshold, CalibrationDenominator, ProteinBestColumn,
+                    ProteinBestFloor, FallbackFeature);
+            copy.Summary = summary;
+            return copy;
+        }
+
+        /// <summary>
         /// Under <c>--protein-boost bonus</c>, the run's protein bonus per row, in row order, before the
         /// threshold gate (<see cref="ProteinBonus"/>), on the model its first pass trained; null otherwise,
         /// and null on a model loaded from its file, whose bonuses are the stub parquet's protein column.
@@ -118,7 +135,8 @@ namespace pwiz.Osprey.FDR
             {
                 ProteinBonusColumn = bonusColumn,
                 ProteinBonusThreshold = threshold,
-                ScoresProteinBonus = true
+                ScoresProteinBonus = true,
+                Summary = Summary
             };
             return copy;
         }

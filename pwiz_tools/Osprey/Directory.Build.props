@@ -32,7 +32,7 @@
          are intentionally left to derive from Version; pinning them explicitly
          would block the stamped Version from reaching Assembly.GetName().Version,
          which OspreyVersion.Current reads as the logical osprey version. -->
-    <Version>26.1.1.0</Version>
+    <Version>26.1.2.0</Version>
     <!-- Directory.Build.targets stamps AssemblyInformationalVersion itself as
          "<numeric>-<githash>[-dirty]"; keep the SDK from appending its own
          "+<sha>" source-revision metadata so OspreyVersion parses one clean form. -->

@@ -23,7 +23,8 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -71,7 +72,7 @@ namespace pwiz.Skyline.Alerts
                 }
                 catch (Exception e)
                 {
-                    ExceptionUtil.DisplayOrReportException(parent, e);
+                    ExceptionUtilUI.DisplayOrReportException(parent, e);
                 }
             }
         }

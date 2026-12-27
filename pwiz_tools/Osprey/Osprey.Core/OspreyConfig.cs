@@ -351,6 +351,22 @@ namespace pwiz.Osprey.Core
         public bool ModelDiagnostics { get; set; }
 
         /// <summary>
+        /// --check-for-updates, --update or --update-notice: a command of its own about a newer
+        /// published version of Osprey, which runs and exits with no search. Null for a run.
+        /// </summary>
+        public OspreyUpdateCommand? UpdateCommand { get; set; }
+        /// <summary>
+        /// The argument of <see cref="UpdateCommand"/> as typed, when other arguments came
+        /// with it, which it refuses. Null when it is alone, as it must be.
+        /// </summary>
+        public string UpdateCommandNotAlone { get; set; }
+        /// <summary>
+        /// What else was on the command line when <see cref="UpdateCommandNotAlone"/> is set,
+        /// for the message that refuses it.
+        /// </summary>
+        public IList<string> UpdateCommandOtherArguments { get; set; }
+
+        /// <summary>
         /// --keep-scores-parquet: also write each run's features - every scalar and feature
         /// column - beside its stub scores parquet, <c>&lt;stem&gt;.features.parquet</c> from the
         /// first pass and <c>&lt;stem&gt;.features-reconciled.parquet</c> from the second, so a
@@ -912,5 +928,20 @@ namespace pwiz.Osprey.Core
         /// non-overlapping run is searched as acquired.
         /// </summary>
         auto,
+    }
+
+    /// <summary>
+    /// What a command line asks about a newer published version of Osprey.
+    /// </summary>
+    public enum OspreyUpdateCommand
+    {
+        /// <summary>--check-for-updates: ask now and say.</summary>
+        check,
+        /// <summary>--update: install the newer version.</summary>
+        install,
+        /// <summary>--update-notice=on</summary>
+        notice_on,
+        /// <summary>--update-notice=off</summary>
+        notice_off,
     }
 }

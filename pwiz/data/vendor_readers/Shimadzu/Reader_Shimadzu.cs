@@ -29,6 +29,13 @@ public sealed class Reader_Shimadzu : IReader
     public string TypeName => "Shimadzu LCD";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Shimadzu_Biotech_LCD_format;
 
     /// <inheritdoc/>

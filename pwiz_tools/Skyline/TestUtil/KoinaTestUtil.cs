@@ -35,7 +35,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Koina.Communication;
 using pwiz.Skyline.Model.Koina.Config;
 using pwiz.Skyline.Model.Koina.Models;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using Newtonsoft.Json.Serialization;
 using System.Reflection;
 using Newtonsoft.Json.Converters;

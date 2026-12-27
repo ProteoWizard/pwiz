@@ -23,8 +23,9 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -62,9 +63,9 @@ namespace pwiz.Skyline.Alerts
                     if (choice == DialogResult.Yes)
                     {
                         if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                            Settings.Default.SearchToolList.Remove(
+                            Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(
                                 Settings.Default.SearchToolList[SearchToolType.DIANN]);
-                        Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
+                        Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.DIANN,
                             registered, string.Empty, Path.GetDirectoryName(registered), false));
                     }
                     // choice == DialogResult.No: fall through to the download dialog
@@ -221,15 +222,15 @@ namespace pwiz.Skyline.Alerts
                             return false;
                         }
                     }
-                    Settings.Default.SearchToolList.Remove(existing);
+                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(existing);
                 }
-                Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
+                Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.DIANN,
                     extractedBinary, string.Empty, installDir, true));
                 return true;
             }
             catch (Exception ex)
             {
-                ExceptionUtil.DisplayOrReportException(this, ex);
+                ExceptionUtilUI.DisplayOrReportException(this, ex);
                 return false;
             }
             finally

@@ -13,8 +13,7 @@
     <ProjectReference Include="..\CarafeSharp.Contracts\CarafeSharp.Contracts.csproj" />
     <ProjectReference Include="..\CarafeSharp.Core\CarafeSharp.Core.csproj" />
     <!-- PairingManifestReconciler reads a predicted .blib's RefSpectra.peptideSeq, as Carafe
-         does through sqlite-jdbc, through the shared BlibReader (which brings System.Data.SQLite
-         at the version CarafeSharp.IO and Osprey use). -->
+         does through sqlite-jdbc, through the shared BlibReader (which brings Microsoft.Data.Sqlite). -->
     <ProjectReference Include="..\..\Shared\BiblioSpec\BiblioSpec.IO\BiblioSpec.IO.csproj" />
   </ItemGroup>
 

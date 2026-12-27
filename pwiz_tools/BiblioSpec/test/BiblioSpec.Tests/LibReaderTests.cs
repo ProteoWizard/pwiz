@@ -18,7 +18,7 @@
  * limitations under the License.
  */
 
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec.Tests;
@@ -156,7 +156,7 @@ public class LibReaderTests
 
             // A library without the peaks table is refused at open, where cpp's prepare failed.
             using (var connection = SqliteRoutine.Open(path))
-            using (var drop = new SQLiteCommand("DROP TABLE RefSpectraPeaks", connection))
+            using (var drop = new SqliteCommand("DROP TABLE RefSpectraPeaks", connection))
             {
                 drop.ExecuteNonQuery();
             }
@@ -164,7 +164,7 @@ public class LibReaderTests
         }
         finally
         {
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             try

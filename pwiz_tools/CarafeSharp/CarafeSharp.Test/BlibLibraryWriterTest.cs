@@ -20,11 +20,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Core;
 using pwiz.CarafeSharp.IO;
@@ -78,7 +78,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -179,7 +179,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -222,7 +222,7 @@ namespace pwiz.CarafeSharp.Test
                     writer.Complete();
                 }
                 CollectionAssert.AreEqual(new[] { path }, Directory.GetFiles(folder));
-                using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path, ReadOnly = true }.ToString()))
+                using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
                 {
                     connection.Open();
                     Assert.AreEqual(5L, Scalar(connection, @"SELECT numSpecs FROM LibInfo"));
@@ -276,7 +276,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -334,7 +334,7 @@ namespace pwiz.CarafeSharp.Test
 
         private static void VerifyLibrary(string path, List<LibrarySpectrum> spectra)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
                 var tables = Column<string>(connection, @"SELECT name FROM sqlite_master WHERE type='table'");
@@ -374,7 +374,7 @@ namespace pwiz.CarafeSharp.Test
             }
         }
 
-        private static void VerifySpectrum(SQLiteConnection connection, int id, LibrarySpectrum spectrum)
+        private static void VerifySpectrum(SqliteConnection connection, int id, LibrarySpectrum spectrum)
         {
             var row = Row(connection, @"SELECT peptideSeq, peptideModSeq, precursorMZ, precursorCharge, numPeaks, retentionTime, copies, " +
                                       @"fileID, score, CAST(scoreType AS INTEGER), moleculeName, startTime FROM RefSpectra WHERE id = " + id);
@@ -452,7 +452,7 @@ namespace pwiz.CarafeSharp.Test
         /// <summary>Every annotation row, in id order: spectrum by spectrum, then peak by peak.</summary>
         private static void VerifyAnnotations(string path, List<LibrarySpectrum> spectra)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
                 var rows = Rows(connection, @"SELECT id, RefSpectraID, peakIndex, name, formula, inchiKey, otherKeys, charge, adduct, comment, " +
@@ -483,7 +483,7 @@ namespace pwiz.CarafeSharp.Test
         /// <summary>A table's rows in rowid order, each value with its SQLite storage class, doubles round-trip, blobs in hex.</summary>
         private static List<string> TableRows(string path, string table)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
                 var columns = Column<string>(connection, @"SELECT name FROM pragma_table_info('" + table + @"')");
@@ -523,21 +523,21 @@ namespace pwiz.CarafeSharp.Test
             }
         }
 
-        private static object Scalar(SQLiteConnection connection, string sql)
+        private static object Scalar(SqliteConnection connection, string sql)
         {
-            using (var command = new SQLiteCommand(sql, connection))
+            using (var command = new SqliteCommand(sql, connection))
                 return command.ExecuteScalar();
         }
 
-        private static object[] Row(SQLiteConnection connection, string sql)
+        private static object[] Row(SqliteConnection connection, string sql)
         {
             return Rows(connection, sql).Single();
         }
 
-        private static List<object[]> Rows(SQLiteConnection connection, string sql)
+        private static List<object[]> Rows(SqliteConnection connection, string sql)
         {
             var rows = new List<object[]>();
-            using (var command = new SQLiteCommand(sql, connection))
+            using (var command = new SqliteCommand(sql, connection))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -550,7 +550,7 @@ namespace pwiz.CarafeSharp.Test
             return rows;
         }
 
-        private static List<T> Column<T>(SQLiteConnection connection, string sql)
+        private static List<T> Column<T>(SqliteConnection connection, string sql)
         {
             return Rows(connection, sql).Select(r => (T)r[0]).ToList();
         }

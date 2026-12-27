@@ -73,6 +73,16 @@ namespace pwiz.ProteowizardWrapper
                 yield return typeExtsPair;
         }
 
+        /// <summary>
+        /// True when this build of ProteoWizard can read files of the given reader type (a key of
+        /// <see cref="GetFileExtensionsByType"/>, like "Thermo RAW"). False when the reader was built
+        /// without its vendor's libraries, and so only identifies its files, or when there is no such reader.
+        /// </summary>
+        public static bool IsReadSupported(string readerType)
+        {
+            return FULL_READER_LIST.Readers.Any(reader => reader.TypeName == readerType && reader.IsReadSupported);
+        }
+
         public static bool SupportsVendorPeakPicking(string path)
         {
             return SpectrumList_PeakPicker.SupportsVendorPeakPicking(path);

@@ -33,8 +33,9 @@ using System.Text;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -106,7 +107,7 @@ namespace pwiz.Skyline.Alerts
             _exceptionMessage = exceptionMessage;
             _stackTraceText = stackTraceText;
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             tbErrorDescription.Text = _exceptionMessage;
             tbSourceCodeLocation.Text = stackTraceText;
         }

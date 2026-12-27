@@ -31,6 +31,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestExportMethodShimadzu()
         {
+            RequireWindows(@"Shimadzu method export runs a program built only for Windows");
             TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
             var docPath = TestFilesDir.GetTestPath("bgal.sky");
             var doc = ResultsUtil.DeserializeDocument(docPath);

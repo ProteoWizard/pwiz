@@ -18,14 +18,14 @@
  */
 
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Database;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -59,8 +59,7 @@ namespace pwiz.SkylineTestFunctional
             });
             WaitForConditionUI(() => buildLibraryDlg.Grid.ScoreTypesLoaded);
             OkDialog(buildLibraryDlg, buildLibraryDlg.OkWizardPage);
-            Assert.IsTrue(WaitForCondition(() =>
-                peptideSettingsUi.AvailableLibraries.Contains(libraryName)));
+            WaitForConditionUI(() => peptideSettingsUi.AvailableLibraries.Contains(libraryName));
             RunUI(()=>peptideSettingsUi.PickedLibraries = new[] {libraryName});
             OkDialog(peptideSettingsUi, peptideSettingsUi.OkDialog);
             WaitForDocumentLoaded();
@@ -89,8 +88,8 @@ namespace pwiz.SkylineTestFunctional
             var minimizedLibPath = SkylineWindow.Document.Settings.PeptideSettings.Libraries.LibrarySpecs.First().FilePath;
 
 
-            var originalLibConnectionStr = new SQLiteConnectionStringBuilder { DataSource = originalLibPath }.ToString();
-            var minimizedLibConnectionStr = new SQLiteConnectionStringBuilder { DataSource = minimizedLibPath }.ToString();
+            var originalLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = originalLibPath, Pooling = false, ForeignKeys = false }.ToString();
+            var minimizedLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = minimizedLibPath, Pooling = false, ForeignKeys = false }.ToString();
 
             // Test for Issue 1022: idFileName column values are not set in minimized libraries
             CompareTable("SpectrumSourceFiles", originalLibConnectionStr, minimizedLibConnectionStr);
@@ -104,7 +103,7 @@ namespace pwiz.SkylineTestFunctional
             List<string> originalLibColNames;
             List<string> originalLibRows;
             
-            using (var connection = new SQLiteConnection(originalLibConnectionStr))
+            using (var connection = new SqliteConnection(originalLibConnectionStr))
             {
                 connection.Open();
                 Assert.IsTrue(SqliteOperations.TableExists(connection, tableName));
@@ -116,7 +115,7 @@ namespace pwiz.SkylineTestFunctional
 
             List<string> minimizedLibColNames;
             List<string> minimizedLibRows;
-            using (var connection = new SQLiteConnection(minimizedLibConnectionStr))
+            using (var connection = new SqliteConnection(minimizedLibConnectionStr))
             {
                 connection.Open();
                 Assert.IsTrue(SqliteOperations.TableExists(connection, tableName));

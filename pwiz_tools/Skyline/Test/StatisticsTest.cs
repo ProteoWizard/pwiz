@@ -18,7 +18,7 @@
  */
 
 using System.Collections.Generic;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.SkylineTestUtil;
 

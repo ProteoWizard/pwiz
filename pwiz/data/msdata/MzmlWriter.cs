@@ -256,21 +256,26 @@ public sealed class MzmlWriter
 
         WriteMzmlElement(msd, w);
 
-        // Capture the position where <indexList> begins so we can emit it as <indexListOffset>.
-        w.Flush();
-        long indexListOffset = _stream!.BytesWritten;
-
+        // <indexListOffset> names the '<' of <indexList>. XmlWriter writes the indent before a
+        // start tag only together with the tag, so the byte count after a Flush here would name
+        // that indent; capture the tag's '<' as the spectrum offsets do.
+        ArmOffsetCapture(w);
         WriteIndexList(w);
+        w.Flush();
+        long indexListOffset = _stream!.LastLtPos;
 
         w.WriteStartElement("indexListOffset");
         w.WriteString(indexListOffset.ToString(CultureInfo.InvariantCulture));
         w.WriteEndElement();
 
-        // fileChecksum: the SHA-1 is of every byte up to (and including) the open tag
-        // <fileChecksum>. Flush right after writing the start tag, snapshot the running hash,
-        // stop hashing, then emit the digest as element content.
+        // fileChecksum: the SHA-1 of every byte from the start of the file up to and including
+        // the open tag <fileChecksum>, its '>' too (as native msconvert writes it). XmlWriter
+        // holds that '>' back until the element's content arrives, so after the Flush the
+        // stream has everything but it: add it to the hash, which then stops, so the '>' the
+        // writer emits with the digest is not counted twice.
         w.WriteStartElement("fileChecksum");
         w.Flush();
+        _stream.AppendToHash(">"u8);
         byte[] digest = _stream.GetCurrentHash();
         _stream.StopHashing();
         w.WriteString(ToHex(digest));

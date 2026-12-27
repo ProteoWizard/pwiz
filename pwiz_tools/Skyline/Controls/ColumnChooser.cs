@@ -20,7 +20,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls
 {
@@ -30,7 +30,7 @@ namespace pwiz.Skyline.Controls
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
         }
 
         public void SetColumns(IList<string> nameList, IList<bool> checkedList)

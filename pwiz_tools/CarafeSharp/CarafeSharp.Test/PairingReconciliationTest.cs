@@ -20,9 +20,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Proteome;
@@ -56,7 +56,7 @@ namespace pwiz.CarafeSharp.Test
         [TestCleanup]
         public void DeleteFolder()
         {
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_folder))
                 Directory.Delete(_folder, true);
         }
@@ -225,7 +225,7 @@ namespace pwiz.CarafeSharp.Test
             // A .blib that is not a SQLite database reports the SQLite error as its cause.
             string notBlib = WriteLines(@"not_a_library.blib", "not a database");
             var e = AssertRefused(manifest, notBlib);
-            Assert.IsInstanceOfType(e.InnerException, typeof(SQLiteException));
+            Assert.IsInstanceOfType(e.InnerException, typeof(SqliteException));
         }
 
         /// <summary>

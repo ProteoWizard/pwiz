@@ -20,11 +20,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Microsoft.Data.Sqlite;
 
 namespace pwiz.BiblioSpec.IO
 {
@@ -48,7 +48,7 @@ namespace pwiz.BiblioSpec.IO
     /// <para>A library of an older schema reads through the same calls: a column or table the
     /// library lacks reads as the record's default, and a reader tests for a table
     /// (<see cref="HasTable"/>), never for a schema version. Ordinal reads throughout, with no
-    /// object mapper: the dependencies stay System.Data.SQLite and Ionic.Zlib, since Osprey and
+    /// object mapper: the dependencies stay Microsoft.Data.Sqlite and Ionic.Zlib, since Osprey and
     /// CarafeSharp run on Linux.</para>
     /// </summary>
     public sealed class BlibReader : IDisposable
@@ -79,7 +79,7 @@ namespace pwiz.BiblioSpec.IO
             { @"ionMobilityHighEnergyOffset", new[] { @"driftTimeHighEnergyOffsetMsec", @"ionMobilityHighEnergyDriftTimeOffsetMsec" } },
         };
 
-        private readonly SQLiteConnection _connection;
+        private readonly SqliteConnection _connection;
         private readonly bool _ownsConnection;
         // Which tables the library has, asked once each: a read-only library's tables do not
         // change, and the by-id reads ask per spectrum.
@@ -98,19 +98,19 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>Reads the library on <paramref name="connection"/>, which the caller opened and keeps; disposing the reader leaves it open.</summary>
-        public BlibReader(SQLiteConnection connection)
+        public BlibReader(SqliteConnection connection)
             : this(connection, false)
         {
         }
 
-        private BlibReader(SQLiteConnection connection, bool ownsConnection)
+        private BlibReader(SqliteConnection connection, bool ownsConnection)
         {
             _connection = connection ?? throw new ArgumentNullException(nameof(connection));
             _ownsConnection = ownsConnection;
         }
 
         /// <summary>The connection the library is read on, for a query of a tool's own tables.</summary>
-        public SQLiteConnection Connection
+        public SqliteConnection Connection
         {
             get { return _connection; }
         }
@@ -131,7 +131,7 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The <c>RefSpectra</c> rows counted, for a library whose header does not say (<see cref="BlibLibraryInfo.SpectrumCount"/>).</summary>
         public int CountSpectra()
         {
-            using (var command = new SQLiteCommand(@"SELECT COUNT(*) FROM RefSpectra", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT COUNT(*) FROM RefSpectra"))
                 return Convert.ToInt32(command.ExecuteScalar());
         }
 
@@ -142,7 +142,7 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<long> ReadSpectrumIds()
         {
             var ids = new List<long>();
-            using (var command = new SQLiteCommand(@"SELECT id FROM RefSpectra ORDER BY id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT id FROM RefSpectra ORDER BY id"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -167,7 +167,7 @@ namespace pwiz.BiblioSpec.IO
                          (hasCutoff ? @", cutoffScore" : string.Empty) +
                          (hasWorkflow ? @", workflowType" : string.Empty) +
                          @" FROM SpectrumSourceFiles ORDER BY id";
-            using (var command = new SQLiteCommand(sql, _connection))
+            using (var command = BlibSqlite.Command(_connection, sql))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -193,8 +193,8 @@ namespace pwiz.BiblioSpec.IO
             string column = SpectrumColumnsOfLibrary().ScoreTypeColumn;
             if (column == null)
                 return scoreTypes;
-            using (var command = new SQLiteCommand(@"SELECT DISTINCT " + column + @" FROM RefSpectra WHERE " + column +
-                                                   @" IS NOT NULL ORDER BY 1", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT DISTINCT " + column + @" FROM RefSpectra WHERE " + column +
+                                                   @" IS NOT NULL ORDER BY 1"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -223,7 +223,7 @@ namespace pwiz.BiblioSpec.IO
                 return scoreTypes;
             // The probability type arrived with a later schema than the table.
             string probability = HasColumn(TABLE_SCORE_TYPES, @"probabilityType") ? @"probabilityType" : @"NULL";
-            using (var command = new SQLiteCommand(@"SELECT id, scoreType, " + probability + @" FROM ScoreTypes ORDER BY id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT id, scoreType, " + probability + @" FROM ScoreTypes ORDER BY id"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -242,7 +242,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (!HasColumn(table, column))
                 return false;
-            using (var command = new SQLiteCommand(@"SELECT 1 FROM " + table + @" WHERE " + column + @" IS NOT NULL LIMIT 1", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT 1 FROM " + table + @" WHERE " + column + @" IS NOT NULL LIMIT 1"))
             using (var reader = command.ExecuteReader())
                 return reader.Read();
         }
@@ -258,7 +258,7 @@ namespace pwiz.BiblioSpec.IO
             if (table == null)
                 return null;
             var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-            using (var command = new SQLiteCommand(@"SELECT key, value FROM " + table, _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT key, value FROM " + table))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -277,7 +277,7 @@ namespace pwiz.BiblioSpec.IO
             if (!HasTable(BlibDecoyPair.TABLE))
                 return null;
             var pairs = new Dictionary<long, BlibDecoyPair>();
-            using (var command = new SQLiteCommand(@"SELECT RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method FROM DecoyPairs", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method FROM DecoyPairs"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -301,8 +301,8 @@ namespace pwiz.BiblioSpec.IO
             var mappings = new List<KeyValuePair<long, string>>();
             if (HasTable(TABLE_REF_SPECTRA_PROTEINS) && HasTable(TABLE_PROTEINS))
             {
-                using (var command = new SQLiteCommand(@"SELECT rsp.RefSpectraId, p.accession FROM RefSpectraProteins rsp " +
-                                                       @"JOIN Proteins p ON rsp.ProteinId = p.id ORDER BY rsp.RefSpectraId", _connection))
+                using (var command = BlibSqlite.Command(_connection, @"SELECT rsp.RefSpectraId, p.accession FROM RefSpectraProteins rsp " +
+                                                       @"JOIN Proteins p ON rsp.ProteinId = p.id ORDER BY rsp.RefSpectraId"))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -326,7 +326,7 @@ namespace pwiz.BiblioSpec.IO
                 return proteins;
             string qValue = HasColumn(TABLE_PROTEINS, BlibSchema.ProteinQValue.Name) ? BlibSchema.ProteinQValue.Name : @"NULL";
             string pep = HasColumn(TABLE_PROTEINS, BlibSchema.ProteinPep.Name) ? BlibSchema.ProteinPep.Name : @"NULL";
-            using (var command = new SQLiteCommand(@"SELECT id, accession, " + qValue + @", " + pep + @" FROM Proteins ORDER BY id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT id, accession, " + qValue + @", " + pep + @" FROM Proteins ORDER BY id"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -344,7 +344,7 @@ namespace pwiz.BiblioSpec.IO
             var mappings = new List<KeyValuePair<long, long>>();
             if (HasTable(TABLE_REF_SPECTRA_PROTEINS))
             {
-                using (var command = new SQLiteCommand(@"SELECT RefSpectraId, ProteinId FROM RefSpectraProteins ORDER BY RefSpectraId", _connection))
+                using (var command = BlibSqlite.Command(_connection, @"SELECT RefSpectraId, ProteinId FROM RefSpectraProteins ORDER BY RefSpectraId"))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -484,7 +484,7 @@ namespace pwiz.BiblioSpec.IO
                 sql.Append(requirePeaksRow ? @" JOIN" : @" LEFT JOIN").Append(@" RefSpectraPeaks p ON r.id = p.RefSpectraID");
             where.AppendTo(sql);
             sql.Append(@" ORDER BY ").Append(orderBy);
-            using (var command = new SQLiteCommand(sql.ToString(), _connection))
+            using (var command = BlibSqlite.Command(_connection, sql.ToString()))
             {
                 where.Bind(command);
                 using (var reader = command.ExecuteReader())
@@ -543,7 +543,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (!HasTable(TABLE_RETENTION_TIMES))
                 return 0;
-            using (var command = new SQLiteCommand(@"SELECT COUNT(*) FROM RetentionTimes", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT COUNT(*) FROM RetentionTimes"))
                 return Convert.ToInt32(command.ExecuteScalar());
         }
 
@@ -561,7 +561,7 @@ namespace pwiz.BiblioSpec.IO
             sql.Append(@" FROM RetentionTimes");
             where.AppendTo(sql);
             sql.Append(@" ORDER BY RefSpectraID");
-            using (var command = new SQLiteCommand(sql.ToString(), _connection))
+            using (var command = BlibSqlite.Command(_connection, sql.ToString()))
             {
                 where.Bind(command);
                 using (var reader = command.ExecuteReader())
@@ -582,7 +582,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (!HasTable(TABLE_REF_SPECTRA_PEAKS))
                 return null;
-            using (var command = new SQLiteCommand(@"SELECT peakMZ, peakIntensity FROM RefSpectraPeaks WHERE RefSpectraID = @id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT peakMZ, peakIntensity FROM RefSpectraPeaks WHERE RefSpectraID = @id"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -600,7 +600,7 @@ namespace pwiz.BiblioSpec.IO
             var modifications = new List<BlibModification>();
             if (!HasTable(TABLE_MODIFICATIONS))
                 return modifications;
-            using (var command = new SQLiteCommand(@"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -618,8 +618,8 @@ namespace pwiz.BiblioSpec.IO
             var annotations = new List<BlibPeakAnnotation>();
             if (!HasTable(TABLE_REF_SPECTRA_PEAK_ANNOTATIONS))
                 return annotations;
-            using (var command = new SQLiteCommand(@"SELECT peakIndex, name, charge, mzTheoretical, mzObserved, formula, inchiKey, otherKeys, " +
-                                                   @"adduct, comment FROM RefSpectraPeakAnnotations WHERE RefSpectraID = @id ORDER BY id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT peakIndex, name, charge, mzTheoretical, mzObserved, formula, inchiKey, otherKeys, " +
+                                                   @"adduct, comment FROM RefSpectraPeakAnnotations WHERE RefSpectraID = @id ORDER BY id"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -662,7 +662,7 @@ namespace pwiz.BiblioSpec.IO
 
         private BlibLibraryInfo ReadInfo()
         {
-            using (var command = new SQLiteCommand(@"SELECT libLSID, createTime, numSpecs, majorVersion, minorVersion FROM LibInfo", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT libLSID, createTime, numSpecs, majorVersion, minorVersion FROM LibInfo"))
             using (var reader = command.ExecuteReader())
             {
                 if (!reader.Read())
@@ -685,7 +685,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (_idSpan.HasValue)
                 return _idSpan.Value;
-            using (var command = new SQLiteCommand(@"SELECT MIN(id), MAX(id) FROM RefSpectra", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT MIN(id), MAX(id) FROM RefSpectra"))
             using (var reader = command.ExecuteReader())
             {
                 _idSpan = reader.Read() && !reader.IsDBNull(0)
@@ -695,34 +695,27 @@ namespace pwiz.BiblioSpec.IO
             return _idSpan.Value;
         }
 
-        private static string GetString(SQLiteDataReader reader, int ordinal)
+        private static string GetString(SqliteDataReader reader, int ordinal)
         {
             return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
         }
 
-        private static double? GetDouble(SQLiteDataReader reader, int ordinal)
+        private static double? GetDouble(SqliteDataReader reader, int ordinal)
         {
             return reader.IsDBNull(ordinal) ? null : reader.GetDouble(ordinal);
         }
 
-        private static int? GetInt32(SQLiteDataReader reader, int ordinal)
+        private static int? GetInt32(SqliteDataReader reader, int ordinal)
         {
-            if (reader.IsDBNull(ordinal))
-                return null;
-            object value = reader.GetValue(ordinal);
-            // System.Data.SQLite surfaces a TINYINT as an unsigned byte, so the -1 BiblioSpec's
-            // tools have written for an unknown workflow or score type would read as 255.
-            if (value is byte b)
-                return (sbyte)b;
-            return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            return reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
         }
 
-        private static long? GetInt64(SQLiteDataReader reader, int ordinal)
+        private static long? GetInt64(SqliteDataReader reader, int ordinal)
         {
             return reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
         }
 
-        private static byte[] GetBlob(SQLiteDataReader reader, int ordinal)
+        private static byte[] GetBlob(SqliteDataReader reader, int ordinal)
         {
             return reader.IsDBNull(ordinal) ? null : (byte[])reader.GetValue(ordinal);
         }
@@ -767,7 +760,7 @@ namespace pwiz.BiblioSpec.IO
                     sql.Append(@" WHERE ").Append(string.Join(@" AND ", _conditions));
             }
 
-            public void Bind(SQLiteCommand command)
+            public void Bind(SqliteCommand command)
             {
                 foreach (var parameter in _parameters)
                     command.Parameters.AddWithValue(parameter.Key, parameter.Value);
@@ -866,22 +859,22 @@ namespace pwiz.BiblioSpec.IO
                 return null;
             }
 
-            protected string Text(SQLiteDataReader reader, int column)
+            protected string Text(SqliteDataReader reader, int column)
             {
                 return GetString(reader, _ordinals[column]);
             }
 
-            protected double? Real(SQLiteDataReader reader, int column)
+            protected double? Real(SqliteDataReader reader, int column)
             {
                 return GetDouble(reader, _ordinals[column]);
             }
 
-            protected int? Integer(SQLiteDataReader reader, int column)
+            protected int? Integer(SqliteDataReader reader, int column)
             {
                 return GetInt32(reader, _ordinals[column]);
             }
 
-            protected long? Integer64(SQLiteDataReader reader, int column)
+            protected long? Integer64(SqliteDataReader reader, int column)
             {
                 return GetInt64(reader, _ordinals[column]);
             }
@@ -1000,7 +993,7 @@ namespace pwiz.BiblioSpec.IO
                 get { return Source(SCORE_TYPE); }
             }
 
-            public BlibSpectrumRecord Read(SQLiteDataReader reader)
+            public BlibSpectrumRecord Read(SqliteDataReader reader)
             {
                 var spectrum = new BlibSpectrumRecord { Id = reader.GetInt64(Ordinal(ID)) };
                 if (Has(PEPTIDE_SEQ))
@@ -1098,7 +1091,7 @@ namespace pwiz.BiblioSpec.IO
             {
             }
 
-            public BlibRetentionTimeRecord Read(SQLiteDataReader reader)
+            public BlibRetentionTimeRecord Read(SqliteDataReader reader)
             {
                 var row = new BlibRetentionTimeRecord { RefSpectraId = Integer64(reader, REF_SPECTRA_ID) ?? 0 };
                 if (Has(REDUNDANT_REF_SPECTRA_ID))

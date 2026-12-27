@@ -22,9 +22,9 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 using System.IO;
-using pwiz.Skyline.Util;
 
 
 namespace pwiz.SkylineTestFunctional

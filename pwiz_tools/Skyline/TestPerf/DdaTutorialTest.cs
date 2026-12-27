@@ -35,9 +35,9 @@ using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace TestPerf
@@ -533,9 +533,9 @@ namespace TestPerf
             }
             finally
             {
-                Settings.Default.SearchSettingsPresets.Clear();
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
                 foreach (var p in savedPresets)
-                    Settings.Default.SearchSettingsPresets.Add(p);
+                    Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(p);
             }
         }
 

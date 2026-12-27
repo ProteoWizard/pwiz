@@ -30,10 +30,13 @@ using Newtonsoft.Json.Linq;
 using pwiz.Common.Pipeline;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
+using pwiz.Osprey.FDR.ModelDiagnostics;
 using pwiz.Osprey.FDR.Reconciliation;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.ML;
+using pwiz.Osprey.Scoring;
 using pwiz.Osprey.Tasks;
+using pwiz.Osprey.Tasks.ModelDiagnostics;
 
 namespace pwiz.Osprey.Test
 {
@@ -384,6 +387,98 @@ namespace pwiz.Osprey.Test
                 @"a fallback feature past the FDR features");
             AssertLoadsNull(Edited(fallbackJson, json => json[@"FallbackFeatureName"] = @"not_a_feature"),
                 @"a fallback feature under another name");
+            Assert.IsNull(fallback.Summary, @"a model saved without a summary reloads without one");
+            Assert.IsNull(fallbackJson[@"Summary"], @"and its file records none");
+            Assert.IsNull(ModelDiagnosticsData.ModelView.FromRunModels(RunsNamed(fallback), null),
+                @"no Model tab over a run that has no summary");
+            AssertRunModelSummaryRoundTrip(model, path, before.NumFeatures);
+        }
+
+        /// <summary>
+        /// A run's model summary - what the diagnostics report says of the model, saved because
+        /// no later process has the run's feature vectors - survives the file, a damaged one costs
+        /// only the summary, and the Model tab is built from the reloaded runs alone.
+        /// </summary>
+        private static void AssertRunModelSummaryRoundTrip(PercolatorResults model, string path, int nFeatures)
+        {
+            var acc = new FeatureContributions.Accumulator(nFeatures, true);
+            var rng = new Random(5);
+            for (int i = 0; i < 40; i++)
+            {
+                bool decoy = i % 2 == 1;
+                var row = new double[nFeatures];
+                for (int j = 0; j < nFeatures; j++)
+                    row[j] = rng.NextDouble() + (decoy ? 0.0 : j + 1.0);
+                acc.Add(row, decoy);
+            }
+            var passing = Enumerable.Range(0, nFeatures).Select(j => 10 * j).ToArray();
+            var summary = new RunModelSummary(acc.ToFeatureSums(), 0.01, 25, passing);
+            const int fallbackFeature = 2;
+            Assert.IsTrue(FirstPassModelIO.SaveRunModel(path,
+                new RunFirstPassModel(model, 0.75, 2.5, null, -0.25, fallbackFeature).WithSummary(summary), TestStamps.Any));
+            var reloaded = FirstPassModelIO.LoadRunModel(path, PinFeatureMask.Hram);
+            Assert.IsNotNull(reloaded, @"a model with a summary should reload");
+            Assert.IsNotNull(reloaded.Summary, @"the summary should reload with the model");
+            Assert.AreEqual(fallbackFeature, reloaded.FallbackFeature, @"the summary leaves the model as it was");
+            Assert.AreEqual(0.01, reloaded.Summary.PassingFdr);
+            Assert.AreEqual(25, reloaded.Summary.ModelPassing);
+            CollectionAssert.AreEqual(passing, reloaded.Summary.FeaturePassing);
+            Assert.AreEqual(20L, reloaded.Summary.FeatureSums.TargetCount);
+            Assert.AreEqual(20L, reloaded.Summary.FeatureSums.DecoyCount);
+            for (int j = 0; j < nFeatures; j++)
+                AssertBitEqual(summary.FeatureSums.TargetSums[j], reloaded.Summary.FeatureSums.TargetSums[j], @"target sum");
+
+            // A summary that cannot be read, or is of another feature count, is dropped; the model loads.
+            var written = JObject.Parse(File.ReadAllText(path));
+            foreach (var damaged in new[]
+                     {
+                         Edited(written, json => json[@"Summary"][@"FeatureSums"] = @"not base64!"),
+                         Edited(written, json => json[@"Summary"][@"FeatureSums"] = @"AAAA"),
+                         Edited(written, json => ((JObject)json[@"Summary"]).Remove(@"FeaturePassing"))
+                     })
+            {
+                File.WriteAllText(path, damaged);
+                var loaded = FirstPassModelIO.LoadRunModel(path, PinFeatureMask.Hram);
+                Assert.IsNotNull(loaded, @"a damaged summary does not fail the model's load");
+                Assert.IsNull(loaded.Summary, @"a damaged summary is dropped");
+            }
+
+            // The Model tab over two runs, from the reloaded models alone.
+            var infos = PinFeatureMask.Hram.SelectFdrFeatures(
+                OspreyFeatureCalculators.BuildFeatureInfos(ParquetScoreCache.PIN_FEATURE_NAMES));
+            var view = ModelDiagnosticsData.ModelView.FromRunModels(RunsNamed(reloaded, reloaded), infos);
+            Assert.IsNotNull(view);
+            Assert.AreEqual(model.IsGradientBoostedTrees, view.ModelIsTreeEnsemble);
+            Assert.AreEqual(nFeatures, view.Model.Count);
+            Assert.AreEqual(2, view.ModelRuns.Count);
+            Assert.IsNull(ModelDiagnosticsReport.ModelTabNote(view), @"a per-run Model tab is complete");
+            var run = view.ModelRuns[1];
+            Assert.AreEqual(@"run1", run.Name);
+            Assert.AreEqual(25, run.ModelPassing);
+            Assert.IsNotNull(run.FallbackFeature, @"the run names the feature that scored it");
+            CollectionAssert.AreEqual(passing, run.PassingAlone);
+            Assert.AreEqual(20, run.TargetHist[0].Sum(), @"the run's own distribution");
+            Assert.AreEqual(20, run.DecoyHist[0].Sum());
+            Assert.AreEqual(nFeatures, run.Importance.Length);
+            Assert.AreEqual(model.IsGradientBoostedTrees, run.Coefficient == null);
+            if (model.IsGradientBoostedTrees)
+            {
+                Assert.AreEqual(1.0, run.Importance.Sum(), 1e-9, @"split shares sum to one");
+                Assert.IsTrue(run.Importance.All(share => share >= 0));
+            }
+            // Pooled over both runs: twice the rows, the same mean gap as either run.
+            var pooled = view.Model.Single(m => m.Index == 0);
+            Assert.AreEqual(run.DeltaMu[0], pooled.DeltaMu, 1e-9);
+            Assert.AreEqual(40, pooled.TargetHist.Sum());
+            // A run without a summary among them leaves no tab at all.
+            Assert.IsNull(ModelDiagnosticsData.ModelView.FromRunModels(
+                RunsNamed(reloaded, new RunFirstPassModel(model, 0.75, 2.5, null, -0.25)), infos));
+        }
+
+        private static List<KeyValuePair<string, RunFirstPassModel>> RunsNamed(params RunFirstPassModel[] runModels)
+        {
+            return runModels.Select((runModel, i) =>
+                new KeyValuePair<string, RunFirstPassModel>(@"run" + i, runModel)).ToList();
         }
 
         [TestMethod]

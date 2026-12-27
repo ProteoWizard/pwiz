@@ -20,7 +20,7 @@ using pwiz.Common.SystemUtil;
 
 namespace pwiz.CommonMsData.RemoteApi.Ardia
 {
-    public class ArdiaCredentialHelper
+    public static class ArdiaCredentialHelper
     {
         private static readonly IDictionary<string, string> CACHE = new Dictionary<string, string>();
 
@@ -64,7 +64,5 @@ namespace pwiz.CommonMsData.RemoteApi.Ardia
         {
             account.Token = null;
         }
-
-        private ArdiaCredentialHelper() {}
     }
 }

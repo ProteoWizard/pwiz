@@ -726,6 +726,7 @@ namespace pwiz.Osprey.Test
                 OspreyArgNames.TORCH_RUNTIMES, OspreyArgNames.INSTALL_CUDA_RUNTIME, OspreyArgNames.ENTRAPMENT,
                 OspreyArgNames.ENTRAPMENT_FASTA, OspreyArgNames.ENTRAPMENT_IN_TARGETS, OspreyArgNames.TASK, OspreyArgNames.TRAINING_SEARCH,
                 OspreyArgNames.TASK_FILES, @"timestamp", @"memstamp", @"diskstamp", @"log-file", @"help", @"help-env", @"version", @"culture",
+                OspreyArgNames.CHECK_FOR_UPDATES, OspreyArgNames.UPDATE, OspreyArgNames.UPDATE_NOTICE,
                 // Developer options and outputs a user of a host's settings page has no use for
                 OspreyArgNames.DECOY_PAIRING_MANIFEST, OspreyArgNames.TRAINING_EXPORT, @"training-export-claimant-q",
                 @"training-export-xics", @"perf-stats", OspreyArgNames.KEEP_SCORES_PARQUET,
@@ -800,6 +801,25 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(@"ja", jaDocument.RootElement.GetProperty(OspreyProperties.FIELD_CULTURE).GetString());
                 Assert.AreEqual(exported.Count, jaDocument.RootElement.GetProperty(OspreyProperties.FIELD_PROPERTIES).GetArrayLength());
             }
+        }
+
+        /// <summary>
+        /// The help is laid out to the width of the terminal it is shown in, and to the
+        /// default width anywhere else or in a terminal too narrow for its tables.
+        /// </summary>
+        [TestMethod]
+        public void TestHelpWidth()
+        {
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(null));
+            Assert.AreEqual(119, OspreyCommandArgs.GetUsageWidth(120));
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(OspreyCommandArgs.MIN_USAGE_WIDTH));
+
+            const int wide = 119;
+            int MaxLineLength(string usage) => usage.Split('\n').Max(line => line.TrimEnd('\r').Length);
+            int defaultLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, OspreyCommandArgs.DEFAULT_USAGE_WIDTH));
+            int wideLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, wide));
+            Assert.IsTrue(defaultLength <= OspreyCommandArgs.DEFAULT_USAGE_WIDTH, defaultLength.ToString());
+            Assert.IsTrue(wideLength > OspreyCommandArgs.DEFAULT_USAGE_WIDTH && wideLength <= wide, wideLength.ToString());
         }
 
         [TestMethod]

@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls.Databinding;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.SkylineTestUtil
 {
