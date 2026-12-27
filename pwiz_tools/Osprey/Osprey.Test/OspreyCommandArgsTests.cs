@@ -300,14 +300,14 @@ namespace pwiz.Osprey.Test
                 Parse(OspreyCommandArgs.ARG_FDRBENCH_PASS + @"both").FdrBenchPass);
             Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_FDRBENCH_PASS, @"3"));
 
-            // Decoys. --decoy-method chooses swap (the default) or reverse, and records that it was given.
+            // Decoys. --decoy-method chooses reverse (the default) or swap, and records that it was given.
             var defaultDecoys = Parse(OspreyCommandArgs.ARG_INPUT + @"a.mzML");
-            Assert.AreEqual(DecoyMethod.Swap, defaultDecoys.DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Reverse, defaultDecoys.DecoyMethod);
             Assert.IsFalse(defaultDecoys.DecoyMethodGiven);
-            var reverse = Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_REVERSE);
-            Assert.AreEqual(DecoyMethod.Reverse, reverse.DecoyMethod);
-            Assert.IsTrue(reverse.DecoyMethodGiven);
-            Assert.AreEqual(DecoyMethod.Swap, Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_SWAP).DecoyMethod);
+            var swap = Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_SWAP);
+            Assert.AreEqual(DecoyMethod.Swap, swap.DecoyMethod);
+            Assert.IsTrue(swap.DecoyMethodGiven);
+            Assert.AreEqual(DecoyMethod.Reverse, Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_REVERSE).DecoyMethod);
             Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_DECOY_METHOD, @"shuffle"));
             Assert.IsTrue(Parse(OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY).DecoysInLibrary);
             Assert.AreEqual(@"m.tsv", Parse(OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY, OspreyCommandArgs.ARG_DECOY_PAIRING_MANIFEST + @"m.tsv").DecoyPairingManifestPath);

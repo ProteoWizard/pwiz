@@ -43,10 +43,6 @@ namespace pwiz.CarafeSharp.Test
     /// the Carafe command line, one argument per line, <c>-db</c> included). A path in it starting
     /// <c>{DATA}/</c> is in the test data package holding the build.</item>
     /// </list>
-    /// Every build adds <c>-reverse_decoys</c>: Carafe reversed its decoys when it wrote these
-    /// references, where CarafeSharp, like maccoss/Carafe since its swap-decoy change, by default
-    /// exchanges two residues as Osprey does. <see cref="EntrapmentFastaBuilderTest"/> compares
-    /// swap decoys with Carafe's.
     /// A committed subset (<c>Stage1Inputs.zip</c>) holds only the inputs: where a reference output
     /// is missing, the folder's <c>expected.sha256</c> gives its SHA-256 instead.
     /// </summary>
@@ -165,8 +161,6 @@ namespace pwiz.CarafeSharp.Test
         {
             string expectedFastaSha = ExpectedSha256(expectedFasta);
             string expectedManifestSha = ExpectedSha256(expectedManifest);
-            // These references predate swap decoys in Carafe.
-            args.Add(@"-reverse_decoys");
             var settings = CarafeCommandLine.Parse(args).BuildSettings;
             var stopwatch = Stopwatch.StartNew();
             var result = new EntrapmentFastaBuilder(settings).Run();

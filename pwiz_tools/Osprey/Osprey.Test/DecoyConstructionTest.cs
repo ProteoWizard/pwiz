@@ -256,17 +256,18 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// The default construction exchanges the 2nd and penultimate residues, keeping the
+        /// <see cref="DecoyMethod.Swap"/> exchanges the 2nd and penultimate residues, keeping the
         /// composition (so the precursor m/z) and both termini. Where those two residues are
         /// the same, the next pair inward is used; a modification moves with its residue; and
-        /// every copied fragment gets the decoy's own m/z. <see cref="DecoyMethod.Reverse"/>
-        /// still reverses. Measured on SEA-AD, 82 files: entrapment FDP at q 1% 1.36% for the
-        /// swap against 2.34% for the reversal, both with copied spectra.
+        /// every copied fragment gets the decoy's own m/z. The default,
+        /// <see cref="DecoyMethod.Reverse"/>, still reverses. Measured on SEA-AD, 82 files:
+        /// entrapment FDP at q 1% 1.38% for the swap against 2.34% for the reversal, both with
+        /// copied spectra.
         /// </summary>
         [TestMethod]
         public void SwapDecoyExchangesTheSecondAndPenultimateResidues()
         {
-            Assert.AreEqual(DecoyMethod.Swap, new OspreyConfig().DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Reverse, new OspreyConfig().DecoyMethod);
 
             // ACDEFGHK: C (1) and H (6) exchange; the carbamidomethyl moves with the C.
             const double carbamidomethyl = 57.021464;
@@ -277,7 +278,7 @@ namespace pwiz.Osprey.Test
                 Fragment(300.0, 1.0f, IonType.B, 3),
                 Fragment(400.0, 0.5f, IonType.Y, 3)
             };
-            var decoy = new DecoyGenerator(Enzyme.Trypsin).Generate(target);
+            var decoy = new DecoyGenerator(Enzyme.Trypsin, DecoyMethod.Swap).Generate(target);
             Assert.AreEqual(@"AHDEFGCK", decoy.Sequence);
             Assert.AreEqual(target.PrecursorMz, decoy.PrecursorMz);
             Assert.AreEqual(1, decoy.Modifications.Count);
@@ -290,18 +291,18 @@ namespace pwiz.Osprey.Test
             // PEPTIDEK: positions 1 and 6 are both E, so (2, 6) is exchanged instead.
             var sameResidues = new LibraryEntry(2, @"PEPTIDEK", @"PEPTIDEK", 2, 500.0, 10.0);
             sameResidues.Fragments = new[] { Fragment(300.0, 1.0f, IonType.B, 3) };
-            Assert.AreEqual(@"PEETIDPK", new DecoyGenerator().Generate(sameResidues).Sequence);
+            Assert.AreEqual(@"PEETIDPK", new DecoyGenerator(Enzyme.Trypsin, DecoyMethod.Swap).Generate(sameResidues).Sequence);
 
             // I and L are isobaric, so exchanging them would move no ion: skipped too.
             Assert.IsNull(DecoyGenerator.SwapSequence(@"AIDEFGLK", 1, 6, out _));
 
             // The batch honors the configured method.
             var targets = new List<LibraryEntry> { target };
-            var swapped = DecoyGenerator.GenerateAllWithCollisionDetection(targets, new OspreyConfig(), null, false, out _);
-            Assert.AreEqual(@"AHDEFGCK", swapped.Single().Sequence);
-            var reverseConfig = new OspreyConfig { DecoyMethod = DecoyMethod.Reverse };
-            var reversed = DecoyGenerator.GenerateAllWithCollisionDetection(targets, reverseConfig, null, false, out _);
+            var reversed = DecoyGenerator.GenerateAllWithCollisionDetection(targets, new OspreyConfig(), null, false, out _);
             Assert.AreEqual(@"HGFEDCAK", reversed.Single().Sequence);
+            var swapConfig = new OspreyConfig { DecoyMethod = DecoyMethod.Swap };
+            var swapped = DecoyGenerator.GenerateAllWithCollisionDetection(targets, swapConfig, null, false, out _);
+            Assert.AreEqual(@"AHDEFGCK", swapped.Single().Sequence);
         }
 
         private static LibraryFragment Fragment(double mz, float intensity, IonType ionType, byte ordinal)

@@ -460,8 +460,8 @@ namespace pwiz.CarafeSharp.Proteome
         }
 
         /// <summary>
-        /// Step 2b: decoys the Osprey way (swapped by default, reversed under
-        /// <c>-reverse_decoys</c>), unique against every real target plus every
+        /// Step 2b: decoys the Osprey way (reversed by default, swapped under
+        /// <c>-swap_decoys</c>), unique against every real target plus every
         /// entrapment peptide (entrapment is target-side in Osprey), but not against other
         /// decoys, as in Osprey.
         /// </summary>

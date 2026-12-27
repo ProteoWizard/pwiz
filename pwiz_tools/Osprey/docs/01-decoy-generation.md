@@ -4,8 +4,8 @@
 
 Osprey builds a target/decoy library for FDR control using the target-decoy
 competition approach. Decoys are either **generated** by Osprey from the target
-library (by default exchanging the 2nd and penultimate residues, with reversal and
-then cycling as fallbacks; `--decoy-method reverse` starts at the reversal) or **supplied**
+library (enzyme-aware sequence reversal with a cycling fallback; `--decoy-method swap`
+first exchanges the 2nd and penultimate residues) or **supplied**
 by the input library (DIA-NN / EncyclopeDIA / Carafe output) and marked + paired
 in a post-load step. This stage runs inside `PerFileScoringTask` immediately
 after the library is loaded and before any scoring.
@@ -60,11 +60,11 @@ Generated and supplied decoys are concatenated onto the (valid) targets into
 
 ## Generated decoys
 
-### Residue swap (the default)
+### Residue swap (`--decoy-method swap`)
 
-`config.DecoyMethod` (`--decoy-method`, default `swap`) selects the first construction
-tried. Under `Swap`, `DecoyGenerator.Candidates` (`Osprey.Scoring/DecoyGenerator.cs`)
-first yields the target with one pair of residues exchanged, the pairs taken in the order
+`config.DecoyMethod` (`--decoy-method`, default `reverse`) selects the first construction
+tried. Swap is an option while it is tested on more datasets. Under `Swap`,
+`DecoyGenerator.Candidates` (`Osprey.Scoring/DecoyGenerator.cs`) first yields the target with one pair of residues exchanged, the pairs taken in the order
 of `SwapPositions`: (1, n-2), (2, n-2), (1, n-3), (2, n-3), 0-based, so the 2nd and
 penultimate residues first. Both termini stay in place, the composition and so the
 precursor m/z are the target's, and modifications move with their residues.
@@ -74,7 +74,8 @@ exchange would change no ion. `ACDEFGHK` becomes `AHDEFGCK`.
 These are the positions DIA-NN changes, but DIA-NN mutates the two residues rather than
 exchanging them. A mutation changes the precursor m/z; measured on SEA-AD (82 files,
 generated decoys, protein boost off), mutated decoys read 3.57% entrapment FDP at q 1%,
-reversed 2.34% and swapped 1.36%. With Carafe-predicted spectra, swapped and reversed
+reversed 2.34% and swapped 1.38%, with 2.5% more precursors at a measured FDP of 1% than
+reversed. That is one dataset; the default stays `reverse` until more agree. With Carafe-predicted spectra, swapped and reversed
 decoys measured the same (0.86% and 0.85%), with 0.4% more detections for swap.
 
 An inward swap leaves 6 of the 2(n-1) b/y ions in place, the first swap 4, so on peptides
@@ -400,13 +401,13 @@ All flags parsed in `Osprey/OspreyCommandArgs.cs`; defaults in
 | Flag / config | Default | Effect on this stage |
 |---|---|---|
 | `--decoys-in-library` (`config.DecoysInLibrary`) | off (`false`) | Trust decoys already in the library instead of generating them; runs mark + pair. Sets the flag to true (`OspreyCommandArgs.cs`). Hard error if no decoys are recognized. |
-| `--decoy-method swap\|reverse` (`config.DecoyMethod`) | `swap` (`OspreyConfig.DEFAULT_DECOY_METHOD`) | Enum `{Reverse, FromLibrary, Swap}` (`OspreyConfig.cs`). Chooses the construction for generated decoys and, with `--fasta`, for the decoys the library build predicts. Refused with `--decoys-in-library` (`Program.ValidateArgs`). `FromLibrary` is treated as a synonym for `DecoysInLibrary` (`OspreyConfig.LibrarySuppliesDecoys`) and has no command-line value. |
+| `--decoy-method reverse\|swap` (`config.DecoyMethod`) | `reverse` (`OspreyConfig.DEFAULT_DECOY_METHOD`) | Enum `{Reverse, FromLibrary, Swap}` (`OspreyConfig.cs`). Chooses the construction for generated decoys and, with `--fasta`, for the decoys the library build predicts. Refused with `--decoys-in-library` (`Program.ValidateArgs`). `FromLibrary` is treated as a synonym for `DecoysInLibrary` (`OspreyConfig.LibrarySuppliesDecoys`) and has no command-line value. |
 | `config.DecoyPrefixes` | `["DECOY_", "rev_", "decoy_"]` (`OspreyConfig.cs`) | Case-insensitive protein-accession prefixes used by marking and by composition-fallback stripping. No CLI flag; config-file only. |
 | `config.DecoyPairMinFraction` | `0.80` (`OspreyConfig.cs`) | Minimum fraction of decoys that must pair with a target in library-decoy mode; below it Osprey errors out. Config-file only. |
 | `--decoy-pairing-manifest <manifest.tsv>` (`config.DecoyPairingManifestPath`) | unset (`null`) | FDRBench 5-column manifest for authoritative pairing + classification + protein-ID substitution (`OspreyCommandArgs.cs`). Requires `--decoys-in-library`; setting it without that flag is rejected during validation (`OspreyCommandArgs.cs`). |
 
 Generation is not otherwise flag-gated: with none of the above set, Osprey
-generates swap decoys with the reversal and cycling fallbacks (the default path). No decoy
+generates reverse decoys with the cycling fallback (the default path). No decoy
 env vars are read by this stage. Fragment tolerance / resolution flags
 (`--resolution`, `--fragment-tolerance`) affect scoring, not decoy construction.
 
@@ -414,9 +415,8 @@ env vars are read by this stage. Fragment tolerance / resolution flags
 
 - **[INTENTIONAL-CSHARP-DESIGN] Swap decoys, and no `Shuffle`** — The Rust
   "Configuration" section lists `decoy_method: Shuffle`, which neither implementation
-  ever built; the C# enum dropped it with the addition of `Swap`, Osprey's default, which
-  Rust does not have. Generated-decoy output therefore differs from Rust's unless
-  `--decoy-method reverse` is given. Severity: info.
+  ever built; the C# enum dropped it with the addition of `Swap`, an option Rust does not
+  have. With the default `reverse`, generated-decoy output is unchanged. Severity: info.
 
 - **[INTENTIONAL-CSHARP-DESIGN] Batch generation always uses Trypsin, not
   per-peptide enzyme detection** — The Rust doc presents a 4-enzyme table

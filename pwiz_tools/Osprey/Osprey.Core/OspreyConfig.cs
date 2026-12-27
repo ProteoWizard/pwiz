@@ -159,7 +159,7 @@ namespace pwiz.Osprey.Core
         public double ReconciliationCompactionFdr { get; set; } = 0.01;
 
         /// <summary>The decoy generation method when none is set.</summary>
-        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Swap;
+        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Reverse;
 
         /// <summary>
         /// Decoy generation method: for the decoys <c>DecoyGenerator</c> makes in memory from a
@@ -756,8 +756,9 @@ namespace pwiz.Osprey.Core
         FromLibrary,
         /// <summary>
         /// Exchange the 2nd and penultimate residues (the positions DIA-NN mutates), keeping
-        /// the composition and so the precursor m/z. The default: on SEA-AD, 82 files, it read
-        /// 1.36% entrapment FDP at q 1% against 2.34% for <see cref="Reverse"/>.
+        /// the composition and so the precursor m/z. An option (<c>--decoy-method swap</c>) while
+        /// it is tested more widely: on SEA-AD, 82 files, it read 1.38% entrapment FDP at q 1%
+        /// against 2.34% for <see cref="Reverse"/>.
         /// </summary>
         Swap
     }

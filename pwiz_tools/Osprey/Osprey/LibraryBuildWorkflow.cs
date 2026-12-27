@@ -599,7 +599,7 @@ namespace pwiz.Osprey
                 InputFasta = build.FastaPath,
                 AddEntrapment = entrapment,
                 AddDecoys = true,
-                SwapDecoys = _config.DecoyMethod != DecoyMethod.Reverse,
+                SwapDecoys = _config.DecoyMethod == DecoyMethod.Swap,
                 ApplyMzFilter = false,
                 Charges = library.Charges,
                 MinMz = library.MinPrecursorMz,

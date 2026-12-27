@@ -340,18 +340,10 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary><see cref="LibraryBuildArgs(string, string)"/> over <paramref name="inputs"/>.</summary>
-        /// <remarks>
-        /// Reversed decoys, not the default swap: at 337 targets a run's q-value floor is one over
-        /// the number of targets ranked above its first decoy, and about 100 do, so whether any
-        /// precursor passes 1% turns on a few ranks. The first reversed decoy ranks 103rd (floor
-        /// 0.0098), the first swapped one 100th (0.0101), and nothing would pass. These tests check
-        /// the command's mechanics; the decoy construction is measured at full scale.
-        /// </remarks>
         private IEnumerable<string> LibraryBuildArgs(string fasta, string workDir, IEnumerable<string> inputs)
         {
             return InputArgs(inputs).Concat(new[]
             {
-                OspreyCommandArgs.ARG_DECOY_METHOD.ArgumentText, OspreyCommandArgs.DECOY_METHOD_REVERSE,
                 OspreyCommandArgs.ARG_FASTA.ArgumentText, fasta,
                 OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(workDir, BLIB_FILE),
                 OspreyCommandArgs.ARG_WORK_DIR.ArgumentText, workDir,

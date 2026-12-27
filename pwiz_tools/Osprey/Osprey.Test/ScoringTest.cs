@@ -1053,7 +1053,7 @@ namespace pwiz.Osprey.Test
         [TestMethod]
         public void TestDecoyGenerationOmitFragments()
         {
-            var config = new OspreyConfig(); // DecoyMethod defaults to Swap
+            var config = new OspreyConfig(); // DecoyMethod defaults to Reverse
 
             var full = MakeDecoyTestTargets();
             // Simulate the lean load: same entries, but no retained fragments.

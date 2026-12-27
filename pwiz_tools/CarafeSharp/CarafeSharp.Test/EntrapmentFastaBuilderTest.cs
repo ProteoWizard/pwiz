@@ -34,8 +34,8 @@ namespace pwiz.CarafeSharp.Test
     /// Builds entrapment FASTAs from a small protein FASTA designed to reach Carafe's edge cases
     /// (shared and duplicate accessions, header forms, ambiguity codes, asterisks, lower case,
     /// repeats with no acceptable shuffle, palindromes, I/L twins, a foreign proteome too small
-    /// for its targets) and compares the bytes with what Carafe wrote for the same command lines
-    /// (maccoss/Carafe with swap decoys, Java 21). Also checks the pairing validator, the manifest reconciler and
+    /// for its targets) and compares the bytes with what Carafe origin/main (Java 23) wrote for
+    /// the same command lines. Also checks the pairing validator, the manifest reconciler and
     /// the command-line interpretation.
     /// </summary>
     [TestClass]
@@ -104,37 +104,46 @@ namespace pwiz.CarafeSharp.Test
         private static readonly FixtureBuild[] BUILDS =
         {
             new FixtureBuild(@"train", GUI,
-                @"c601065d2877d06000aba3dbdfcfc540a64a8cead6db171e13a8d0196830d2f9", @"c16eef610508beaecc8ae04a899084cbe693537918f041f4963b7f811795fb62"),
+                @"4e8ad7955a84ef5a63fcca33404606d695543a0c8b652ca492b65ec2683aeeb2", @"2b9af6cf63582f7fbbf228273dc18321b2631b675b57bd327e11a8ec7d7164fc"),
             new FixtureBuild(@"lib", GUI + @" -entrapment",
-                @"30e13efd81bf92d7f2698a332a526827249a95ec2db5de19b043a9cb5d18ca75", @"91d5bea00a11ed725380616d68f0f438ad538a78e67fb288c515bcba7493add0"),
+                @"12e1d6806352031085b3880adc1b8004c39abc88cca152b12ef36e9f9eea785b", @"519f654d50c3bdaa9e873ad283d986d09c2d61408fdc8def2ff190298ed765eb"),
             new FixtureBuild(@"lib-nogate", GUI + @" -entrapment -no_similarity_gate",
-                @"07920ac4e8a9b3e03f315f37c0009c7fd80f49699091990bde11cc8af8f8a02e", @"e2f6a7c1eec05cf5a1a0dd12e6b64a6f36762ea1dac5147080a8e6fae7e00dce"),
+                @"90fda1b1e43b1e959a79979d61ebc0d8c03433094e83e950f7fac35adcc375d2", @"a8f85952fb79d4aedc2eade3ee1a251f44f09537f673321b4aa33df7db11b087"),
             new FixtureBuild(@"lib-r05", GUI + @" -entrapment -entrapment_ratio 0.5 -entrapment_seed 11",
-                @"46fddecbd19aeb6c0b5f8c29ddf346659f484ed3045430d4759d4d7f02697e0b", @"54bfd14ad06448988afd9a8c0f6971c4e0c62523369aaf1cc1f026a1d8d12a5a"),
+                @"ac249be7c8113b159eac1d9e80daf0af690ecfa828e2a5d200a950cf647a809c", @"e259ea7f20dc5452d43f1a0df7c09969534cbdf17288d07b1bda65e3866b1138"),
             new FixtureBuild(@"foreign", GUI + @" -entrapment -entrapment_db " + FOREIGN_PLACEHOLDER,
+                @"675b32e1ca27f12fe25833976605bf80da5ab6cac9a4d424cb7f1e82476ff329", @"3c8077c39011ca98308c16a45472b7f10e780f693300e54f43da34c30016550b"),
+            // Swap decoys (-swap_decoys, Osprey's --decoy-method swap) against the fork's.
+            new FixtureBuild(@"train-swap", GUI + @" -swap_decoys",
+                @"c601065d2877d06000aba3dbdfcfc540a64a8cead6db171e13a8d0196830d2f9", @"c16eef610508beaecc8ae04a899084cbe693537918f041f4963b7f811795fb62"),
+            new FixtureBuild(@"lib-swap", GUI + @" -entrapment -swap_decoys",
+                @"30e13efd81bf92d7f2698a332a526827249a95ec2db5de19b043a9cb5d18ca75", @"91d5bea00a11ed725380616d68f0f438ad538a78e67fb288c515bcba7493add0"),
+            new FixtureBuild(@"lib-nogate-swap", GUI + @" -entrapment -no_similarity_gate -swap_decoys",
+                @"07920ac4e8a9b3e03f315f37c0009c7fd80f49699091990bde11cc8af8f8a02e", @"e2f6a7c1eec05cf5a1a0dd12e6b64a6f36762ea1dac5147080a8e6fae7e00dce"),
+            new FixtureBuild(@"foreign-swap", GUI + @" -entrapment -swap_decoys -entrapment_db " + FOREIGN_PLACEHOLDER,
                 @"0e7c9cb2a0d926b9488ff6b2eae1f8eb4f6fa01f866cfc848c0d01ddfdfccf66", @"3ad3eb30cd00e4b01d06b763d3d77252be10d355e11765c954bfbf5fb05bcf70"),
             new FixtureBuild(@"foreign-r05-mz", GUI + @" -entrapment -entrapment_db " + FOREIGN_PLACEHOLDER +
                                                  @" -entrapment_ratio 0.5 -mz_filter -min_pep_mz 400 -max_pep_mz 900",
-                @"77293506945e022bfff5477d5ccf2b0f6631db17eb3f7976d04ce41a00441f4b", @"2f78233a5e63028c3d9b09cd3fe3de8fc962a7613aadf31b12d3aca96e9f3a75"),
+                @"845d37260c295590d478f5bd2764b0f98413900a5d8edb622823784786dc4983", @"f0754959d5e25c85e31649cb46ab3b666a3932557e990810dd0f0944e628d957"),
             new FixtureBuild(@"trypsin-clip", @"-enzyme 1 -miss_c 2 -minLength 5 -maxLength 40 -clip_n_m -entrapment -decoy_prefix rev_",
-                @"1097db5f80b9116e68015b8af5efb32defe0609b05bd6410c6ac6fd984293243", @"8a9160ff6c0db2fd559ff2f6b2d7a05256dd4bb37888143bd77f88b66feffe61"),
+                @"1ca18cacdcbb0b8f4ce71a4bb7e88cae2aa85f99e3381685d2e011192014b5a8", @"82a9c99d1b625b37efa898d5ae761a40b3f5a49642f56e96c0484aff43186582"),
             new FixtureBuild(@"nonspecific", @"-enzyme 0 -minLength 6 -maxLength 7 -no_decoys",
                 @"6e4c3bcbc11edf07c657cca055e066e35f21f51e7aa9008e76b71578d2a8355c", @"d2e9d53619d503a1e6a7993145d2b12d928cac2ba64260fd25fd4dc9efc6e0e7"),
             new FixtureBuild(@"mods-mz", GUI + @" -clip_n_m -mz_filter -min_pep_mz 500 -max_pep_mz 800 -min_pep_charge 2 " +
                                           @"-max_pep_charge 2 -fixMod 1 -varMod 2,5,27 -maxVar 2 -entrapment",
-                @"f25a618704cb3e05e2e3fec81419d28cd4a4adb353f30fae23b3d421b856bfe6", @"64a408a38c7e368d1b4d1694a64df5d77530a3894a46113eb59a046c45dc6d54"),
+                @"e8cb74820ea18d83bcbb64df36a57893893602363c2c4b7b43989662b8e63daf", @"b3dd8371ff6f45c446161b37c32b45ba7d207813a09616d08476dcbeabecd8a1"),
             new FixtureBuild(@"nocut", @"-enzyme NoCut -clip_n_m -minLength 1 -maxLength 200 -no_decoys",
                 @"cdcb801e496e9668c0838b8316b54ff48a84414a8818eb513ca5f4789fabccde", @"e385d05a459a8418e646499beca733e2365e1a61234b61829c5e7930c71a171b"),
             new FixtureBuild(@"chymo", @"-enzyme 12 -miss_c 0 -minLength 4 -maxLength 25 -no_decoys",
                 @"466c8fce8bb919c22740de080e091bd3552352bca2086d14b43a868fb463e6fc", @"4d520440ee397bc50144601782ef1be6535e704501cc4140a5a1ebcbfa06628d"),
             new FixtureBuild(@"argn-r01", @"-enzyme 5 -miss_c 1 -minLength 7 -maxLength 35 -entrapment -entrapment_ratio 0.1",
-                @"1fae06075ea48f250e8ee47257628b48d354b273716d9a7d10ac1b3a93493a2c", @"4ab6df24b75931431ffc1b8d2ff8b50a92b7bce35f23ccaa0ae33b65c83e048b"),
+                @"863c288ee37158f6b671469d7afa823062d551c1d3a38986dd5caa324f76c9ce", @"a9f69e14594cc72003e864c39061ba794b42aa9d15542b9fd7d0b280cbe47663"),
             new FixtureBuild(@"nomods-mz", @"-enzyme 2 -mz_filter -fixMod 0 -varMod no -min_pep_mz 350 -max_pep_mz 600 -min_pep_charge 3 -max_pep_charge 1",
-                @"9c0f4c0743f5329bac49de8650bf6436a22c654ebef8cc3d05cc71f250969528", @"4a41129ec1a271acb4fd9bf204977b06e21981e852daf533f4cbcbd1f994e922"),
+                @"c8d6ef737554d60b9bbbd6b6163193d78ce05d6fbc66eb4ed80600b67940c3bd", @"907b16248624e85ea84161a610ad904dd42a9b71835b3282c2f971303029c42d"),
         };
 
         /// <summary>SHA-256 of Carafe's -reconcile_manifest output for the "lib" manifest and <see cref="WriteLibrary"/>.</summary>
-        private const string RECONCILED_SHA256 = @"94ff14f5235f4fb4ce93bcbd08a5db177a5945872458aaf514f1824cd9bdf71f";
+        private const string RECONCILED_SHA256 = @"145fa8c622b97b3f3064aed3379f66f22ada0073f97e7f4f1efdd46a11972431";
 
         public TestContext TestContext { get; set; }
 
@@ -479,7 +488,7 @@ namespace pwiz.CarafeSharp.Test
             CollectionAssert.Contains(manifest,
                 "DAHKSEVAHR\tNo\tsp|P10001|ALPHA_HUMAN;tr|P10001|ALPHA_HUMAN;sp|plainident|plainident\ttarget\t6\t");
             CollectionAssert.Contains(manifest,
-                "DHHKSEVAAR\tYes\tdecoy_sp|P10001|ALPHA_HUMAN;decoy_tr|P10001|ALPHA_HUMAN;decoy_sp|plainident|plainident\tdecoy\t6\t");
+                "HAVESKHADR\tYes\tdecoy_sp|P10001|ALPHA_HUMAN;decoy_tr|P10001|ALPHA_HUMAN;decoy_sp|plainident|plainident\tdecoy\t6\t");
         }
 
         /// <summary>

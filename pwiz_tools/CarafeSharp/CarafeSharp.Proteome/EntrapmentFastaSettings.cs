@@ -120,10 +120,10 @@ namespace pwiz.CarafeSharp.Proteome
 
         /// <summary>
         /// Make decoys by exchanging two residues (<see cref="EntrapmentSequences.GenerateSwapDecoy"/>),
-        /// the construction Osprey generates by default, rather than Carafe's reversal. Off
-        /// (<c>-reverse_decoys</c>) reproduces Carafe's decoys for comparison.
+        /// Osprey's <c>--decoy-method swap</c>, rather than by the reversal (<c>-swap_decoys</c>).
+        /// Off by default while the swap is tested more widely.
         /// </summary>
-        public bool SwapDecoys { get; set; } = true;
+        public bool SwapDecoys { get; set; }
 
         /// <summary>
         /// Refuse to write a manifest that fails <see cref="EntrapmentPairingValidator"/>

@@ -114,8 +114,10 @@ namespace pwiz.Osprey.Scoring
 
         /// <summary>
         /// Generate a decoy from a target library entry: the first of <see cref="Candidates"/>
-        /// that differs from the target (a swap, then the reversal, then a 1-residue cycle).
-        /// Unlike the batch, it checks no collision with other targets and no similarity.
+        /// that differs from the target (under <see cref="DecoyMethod.Swap"/> a swap, then the
+        /// reversal, then a cycle), or the 1-residue cycle when none differs, a sequence whose
+        /// residues between the termini are all the same. Unlike the batch, it checks no
+        /// collision with other targets and no similarity.
         /// </summary>
         public LibraryEntry Generate(LibraryEntry target)
         {
@@ -242,11 +244,12 @@ namespace pwiz.Osprey.Scoring
 
         /// <summary>
         /// Generate decoy entries from the target library with collision detection.
-        /// Matches Rust DecoyGenerator.generate_all_with_collision_detection:
+        /// Under <see cref="DecoyMethod.Reverse"/> (the default) matches Rust
+        /// DecoyGenerator.generate_all_with_collision_detection; Rust has no swap:
         ///   1. Build set of target sequences (stripped) for collision detection
-        ///   2. For each target, try reversing
-        ///   3. If reversed collides or is palindromic, try cycling with lengths 1..10
-        ///   4. If all methods fail, exclude the target-decoy pair
+        ///   2. For each target, try the <see cref="Candidates"/> in order: under
+        ///      <see cref="DecoyMethod.Swap"/> the swaps, then the reversal, then cycles 1..10
+        ///   3. If all candidates fail, exclude the target-decoy pair
         /// Modifies <paramref name="validTargets"/> to contain only targets that
         /// produced valid decoys (Rust: library = valid_targets; library.extend(decoys)).
         ///

@@ -606,7 +606,7 @@ namespace pwiz.Osprey
         // targets, or the --fasta library build (CarafeSharp's digest, predicted like the
         // targets). A library that supplies its decoys refuses it (Program.ValidateArgs).
         public static readonly OspreyArgument ARG_DECOY_METHOD = new OspreyArgument(OspreyArgNames.DECOY_METHOD,
-            new[] { DECOY_METHOD_SWAP, DECOY_METHOD_REVERSE },
+            new[] { DECOY_METHOD_REVERSE, DECOY_METHOD_SWAP },
             (c, p) =>
             {
                 c._config.DecoyMethod = ParseDecoyMethod(p);

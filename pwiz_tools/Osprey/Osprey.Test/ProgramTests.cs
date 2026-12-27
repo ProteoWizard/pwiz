@@ -155,7 +155,7 @@ namespace pwiz.Osprey.Test
                 InputFiles = new List<string> { @"a.mzML" },
                 LibrarySource = LibrarySource.FromPath(@"ref.blib"),
                 OutputBlib = @"results.blib",
-                DecoyMethod = DecoyMethod.Reverse,
+                DecoyMethod = DecoyMethod.Swap,
                 DecoyMethodGiven = true
             };
             Assert.IsNull(Program.ValidateArgs(config));
@@ -169,9 +169,9 @@ namespace pwiz.Osprey.Test
             var library = new LibrarySettings();
             var build = new OspreyConfig();
             var buildSettings = new LibraryBuildSettings(library, null);
-            Assert.IsTrue(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, false).SwapDecoys);
-            build.DecoyMethod = DecoyMethod.Reverse;
-            Assert.IsFalse(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, true).SwapDecoys);
+            Assert.IsFalse(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, false).SwapDecoys);
+            build.DecoyMethod = DecoyMethod.Swap;
+            Assert.IsTrue(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, true).SwapDecoys);
         }
 
         /// <summary>
