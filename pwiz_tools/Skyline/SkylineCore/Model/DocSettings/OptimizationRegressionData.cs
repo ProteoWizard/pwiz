@@ -179,4 +179,40 @@ namespace pwiz.Skyline.Model.DocSettings
             return arrayData;
         }
     }
+
+    /// <summary>
+    /// The best declustering potential of each precursor in a document's declustering potential optimization replicates.
+    /// </summary>
+    public sealed class DPRegressionData : RegressionData<DeclusteringPotentialRegression>
+    {
+        private DPRegressionData(RegressionLine regressionLineSetting)
+            : base(regressionLineSetting)
+        {
+        }
+
+        protected override double GetValue(DeclusteringPotentialRegression regression,
+            TransitionGroupDocNode nodeGroup, int step)
+        {
+            return regression.GetDeclustringPotential(nodeGroup.PrecursorMz, step);
+        }
+
+        /// <summary>
+        /// The data from the replicates of <paramref name="document"/> that optimized declustering potential, with the line
+        /// of <paramref name="regressionCurrent"/> to compare. The document's results must be loaded.
+        /// </summary>
+        public static DPRegressionData FromDocument(SrmDocument document, DeclusteringPotentialRegression regressionCurrent)
+        {
+            var regressionData = new DPRegressionData(regressionCurrent?.RegressionLine);
+            var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+            for (int i = 0; i < chromatograms.Count; i++)
+            {
+                if (!(chromatograms[i].OptimizationFunction is DeclusteringPotentialRegression regression))
+                    continue;
+
+                foreach (var nodeGroup in document.MoleculeTransitionGroups)
+                    regressionData.Add(regression, nodeGroup, i);
+            }
+            return regressionData;
+        }
+    }
 }

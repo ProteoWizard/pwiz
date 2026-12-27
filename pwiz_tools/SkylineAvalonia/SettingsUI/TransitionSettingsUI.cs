@@ -30,6 +30,7 @@ using pwiz.Common.Chemistry;
 using pwiz.SkylineAvalonia.SettingsUI.IonMobility;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Optimization;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -55,19 +56,14 @@ internal sealed class TransitionSettingsUI : Window
 
     private const double SURE_QUANT_MZ_MATCH_TOLERANCE = 0.007;
 
-    // The items after a list's settings in its drop-down, as SettingsListComboDriver adds them
-    private const string ADD_ITEM = "<Add...>";
-    private const string EDIT_CURRENT = "<Edit current...>";
-    private const string EDIT_LIST = "<Edit list...>";
-
-    private readonly SrmDocument _document;
     private readonly TransitionSettings _transitionSettings;
     private readonly TabControl _tabs = new();
     private readonly IonMobilityFilteringUserControl _ionMobility;
-    // The collision energy chosen before one of the editing items, which choosing it goes back to
-    private string? _collisionEnergyLast;
-    // True once the user has edited the collision energy regressions, after which a name means the list's regression
-    private bool _collisionEnergyEdited;
+    private readonly SettingsListComboDriver<CollisionEnergyRegression> _collisionEnergyDriver;
+    private readonly SettingsListComboDriver<DeclusteringPotentialRegression> _declusteringPotentialDriver;
+    private readonly SettingsListComboDriver<CompensationVoltageParameters> _compensationVoltageDriver;
+    private readonly SettingsListComboDriver<IsotopeEnrichments> _enrichmentsDriver;
+    private readonly SettingsListComboDriver<OptimizationLibrary> _optimizationLibraryDriver;
     private readonly IsolationSchemeComboDriver _isolationSchemeDriver;
     private readonly IList<IonType> _initialIonTypes;
     // While the document's settings load, the changes they make are not the user's
@@ -177,11 +173,26 @@ internal sealed class TransitionSettingsUI : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        _document = document;
         _isolationSchemeDriver = new IsolationSchemeComboDriver(this, _isolationScheme, _transitionSettings.FullScan.IsolationScheme);
         _initialIonTypes = _transitionSettings.Filter.PeptideIonTypes;
-        LoadPrediction(_transitionSettings.Prediction);
-        _collisionEnergy.SelectionChanged += (_, _) => CollisionEnergyChosen();
+        var prediction = _transitionSettings.Prediction;
+        _collisionEnergyDriver = new SettingsListComboDriver<CollisionEnergyRegression>(this, _collisionEnergy, () => Settings.Default.CollisionEnergyList,
+            list => Settings.Default.CollisionEnergyList = (CollisionEnergyList)list,
+            (owner, regression, existing) => new EditCEDlg(document, regression, existing).ShowDialog<CollisionEnergyRegression?>(owner), prediction.CollisionEnergy);
+        _declusteringPotentialDriver = new SettingsListComboDriver<DeclusteringPotentialRegression>(this, _declusteringPotential, () => Settings.Default.DeclusterPotentialList,
+            list => Settings.Default.DeclusterPotentialList = (DeclusterPotentialList)list,
+            (owner, regression, existing) => new EditDPDlg(document, regression, existing).ShowDialog<DeclusteringPotentialRegression?>(owner), prediction.DeclusteringPotential);
+        _compensationVoltageDriver = new SettingsListComboDriver<CompensationVoltageParameters>(this, _compensationVoltage, () => Settings.Default.CompensationVoltageList,
+            list => Settings.Default.CompensationVoltageList = (CompensationVoltageList)list,
+            (owner, parameters, existing) => new EditCoVDlg(parameters, existing).ShowDialog<CompensationVoltageParameters?>(owner), prediction.CompensationVoltage);
+        _enrichmentsDriver = new SettingsListComboDriver<IsotopeEnrichments>(this, _enrichments, () => Settings.Default.IsotopeEnrichmentsList,
+            list => Settings.Default.IsotopeEnrichmentsList = (IsotopeEnrichmentsList)list,
+            (owner, enrichments, existing) => new EditIsotopeEnrichmentDlg(enrichments, existing).ShowDialog<IsotopeEnrichments?>(owner), _transitionSettings.FullScan.IsotopeEnrichments);
+        _optimizationLibraryDriver = new SettingsListComboDriver<OptimizationLibrary>(this, _optimizationLibrary, () => Settings.Default.OptimizationLibraryList,
+            list => Settings.Default.OptimizationLibraryList = (OptimizationLibraryList)list,
+            (owner, library, existing) => new EditOptimizationLibraryDlg(document, library, existing) { FileDialogs = FileDialogs }.ShowDialog<OptimizationLibrary?>(owner),
+            prediction.OptimizedLibrary);
+        LoadPrediction(prediction);
         LoadFilter(_transitionSettings.Filter);
         // As Skyline's, the range the filter ends with decides first which ions can be picked from a library
         UpdateLibraryPickForRange();
@@ -284,13 +295,10 @@ internal sealed class TransitionSettingsUI : Window
         _productMass.ItemsSource = massTypes;
         _productMass.SelectedItem = prediction.FragmentMassType.GetLocalizedString();
 
-        LoadCollisionEnergies(prediction.CollisionEnergy?.GetKey());
-        SetNames(_declusteringPotential, Settings.Default.DeclusterPotentialList.Select(item => item.GetKey()),
-            prediction.DeclusteringPotential?.GetKey());
-        SetNames(_optimizationLibrary, Settings.Default.OptimizationLibraryList.Select(item => item.GetKey()),
-            prediction.OptimizedLibrary?.GetKey());
-        SetNames(_compensationVoltage, Settings.Default.CompensationVoltageList.Select(item => item.GetKey()),
-            prediction.CompensationVoltage?.GetKey());
+        _collisionEnergyDriver.LoadList(prediction.CollisionEnergy?.GetKey() ?? CollisionEnergyList.ELEMENT_NONE);
+        _declusteringPotentialDriver.LoadList(prediction.DeclusteringPotential?.GetKey() ?? CollisionEnergyList.ELEMENT_NONE);
+        _compensationVoltageDriver.LoadList(prediction.CompensationVoltage?.GetKey() ?? CollisionEnergyList.ELEMENT_NONE);
+        _optimizationLibraryDriver.LoadList(prediction.OptimizedLibrary?.GetKey() ?? CollisionEnergyList.ELEMENT_NONE);
 
         _optimizeType.ItemsSource = new[]
         {
@@ -307,113 +315,6 @@ internal sealed class TransitionSettingsUI : Window
             _optimizeType.SelectedItem = prediction.OptimizedMethodType.GetLocalizedString();
         }
         UpdateOptimizeType();
-    }
-
-    /// <summary>
-    /// Gives a list its names, with None chosen when <paramref name="selected"/> is null. A name the
-    /// document uses which the list lacks is added.
-    /// </summary>
-    private static void SetNames(ComboBox comboBox, IEnumerable<string> names, string? selected)
-    {
-        var list = names.ToList();
-        selected ??= CollisionEnergyList.ELEMENT_NONE;
-        if (!list.Contains(selected))
-            list.Add(selected);
-        comboBox.ItemsSource = list;
-        comboBox.SelectedItem = selected;
-    }
-
-    /// <summary>
-    /// The collision energy regressions, with <paramref name="selected"/> chosen, then the items that add or edit
-    /// them, as SettingsListComboDriver.LoadList.
-    /// </summary>
-    private void LoadCollisionEnergies(string? selected)
-    {
-        var names = Settings.Default.CollisionEnergyList.Select(item => item.GetKey()).ToList();
-        selected ??= CollisionEnergyList.ELEMENT_NONE;
-        if (!names.Contains(selected))
-            names.Add(selected);
-        _collisionEnergyLast = selected;
-        _collisionEnergy.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT, EDIT_LIST }).ToList();
-        _collisionEnergy.SelectedItem = selected;
-    }
-
-    /// <summary>
-    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the regression chosen before
-    /// it, and opens its editor.
-    /// </summary>
-    private void CollisionEnergyChosen()
-    {
-        if (_collisionEnergy.SelectedItem is not string chosen)
-            return;
-        if (chosen != ADD_ITEM && chosen != EDIT_CURRENT && chosen != EDIT_LIST)
-        {
-            _collisionEnergyLast = chosen;
-            return;
-        }
-        _collisionEnergy.SelectedItem = _collisionEnergyLast;
-        // After the drop-down has closed, as Skyline's editor opens once the choice is made
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            if (chosen == ADD_ITEM)
-                EditCollisionEnergy(null);
-            else if (chosen == EDIT_CURRENT)
-                EditCollisionEnergy(Settings.Default.GetCollisionEnergyByName(_collisionEnergyLast));
-            else
-                EditCollisionEnergyList();
-        });
-    }
-
-    /// <summary>Adds a regression, or edits one, in an <see cref="EditCEDlg"/>, and chooses it.</summary>
-    private void EditCollisionEnergy(CollisionEnergyRegression? regression)
-    {
-        var list = Settings.Default.CollisionEnergyList;
-        var existing = list.ToList();
-        new EditCEDlg(_document, regression, existing).ShowDialog<CollisionEnergyRegression?>(this).ContinueWith(task =>
-        {
-            if (task.Result is not { } edited)
-                return;
-            Settings.Default.CollisionEnergyList = (CollisionEnergyList)list.ChangeItemsWith(items =>
-            {
-                int i = regression != null ? items.IndexOf(regression) : -1;
-                if (i >= 0)
-                    items[i] = edited;
-                else
-                    items.Add(edited);
-            });
-            _collisionEnergyEdited = true;
-            LoadCollisionEnergies(edited.GetKey());
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    /// <summary>Edits the collision energy regressions in an <see cref="EditListDlg{TList,TItem}"/>, as SettingsListComboDriver.EditList.</summary>
-    private void EditCollisionEnergyList()
-    {
-        var list = Settings.Default.CollisionEnergyList;
-        var dlg = new EditListDlg<SettingsListBase<CollisionEnergyRegression>, CollisionEnergyRegression>(list)
-        {
-            ItemEditor = (owner, regression, existing) =>
-                new EditCEDlg(_document, regression, existing.ToList()).ShowDialog<CollisionEnergyRegression?>(owner),
-            CopyItemFunc = list.CopyItem,
-        };
-        dlg.ShowDialog<IReadOnlyList<CollisionEnergyRegression>?>(this).ContinueWith(task =>
-        {
-            var listNew = task.Result;
-            if (listNew == null)
-                return;
-            // The list leaves out None, which stays first
-            Settings.Default.CollisionEnergyList = (CollisionEnergyList)list.ChangeItemsWith(items =>
-            {
-                var excluded = items.Take(list.ExcludeDefaults).ToList();
-                items.Clear();
-                items.AddRange(excluded.Concat(listNew));
-            });
-            _collisionEnergyEdited = true;
-            string? selected = _collisionEnergyLast;
-            if (!listNew.Any(regression => Equals(regression.GetKey(), selected)))
-                selected = null;
-            LoadCollisionEnergies(selected);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void UpdateOptimizeType()
@@ -505,7 +406,31 @@ internal sealed class TransitionSettingsUI : Window
         AddField(selection, "To:", _rangeTo);
         selection.Children.Add(new TextBlock { Text = "Special ions:", Margin = new Thickness(0, 6, 0, 0) });
         selection.Children.Add(_specialIons);
+        var editSpecialIons = new Button { Name = "btnEditSpecialIons", Content = "Edit List...", HorizontalAlignment = HorizontalAlignment.Left };
+        editSpecialIons.Click += (_, _) => _ = EditSpecialIons();
+        selection.Children.Add(editSpecialIons);
         panel.Children.Add(selection);
+    }
+
+    // As SettingsListBoxDriver.EditList, keeping checked the ions still in the list
+    private async Task EditSpecialIons()
+    {
+        var list = Settings.Default.MeasuredIonList;
+        var dlg = new EditListDlg<SettingsListBase<MeasuredIon>, MeasuredIon>(list)
+        {
+            ItemEditor = (owner, ion, existing) => new EditMeasuredIonDlg(ion, existing).ShowDialog<MeasuredIon?>(owner),
+            CopyItemFunc = list.CopyItem,
+        };
+        var listNew = await dlg.ShowDialog<IReadOnlyList<MeasuredIon>?>(this);
+        if (listNew == null)
+            return;
+        Settings.Default.MeasuredIonList = (MeasuredIonList)list.ChangeItemsWith(items =>
+        {
+            items.Clear();
+            items.AddRange(listNew);
+        });
+        var names = listNew.Select(ion => ion.GetKey()).ToList();
+        _specialIons.SetItems(names, _specialIons.CheckedTexts.Intersect(names).ToHashSet(), _specialIons.SelectedText);
     }
 
     private static void AddField(Panel panel, string label, Control control)
@@ -523,22 +448,15 @@ internal sealed class TransitionSettingsUI : Window
 
         // A choice left as the document has it keeps the document's own object, which the lists of
         // the settings may lack.
-        var collisionEnergyName = SelectedName(_collisionEnergy);
-        var collisionEnergy = Equals(collisionEnergyName, current.CollisionEnergy?.GetKey()) && !_collisionEnergyEdited
-            ? current.CollisionEnergy
-            : Settings.Default.GetCollisionEnergyByName(collisionEnergyName);
-        var declusteringPotentialName = SelectedName(_declusteringPotential);
-        var declusteringPotential = Equals(declusteringPotentialName, current.DeclusteringPotential?.GetKey())
-            ? current.DeclusteringPotential
-            : Settings.Default.GetDeclusterPotentialByName(declusteringPotentialName);
-        var optimizationLibraryName = SelectedName(_optimizationLibrary);
-        var optimizationLibrary = Equals(optimizationLibraryName, current.OptimizedLibrary?.GetKey())
-            ? current.OptimizedLibrary
-            : Settings.Default.GetOptimizationLibraryByName(optimizationLibraryName);
-        var compensationVoltageName = SelectedName(_compensationVoltage);
-        var compensationVoltage = Equals(compensationVoltageName, current.CompensationVoltage?.GetKey())
-            ? current.CompensationVoltage
-            : Settings.Default.GetCompensationVoltageByName(compensationVoltageName);
+        var collisionEnergy = _collisionEnergyDriver.Selected;
+        // These two are null when None is chosen, unless the document has its None as an object
+        var declusteringPotential = _declusteringPotentialDriver.Selected;
+        if (Equals(declusteringPotential?.GetKey(), CollisionEnergyList.ELEMENT_NONE))
+            declusteringPotential = current.DeclusteringPotential == declusteringPotential ? declusteringPotential : null;
+        var compensationVoltage = _compensationVoltageDriver.Selected;
+        if (Equals(compensationVoltage?.GetKey(), CollisionEnergyList.ELEMENT_NONE))
+            compensationVoltage = current.CompensationVoltage == compensationVoltage ? compensationVoltage : null;
+        var optimizationLibrary = _optimizationLibraryDriver.Selected;
 
         var optimizedMethodType = OptimizedMethodType.None;
         if (_useOptimized.IsChecked == true)
@@ -949,17 +867,7 @@ internal sealed class TransitionSettingsUI : Window
     private bool Ms2Only => AcquisitionMethod == FullScanAcquisitionMethod.EI;
 
     /// <summary>The isotope enrichments chosen: the document's own when its name is chosen, else the saved one.</summary>
-    private IsotopeEnrichments? Enrichments
-    {
-        get
-        {
-            if (_enrichments.SelectedItem is not string name)
-                return null;
-            if (Equals(name, FullScan.IsotopeEnrichments?.Name))
-                return FullScan.IsotopeEnrichments;
-            return Settings.Default.IsotopeEnrichmentsList.TryGetValue(name, out var enrichments) ? enrichments : null;
-        }
-    }
+    private IsotopeEnrichments? Enrichments => _enrichmentsDriver.Selected;
 
     /// <summary>The isolation scheme chosen: the document's own when its name is chosen, else the saved one.</summary>
     private IsolationScheme? IsolationScheme => _isolationSchemeDriver.Selected;
@@ -979,8 +887,7 @@ internal sealed class TransitionSettingsUI : Window
         };
         _precursorAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
         _productAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
-        _enrichments.ItemsSource = WithName(Settings.Default.IsotopeEnrichmentsList.Select(item => item.Name),
-            fullScan.IsotopeEnrichments?.Name);
+        _enrichmentsDriver.LoadList(fullScan.IsotopeEnrichments?.Name, false);
         _isolationSchemeDriver.LoadList(fullScan.IsolationScheme?.Name, false);
         _acquisitionMethods.AddRange(FullScanAcquisitionMethod.AVAILABLE);
         if (!_acquisitionMethods.Contains(fullScan.AcquisitionMethod))
@@ -1029,15 +936,6 @@ internal sealed class TransitionSettingsUI : Window
             radio.IsCheckedChanged += (_, _) => UpdateRetentionTimeFilterUi();
         UpdateRetentionTimeFilterUi();
         UpdateExclusionUi();
-    }
-
-    /// <summary>The names of a list, with <paramref name="name"/> added when the list lacks it.</summary>
-    private static List<string> WithName(IEnumerable<string> names, string? name)
-    {
-        var list = names.ToList();
-        if (name != null && !list.Contains(name))
-            list.Add(name);
-        return list;
     }
 
     private Control CreateFullScanTab()

@@ -22,6 +22,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
@@ -44,10 +45,16 @@ internal sealed class RetentionTimeSchedulingView : GraphView
 
     protected override void Offer(LiveReportState state)
     {
+        ShowScheduling(state.Document, SchedulingGraphPropertyDlg.ScheduleWindows);
+    }
+
+    /// <summary>Draws the graph for the document's window and <paramref name="otherWindows"/>.</summary>
+    public void ShowScheduling(SrmDocument document, IEnumerable<double> otherWindows)
+    {
         _scheduling = null;
-        var scheduling = new RetentionTimeScheduling(state.Document)
+        var scheduling = new RetentionTimeScheduling(document)
         {
-            OtherWindows = ImmutableList.ValueOf(SchedulingGraphPropertyDlg.ScheduleWindows),
+            OtherWindows = ImmutableList.ValueOf(otherWindows),
             PrimaryTransitionCount = Settings.Default.PrimaryTransitionCountGraph,
         };
         scheduling.Calculate();

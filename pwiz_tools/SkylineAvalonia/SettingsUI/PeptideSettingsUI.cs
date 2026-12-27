@@ -25,11 +25,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Lib.Midas;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.RetentionTimes;
@@ -74,6 +76,7 @@ internal sealed class PeptideSettingsUI : Window
 
     // Digestion
     private readonly ComboBox _enzyme = new() { MinWidth = 220 };
+    private readonly SettingsListComboDriver<Enzyme> _enzymeDriver;
     private readonly ComboBox _missedCleavages = new() { MinWidth = 70 };
     private readonly ComboBox _backgroundProteome = new() { MinWidth = 220 };
     private readonly TextBlock _uniquenessLabel = new() { Text = "Enforce peptide uniqueness by:", Margin = new Thickness(0, 6, 0, 0) };
@@ -109,6 +112,7 @@ internal sealed class PeptideSettingsUI : Window
     // Library
     private readonly CheckedListBox _libraries = new() { Height = 110 };
     private readonly StackPanel _pickPanel = new() { Spacing = 3 };
+    private readonly Button _filterMidas = new() { Name = "btnFilter", Content = "Filter..." };
     private readonly ComboBox _pick = new() { MinWidth = 160 };
     private readonly ComboBox _rank = new() { MinWidth = 160 };
     private readonly CheckBox _limitPeptides = new() { Content = "Limit peptides per protein" };
@@ -125,8 +129,8 @@ internal sealed class PeptideSettingsUI : Window
     private readonly ComboBox _maxNeutralLosses = new() { MinWidth = 70 };
     private readonly ComboBox _labelType = new() { MinWidth = 160 };
     private readonly ComboBox _standardType = new() { MinWidth = 160 };
+    private readonly CheckedListBox _standardTypes = new() { Name = "listStandardTypes", Height = 72 };
     private readonly List<TypedModifications> _typedHeavyMods;
-    private readonly string _standardTypeLoaded;
     private int _labelTypeIndex;
 
     // Quantification
@@ -161,9 +165,10 @@ internal sealed class PeptideSettingsUI : Window
         _typedHeavyMods = modifications.GetHeavyModifications().ToList();
         if (_typedHeavyMods.Count == 0)
             _typedHeavyMods.Add(new TypedModifications(IsotopeLabelType.heavy, new StaticMod[0]));
-        _standardTypeLoaded = modifications.InternalStandardTypes.Count == 0
-            ? IsotopeLabelType.NONE_NAME
-            : modifications.InternalStandardTypes[0].Name;
+
+        _enzymeDriver = new SettingsListComboDriver<Enzyme>(this, _enzyme, () => Settings.Default.EnzymeList,
+            list => Settings.Default.EnzymeList = (EnzymeList)list,
+            (owner, enzyme, existing) => new EditEnzymeDlg(enzyme, existing).ShowDialog<Enzyme?>(owner), _peptideSettings.Enzyme);
 
         _loading = true;
         try
@@ -246,8 +251,7 @@ internal sealed class PeptideSettingsUI : Window
 
     private void LoadDigestion()
     {
-        _enzyme.ItemsSource = WithName(Settings.Default.EnzymeList.Select(enzyme => enzyme.GetKey()), _peptideSettings.Enzyme.GetKey());
-        _enzyme.SelectedItem = _peptideSettings.Enzyme.GetKey();
+        _enzymeDriver.LoadList(_peptideSettings.Enzyme.GetKey());
         _missedCleavages.ItemsSource = Enumerable.Range(DigestSettings.MIN_MISSED_CLEAVAGES,
             DigestSettings.MAX_MISSED_CLEAVAGES - DigestSettings.MIN_MISSED_CLEAVAGES + 1).ToList();
         _missedCleavages.SelectedItem = _peptideSettings.DigestSettings.MaxMissedCleavages;
@@ -389,10 +393,7 @@ internal sealed class PeptideSettingsUI : Window
         out PeptideFilter.PeptideUniquenessConstraint uniqueness)
     {
         var current = _peptideSettings;
-        var enzymeName = SelectedName(_enzyme);
-        enzyme = Equals(enzymeName, current.Enzyme.GetKey())
-            ? current.Enzyme
-            : Settings.Default.GetEnzymeByName(enzymeName) ?? current.Enzyme;
+        enzyme = _enzymeDriver.Selected ?? current.Enzyme;
         int maxMissedCleavages = _missedCleavages.SelectedItem as int? ?? current.DigestSettings.MaxMissedCleavages;
         digest = new DigestSettings(maxMissedCleavages, _raggedEnds.IsChecked == true);
         if (Equals(digest, current.DigestSettings))
@@ -865,6 +866,9 @@ internal sealed class PeptideSettingsUI : Window
         libraryButtons.Children.Add(editLibraries);
         libraryButtons.Children.Add(build);
         libraryButtons.Children.Add(explore);
+        _filterMidas.Click += (_, _) => _ = ShowFilterMidasDlg();
+        libraryButtons.Children.Add(_filterMidas);
+        UpdateFilterMidas();
         panel.Children.Add(libraryButtons);
 
         AddField(_pickPanel, "Pick peptides matching:", _pick);
@@ -890,8 +894,62 @@ internal sealed class PeptideSettingsUI : Window
         if (_loading || _updatingRanks)
             return;
         _pickPanel.IsVisible = _libraries.CheckedTexts.Count > 0;
+        UpdateFilterMidas();
         if (IsRankedPick)
             UpdateRanks();
+    }
+
+    private void UpdateFilterMidas() =>
+        _filterMidas.IsVisible = _document.Settings.HasResults && ChosenLibrarySpecs.OfType<MidasLibSpec>().Any();
+
+    /// <summary>
+    /// As PeptideSettingsUI.ShowFilterMidasDlg: the spectra of the document's MIDAS library which match the document become a
+    /// library of their own, which joins the settings list.
+    /// </summary>
+    private async Task ShowFilterMidasDlg()
+    {
+        string? documentPath = MainWindow!.DocumentFilePath;
+        var midasLibSpecs = ChosenLibrarySpecs.OfType<MidasLibSpec>().ToList();
+        if (midasLibSpecs.Count > 1)
+            midasLibSpecs = midasLibSpecs.Where(spec => spec.Name == MidasLibSpec.GetName(documentPath)).ToList();
+        if (midasLibSpecs.Count != 1)
+        {
+            await MessageDlg.Show(this, "Multiple MIDAS libraries in document. Select only one before filtering.");
+            return;
+        }
+        var midasLibSpec = midasLibSpecs[0];
+        var dlg = new FilterMidasLibraryDlg(documentPath, midasLibSpec, Settings.Default.SpectralLibraryList.ToList()) { FileDialogs = FileDialogs };
+        if (await dlg.ShowDialog<Tuple<string, string>?>(this) is not { } filtered)
+            return;
+        string fileName = Path.GetFileName(midasLibSpec.FilePath);
+        var libraryManager = DocumentContainer!.LibraryManager;
+        LibrarySpec? librarySpec = null;
+        try
+        {
+            var broker = new ProgressWaitBroker(monitor =>
+            {
+                if (libraryManager.LoadLibrary(midasLibSpec, () => new DefaultFileLoadMonitor(monitor)) is not MidasLibrary library)
+                    return;
+                var builder = new MidasBlibBuilder(_document, library, filtered.Item1, filtered.Item2);
+                builder.BuildLibrary(null);
+                librarySpec = builder.LibrarySpec;
+            });
+            if (!await LongWaitDlg.PerformWork(this, "Loading MIDAS Library", "Loading " + fileName, broker.PerformWork))
+                return;
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, x.Message);
+            return;
+        }
+        if (librarySpec == null)
+        {
+            await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture, "Failed loading MIDAS library {0}.", fileName));
+            return;
+        }
+        Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(librarySpec);
+        var chosenNames = _libraries.CheckedTexts.ToHashSet();
+        _libraries.SetItems(Settings.Default.SpectralLibraryList.Select(spec => spec.Name).Union(chosenNames).ToList(), chosenNames, librarySpec.Name);
     }
 
     /// <summary>As PeptideSettingsUI.comboMatching_SelectedIndexChanged: ranking is for picking by library.</summary>
@@ -1221,15 +1279,66 @@ internal sealed class PeptideSettingsUI : Window
             PeptideModifications.MAX_MAX_NEUTRAL_LOSSES - PeptideModifications.MIN_MAX_NEUTRAL_LOSSES + 1).ToList();
         _maxNeutralLosses.SelectedItem = modifications.MaxNeutralLosses;
 
-        _labelType.ItemsSource = _typedHeavyMods.Select(typedMods => typedMods.LabelType.Name).ToList();
-        _labelTypeIndex = 0;
-        _labelType.SelectedIndex = 0;
-        LoadModList(_heavyMods, Settings.Default.HeavyModList, _typedHeavyMods[0].Modifications);
+        LoadLabelTypes(0, modifications.InternalStandardTypes.Select(type => type.Name).ToList());
+    }
 
-        var standardTypes = new List<string> { IsotopeLabelType.NONE_NAME, IsotopeLabelType.LIGHT_NAME };
-        standardTypes.AddRange(_typedHeavyMods.Select(typedMods => typedMods.LabelType.Name));
-        _standardType.ItemsSource = standardTypes;
-        _standardType.SelectedItem = _standardTypeLoaded;
+    /// <summary>
+    /// Shows the label types, with their editing item, and the internal standard types to choose among: one for a single
+    /// heavy label type, or several when there are more.
+    /// </summary>
+    private void LoadLabelTypes(int selectedIndex, IList<string> standardTypes)
+    {
+        _labelTypeIndex = selectedIndex;
+        var names = _typedHeavyMods.Select(typedMods => typedMods.LabelType.Name).ToList();
+        _labelType.ItemsSource = names.Append(EDIT_LIST).ToList();
+        _labelType.SelectedIndex = selectedIndex;
+        LoadModList(_heavyMods, Settings.Default.HeavyModList, _typedHeavyMods[selectedIndex].Modifications);
+
+        names.Insert(0, IsotopeLabelType.LIGHT_NAME);
+        standardTypes = standardTypes.Intersect(names).ToList();
+        bool several = _typedHeavyMods.Count > 1;
+        _standardType.IsVisible = !several;
+        _standardTypes.IsVisible = several;
+        _standardTypes.SetItems(names, standardTypes.ToHashSet());
+        _standardType.ItemsSource = names.Prepend(IsotopeLabelType.NONE_NAME).ToList();
+        _standardType.SelectedItem = standardTypes.FirstOrDefault() ?? IsotopeLabelType.NONE_NAME;
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.LabelTypeComboDriver.EditList: a label type that keeps its name keeps its modifications.
+    /// </summary>
+    private async Task EditLabelTypes()
+    {
+        StoreHeavyMods();
+        var labelTypes = await new EditLabelTypeListDlg(_typedHeavyMods.Select(typedMods => typedMods.LabelType))
+            .ShowDialog<List<IsotopeLabelType>?>(this);
+        if (labelTypes == null)
+            return;
+        var standardTypes = ChosenStandardTypeNames;
+        string selected = _typedHeavyMods[_labelTypeIndex].LabelType.Name;
+        var typedModsByName = _typedHeavyMods.ToDictionary(typedMods => typedMods.LabelType.Name.ToLowerInvariant());
+        _typedHeavyMods.Clear();
+        foreach (var labelType in labelTypes)
+        {
+            if (!typedModsByName.TryGetValue(labelType.Name.ToLowerInvariant(), out var typedMods))
+                typedMods = new TypedModifications(labelType, Array.Empty<StaticMod>());
+            else if (!Equals(labelType, typedMods.LabelType))
+                typedMods = new TypedModifications(labelType, typedMods.Modifications);
+            _typedHeavyMods.Add(typedMods);
+        }
+        _loading = true;
+        LoadLabelTypes(Math.Max(0, _typedHeavyMods.FindIndex(typedMods => Equals(typedMods.LabelType.Name, selected))), standardTypes);
+        _loading = false;
+    }
+
+    private IList<string> ChosenStandardTypeNames
+    {
+        get
+        {
+            if (_typedHeavyMods.Count > 1)
+                return _standardTypes.CheckedTexts.ToList();
+            return _standardType.SelectedItem is string name && name != IsotopeLabelType.NONE_NAME ? new[] { name } : Array.Empty<string>();
+        }
     }
 
     /// <summary>
@@ -1278,6 +1387,13 @@ internal sealed class PeptideSettingsUI : Window
     {
         if (_loading || _labelType.SelectedIndex < 0 || _labelType.SelectedIndex == _labelTypeIndex)
             return;
+        if (_labelType.SelectedIndex >= _typedHeavyMods.Count)
+        {
+            _labelType.SelectedIndex = _labelTypeIndex;
+            // After the drop-down has closed
+            Dispatcher.UIThread.Post(() => _ = EditLabelTypes());
+            return;
+        }
         StoreHeavyMods();
         _labelTypeIndex = _labelType.SelectedIndex;
         LoadModList(_heavyMods, Settings.Default.HeavyModList, _typedHeavyMods[_labelTypeIndex].Modifications);
@@ -1301,6 +1417,7 @@ internal sealed class PeptideSettingsUI : Window
         panel.Children.Add(_heavyMods);
         panel.Children.Add(editHeavyMods);
         AddField(panel, "Internal standard type:", _standardType);
+        panel.Children.Add(_standardTypes);
         return panel;
     }
 
@@ -1363,18 +1480,13 @@ internal sealed class PeptideSettingsUI : Window
         return Equals(modifications, current) ? current : modifications;
     }
 
-    // The internal standard types stay as the document has them, of which there may be several,
-    // unless another type is chosen.
     private IList<IsotopeLabelType> ChosenStandardTypes()
     {
-        var standardTypeName = _standardType.SelectedItem as string ?? _standardTypeLoaded;
-        if (Equals(standardTypeName, _standardTypeLoaded))
-            return _peptideSettings.Modifications.InternalStandardTypes;
-        if (Equals(standardTypeName, IsotopeLabelType.NONE_NAME))
-            return Array.Empty<IsotopeLabelType>();
-        if (Equals(standardTypeName, IsotopeLabelType.LIGHT_NAME))
-            return new[] { IsotopeLabelType.light };
-        return new[] { _typedHeavyMods.First(typedMods => Equals(typedMods.LabelType.Name, standardTypeName)).LabelType };
+        var names = ChosenStandardTypeNames;
+        var chosen = _typedHeavyMods.Select(typedMods => typedMods.LabelType).Prepend(IsotopeLabelType.light)
+            .Where(labelType => names.Contains(labelType.Name)).ToList();
+        var current = _peptideSettings.Modifications.InternalStandardTypes;
+        return chosen.SequenceEqual(current) ? current : chosen;
     }
 
     private Control CreateQuantificationTab()

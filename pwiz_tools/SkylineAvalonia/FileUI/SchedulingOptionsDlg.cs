@@ -21,6 +21,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 
@@ -40,8 +41,14 @@ internal sealed class SchedulingOptionsDlg : Window
     private readonly RadioButton _single = new() { Content = "Use values from a single data set", GroupName = "Scheduling" };
     private readonly ComboBox _replicate = new() { MinWidth = 200, IsEnabled = false };
 
-    public SchedulingOptionsDlg(SrmDocument document)
+    private readonly Func<int, bool> _canUseReplicate;
+
+    /// <param name="document">The document to schedule</param>
+    /// <param name="canUseReplicate">Whether the transitions can be ranked by the replicate with an index, when
+    /// the method needs them ranked</param>
+    public SchedulingOptionsDlg(SrmDocument document, Func<int, bool> canUseReplicate)
     {
+        _canUseReplicate = canUseReplicate;
         Title = "Scheduling Data";
         SizeToContent = SizeToContent.WidthAndHeight;
         CanResize = false;
@@ -84,6 +91,13 @@ internal sealed class SchedulingOptionsDlg : Window
     private void OkDialog()
     {
         bool single = _single.IsChecked == true;
+        if (single && !_canUseReplicate(Math.Max(0, _replicate.SelectedIndex)))
+        {
+            _ = MessageDialog.ShowAsync(this, string.Format(
+                "The replicate {0} contains peptides without enough information to rank transitions for triggered acquisition.",
+                _replicate.SelectedItem), MainWindow.AppName);
+            return;
+        }
         Settings.Default.ScheduleAvergeRT = !single;
         Close(single
             ? new Choice(ExportSchedulingAlgorithm.Single, Math.Max(0, _replicate.SelectedIndex))

@@ -188,36 +188,7 @@ namespace pwiz.Skyline.SettingsUI
 
             var regressionCurrent = _regression ??
                 document.Settings.TransitionSettings.Prediction.DeclusteringPotential;
-            var regressionData = new DPRegressionData(regressionCurrent != null ?
-                regressionCurrent.RegressionLine : null);
-            var chromatograms = document.Settings.MeasuredResults.Chromatograms;
-            for (int i = 0; i < chromatograms.Count; i++)
-            {
-                var chromSet = chromatograms[i];
-                var regression = chromSet.OptimizationFunction as DeclusteringPotentialRegression;
-                if (regression == null)
-                    continue;
-
-                foreach (var nodeGroup in document.MoleculeTransitionGroups)
-                {
-                    regressionData.Add(regression, nodeGroup, i);
-                }
-            }
-            return regressionData;
-        }
-
-        private sealed class DPRegressionData : RegressionData<DeclusteringPotentialRegression>
-        {
-            public DPRegressionData(RegressionLine regressionLineSetting)
-                : base(regressionLineSetting)
-            {
-            }
-
-            protected override double GetValue(DeclusteringPotentialRegression regression,
-                TransitionGroupDocNode nodeGroup, int step)
-            {
-                return regression.GetDeclustringPotential(nodeGroup.PrecursorMz, step);
-            }
+            return DPRegressionData.FromDocument(document, regressionCurrent);
         }
     }
 }

@@ -19,10 +19,8 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using NHibernate;
 using pwiz.Common.DataBinding;
@@ -391,11 +389,9 @@ namespace pwiz.Skyline.SettingsUI
 
             private readonly EditOptimizationLibraryDlg _form;
             private readonly SrmDocument _document;
-            private readonly TargetResolver _targetResolver;
+            private readonly OptimizationParser _parser;
 
             public BindingList<DbOptimization> Optimizations { get; private set; }
-
-            private static readonly Regex RGX_PRODUCT_ION = new Regex(@"^[\s]*(?<ion>precursor|[abcxyz][\d]+)[\s]*(?:-[\s]*(?<loss>[\d]+(?:[\.,][\d]+)?)[\s]*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
             public LibraryGridViewDriver(DataGridViewEx gridView, BindingSource bindingSource,
                                          SortableBindingList<DbOptimization> items, EditOptimizationLibraryDlg form, SrmDocument document, TargetResolver targetResolver)
@@ -408,7 +404,7 @@ namespace pwiz.Skyline.SettingsUI
                 gridView.CellParsing += gridView_CellParsing;
                 _form = form;
                 _document = document;
-                _targetResolver = targetResolver ?? TargetResolver.MakeTargetResolver(document);
+                _parser = new OptimizationParser(targetResolver ?? TargetResolver.MakeTargetResolver(document));
                 Optimizations = new BindingList<DbOptimization>();
                 Optimizations.ListChanged += OptimizationsChanged;
             }
@@ -485,18 +481,7 @@ namespace pwiz.Skyline.SettingsUI
                         {
                             if (!string.IsNullOrWhiteSpace(optimization.PeptideModSeq))
                             {
-                                if (optimization.Target.IsProteomic)
-                                {
-                                    e.Value = (Math.Abs(optimization.Adduct.AdductCharge) > 1)
-                                    ? optimization.PeptideModSeq + Transition.GetChargeIndicator(optimization.Adduct)
-                                    : optimization.PeptideModSeq;
-                                    
-                                }
-                                else
-                                {
-                                    e.Value = _targetResolver.FormatTarget(optimization.Target) + optimization.Adduct.AdductFormula;
-                                }
-
+                                e.Value = _parser.FormatPrecursor(optimization);
                                 e.FormattingApplied = true;
                             }
                         }
@@ -505,16 +490,7 @@ namespace pwiz.Skyline.SettingsUI
                         {
                             if (!string.IsNullOrWhiteSpace(optimization.FragmentIon))
                             {
-                                if (optimization.Target.IsProteomic)
-                                {
-                                    e.Value = (Math.Abs(optimization.ProductAdduct.AdductCharge) > 1)
-                                    ? (optimization.FragmentIon + Transition.GetChargeIndicator(optimization.ProductAdduct))
-                                    : optimization.FragmentIon;
-                                }
-                                else
-                                {
-                                    e.Value = optimization.FragmentIon + optimization.Adduct.AdductFormula;
-                                }
+                                e.Value = OptimizationParser.FormatProductIon(optimization);
                                 e.FormattingApplied = true;
                             }
                         }
@@ -533,74 +509,19 @@ namespace pwiz.Skyline.SettingsUI
                 {
                     case COLUMN_SEQUENCE:
                         {
-                            var seqCharge = new SequenceAndCharge(value, this);
-                            e.Value = seqCharge.ModifiedSequence;
-                            Items[e.RowIndex].Adduct = seqCharge.Charge;
+                            e.Value = _parser.ParsePrecursor(value, out var adduct);
+                            Items[e.RowIndex].Adduct = adduct;
                             e.ParsingApplied = true;
                         }
                         break;
                     case COLUMN_PRODUCT_ION:
                         {
-                            var fragCharge = new FragmentAndCharge(value);
-                            e.Value = fragCharge.FragmentIon;
-                            Items[e.RowIndex].ProductAdduct = fragCharge.Adduct;
+                            e.Value = OptimizationParser.ParseProductIon(value, out var productAdduct);
+                            Items[e.RowIndex].ProductAdduct = productAdduct;
                             e.ParsingApplied = true;
                         }
                         break;
                 }
-            }
-
-            private class SequenceAndCharge
-            {
-                public SequenceAndCharge(string sequenceAndCharge, LibraryGridViewDriver driver)
-                {
-                    const int min = TransitionGroup.MIN_PRECURSOR_CHARGE;
-                    const int max = TransitionGroup.MAX_PRECURSOR_CHARGE;
-
-                    Target target;
-                    Adduct adduct;
-                    if (driver.IsMoleculeWithAdduct(sequenceAndCharge, out target, out adduct))
-                    {
-                        ModifiedSequence = target;
-                        Charge = adduct;
-                    }
-                    else
-                    {
-                        string seq = Transition.StripChargeIndicators(sequenceAndCharge, min, max);
-                        ModifiedSequence = SequenceMassCalc.NormalizeModifiedSequence(new Target(seq));
-                        Charge = Transition.GetChargeFromIndicator(sequenceAndCharge, min, max, Adduct.SINGLY_PROTONATED);
-                    }
-                }
-
-                public Target ModifiedSequence { get; private set; }
-                public Adduct Charge { get; private set; }
-            }
-
-            private class FragmentAndCharge
-            {
-                public FragmentAndCharge(string fragmentAndCharge)
-                {
-                    string frag;
-                    Adduct adduct;
-                    if (IsMoleculeFragmentWithAdduct(fragmentAndCharge, out frag, out adduct))
-                    {
-                        FragmentIon = frag;
-                        Adduct = adduct;
-                    }
-                    else
-                    {
-                    const int min = Transition.MIN_PRODUCT_CHARGE;
-                    const int max = Transition.MAX_PRODUCT_CHARGE;
-
-                        frag = Transition.StripChargeIndicators(fragmentAndCharge, min, max);
-                    FragmentIon = NormalizeProductIon(frag);
-                        Adduct = Transition.GetChargeFromIndicator(fragmentAndCharge, min, max,
-                            Adduct.SINGLY_PROTONATED);
-                    }
-                }
-
-                public string FragmentIon { get; private set; }
-                public Adduct Adduct { get; private set; }
             }
 
             public DbOptimization GetOptimization(OptimizationType type, Target sequence, Adduct charge, string fragmentIon, Adduct productCharge)
@@ -621,14 +542,10 @@ namespace pwiz.Skyline.SettingsUI
                     add = GridView.DoPaste(MessageParent, ValidateOptimizationRow,
                         values =>
                         {
-                            var seqCharge = new SequenceAndCharge(values[0], this);
-                            var fragCharge = new FragmentAndCharge(values[1]);
-                            libraryOptimizationsNew.Add(new DbOptimization(ViewDbType,
-                                seqCharge.ModifiedSequence,
-                                seqCharge.Charge,
-                                fragCharge.FragmentIon,
-                                fragCharge.Adduct,
-                                double.Parse(values[2])));
+                            var target = _parser.ParsePrecursor(values[0], out var adduct);
+                            var fragmentIon = OptimizationParser.ParseProductIon(values[1], out var productAdduct);
+                            libraryOptimizationsNew.Add(new DbOptimization(ViewDbType, target, adduct,
+                                fragmentIon, productAdduct, double.Parse(values[2])));
                         });
                 }
                 else if (Equals(ViewType, ExportOptimize.COV))
@@ -636,10 +553,8 @@ namespace pwiz.Skyline.SettingsUI
                     add = GridView.DoPaste(MessageParent, ValidateOptimizationRow,
                         values =>
                         {
-                            var seqCharge = new SequenceAndCharge(values[0], this);
-                            libraryOptimizationsNew.Add(new DbOptimization(ViewDbType,
-                                seqCharge.ModifiedSequence,
-                                seqCharge.Charge,
+                            var target = _parser.ParsePrecursor(values[0], out var adduct);
+                            libraryOptimizationsNew.Add(new DbOptimization(ViewDbType, target, adduct,
                                 null, Adduct.EMPTY, double.Parse(values[1])));
                         });
                 }
@@ -648,19 +563,6 @@ namespace pwiz.Skyline.SettingsUI
                 {
                     AddToLibrary(libraryOptimizationsNew);
                 }
-            }
-
-            public static string NormalizeProductIon(string ion)
-            {
-                MatchCollection matches = RGX_PRODUCT_ION.Matches(ion);
-                if (matches.Count != 1)
-                    return ion;
-
-                string normalizedIon = matches[0].Groups[@"ion"].Value.ToLower();
-                IFormatProvider culture = LocalizationHelper.CurrentCulture;
-                return (string.IsNullOrEmpty(matches[0].Groups[@"loss"].Value))
-                    ? normalizedIon
-                    : string.Format(culture, @"{0} -{1}", normalizedIon, Math.Round(double.Parse(matches[0].Groups[@"loss"].Value, culture), 1));
             }
 
             private bool ValidateOptimizationRow(object[] columns, IWin32Window parent, int lineNumber)
@@ -743,16 +645,14 @@ namespace pwiz.Skyline.SettingsUI
                     {
                         case COLUMN_SEQUENCE:
                         {
-                            var seqCharge = new SequenceAndCharge(value, this);
-                            curKey.PeptideModSeq = seqCharge.ModifiedSequence;
-                            curKey.PrecursorAdduct = seqCharge.Charge;
+                            curKey.PeptideModSeq = _parser.ParsePrecursor(value, out var adduct);
+                            curKey.PrecursorAdduct = adduct;
                             break;
                         }
                         case COLUMN_PRODUCT_ION:
                         {
-                            var fragCharge = new FragmentAndCharge(value);
-                            curKey.FragmentIon = fragCharge.FragmentIon;
-                            curKey.ProductAdduct = fragCharge.Adduct;
+                            curKey.FragmentIon = OptimizationParser.ParseProductIon(value, out var productAdduct);
+                            curKey.ProductAdduct = productAdduct;
                             break;
                         }
                     }
@@ -774,48 +674,12 @@ namespace pwiz.Skyline.SettingsUI
             }
 
 
-            public static bool IsMoleculeFragmentWithAdduct(string text, out string fragment, out Adduct adduct)
-            {
-                fragment = String.Empty;
-                adduct = Adduct.EMPTY;
-                if (string.IsNullOrEmpty(text))
-                    return false;
-                text = text.Trim();
-                var adductPosition = Transition.FindAdductDescription(text, out adduct);
-                if (adductPosition < 0)
-                    return false;
-                fragment = text.Substring(0, adductPosition);
-                return true;
-            }
-
-            public bool IsMoleculeWithAdduct(string text, out Target target, out Adduct adduct)
-            {
-                target = Target.EMPTY;
-                adduct = Adduct.EMPTY;
-                if (string.IsNullOrEmpty(text))
-                    return false;
-                text = text.Trim();
-                var adductPosition = Transition.FindAdductDescription(text, out adduct);
-                if (adductPosition > 0)
-                {
-                    text = text.Substring(0, adductPosition);
-                }
-
-                target = _targetResolver.TryResolveTarget(text, out var msg) ?? Target.FromSerializableString(text);
-                return !target.IsProteomic;
-            }
-
             public string ValidateSequence(string sequenceText)
             {
                 if (string.IsNullOrWhiteSpace(sequenceText))
                     return SettingsUIResources.LibraryGridViewDriver_ValidateSequence_Sequence_cannot_be_empty_;
-                if (!FastaSequence.IsExSequence(Transition.StripChargeIndicators(sequenceText, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE)))
+                if (!_parser.IsValidPrecursor(sequenceText))
                 {
-                    if (IsMoleculeWithAdduct(sequenceText, out var target, out var adduct))
-                    {
-                        return null;
-                    }
-
                     return _form.ModeUIAwareStringFormat(SettingsUIResources.EditOptimizationLibraryDlg_ValidateOptimizationList_The_value__0__is_not_a_valid_modified_peptide_sequence_, sequenceText);
                 }
                 return null;
@@ -826,11 +690,9 @@ namespace pwiz.Skyline.SettingsUI
                 if (string.IsNullOrWhiteSpace(productIonText))
                     return SettingsUIResources.LibraryGridViewDriver_ValidateProductIon_Product_ion_cannot_be_empty_;
 
-                string stripped = Transition.StripChargeIndicators(productIonText, Transition.MIN_PRODUCT_CHARGE, Transition.MAX_PRODUCT_CHARGE);
-                if (!RGX_PRODUCT_ION.IsMatch(stripped))
+                if (!OptimizationParser.IsValidProductIon(productIonText))
                 {
-                    if (Transition.FindAdductDescription(productIonText, out var adduct)>0)
-                        return null; // Looks like a smallmol fragment name and an adduct
+                    string stripped = Transition.StripChargeIndicators(productIonText, Transition.MIN_PRODUCT_CHARGE, Transition.MAX_PRODUCT_CHARGE);
                     return string.Format(SettingsUIResources.LibraryGridViewDriver_ValidateProductIon_Product_ion__0__is_invalid_, stripped);
                 }
                 return null;
@@ -890,58 +752,15 @@ namespace pwiz.Skyline.SettingsUI
                 return true;
             }
 
-            private static double GetCollisionEnergy(SrmSettings settings, PeptideDocNode nodePep,
-            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, CollisionEnergyRegression regression, int step)
-            {
-                var charge = nodeGroup.TransitionGroup.PrecursorAdduct;
-                double mz = settings.GetRegressionMz(nodePep, nodeGroup);
-                return regression.GetCollisionEnergy(charge, mz) + regression.StepSize * step; // Note this ignores any explicitly set value in nodeTran or nodeGroup
-            }
-
             public void AddResults()
             {
-                var settings = _document.Settings;
-                if (!settings.HasResults)
+                if (!_document.Settings.HasResults)
                 {
                     MessageDlg.Show(MessageParent, SettingsUIResources.LibraryGridViewDriver_AddResults_The_active_document_must_contain_results_in_order_to_add_optimized_values_);
                     return;
                 }
 
-                var newOptimizations = new HashSet<DbOptimization>();
-
-                foreach (PeptideGroupDocNode seq in _document.MoleculeGroups.Where(seq => seq.TransitionCount > 0 && !seq.IsDecoy))
-                {
-                    foreach (PeptideDocNode peptide in seq.Children)
-                    {
-                        foreach (TransitionGroupDocNode nodeGroup in peptide.Children)
-                        {
-                            var sequence = _document.Settings.GetSourceTarget(peptide);
-                            var charge = nodeGroup.TransitionGroup.PrecursorAdduct;
-                            foreach (TransitionDocNode nodeTran in nodeGroup.Children)
-                            {
-                                OptimizationKey key = null;
-                                double? value = null;
-                                if (Equals(ViewType, ExportOptimize.CE))
-                                {
-                                    key = new OptimizationKey(ViewDbType, sequence, charge, nodeTran.GetFragmentIonName(CultureInfo.InvariantCulture), nodeTran.Transition.Adduct);
-                                    value = OptimizationStep<CollisionEnergyRegression>.FindOptimizedValueFromResults(
-                                            settings, peptide, nodeGroup, nodeTran, OptimizedMethodType.Transition, GetCollisionEnergy);
-                                }
-                                else if (Equals(ViewType, ExportOptimize.COV))
-                                {
-                                    key = new OptimizationKey(ViewDbType, sequence, charge, null, Adduct.EMPTY);
-                                    value = OptimizationStep<CompensationVoltageRegressionFine>.FindOptimizedValueFromResults(_document.Settings,
-                                        peptide, nodeGroup, null, OptimizedMethodType.Precursor, SrmDocument.GetCompensationVoltageFine) ?? 0;
-                                }
-                                if (value.HasValue && value > 0)
-                                {
-                                    newOptimizations.Add(new DbOptimization(key, value.Value));
-                                }
-                            }
-                        }
-                    }
-                }
-                AddToLibrary(newOptimizations);
+                AddToLibrary(OptimizationParser.GetOptimizationsFromResults(_document, ViewDbType));
             }
 
             public void AddOptimizationLibrary(SrmDocument document)

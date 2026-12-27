@@ -20,7 +20,7 @@
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.SettingsUI;
+using pwiz.Skyline.Model.Optimization;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -53,7 +53,7 @@ namespace pwiz.SkylineTest
             };
 
             foreach (var ion in ions)
-                Assert.AreEqual(ion.Value, EditOptimizationLibraryDlg.LibraryGridViewDriver.NormalizeProductIon(ion.Key));
+                Assert.AreEqual(ion.Value, OptimizationParser.NormalizeProductIon(ion.Key));
         }
     }
 }
