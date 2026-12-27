@@ -184,11 +184,16 @@ internal sealed class RetentionTimeRegressionView : GraphView
             pointsType = PointsTypeRT.targets;
         if (pointsType == PointsTypeRT.decoys && !document.Molecules.Any(peptide => peptide.IsDecoy))
             pointsType = PointsTypeRT.targets;
+        if (pointsType == PointsTypeRT.targets_fdr && !HasQValues(document))
+            pointsType = PointsTypeRT.targets;
         var regressionMethod = Helpers.ParseEnum(Settings.Default.RTRegressionMethod, RegressionMethodRT.linear);
         return new RetentionTimeRegressionSettings(document, replicateIndex, originIndex, false,
             Settings.Default.RTResidualRThreshold, Settings.Default.RTRefinePeptides && CanRefine(regressionMethod), pointsType,
             regressionMethod, Settings.Default.RtCalculatorOption, originIndex >= 0);
     }
+
+    private static bool HasQValues(SrmDocument document) =>
+        document.Settings.HasResults && document.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained;
 
     // As RTGraphController.CanDoRefinementForRegressionMethod
     private static bool CanRefine(RegressionMethodRT regressionMethod) =>
@@ -380,8 +385,8 @@ internal sealed class RetentionTimeRegressionView : GraphView
 
     /// <summary>
     /// Points, as RetentionTimesContextMenu's: which peptides the regression is of, the targets, the iRT
-    /// standards or the decoys, offered when the document has standards or decoys. Skyline's Targets at 1% FDR
-    /// is not offered yet.
+    /// standards or the decoys, offered when the document has standards or decoys, or the targets detected at 1% FDR
+    /// in the replicate, offered when it has a trained peak scoring model.
     /// </summary>
     private MenuItem? CreatePointsMenu()
     {
@@ -389,11 +394,14 @@ internal sealed class RetentionTimeRegressionView : GraphView
             return null;
         bool hasStandards = document.GetRetentionTimeStandards().Any();
         bool hasDecoys = document.Molecules.Any(peptide => peptide.IsDecoy);
-        if (!hasStandards && !hasDecoys)
+        bool hasQValues = HasQValues(document);
+        if (!hasStandards && !hasDecoys && !hasQValues)
             return null;
         var pointsType = Helpers.ParseEnum(Settings.Default.RTPointsType, PointsTypeRT.targets);
         var points = new MenuItem { Header = "Points" };
         points.Items.Add(PointsItem("Targets", PointsTypeRT.targets, pointsType));
+        if (hasQValues)
+            points.Items.Add(PointsItem("Targets at 1% FDR", PointsTypeRT.targets_fdr, pointsType));
         if (hasStandards)
             points.Items.Add(PointsItem("Standards", PointsTypeRT.standards, pointsType));
         if (hasDecoys)

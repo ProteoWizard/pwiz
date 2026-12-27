@@ -21,10 +21,16 @@
 using pwiz.Common.Collections;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using pwiz.Common.Chemistry;
 using pwiz.Common.Graph;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteowizardWrapper;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Hibernate;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Results
@@ -41,6 +47,8 @@ namespace pwiz.Skyline.Model.Results
         private const double ZOOM_MZ_ABOVE = 3.5;
 
         private readonly MsDataFileScanHelper _scanHelper;
+        private TransitionGroupDocNode _libraryPrecursor;
+        private bool _hasLibrarySpectra;
 
         public FullScanSpectra(MsDataFileScanHelper scanHelper)
         {
@@ -142,6 +150,183 @@ namespace pwiz.Skyline.Model.Results
                 indices[i] = indexMz;
             }
             return intensity;
+        }
+
+        /// <summary>
+        /// The properties of the scan shown in a property sheet, or null when there is none. The document, when there
+        /// is one, gives the replicate the scan is from and the transitions its peaks are compared with.
+        /// </summary>
+        public FullScanProperties CreateProperties(SrmDocument document)
+        {
+            var spectra = _scanHelper.MsDataSpectra;
+            if (spectra == null || spectra.Length == 0)
+                return null;
+            var properties = FullScanProperties.CreateProperties(spectra[0]);
+            var collisionEnergy = spectra.SelectMany(spectrum => spectrum.Precursors).LastOrDefault().PrecursorCollisionEnergy;
+            if (collisionEnergy != null)
+                properties.CE = collisionEnergy.Value.ToString(Formats.OPT_PARAMETER);
+
+            var ionMobilityFilter = _scanHelper.CurrentTransition?.IonMobilityInfo;
+            var ionMobilityAndCcs = ionMobilityFilter?.IonMobilityAndCCS;
+            if (ionMobilityAndCcs != null)
+            {
+                if (ionMobilityAndCcs.HasIonMobilityValue)
+                {
+                    properties.IonMobility = TextUtil.SpaceSeparate(
+                        ionMobilityAndCcs.IonMobility.Mobility.Value.ToString(Formats.IonMobility),
+                        ionMobilityAndCcs.IonMobility.UnitsString);
+                }
+                if (ionMobilityAndCcs.HasCollisionalCrossSection)
+                    properties.CCS = ionMobilityAndCcs.CollisionalCrossSectionSqA.Value.ToString(Formats.CCS);
+            }
+            if (HasIonMobility)
+            {
+                SetIonMobilityProperties(properties);
+                if (ionMobilityFilter?.HighEnergyIonMobilityOffset != null)
+                    properties.HighEnergyOffset = ionMobilityFilter.HighEnergyIonMobilityOffset.ToString();
+            }
+            else
+            {
+                properties.MzCount = spectra[0].Mzs.Length.ToString(@"N0");
+                var parts = spectra[0].Id.Split('.'); // Check for merge.frame.start.stop from 3-array IMS data
+                properties.ScanId = parts.Length < 4
+                    ? spectra[0].Id
+                    : string.Format(@"{0}.{1}-{0}.{2}", parts[1], parts[2], parts[3]);
+                if (spectra[0].IonMobility.HasValue)
+                    properties.IonMobility = spectra[0].IonMobility.ToString();
+            }
+            if (spectra.Any(scan => scan.Metadata.InjectionTime.HasValue))
+            {
+                properties.InjectionTime = spectra.Sum(scan => scan.Metadata.InjectionTime ?? 0)
+                    .ToString(@"0.####", CultureInfo.CurrentCulture);
+            }
+            if (spectra.Any(scan => scan.Metadata.TotalIonCurrent.HasValue))
+                properties.TotalIonCurrent = spectra.Sum(scan => scan.Metadata.TotalIonCurrent ?? 0.0).ToString(Formats.PEAK_AREA);
+            if (document != null)
+            {
+                properties.ReplicateName = document.Settings.MeasuredResults?.Chromatograms
+                    .FirstOrDefault(chrom => chrom.ContainsFile(_scanHelper.ScanProvider.DataFilePath))?.Name;
+                SetDotProduct(properties, document);
+            }
+            return properties;
+        }
+
+        private void SetIonMobilityProperties(FullScanProperties properties)
+        {
+            var fullScans = _scanHelper.GetFilteredScans(out _, out _); // Get range of IM values for all products and precursors
+            var ionMobilityMin = double.MaxValue;
+            var ionMobilityMax = double.MinValue;
+            foreach (var scan in fullScans)
+            {
+                var mobility = scan.MinIonMobility ?? scan.IonMobility?.Mobility;
+                if (mobility.HasValue)
+                    ionMobilityMin = Math.Min(ionMobilityMin, mobility.Value);
+                mobility = scan.MaxIonMobility ?? scan.IonMobility?.Mobility;
+                if (mobility.HasValue)
+                    ionMobilityMax = Math.Max(ionMobilityMax, mobility.Value);
+            }
+            properties.IonMobilityRange = FormatIonMobilityRange(ionMobilityMin, ionMobilityMax);
+            if (_scanHelper.GetIonMobilityFilterDisplayRange(out var minFilter, out var maxFilter, ChromSource.unknown))
+                properties.IonMobilityFilterRange = FormatIonMobilityRange(minFilter, maxFilter);
+            properties.DataPoints = fullScans.Sum(scan => scan.Intensities.Length).ToString(@"N0");
+            properties.MzCount = fullScans.SelectMany(scan => scan.Mzs).Distinct().Count().ToString(@"N0");
+            if (fullScans.Any(scan => scan.IonMobilities != null))
+            {
+                properties.IonMobilityCount = fullScans.Where(scan => scan.IonMobilities != null)
+                    .Sum(scan => scan.IonMobilities.Distinct().Count()).ToString(@"N0");
+            }
+            var spectra = _scanHelper.MsDataSpectra;
+            properties.ScanId = spectra.Length > 1
+                ? TextUtil.SpaceSeparate(spectra[0].Id, @"-", spectra.Last().Id)
+                : spectra[0].Id;
+        }
+
+        private static string FormatIonMobilityRange(double min, double max)
+        {
+            return TextUtil.AppendColon(min.ToString(Formats.IonMobility)) + max.ToString(Formats.IonMobility);
+        }
+
+        /// <summary>
+        /// Compares the intensities of the scan at the precursor's transitions with those of the library, or, for
+        /// an MS1 scan, with the isotope distribution.
+        /// </summary>
+        private void SetDotProduct(FullScanProperties properties, SrmDocument document)
+        {
+            // If the current transition is deleted look up the precursor from any of the transitions in the graph
+            var nodePath = DocNodePath.GetNodePath(_scanHelper.CurrentTransition?.Id, document) ??
+                           _scanHelper.ScanProvider.Transitions.Select(t => DocNodePath.GetNodePath(t.Id, document))
+                               .FirstOrDefault(path => path != null);
+            if (nodePath == null || !HasLibrarySpectra(document.Settings, nodePath))
+                return;
+            var isMs1 = _scanHelper.Source == ChromSource.ms1;
+            var transitions = nodePath.Precursor.Transitions.Where(t => t.IsMs1 == isMs1).ToList();
+            if (transitions.Count <= 1)
+                return;
+            GetPeaks(out var mzs, out var intensities);
+            if (mzs.Count == 0)
+                return;
+            var scanIntensities = GetTransitionIntensities(nodePath.Precursor, document.Settings, mzs, intensities);
+            var expected = new List<double>();
+            var actual = new List<double>();
+            foreach (var transition in transitions.Where(t => t.HasLibInfo || t.IsMs1))
+            {
+                if (!scanIntensities.TryGetValue(transition.Id, out var intensity))
+                    continue;
+                expected.Add(transition.IsMs1 ? transition.IsotopeDistInfo.Proportion : transition.LibInfo.Intensity);
+                actual.Add(intensity);
+            }
+            if (expected.Count <= 1)
+                return;
+            var dotProduct = new Statistics(expected).NormalizedContrastAngleSqrt(new Statistics(actual))
+                .ToString(Formats.PEAK_FOUND_RATIO);
+            if (isMs1)
+                properties.idotp = dotProduct;
+            else
+                properties.dotp = dotProduct;
+        }
+
+        // Whether the libraries have a spectrum of the precursor, looked up again only for another precursor
+        private bool HasLibrarySpectra(SrmSettings settings, DocNodePath nodePath)
+        {
+            if (!settings.PeptideSettings.Libraries.HasLibraries || !settings.PeptideSettings.Libraries.IsLoaded)
+                return false;
+            if (!ReferenceEquals(_libraryPrecursor, nodePath.Precursor))
+            {
+                _libraryPrecursor = nodePath.Precursor;
+                _hasLibrarySpectra = LibraryMatchSpectrum.GetSpectra(settings, nodePath.Peptide, nodePath.Precursor)?.Count > 0;
+            }
+            return _hasLibrarySpectra;
+        }
+
+        /// <summary>
+        /// The intensity of the scan's peaks within the extraction width of each transition.
+        /// </summary>
+        private Dictionary<ReferenceValue<Identity>, double> GetTransitionIntensities(TransitionGroupDocNode precursor,
+            SrmSettings settings, IList<double> mzs, IList<double> intensities)
+        {
+            var transitions = CollectionUtil.SafeToDictionary(_scanHelper.ScanProvider.Transitions
+                .Select(t => new KeyValuePair<SignedMz, TransitionFullScanInfo>(t.ProductMz, t)));
+            var isNegative = precursor.TransitionGroup.PrecursorAdduct.AdductCharge < 0;
+            var key = new PrecursorTextId(precursor.PrecursorMz, null, null, null, null, ChromExtractor.summed);
+            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, false, false);
+            filter.AddQ1FilterValues(transitions.Keys.ToList(), mz =>
+            {
+                transitions.TryGetValue(new SignedMz(mz, isNegative), out var transition);
+                return transition?.ExtractionWidth ?? settings.TransitionSettings.FullScan.GetProductFilterWindow(mz);
+            });
+            var extracted = filter.FilterQ1SpectrumList(new[]
+            {
+                new MsDataSpectrum
+                {
+                    Mzs = mzs.ToArray(),
+                    Intensities = intensities.Select(intensity => (double) (float) intensity).ToArray(),
+                    NegativeCharge = isNegative
+                }
+            });
+            return Enumerable.Range(0, extracted.ProductFilters.Length)
+                .Select(i => new { Mz = extracted.ProductFilters[i].TargetMz, Intensity = (double) extracted.Intensities[i] })
+                .Where(d => transitions.ContainsKey(d.Mz) && transitions[d.Mz]?.Id is Transition)
+                .ToDictionary(d => ReferenceValue.Of(transitions[d.Mz].Id), d => d.Intensity);
         }
 
         /// <summary>

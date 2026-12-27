@@ -43,7 +43,7 @@ internal abstract class AreaCVView : GraphView
 {
     // The persisted name of the WinForms PointsTypePeakArea.decoys, which shows the decoys' CVs
     private const string POINTS_TYPE_DECOYS = "decoys";
-    // A CV needs a peak area in at least this many replicates, as in Skyline
+    // The fewest replicates a CV can be of
     private const int MINIMUM_DETECTIONS = 2;
     // The bin widths offered, in percent
     private static readonly double[] BIN_WIDTHS = { 0.5, 1.0, 1.5, 2.0 };
@@ -52,6 +52,10 @@ internal abstract class AreaCVView : GraphView
     // the CVs are of, all of them, those of one value, or for no value each value on its own
     private static string? _groupBy;
     private static object? _groupByAnnotation;
+    // As AreaGraphController.MinimumDetections and AreaCVTransitionsCount: how many replicates a peptide must be detected
+    // in when the q values say where it was, and how many of the best transitions "count" sums
+    private static int _minimumDetections = MINIMUM_DETECTIONS;
+    private static int _transitionsCount;
 
     private SrmDocument? _document;
     private ISkylineDocumentWindow? _skylineWindow;
@@ -66,7 +70,17 @@ internal abstract class AreaCVView : GraphView
     // (the cutoff and the bin width) are in the units shown.
     private static double DisplayFactor => Settings.Default.AreaCVShowDecimals ? 1.0 : 100.0;
     private static bool Decoys => string.Equals(Settings.Default.AreaCVPointsType, POINTS_TYPE_DECOYS, StringComparison.OrdinalIgnoreCase);
-    private static AreaCVTransitions TransitionChoice => Helpers.ParseEnum(Settings.Default.AreaCVTransitions, AreaCVTransitions.all);
+
+    // The number to count is not kept in the settings, so "count" without one is all of them
+    private static AreaCVTransitions TransitionChoice
+    {
+        get
+        {
+            var choice = Helpers.ParseEnum(Settings.Default.AreaCVTransitions, AreaCVTransitions.all);
+            return choice == AreaCVTransitions.count && _transitionsCount <= 0 ? AreaCVTransitions.all : choice;
+        }
+    }
+
     private static AreaCVMsLevel MsLevel => Helpers.ParseEnum(Settings.Default.AreaCVMsLevel, AreaCVMsLevel.products);
 
     protected override float FontSizeSetting => Settings.Default.AreaFontSize;
@@ -79,12 +93,10 @@ internal abstract class AreaCVView : GraphView
         if (normalizeOption == NormalizeOption.MAXIMUM || normalizeOption == NormalizeOption.TOTAL)
             normalizeOption = NormalizeOption.NONE;
         double toDecimal = 1 / DisplayFactor;
-        // Counting the best N transitions is not offered here, so "count" falls back to all of them
-        var transitions = TransitionChoice == AreaCVTransitions.count ? AreaCVTransitions.all : TransitionChoice;
         return new AreaCVGraphData.AreaCVGraphSettings(GraphType, normalizeOption,
             ReplicateValue.FromPersistedString(document.Settings, _groupBy), _groupByAnnotation, Decoys,
-            Settings.Default.AreaCVQValueCutoff, Settings.Default.AreaCVCVCutoff * toDecimal, MINIMUM_DETECTIONS,
-            Settings.Default.AreaCVHistogramBinWidth * toDecimal, MsLevel, transitions, 0);
+            Settings.Default.AreaCVQValueCutoff, Settings.Default.AreaCVCVCutoff * toDecimal, _minimumDetections,
+            Settings.Default.AreaCVHistogramBinWidth * toDecimal, MsLevel, TransitionChoice, _transitionsCount);
     }
 
     protected override object OfferKey(LiveReportState state) =>
@@ -135,6 +147,8 @@ internal abstract class AreaCVView : GraphView
             options.Add(NormalizedToMenu(_document, false));
             if (GroupReplicatesMenu(_document) is { } groupBy)
                 options.Add(groupBy);
+            if (UsesQValues(_document))
+                options.Add(MinimumDetectionsMenu(_document));
         }
 
         var points = new MenuItem { Header = "Points" };
@@ -143,10 +157,22 @@ internal abstract class AreaCVView : GraphView
         options.Add(points);
 
         var transitions = new MenuItem { Header = "Transitions" };
-        transitions.Items.Add(ChoiceItem("All", TransitionChoice != AreaCVTransitions.best,
+        transitions.Items.Add(ChoiceItem("All", TransitionChoice == AreaCVTransitions.all,
             () => Settings.Default.AreaCVTransitions = AreaCVTransitions.all.ToString()));
         transitions.Items.Add(ChoiceItem("Best", TransitionChoice == AreaCVTransitions.best,
             () => Settings.Default.AreaCVTransitions = AreaCVTransitions.best.ToString()));
+        var count = new MenuItem { Header = "Count" };
+        int maxCount = _document?.MoleculeTransitionGroups.Select(group => group.TransitionCount).Append(0).Max() ?? 0;
+        for (int i = 1; i <= maxCount; i++)
+        {
+            int transitionsCount = i;
+            count.Items.Add(ChoiceItem(i.ToString(CultureInfo.CurrentCulture), TransitionChoice == AreaCVTransitions.count && _transitionsCount == i, () =>
+            {
+                _transitionsCount = transitionsCount;
+                Settings.Default.AreaCVTransitions = AreaCVTransitions.count.ToString();
+            }));
+        }
+        transitions.Items.Add(count);
         transitions.Items.Add(new Separator());
         transitions.Items.Add(ChoiceItem("Precursors", MsLevel == AreaCVMsLevel.precursors,
             () => Settings.Default.AreaCVMsLevel = AreaCVMsLevel.precursors.ToString()));
@@ -198,6 +224,26 @@ internal abstract class AreaCVView : GraphView
                     () => (_groupBy, _groupByAnnotation) = (persisted, value)));
             }
             menu.Items.Add(values);
+        }
+        return menu;
+    }
+
+    // As AreaGraphController.ShouldUseQValues
+    private static bool UsesQValues(SrmDocument document) =>
+        !Decoys && document.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained && Settings.Default.AreaCVQValueCutoff < 1;
+
+    /// <summary>As the CV toolbar's detections: how many of the replicates a peptide must be detected in to be shown.</summary>
+    private MenuItem MinimumDetectionsMenu(SrmDocument document)
+    {
+        var groupBy = ReplicateValue.FromPersistedString(document.Settings, _groupBy);
+        int replicateCount = groupBy == null || _groupByAnnotation == null
+            ? document.Settings.MeasuredResults?.Chromatograms.Count ?? 0
+            : AnnotationHelper.GetReplicateIndices(document, groupBy, _groupByAnnotation).Length;
+        var menu = new MenuItem { Header = "Minimum Detections" };
+        for (int i = MINIMUM_DETECTIONS; i <= replicateCount; i++)
+        {
+            int detections = i;
+            menu.Items.Add(ChoiceItem(i.ToString(CultureInfo.CurrentCulture), _minimumDetections == i, () => _minimumDetections = detections));
         }
         return menu;
     }

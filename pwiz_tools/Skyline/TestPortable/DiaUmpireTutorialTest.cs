@@ -154,7 +154,8 @@ namespace TestPerf
             var editModifications = EditModifications(wizard, "Edit structural modifications...");
             AddModification(editModifications, OXIDATION_M, null);
             Completed(editModifications.DismissWithAcceptButton());
-            Completed(wizard.SetValue("Select / deselect all", true.ToString()));
+            foreach (var modification in wizard.GetOptions(MODIFICATIONS_LIST))
+                Completed(wizard.CheckItem(MODIFICATIONS_LIST, modification, true));
             TakeScreenshot(wizard, 6);
             Completed(wizard.ClickButton(NEXT));
         }
@@ -162,7 +163,7 @@ namespace TestPerf
         private void ChooseSearchSettings(IUiWindow wizard)
         {
             WaitForCondition(() => IsOnPage(wizard, "Search Settings", "MS1 tolerance"), message: @"Expecting the search settings page");
-            Completed(wizard.SetValue("Search engine", "MS Amanda"));
+            Completed(wizard.SetValue("Search engine", "MSAmanda"));
             Completed(wizard.SetValue("MS1 tolerance", Format(30)));
             Completed(wizard.SetValue(ToleranceUnit(wizard, 1), "ppm"));
             Completed(wizard.SetValue("MS2 tolerance", Format(40)));

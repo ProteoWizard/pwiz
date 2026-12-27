@@ -52,9 +52,8 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// the current settings and the modifications found for the library. Add adds the selected entry to the
 /// document and Add All every entry of the library that matches the document's settings, after saying how
 /// much it will add, optionally associating them with the proteins of the background proteome. A library with
-/// modifications the document and the user's settings lack is opened with the Add Modifications dialog. Not here:
-/// the global q-value cutoff of Add All, the redundant spectra chooser, library details, the chromatograms, ion mobility values, the
-/// modification-mass display, the entry tips and the sequence ruler.
+/// modifications the document and the user's settings lack is opened with the Add Modifications dialog. An entry
+/// with redundant spectra offers each of them, by its file and retention time.
 /// </summary>
 internal sealed class ViewLibraryDlg : Window
 {
@@ -73,7 +72,13 @@ internal sealed class ViewLibraryDlg : Window
     private readonly Button _next = new() { Content = "Next >>" };
     private readonly TextBlock _labelFile = new();
     private readonly TextBlock _labelRT = new();
+    private readonly ComboBox _comboRedundantSpectra = new() { Name = "comboRedundantSpectra", MinWidth = 240, IsVisible = false };
+    // The entry whose spectra are in the list, and their names
+    private ViewLibraryPepInfo? _redundantSpectraEntry;
+    private IReadOnlyList<string> _redundantSpectraNames = Array.Empty<string>();
     private readonly LibraryMatchView _graph = new();
+    private readonly SpectrumPropertySheet _propertySheet = new();
+    private SpectrumProperties? _spectrumProperties;
     // The ions to show, each with whether it is shown and how to show or hide it
     private readonly List<(ToggleButton Button, Func<bool> IsShown)> _ionButtons = new();
 
@@ -137,6 +142,7 @@ internal sealed class ViewLibraryDlg : Window
         _next.Click += (_, _) => NextPage();
         _graph.DialogOwner = this;
         _graph.OptionsChanged += UpdateGraph;
+        _graph.SpectrumChanged += UpdateProperties;
 
         var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8) };
         libraryRow.Children.Add(new TextBlock { Text = "Library:", VerticalAlignment = VerticalAlignment.Center });
@@ -179,13 +185,22 @@ internal sealed class ViewLibraryDlg : Window
 
         var spectrumInfo = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(0, 0, 0, 4) };
         spectrumInfo.Children.Add(_labelFile);
+        spectrumInfo.Children.Add(_comboRedundantSpectra);
         spectrumInfo.Children.Add(_labelRT);
+        _labelFile.VerticalAlignment = _labelRT.VerticalAlignment = VerticalAlignment.Center;
+        _comboRedundantSpectra.SelectionChanged += (_, _) =>
+        {
+            if (!_updating)
+                UpdateGraph();
+        };
         var graphPanel = new DockPanel { Margin = new Thickness(4, 0, 8, 0) };
         DockPanel.SetDock(spectrumInfo, PanelDock.Top);
         graphPanel.Children.Add(spectrumInfo);
         var ionButtons = CreateIonButtons();
         DockPanel.SetDock(ionButtons, PanelDock.Right);
         graphPanel.Children.Add(ionButtons);
+        DockPanel.SetDock(_propertySheet, PanelDock.Right);
+        graphPanel.Children.Add(_propertySheet);
         graphPanel.Children.Add(_graph);
 
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 80 };
@@ -386,8 +401,11 @@ internal sealed class ViewLibraryDlg : Window
 
     private void CloseLibrary()
     {
-        if (_ownsLibrary)
-            _selectedLibrary?.ReadStream?.CloseStream();
+        if (_ownsLibrary && _selectedLibrary != null)
+        {
+            foreach (var pooledStream in _selectedLibrary.ReadStreams)
+                pooledStream.CloseStream();
+        }
         _selectedLibrary = null;
         _ownsLibrary = false;
     }
@@ -468,7 +486,7 @@ internal sealed class ViewLibraryDlg : Window
         if (_selectedLibrary != null)
         {
             var library = _selectedLibrary;
-            pepInfos = library.Keys.Select(key => new ViewLibraryPepInfo(key, library.TryGetLibInfo(key, out var libInfo) ? libInfo : null));
+            pepInfos = library.Keys.Select(key => WithIonMobility(library, new ViewLibraryPepInfo(key, library.TryGetLibInfo(key, out var libInfo) ? libInfo : null)));
         }
         _peptides = new ViewLibraryPepInfoList(pepInfos, _matcher, string.Empty, out var allPeptides);
         _peptideLabel.Text = allPeptides ? "Peptide:" : "Molecule:";
@@ -668,22 +686,26 @@ internal sealed class ViewLibraryDlg : Window
         var spectrum = new LibraryMatchSpectrum(Document);
         if (_selectedLibrary == null || _listPeptide.SelectedItem is not ViewLibraryPepInfo pepInfo)
         {
+            _comboRedundantSpectra.IsVisible = false;
+            _spectrumProperties = null;
+            UpdateProperties();
             _graph.ShowSpectrum(spectrum, _selectedLibrary == null ? "No library is loaded." : "No entry is selected.");
             return;
         }
         string message = "No spectrum was found for " + pepInfo.DisplayText + ".";
         try
         {
-            var spectrumInfo = _selectedLibrary.GetSpectra(pepInfo.Key, null, LibraryRedundancy.best).FirstOrDefault();
+            var spectrumInfo = ChooseSpectrum(_selectedLibrary, pepInfo);
+            if (_comboRedundantSpectra.IsVisible)
+                _labelFile.Text = "File:";
+            else if (!string.IsNullOrEmpty(spectrumInfo?.FileName))
+                _labelFile.Text = string.Format(CultureInfo.CurrentCulture, "File: {0}", spectrumInfo.FileName);
             if (spectrumInfo != null)
-            {
-                if (!string.IsNullOrEmpty(spectrumInfo.FileName))
-                    _labelFile.Text = string.Format(CultureInfo.CurrentCulture, "File: {0}", spectrumInfo.FileName);
-                if (spectrumInfo.RetentionTime.HasValue)
-                    _labelRT.Text = "RT: " + spectrumInfo.RetentionTime.Value.ToString(Formats.RETENTION_TIME, CultureInfo.CurrentCulture);
-            }
+                _labelRT.Text = GetSpectrumText(spectrumInfo);
             var documentSettings = Document.Settings;
             pepInfo.GetPeptideInfo(documentSettings, _matcher, out var settings, out var precursor, out var mods);
+            // The count of an entry's spectra is known from the best one, and kept when another is chosen
+            _spectrumProperties = spectrumInfo?.CreateProperties(pepInfo, precursor, _matcher, _spectrumProperties ?? new SpectrumProperties());
             spectrum.CalculateLibraryEntry(settings, precursor, mods, spectrumInfo,
                 _selectedLibrary.Name + " - " + SpectrumTitle(pepInfo));
         }
@@ -691,7 +713,85 @@ internal sealed class ViewLibraryDlg : Window
         {
             message = x.Message;
         }
+        UpdateProperties();
         _graph.ShowSpectrum(spectrum, message);
+    }
+
+    private void UpdateProperties()
+    {
+        _propertySheet.ShowProperties(_graph.ShowSpectrumProperties ? _spectrumProperties : null);
+    }
+
+    /// <summary>
+    /// As ViewLibraryDlg.SetupRedundantSpectraCombo: the spectrum of an entry to show, which is the best one until the
+    /// user chooses another from the list, shown when there are more.
+    /// </summary>
+    private SpectrumInfoLibrary? ChooseSpectrum(Library library, ViewLibraryPepInfo pepInfo)
+    {
+        var spectra = library.GetSpectra(pepInfo.Key, null, LibraryRedundancy.all)
+            .Select(spectrum => (Spectrum: spectrum, Name: string.Format(CultureInfo.CurrentCulture, "{0} ({1:F2} min)", spectrum.FileName, spectrum.RetentionTime)))
+            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (spectra.Count <= 1)
+        {
+            _comboRedundantSpectra.IsVisible = false;
+            _redundantSpectraEntry = null;
+            // Some older libraries give only the best spectrum
+            return spectra.Count == 1 ? spectra[0].Spectrum : library.GetSpectra(pepInfo.Key, null, LibraryRedundancy.best).FirstOrDefault();
+        }
+        _comboRedundantSpectra.IsVisible = true;
+        var names = spectra.Select(item => item.Name).ToList();
+        if (!Equals(_redundantSpectraEntry?.Key, pepInfo.Key) || !_redundantSpectraNames.SequenceEqual(names))
+        {
+            _redundantSpectraEntry = pepInfo;
+            _redundantSpectraNames = names;
+            bool updating = _updating;
+            _updating = true;
+            _comboRedundantSpectra.ItemsSource = names;
+            _comboRedundantSpectra.SelectedIndex = Math.Max(0, spectra.FindIndex(item => item.Spectrum.IsBest));
+            _updating = updating;
+        }
+        return spectra[Math.Max(0, _comboRedundantSpectra.SelectedIndex)].Spectrum;
+    }
+
+    // The retention time, collisional cross section and ion mobility of a spectrum, those it has
+    private static string GetSpectrumText(SpectrumInfoLibrary spectrumInfo)
+    {
+        var chromatograms = spectrumInfo.ChromatogramData;
+        var parts = new List<string>();
+        if ((chromatograms?.RetentionTime ?? spectrumInfo.RetentionTime) is { } retentionTime)
+            parts.Add("RT: " + retentionTime.ToString(Formats.RETENTION_TIME, CultureInfo.CurrentCulture));
+        var ionMobility = spectrumInfo.IonMobilityInfo;
+        if (ionMobility != null && !ionMobility.IsEmpty)
+        {
+            if ((chromatograms?.CCS ?? ionMobility.CollisionalCrossSectionSqA) is { } ccs)
+                parts.Add("CCS: " + ccs.ToString("F2", CultureInfo.CurrentCulture));
+            string mobilityText = string.Empty;
+            if (ionMobility.HasIonMobilityValue)
+                mobilityText = string.Format(CultureInfo.CurrentCulture, "IM: {0:F2} {1}", ionMobility.IonMobility.Mobility, ionMobility.IonMobility.UnitsString);
+            if ((ionMobility.HighEnergyIonMobilityValueOffset ?? 0) != 0)
+                mobilityText += string.Format(CultureInfo.CurrentCulture, "({0:F2})", ionMobility.HighEnergyIonMobilityValueOffset);
+            if (mobilityText.Length > 0)
+                parts.Add(mobilityText);
+        }
+        return string.Join("  ", parts);
+    }
+
+    // As ViewLibraryDlg.SetIonMobilityCCSValues, so the entries can be filtered by them
+    private static ViewLibraryPepInfo WithIonMobility(Library library, ViewLibraryPepInfo entry)
+    {
+        var ionMobility = library.TryGetIonMobilityInfos(new[] { entry.Key }, out var ionMobilities)
+            ? ionMobilities.GetIonMobilityDict().Values.SelectMany(values => values).FirstOrDefault()
+            : null;
+        if (ionMobility == null)
+            return entry;
+        if (ionMobility.HasCollisionalCrossSection)
+            entry.CCS = ionMobility.CollisionalCrossSectionSqA;
+        if (ionMobility.HasIonMobilityValue)
+        {
+            entry.IonMobility = ionMobility.IonMobility.Mobility;
+            entry.IonMobilityUnits = ionMobility.IonMobility.UnitsString;
+        }
+        return entry;
     }
 
     // As ViewLibraryDlg's graph: the sequence and charge of a peptide, the name and adduct of a molecule

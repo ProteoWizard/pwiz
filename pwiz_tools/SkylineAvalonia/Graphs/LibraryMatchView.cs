@@ -122,7 +122,17 @@ internal sealed class LibraryMatchView : GraphView
     public bool UseKoina => HasSpectrumChoice && Settings.Default.Koina;
 
     /// <summary>Whether the properties of the spectrum show beside the graph.</summary>
-    public bool ShowSpectrumProperties { get; set; }
+    public bool ShowSpectrumProperties
+    {
+        get => HasSpectrumChoice ? Settings.Default.ViewLibraryMatchPropsVisible : Settings.Default.ViewLibraryPropertiesVisible;
+        private set
+        {
+            if (HasSpectrumChoice)
+                Settings.Default.ViewLibraryMatchPropsVisible = value;
+            else
+                Settings.Default.ViewLibraryPropertiesVisible = value;
+        }
+    }
 
     /// <summary>The spectrum shown and those it could be, or null before there is a document.</summary>
     public LibraryMatchSpectrum? Spectrum => _spectrum;
@@ -191,11 +201,31 @@ internal sealed class LibraryMatchView : GraphView
             Draw(_spectrum);
     }
 
+    // Whether chromatograms show in place of the spectrum: the graph of the document keeps this in the settings, and
+    // the graph of a library starts with it
+    private bool _showChromatograms = Settings.Default.ShowLibraryChromatograms;
+    private bool ShowChromatograms
+    {
+        get => HasSpectrumChoice ? Settings.Default.ShowLibraryChromatograms : _showChromatograms;
+        set
+        {
+            if (HasSpectrumChoice)
+                Settings.Default.ShowLibraryChromatograms = value;
+            else
+                _showChromatograms = value;
+        }
+    }
+
     // The chromatograms the library has with the spectrum, when they are wanted
     private LibraryChromGroup? LoadChromatograms()
     {
-        if (!HasSpectrumChoice || !Settings.Default.ShowLibraryChromatograms || _spectrum!.IsPrediction ||
-            _spectrum.Status != LibraryMatchSpectrum.GraphStatus.Ok)
+        return ShowChromatograms ? GetLibraryChromatograms() : null;
+    }
+
+    /// <summary>The chromatograms the library has with the spectrum shown, or null when it has none.</summary>
+    public LibraryChromGroup? GetLibraryChromatograms()
+    {
+        if (_spectrum == null || _spectrum.IsPrediction || _spectrum.Status != LibraryMatchSpectrum.GraphStatus.Ok)
             return null;
         try
         {
@@ -235,16 +265,24 @@ internal sealed class LibraryMatchView : GraphView
             {
                 Color = ToAvalonia(color),
                 LineWidth = Settings.Default.ChromatogramLineWidth,
-                LegendText = transition != null ? GraphNodeStyle.GetTitle(transition) : chromData.Mz.ToString("0.####", CultureInfo.CurrentCulture),
+                LegendText = transition != null ? GraphNodeStyle.GetTitle(transition) : GetIonName(spectrum, chromData.Mz),
             });
         }
         foreach (double time in new[] { chromatograms.StartTime, chromatograms.EndTime }.Where(time => time > 0))
             plot.Add.VerticalLine(time, 1, ScottPlot.Colors.Black, ScottPlot.LinePattern.Dashed);
+        plot.Title(string.Empty);
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
         ShowLegendAbove(plot);
         ShowPlot();
+    }
+
+    // The ion of the spectrum's peak at an m/z, or the m/z when it is not that of an ion
+    private static string GetIonName(LibraryMatchSpectrum spectrum, double mz)
+    {
+        var peak = spectrum.Peaks.FirstOrDefault(p => p.IsMatched && Math.Abs(p.Mz - mz) < 0.0001);
+        return string.IsNullOrEmpty(peak?.Label) ? mz.ToString("0.####", CultureInfo.CurrentCulture) : peak.Label.Split('\n')[0];
     }
 
     /// <summary>
@@ -254,7 +292,13 @@ internal sealed class LibraryMatchView : GraphView
     public void ShowSpectrum(LibraryMatchSpectrum spectrum, string noSpectrumMessage)
     {
         _spectrum = spectrum;
-        if (spectrum.Status == LibraryMatchSpectrum.GraphStatus.Ok)
+        var chromatograms = LoadChromatograms();
+        if (_chromatograms == null != (chromatograms == null))
+            ForgetZoom();
+        _chromatograms = chromatograms;
+        if (chromatograms != null)
+            DrawChromatograms(spectrum, chromatograms);
+        else if (spectrum.Status == LibraryMatchSpectrum.GraphStatus.Ok)
             Draw(spectrum);
         else
             ShowMessage(noSpectrumMessage);
@@ -424,10 +468,10 @@ internal sealed class LibraryMatchView : GraphView
         options.Add(OptionItem("Observed m/z Values", set.ShowObservedMz, value => set.ShowObservedMz = value));
         options.Add(OptionItem("Mass Error", set.ShowFullScanMassError, value => set.ShowFullScanMassError = value));
         options.Add(OptionItem("Duplicate Ions", set.ShowDuplicateIons, value => set.ShowDuplicateIons = value));
+        if (GetLibraryChromatograms() != null)
+            options.Add(OptionItem("Show Chromatograms", ShowChromatograms, value => ShowChromatograms = value));
         if (HasSpectrumChoice)
         {
-            if (_spectrum?.Spectrum?.LoadChromatogramData() != null)
-                options.Add(OptionItem("Show Chromatograms", set.ShowLibraryChromatograms, value => set.ShowLibraryChromatograms = value));
             if (CanSynchronizeMz?.Invoke() == true)
             {
                 options.Add(OptionItem("Synchronize m/z Scale", set.SyncMZScale, value =>
@@ -439,12 +483,12 @@ internal sealed class LibraryMatchView : GraphView
             if (isProteomic)
                 options.Add(OptionItem("Koina", set.Koina, value => set.Koina = value));
             options.Add(OptionItem("Mirror", set.LibMatchMirror, value => set.LibMatchMirror = value));
-            options.Add(OptionItem("Spectrum Properties", ShowSpectrumProperties, value =>
-            {
-                ShowSpectrumProperties = value;
-                SpectrumChanged?.Invoke();
-            }));
         }
+        options.Add(OptionItem("Spectrum Properties", ShowSpectrumProperties, value =>
+        {
+            ShowSpectrumProperties = value;
+            SpectrumChanged?.Invoke();
+        }));
     }
 
     protected override void WriteData(TextWriter writer)

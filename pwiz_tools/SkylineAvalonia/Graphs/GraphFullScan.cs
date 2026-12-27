@@ -77,6 +77,8 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
     private readonly ToggleButton _filter;
     private readonly ToggleButton _showMobilogram;
     private readonly ToggleButton _showHeatMap;
+    private readonly ToggleButton _showProperties;
+    private readonly SpectrumPropertySheet _propertySheet = new();
     private readonly TextBlock _title = new()
     {
         FontWeight = FontWeight.Bold, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Margin = new Thickness(0, 4)
@@ -121,6 +123,12 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         _filter = NewButton<ToggleButton>("Filter", "Filter Ion Mobility", FilterIonMobility);
         _showMobilogram = NewButton<ToggleButton>("Mobilogram", "Show Mobilogram", ShowMobilogramClicked);
         _showHeatMap = NewButton<ToggleButton>("Heatmap", "Show Ion Mobility Heatmap", ShowHeatMapClicked);
+        _showProperties = NewButton<ToggleButton>("Properties", "Show Spectrum Properties", () =>
+        {
+            Settings.Default.FullScanPropertySheetVisible = _showProperties!.IsChecked == true;
+            UpdateProperties();
+        });
+        _showProperties.IsChecked = Settings.Default.FullScanPropertySheetVisible;
         _zoom.IsChecked = Settings.Default.AutoZoomFullScanGraph;
         _showSpectrum.IsChecked = Settings.Default.SumScansFullScan;
         _filter.IsChecked = Settings.Default.FilterIonMobilityFullScan;
@@ -156,12 +164,13 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         toolbar.Children.AddRange(new Control[]
         {
             NewLabel("Scan type:"), _scanType, _previous, _next, _zoom, _showSpectrum, _showHeatMap, _showMobilogram, _filter,
-            _peakTypeLabel, _peakType
+            _peakTypeLabel, _peakType, _showProperties
         });
         SetDock(toolbar, Avalonia.Controls.Dock.Top);
         SetDock(_title, Avalonia.Controls.Dock.Top);
         SetDock(_legend, Avalonia.Controls.Dock.Bottom);
-        Children.AddRange(new Control[] { toolbar, _title, _legend, _panes });
+        SetDock(_propertySheet, Avalonia.Controls.Dock.Right);
+        Children.AddRange(new Control[] { toolbar, _propertySheet, _title, _legend, _panes });
         _panes.Children.AddRange(new Control[] { _spectrumPane, _heatMapPane, _mobilogramPane });
         LayOutPanes();
         UpdateStepButtons();
@@ -205,6 +214,10 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
     {
         if (_disposed)
             return;
+        // Known before the first scan is shown, too
+        bool documentChanged = !ReferenceEquals(_document, state.Document);
+        _document = state.Document;
+        _selectedTransition = GraphSelection.Create(state.Document, state.Selection.FirstOrDefault())?.SelectedTransition;
         var filePath = _scanHelper.ScanProvider.DataFilePath;
         if (filePath == null)
             return;
@@ -214,8 +227,8 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             ShowScan(null);
             return;
         }
-        _document = state.Document;
-        _selectedTransition = GraphSelection.Create(state.Document, state.Selection.FirstOrDefault())?.SelectedTransition;
+        if (documentChanged)
+            UpdateProperties();
         // Annotated peaks follow the document, the selection and the ions the user chose to see
         if (IsAnnotated && !Equals(_annotationKey, AnnotationKey))
             Draw();
@@ -236,6 +249,12 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         _spectrumPane.ShowMessage(message);
         _heatMapPane.ShowMessage(message);
         _mobilogramPane.ShowMessage(string.Empty);
+        _propertySheet.ShowProperties(null);
+    }
+
+    private void UpdateProperties()
+    {
+        _propertySheet.ShowProperties(HasSpectra && _showProperties.IsChecked == true ? _spectra.CreateProperties(_document) : null);
     }
 
     public void Dispose()
@@ -471,6 +490,7 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         }
         if (IsSpectrumShown)
             DrawSpectrum();
+        UpdateProperties();
     }
 
     private (double Min, double Max) GetMzRange()

@@ -43,7 +43,6 @@ using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.UtilUI;
-using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 using Transition = pwiz.Skyline.Model.Transition;
 using PeakType = pwiz.Skyline.Model.Results.MsDataFileScanHelper.PeakType;
@@ -106,10 +105,6 @@ namespace pwiz.Skyline.Controls.Graphs
         // Tracks the previous precursor identity so we can clear pinned rulers
         // when the user navigates to a different peptide/precursor.
         private object _lastPrecursorId;
-
-        // status info to calculate point dot products
-        private SpectrumPeaksInfo.MI[] _peaks;
-        private GraphSpectrum.Precursor _precursor;
 
         private int[] _transitionIndex;
         private MzRange _requestedRange;
@@ -1563,193 +1558,11 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void PopulateProperties()
         {
-            bool hasIonMobilityDimension = _msDataFileScanHelper.MsDataSpectra.Length > 1 ||
-                                           _msDataFileScanHelper.MsDataSpectra.First().IonMobilities != null;
-
-            var spectra = _msDataFileScanHelper.MsDataSpectra;
-            FullScanProperties spectrumProperties = null;
-            if (spectra.Any())
-            {
-                spectrumProperties = FullScanProperties.CreateProperties(spectra[0]);
-
-                MsPrecursor spectrumPrecursor = _msDataFileScanHelper.MsDataSpectra.SelectMany(spectrum => spectrum.Precursors).LastOrDefault();
-                if (spectrumPrecursor.PrecursorCollisionEnergy != null)
-                    spectrumProperties.CE = spectrumPrecursor.PrecursorCollisionEnergy.Value.ToString(Formats.OPT_PARAMETER);
-
-                var transition = _msDataFileScanHelper.CurrentTransition;
-                if (transition != null)
-                {
-                    if (transition.IonMobilityInfo != null && transition.IonMobilityInfo.IonMobilityAndCCS != null)
-                    {
-                        var imAndCss = transition.IonMobilityInfo.IonMobilityAndCCS;
-                        if (imAndCss.HasIonMobilityValue)
-                        {
-                            var mobility = imAndCss.IonMobility.Mobility.Value;
-                            spectrumProperties.IonMobility = TextUtil.SpaceSeparate(mobility.ToString(Formats.IonMobility),
-                                imAndCss.IonMobility.UnitsString);
-                        }
-                        if(imAndCss.HasCollisionalCrossSection)
-                            spectrumProperties.CCS = imAndCss.CollisionalCrossSectionSqA.Value.ToString(Formats.CCS);
-                    }
-                }
-                if (hasIonMobilityDimension)
-                {
-                    double minIonMobilityFilter, maxIonMobilityFilter;
-                    var fullScans = _msDataFileScanHelper.GetFilteredScans(out minIonMobilityFilter, out maxIonMobilityFilter); // Get range of IM values for all products and precursors
-
-                    var ionMobilityMin = double.MaxValue;
-                    var ionMobilityMax = double.MinValue;
-                    foreach (var scan in fullScans)
-                    {
-                        var mobility = scan.MinIonMobility ?? scan.IonMobility?.Mobility;
-                        if (mobility.HasValue)
-                            ionMobilityMin = Math.Min(ionMobilityMin, mobility.Value);
-                        mobility = scan.MaxIonMobility ?? scan.IonMobility?.Mobility;
-                        if (mobility.HasValue)
-                            ionMobilityMax = Math.Max(ionMobilityMax, mobility.Value);
-                    }
-                    spectrumProperties.IonMobilityRange = TextUtil.AppendColon(ionMobilityMin.ToString(Formats.IonMobility)) + ionMobilityMax.ToString(Formats.IonMobility);
-                    if(_msDataFileScanHelper.GetIonMobilityFilterDisplayRange(out minIonMobilityFilter, out maxIonMobilityFilter, ChromSource.unknown))
-                        spectrumProperties.IonMobilityFilterRange = TextUtil.AppendColon(minIonMobilityFilter.ToString(Formats.IonMobility)) + maxIonMobilityFilter.ToString(Formats.IonMobility);
-                    spectrumProperties.DataPoints = fullScans.Select(scan => scan.Intensities.Length).Sum().ToString(@"N0");
-                    spectrumProperties.MzCount = fullScans.SelectMany(scan => scan.Mzs).Distinct().Count().ToString(@"N0");
-                    
-                    if(fullScans.Any(scan => scan.IonMobilities != null))
-                        spectrumProperties.IonMobilityCount = fullScans.Where(scan => scan.IonMobilities != null)
-                            .Select(scan => scan.IonMobilities.Distinct().Count()).Sum().ToString(@"N0");
-
-                    if(_msDataFileScanHelper.MsDataSpectra.Length > 1)
-                        spectrumProperties.ScanId = TextUtil.SpaceSeparate(_msDataFileScanHelper.MsDataSpectra[0].Id, @"-", _msDataFileScanHelper.MsDataSpectra.Last().Id);
-                    else
-                        spectrumProperties.ScanId = _msDataFileScanHelper.MsDataSpectra[0].Id; 
-
-                    if (_msDataFileScanHelper.CurrentTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset != null)
-                        spectrumProperties.HighEnergyOffset = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset.ToString();
-                }
-                else
-                {
-                    spectrumProperties.MzCount = spectra[0].Mzs.Length.ToString(@"N0");
-
-                    var parts = _msDataFileScanHelper.MsDataSpectra[0].Id.Split('.'); // Check for merge.frame.start.stop from 3-array IMS data
-                    var id = parts.Length < 4
-                        ? _msDataFileScanHelper.MsDataSpectra[0].Id
-                        : string.Format(@"{0}.{1}-{0}.{2}", parts[1], parts[2], parts[3]);
-                    var ionMobility = _msDataFileScanHelper.MsDataSpectra[0].IonMobility;
-                    spectrumProperties.ScanId = id;
-                    if (ionMobility.HasValue)
-                        spectrumProperties.IonMobility = ionMobility.ToString();
-                }
-                if (_msDataFileScanHelper.MsDataSpectra.Any(scan=>scan.Metadata.InjectionTime.HasValue))
-                {
-                    var injectionTime = _msDataFileScanHelper.MsDataSpectra.Sum(scan => scan.Metadata.InjectionTime);
-                    spectrumProperties.InjectionTime = injectionTime.Value.ToString(@"0.####", CultureInfo.CurrentCulture);
-                }
-
-                if (_msDataFileScanHelper.MsDataSpectra.Any(scan => scan.Metadata.TotalIonCurrent.HasValue))
-                {
-                    spectrumProperties.TotalIonCurrent = _msDataFileScanHelper.MsDataSpectra
-                        .Sum(scan => scan.Metadata.TotalIonCurrent ?? 0.0).ToString(Formats.PEAK_AREA);
-                }
-
-                if (_documentContainer is SkylineWindow stateProvider)
-                {
-                    var chromSet = stateProvider.DocumentUI.Settings.MeasuredResults?.Chromatograms.FirstOrDefault(
-                        chrom => chrom.ContainsFile(_msDataFileScanHelper.ScanProvider.DataFilePath));
-                    spectrumProperties.ReplicateName = chromSet?.Name;
-                    if (_peaks?.Length > 0)
-                    {
-                        var nodePath = DocNodePath.GetNodePath(_msDataFileScanHelper.CurrentTransition?.Id,
-                            _documentContainer.DocumentUI);
-                        //if current transition is deleted look up precursor from any of the transitions in the graph
-                        if(nodePath == null)
-                        {
-                            foreach (var t in _msDataFileScanHelper.ScanProvider.Transitions)
-                            {
-                                nodePath = DocNodePath.GetNodePath(t.Id, _documentContainer.DocumentUI);
-                                if (nodePath != null)
-                                    break;
-                            }
-                        }
-
-                        if (nodePath !=null)
-                        {
-                            if (!ReferenceEquals(nodePath.Precursor, _precursor?.DocNode))
-                            {
-                                _precursor = new GraphSpectrum.Precursor(_documentContainer.DocumentUI.Settings, null,
-                                    nodePath.Peptide, nodePath.Precursor);
-                            }
-
-                            // expectedSpectrum to docTransitions join
-                            var thisSpectrumHash = GetPeakIntensities(
-                                _msDataFileScanHelper.ScanProvider.Transitions.ToList(), stateProvider.DocumentUI);
-
-                            var isMs1 = _msDataFileScanHelper.Source == ChromSource.ms1;
-                            if (_precursor.Spectra?.Count > 0)
-                            {
-                                if (_precursor.DocNode.Transitions.Count(t => t.IsMs1 == isMs1) > 1)
-                                {
-                                    var dotpList = (
-                                        from peakDoc in _precursor.DocNode.Transitions
-                                        join peakSpec in thisSpectrumHash on ReferenceValue.Of(peakDoc.Id) equals peakSpec.Key
-                                        where peakDoc.IsMs1 == isMs1 && (peakDoc.HasLibInfo || peakDoc.IsMs1)
-                                        select new
-                                        {
-                                            expected = peakDoc.IsMs1
-                                                ? peakDoc.IsotopeDistInfo.Proportion
-                                                : peakDoc.LibInfo.Intensity,
-                                            actual = peakSpec.Value
-                                        }).ToList();
-
-                                    if (dotpList.Count > 1)
-                                    {
-                                        var dotp = new Statistics(dotpList.Select(d => (double)d.expected))
-                                            .NormalizedContrastAngleSqrt(new Statistics(
-                                                dotpList.Select(d => d.actual))).ToString(Formats.PEAK_FOUND_RATIO);
-                                        if (isMs1)
-                                            spectrumProperties.idotp = dotp;
-                                        else
-                                            spectrumProperties.dotp = dotp;
-                                    }
-                                }
-                            }
-                        }                    }
-                }
-            }
+            var spectrumProperties = _spectra.CreateProperties((_documentContainer as SkylineWindow)?.DocumentUI);
 
             // avoid control refresh if there are no changes
             if (graphControlExtension.PropertiesSheet.SelectedObject == null || graphControlExtension.PropertiesSheet.SelectedObject is FullScanProperties currentProps && !currentProps.IsSameAs(spectrumProperties))
                 graphControlExtension.SetSelectedObjectPreservingExpansion(spectrumProperties);
-        }
-
-        private Dictionary<ReferenceValue<Identity>, double> GetPeakIntensities(
-            List<TransitionFullScanInfo> transitions, SrmDocument document)
-        {
-            
-            var docTransitions = CollectionUtil.SafeToDictionary(
-                transitions.Select(t => new KeyValuePair<SignedMz, TransitionFullScanInfo>(t.ProductMz, t)));
-
-            var isNegative = (_precursor.DocNode.Id as TransitionGroup)?.PrecursorAdduct.AdductCharge < 0;
-            var signedQ1FilterValues = docTransitions.Select(q => q.Key).ToList();
-            var key = new PrecursorTextId(_precursor.DocNode.PrecursorMz, null, null, null, null, ChromExtractor.summed);
-            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, false, false);
-            filter.AddQ1FilterValues(signedQ1FilterValues, mz =>
-            {
-                docTransitions.TryGetValue(new SignedMz(mz, isNegative), out var transitionFullScanInfo);
-                return transitionFullScanInfo?.ExtractionWidth ??
-                       document.Settings.TransitionSettings.FullScan.GetProductFilterWindow(mz);
-            });
-
-            // extract peak intensities for the document fragments from the current spectrum
-            var expectedSpectrum = filter.FilterQ1SpectrumList(new[] { new MsDataSpectrum
-                { Mzs = _peaks.Select(p => p.Mz).ToArray(), Intensities = _peaks.Select(p => (double)p.Intensity).ToArray(), NegativeCharge = isNegative } });
-
-            // expectedSpectrum to docTransitions join
-            var thisSpectrumHash = Enumerable.Range(0, expectedSpectrum.ProductFilters.Length)
-                .Select(i => new { mz = expectedSpectrum.ProductFilters[i].TargetMz, intensity = (double)expectedSpectrum.Intensities[i] })
-                .Where(d => docTransitions.ContainsKey(d.mz) && docTransitions[d.mz]?.Id is Transition)
-                .ToDictionary(d => ReferenceValue.Of(docTransitions[d.mz].Id), d => d.intensity);
-
-            return thisSpectrumHash;
         }
 
         private class RankingContext
@@ -1923,11 +1736,6 @@ namespace pwiz.Skyline.Controls.Graphs
         {
 
             _spectra.GetPeaks(out var mzs, out var intensities);
-
-            // Save the full spectrum for later use in dotp calculation
-            _peaks = new SpectrumPeaksInfo.MI[mzs.Count];
-            for (int i = 0; i < _peaks.Length; i++)
-                _peaks[i] = new SpectrumPeaksInfo.MI() { Mz = mzs[i], Intensity = (float)intensities[i] };
 
             if (_msDataFileScanHelper.Source == ChromSource.fragment)
             {

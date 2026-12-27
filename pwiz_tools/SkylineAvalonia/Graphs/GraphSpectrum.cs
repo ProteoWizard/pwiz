@@ -18,13 +18,11 @@
  * limitations under the License.
  */
 
-using System.ComponentModel;
 using Avalonia.Controls;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
-using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.ToolsUI;
 
@@ -48,7 +46,7 @@ internal sealed class GraphSpectrum : DockPanel, ILiveReport, IGraphHost
     private readonly ComboBox _mirrorSpectra = new() { Name = "comboMirrorSpectrum", MinWidth = 160, VerticalAlignment = CENTER };
     private readonly StackPanel _collisionEnergyPanel;
     private readonly ComboBox _collisionEnergy = new() { Name = "comboCE", MinWidth = 60, ItemsSource = ToolOptionsUI.CollisionEnergies };
-    private readonly TextGrid _properties = new() { Width = 260, IsVisible = false };
+    private readonly SpectrumPropertySheet _properties = new();
     private bool _inUpdateControls;
 
     public GraphSpectrum()
@@ -163,20 +161,7 @@ internal sealed class GraphSpectrum : DockPanel, ILiveReport, IGraphHost
         _mirrorPanel.IsVisible = _spectrumPanel.IsVisible && Settings.Default.LibMatchMirror && !_graph.UseKoina;
         _collisionEnergyPanel.IsVisible = _graph.UseKoina;
         _toolbar.IsVisible = _precursorPanel.IsVisible || _spectrumPanel.IsVisible || _collisionEnergyPanel.IsVisible;
-        UpdateProperties(spectrum);
-    }
-
-    // As the property sheet of MsGraphExtension: the properties which have values, by category
-    private void UpdateProperties(LibraryMatchSpectrum spectrum)
-    {
-        var properties = _graph.ShowSpectrumProperties ? spectrum.CreateProperties() : null;
-        _properties.IsVisible = properties != null;
-        if (properties == null)
-            return;
-        _properties.SetRows(new[] { "Property", "Value" }, properties.GetProperties().OfType<PropertyDescriptor>()
-            .GroupBy(property => property.Category)
-            .SelectMany(category => category)
-            .Select(property => new[] { property.DisplayName, property.GetValue(properties)?.ToString() ?? string.Empty }));
+        _properties.ShowProperties(_graph.ShowSpectrumProperties ? spectrum.CreateProperties() : null);
     }
 
     private static void SetItems(ComboBox comboBox, IList<string> items, int selectedIndex)

@@ -240,8 +240,8 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
 
     private static string EngineDisplayName(SearchEngine engine) => engine switch
     {
-        SearchEngine.MSAmanda => "MS Amanda",
         SearchEngine.MSGFPlus => "MS-GF+",
+        SearchEngine.Tide => "Tide-Search",
         SearchEngine.DIANN => "DIA-NN",
         _ => engine.ToString(),
     };
@@ -428,8 +428,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
             LoadPresets(_lastAppliedPreset?.Name);
             return;
         }
-        if (CurrentPage != Pages.spectra_page && Settings.Default.WarnOnPresetChange && !await MultiButtonMsgDlg.ShowOkCancel(this,
-                "Changing the preset will replace the settings chosen on every page of this wizard. Do you want to continue?"))
+        if (CurrentPage != Pages.spectra_page && !await WarnOnPresetChangeDlg.Confirm(this))
             LoadPresets(_lastAppliedPreset?.Name);
         else
             await ApplyPreset(Settings.Default.SearchSettingsPresets[name]);
