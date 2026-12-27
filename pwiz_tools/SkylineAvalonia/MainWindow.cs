@@ -116,6 +116,7 @@ internal sealed partial class MainWindow : Window
     private readonly ComboBox _modeChooser = new() { MinWidth = 160, VerticalAlignment = VerticalAlignment.Center };
     private SrmDocument.DOCUMENT_TYPE _modeUI = SrmDocument.DOCUMENT_TYPE.proteomic;
     private bool _settingModeUI;
+    private Menus.FileCommands _fileCommands = null!;
     private readonly MenuItem _groupComparisonsMenu = new() { Header = "_Group Comparisons" };
     private readonly MenuItem _listsMenu = new() { Header = "_Lists" };
     private readonly Factory _factory = new();
@@ -590,7 +591,7 @@ internal sealed partial class MainWindow : Window
         var importFasta = new MenuItem { Header = "_FASTA..." };
         importFasta.Click += async (_, _) => await ImportFastaAsync();
         import.Items.Add(importFasta);
-        var fileCommands = new Menus.FileCommands(this);
+        var fileCommands = _fileCommands = new Menus.FileCommands(this);
         import.Items.Add(fileCommands.ImportAssayLibraryItem());
         import.Items.Add(fileCommands.ImportTransitionListItem());
         import.Items.Add(fileCommands.ImportDocumentItem());
@@ -969,10 +970,13 @@ internal sealed partial class MainWindow : Window
             var peptideSettings = task.Result;
             if (Document == null)
                 return;
+            var oldStandard = pwiz.Skyline.Model.Irt.RCalcIrt.IrtPeptides(Document).ToHashSet();
             if (peptideSettings != null)
                 ChangePeptideSettings(peptideSettings);
             if (dlg.ExploreLibraryName != null)
                 SettingsUI.ViewLibraryDlg.ShowFor(this, dlg.ExploreLibraryName);
+            if (peptideSettings != null)
+                _ = SettingsUI.AddIrtStandardsToDocumentDlg.OfferStandards(this, oldStandard, _fileCommands.FindSpectralLibrary);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 

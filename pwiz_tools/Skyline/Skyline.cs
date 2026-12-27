@@ -2066,83 +2066,20 @@ namespace pwiz.Skyline
             }
             if (calc == null)
                 return;
-            var newStandard = calc.GetStandardPeptides().ToArray();
-            if (newStandard.Length == 0 || newStandard.Length == oldStandard.Count && newStandard.All(oldStandard.Contains))
-            {
-                // Standard peptides have not changed
-                return;
-            }
-            
-            // Determine which peptides are in the standard, but not in the document
-            var documentPeps = new TargetMap<bool>(Document.Molecules.Select(pep => new KeyValuePair<Target, bool>(pep.ModifiedTarget, true)));
-            var missingPeptides = new TargetMap<bool>(newStandard.Where(pep => !documentPeps.ContainsKey(pep)).Select(target => new KeyValuePair<Target, bool>(target, true)));
-            if (missingPeptides.Count == 0)
+            var standardsToAdd = IrtStandardsToAdd.Find(Document, oldStandard, calc);
+            if (standardsToAdd == null)
                 return;
 
-            SrmDocument newDoc = null;
-            IdentityPath firstAdded = null;
-            var numTransitions = 0;
-            Func<SrmDocumentPair, AuditLogEntry> dlgCreate = null;
-            if (!string.IsNullOrEmpty(calc.DocumentXml))
+            using (var dlg = new AddIrtStandardsToDocumentDlg())
             {
-                using (var reader = new StringReader(calc.DocumentXml))
-                using (var dlg = new AddIrtStandardsToDocumentDlg())
+                if (dlg.ShowDialog(this) != DialogResult.Yes)
+                    return;
+                var newDoc = standardsToAdd.AddToDocument(Document, dlg.NumTransitions, FindSpectralLibrary);
+                if (newDoc != null)
                 {
-                    if (dlg.ShowDialog(this) == DialogResult.Yes)
-                    {
-                        newDoc = Document.ImportDocumentXml(reader,
-                            string.Empty,
-                            MeasuredResults.MergeAction.remove,
-                            false,
-                            FindSpectralLibrary,
-                            Document.Children.Any() ? new IdentityPath(Document.Children.First().Id) : null,
-                            out firstAdded,
-                            out _,
-                            false);
-                        numTransitions = dlg.NumTransitions;
-                        dlgCreate = dlg.FormSettings.EntryCreator.Create;
-                    }
+                    ModifyDocument(SkylineResources.SkylineWindow_AddStandardsToDocument_Add_standard_peptides,
+                        _ => newDoc, dlg.FormSettings.EntryCreator.Create);
                 }
-            }
-            else
-            {
-                var matchingStandard = IrtStandard.WhichStandard(newStandard);
-                if (matchingStandard != null && matchingStandard.HasDocument)
-                {
-                    using (var dlg = new AddIrtStandardsToDocumentDlg())
-                    {
-                        if (dlg.ShowDialog(this) == DialogResult.Yes)
-                        {
-                            newDoc = matchingStandard.ImportTo(Document, FindSpectralLibrary, out firstAdded);
-                            numTransitions = dlg.NumTransitions;
-                            dlgCreate = dlg.FormSettings.EntryCreator.Create;
-                        }
-                    }
-                }
-            }
-
-            var standardPepGroup = firstAdded != null ? (PeptideGroupDocNode)newDoc?.FindNode(firstAdded) : null;
-            if (standardPepGroup != null)
-            {
-                ModifyDocument(SkylineResources.SkylineWindow_AddStandardsToDocument_Add_standard_peptides, _ =>
-                {
-                    var pepList = new List<DocNode>();
-                    foreach (var nodePep in standardPepGroup.Peptides.Where(pep => missingPeptides.ContainsKey(pep.ModifiedTarget)))
-                    {
-                        var tranGroupList = new List<DocNode>();
-                        foreach (TransitionGroupDocNode nodeTranGroup in nodePep.Children)
-                        {
-                            var transitions = nodeTranGroup.Transitions.OrderBy(nodeTran => nodeTran.LibInfo?.Rank).Take(numTransitions).ToArray();
-                            Array.Sort(transitions, TransitionGroup.CompareTransitions);
-                            tranGroupList.Add(nodeTranGroup.ChangeChildren(transitions.Cast<DocNode>().ToList()));
-                        }
-
-                        pepList.Add(nodePep.ChangeChildren(tranGroupList));
-                    }
-
-                    var newStandardPepGroup = standardPepGroup.ChangeChildren(pepList);
-                    return (SrmDocument) newDoc.ReplaceChild(newStandardPepGroup);
-                }, dlgCreate);
             }
         }
 

@@ -48,8 +48,8 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
             InitializeComponent();
 
-            comboProteins.Items.Add(new ComboBoxProtein(null));
-            comboProteins.Items.AddRange(document.MoleculeGroups.Select(protein => new ComboBoxProtein(protein))
+            comboProteins.Items.Add(new IrtStandardProtein(null));
+            comboProteins.Items.AddRange(document.MoleculeGroups.Select(protein => new IrtStandardProtein(protein))
                 .Where(protein => protein.PeptideStrings(TargetResolver).Any()).ToArray());
             comboProteins.SelectedIndex = 0;
             if (comboProteins.Items.Count == 1)
@@ -60,10 +60,10 @@ namespace pwiz.Skyline.SettingsUI.Irt
             // Find and select matching protein
             for (var i = 1; i < comboProteins.Items.Count; i++)
             {
-                var item = (ComboBoxProtein) comboProteins.Items[i];
+                var item = (IrtStandardProtein) comboProteins.Items[i];
                 if (item.Protein.PeptideCount != PeptideLines.Length)
                     continue;
-                var targets = new TargetMap<bool>(((ComboBoxProtein) comboProteins.Items[i]).Protein.Peptides.Select(pep =>
+                var targets = new TargetMap<bool>(((IrtStandardProtein) comboProteins.Items[i]).Protein.Peptides.Select(pep =>
                     new KeyValuePair<Target, bool>(pep.ModifiedTarget, true)));
                 if (PeptideLines.All(line => targets.ContainsKey(new Target(line))))
                 {
@@ -99,20 +99,20 @@ namespace pwiz.Skyline.SettingsUI.Irt
             set { textPeptides.Lines = value; }
         }
 
-        public IEnumerable<PeptideGroupDocNode> Proteins => comboProteins.Items.Cast<ComboBoxProtein>()
+        public IEnumerable<PeptideGroupDocNode> Proteins => comboProteins.Items.Cast<IrtStandardProtein>()
             .Where(obj => obj.IsNotNull).Select(protein => protein.Protein);
 
         public PeptideGroupDocNode SelectedProtein
         {
             get
             {
-                return ((ComboBoxProtein) comboProteins.SelectedItem).Protein;
+                return ((IrtStandardProtein) comboProteins.SelectedItem).Protein;
             }
             set
             {
                 for (var i = 0; i < comboProteins.Items.Count; i++)
                 {
-                    var protein = (ComboBoxProtein) comboProteins.Items[i];
+                    var protein = (IrtStandardProtein) comboProteins.Items[i];
                     if (!protein.IsNotNull)
                     {
                         if (value == null)
@@ -172,7 +172,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
             }
 
             ReplacementProtein = null;
-            var selected = (ComboBoxProtein) comboProteins.SelectedItem;
+            var selected = (IrtStandardProtein) comboProteins.SelectedItem;
             if (selected.IsNotNull)
             {
                 var removedPeptides = selected.RemovedPeptides(TargetResolver, textPeptides.Lines).ToArray();
@@ -207,49 +207,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
         private void comboProteins_SelectedIndexChanged(object sender, EventArgs e)
         {
-            PeptideLines = ((ComboBoxProtein) comboProteins.SelectedItem).PeptideStrings(TargetResolver).ToArray();
-        }
-
-        private class ComboBoxProtein
-        {
-            public PeptideGroupDocNode Protein { get; }
-
-            public bool IsNotNull => Protein != null;
-
-            public ComboBoxProtein(PeptideGroupDocNode protein)
-            {
-                Protein = protein;
-            }
-
-            public IEnumerable<string> PeptideStrings(TargetResolver targetResolver)
-            {
-                return Protein?.Molecules.Select(pep => targetResolver.FormatTarget(pep.ModifiedTarget)) ?? new string[0];
-            }
-
-            private static TargetMap<bool> TextTargets(TargetResolver targetResolver, IEnumerable<string> pepLines)
-            {
-                return new TargetMap<bool>(pepLines.Select(line => line.Trim())
-                    .Where(line => !string.IsNullOrEmpty(line))
-                    .Select(line => new KeyValuePair<Target, bool>(targetResolver.ResolveTarget(line), true)));
-            }
-
-            public IEnumerable<PeptideDocNode> RemovedPeptides(TargetResolver targetResolver, IEnumerable<string> pepLines)
-            {
-                var textTargets = TextTargets(targetResolver, pepLines);
-                return Protein.Molecules.Where(nodePep => !textTargets.ContainsKey(nodePep.ModifiedTarget));
-            }
-
-            public PeptideGroupDocNode RemovePeptides(TargetResolver targetResolver, IEnumerable<string> pepLines)
-            {
-                var textTargets = TextTargets(targetResolver, pepLines);
-                return (PeptideGroupDocNode) Protein.ChangeChildren(Protein.Molecules
-                    .Where(molecule => textTargets.ContainsKey(molecule.ModifiedTarget)).Cast<DocNode>().ToList());
-            }
-
-            public override string ToString()
-            {
-                return Protein?.Name ?? string.Empty;
-            }
+            PeptideLines = ((IrtStandardProtein) comboProteins.SelectedItem).PeptideStrings(TargetResolver).ToArray();
         }
 
         private void btnUseResults_Click(object sender, EventArgs e)

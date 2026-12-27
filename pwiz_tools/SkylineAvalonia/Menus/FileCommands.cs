@@ -235,7 +235,7 @@ internal sealed class FileCommands
     }
 
     // Asks for a library of an imported document that is not where the document says, from the thread importing it
-    private string? FindSpectralLibrary(string libraryName, string fileName)
+    public string? FindSpectralLibrary(string libraryName, string fileName)
     {
         return Dispatcher.UIThread.InvokeAsync(() => _mainWindow.FileDialogs.ShowOpenFileDialog(_mainWindow, new FileDialogOptions
         {

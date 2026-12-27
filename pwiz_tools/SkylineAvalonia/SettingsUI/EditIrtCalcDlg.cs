@@ -25,6 +25,7 @@ using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
@@ -73,6 +74,7 @@ internal sealed class EditIrtCalcDlg : Window
     private readonly TextBlock _numStandards = new();
     private readonly TextBlock _numPeptides = new();
     private readonly Button _calibrate = new() { Content = "Calibrate..." };
+    private readonly Button _chooseStandards = new() { Content = "Choose Standards..." };
     private readonly ComboBox _regressionType = new() { MinWidth = 160 };
     private readonly CheckBox _redundant = new() { Content = "Store redundant iRT values" };
     private IrtDb? _originalDb;
@@ -122,6 +124,8 @@ internal sealed class EditIrtCalcDlg : Window
         var standards = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         standards.Children.Add(_standards);
         standards.Children.Add(_calibrate);
+        _chooseStandards.Click += async (_, _) => await ChangeStandardPeptides();
+        standards.Children.Add(_chooseStandards);
         _numStandards.VerticalAlignment = VerticalAlignment.Center;
         standards.Children.Add(_numStandards);
         fields.Children.Add(standards);
@@ -312,6 +316,37 @@ internal sealed class EditIrtCalcDlg : Window
         SetStandardPeptides(edited.Peptides);
     }
 
+    /// <summary>
+    /// As EditIrtCalcDlg.ChangeStandardPeptides: chooses which of the peptides are the standards. Peptides taken off the
+    /// document's protein of standards can be removed from the document too.
+    /// </summary>
+    private async Task ChangeStandardPeptides()
+    {
+        var mainWindow = MainWindow;
+        var dlg = new ChangeIrtPeptidesDlg(mainWindow?.Document ?? _document, AllPeptides.ToArray());
+        if (!await dlg.ShowDialog<bool>(this))
+            return;
+        SetStandardPeptides(dlg.Peptides.OrderBy(peptide => peptide.Irt).ToList());
+        if (dlg.ReplacementProtein is { } protein && mainWindow != null)
+        {
+            mainWindow.DocumentWindow.ModifyDocument("Removed peptides on iRT standard protein",
+                document => (SrmDocument)document.ReplaceChild(IdentityPath.ROOT, protein),
+                docPair => AuditLogEntry.DiffDocNodes(MessageType.modified, docPair, AuditLogEntry.GetNodeName(docPair.OldDoc, protein)));
+        }
+    }
+
+    // The main window which this window, or one that owns it, belongs to
+    private MainWindow? MainWindow
+    {
+        get
+        {
+            var owner = Owner;
+            while (owner is Window window and not SkylineAvalonia.MainWindow)
+                owner = window.Owner;
+            return owner as MainWindow;
+        }
+    }
+
     private void SetStandardPeptides(IEnumerable<DbIrtPeptide> peptides)
     {
         _standardPeptides.Clear();
@@ -427,6 +462,7 @@ internal sealed class EditIrtCalcDlg : Window
     private void UpdateNumPeptides()
     {
         _calibrate.Content = _libraryPeptides.Count != 0 ? "Recalibrate..." : "Calibrate...";
+        _chooseStandards.IsVisible = _libraryPeptides.Count != 0;
         _numPeptides.Text = string.Format(CultureInfo.CurrentCulture, _libraryPeptides.Count == 1 ? "{0} Peptide" : "{0} Peptides", _libraryPeptides.Count);
     }
 
