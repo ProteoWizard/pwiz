@@ -651,7 +651,12 @@ namespace pwiz.SkylineTestUtil
 
             // While a change in Skyline schema is often associated with change in audit log
             // schema, it's not always the case
-            if (double.Parse(version, CultureInfo.InvariantCulture) > 4.21)
+            var formatVersion = double.Parse(version, CultureInfo.InvariantCulture);
+            if (formatVersion >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT.AsDouble())
+            {
+                version = DocumentFormat.AUDIT_LOG_MESSAGE_TEXT.ToString();
+            }
+            else if (formatVersion > 4.21)
             {
                 version = "4.21";
             }

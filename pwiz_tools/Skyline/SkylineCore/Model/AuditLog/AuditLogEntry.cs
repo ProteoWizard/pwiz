@@ -250,7 +250,13 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public void WriteXml(XmlWriter writer)
         {
-            AuditLogEntries.Enumerate().ForEach(writer.WriteElement);
+            var documentFormat = FormatVersion ?? DocumentFormat.CURRENT;
+            foreach (var entry in AuditLogEntries.Enumerate())
+            {
+                writer.WriteStartElement(AuditLogEntry.XML_ROOT);
+                entry.WriteXml(writer, documentFormat);
+                writer.WriteEndElement();
+            }
         }
 
         private enum EL
@@ -678,6 +684,20 @@ namespace pwiz.Skyline.Model.AuditLog
             private set { _enExtraInfo = value; }
         }
 
+        private string _extraInfoText;
+        /// <summary>
+        /// The extra info as English text with its arguments in place, or null if there is none.
+        /// </summary>
+        private string ExtraInfoText
+        {
+            get
+            {
+                if (_extraInfoText == null && !string.IsNullOrEmpty(ExtraInfo))
+                    _extraInfoText = AuditLogMessageText.Format(AuditLogMessage.MessageFromLogText(ExtraInfo));
+                return _extraInfoText;
+            }
+        }
+
         private string ComputeEnExtraInfo()
         {
             return LogMessage
@@ -839,6 +859,7 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im =>
             {
                 im._enExtraInfo = null;
+                im._extraInfoText = null;
                 im.ExtraInfo = extraInfo;
             });
         }
@@ -1386,6 +1407,7 @@ namespace pwiz.Skyline.Model.AuditLog
             all_info,
             reason,
             extra_info,
+            text,
             en_extra_info,
             hash,
         }
@@ -1396,6 +1418,11 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         public void WriteXml(XmlWriter writer)
+        {
+            WriteXml(writer, DocumentFormat.CURRENT);
+        }
+
+        public void WriteXml(XmlWriter writer, DocumentFormat documentFormat)
         {
             writer.WriteAttribute(ATTR.skyline_version, SkylineVersion);
             writer.WriteAttribute(ATTR.time_stamp, FormatSerializationString(TimeStampUTC, TimeZoneOffset)); // e.g 2008-10-01T17:04:32-8 or  2008-10-01T17:04:32+2 or  2008-10-01T17:04:32Z);
@@ -1411,22 +1438,69 @@ namespace pwiz.Skyline.Model.AuditLog
             if (!string.IsNullOrEmpty(Reason))
                 writer.WriteElementString(EL.reason, Reason);
 
+            var writeMessageText = documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT;
+            // A version that cannot show the extra info gets the English text
+            var writeEnglishExtraInfo = !writeMessageText && LogMessage.HasNewTokens(ExtraInfo);
             if (!string.IsNullOrEmpty(ExtraInfo))
-                writer.WriteElementString(EL.extra_info, ExtraInfo.EscapeNonPrintableChars());
+            {
+                if (writeMessageText)
+                {
+                    writer.WriteStartElement(EL.extra_info);
+                    writer.WriteElementString(EL.text, ExtraInfoText);
+                    writer.WriteEndElement();
+                }
+                else
+                {
+                    writer.WriteElementString(EL.extra_info, writeEnglishExtraInfo ? EnExtraInfo : ExtraInfo.EscapeNonPrintableChars());
+                }
+            }
 
-            writer.WriteElement(EL.undo_redo, UndoRedo);
-            writer.WriteElement(EL.summary, Summary);
+            WriteMessage(writer, EL.undo_redo, UndoRedo, documentFormat);
+            WriteMessage(writer, EL.summary, Summary, documentFormat);
 
             foreach (var allInfo in _allInfoNoUndoRedo)
-                writer.WriteElement(EL.all_info, allInfo);
+                WriteMessage(writer, EL.all_info, allInfo, documentFormat);
 
-            if (!string.IsNullOrEmpty(ExtraInfo) && LogMessage.ExpansionToken.EnumerateTokens(ExtraInfo).Any())
+            if (!writeMessageText && !writeEnglishExtraInfo && !string.IsNullOrEmpty(ExtraInfo) && LogMessage.ExpansionToken.EnumerateTokens(ExtraInfo).Any())
             {
                 writer.WriteElementString(EL.en_extra_info, EnExtraInfo);
             }
 
             if (Hash != null)
                 writer.WriteElementString(EL.hash, Hash);
+        }
+
+        private static void WriteMessage(XmlWriter writer, EL element, LogMessage message, DocumentFormat documentFormat)
+        {
+            writer.WriteStartElement(element);
+            message.WriteXml(writer, documentFormat);
+            writer.WriteEndElement();
+        }
+
+        /// <summary>
+        /// Reads the extra info, which holds an element with its text, or only text from an earlier version.
+        /// </summary>
+        private void ReadExtraInfo(XmlReader reader)
+        {
+            ExtraInfo = string.Empty;
+            if (!reader.IsStartElement(EL.extra_info))
+                return;
+            if (reader.IsEmptyElement)
+            {
+                reader.Read();
+                return;
+            }
+            reader.ReadStartElement();
+            if (reader.IsStartElement(EL.text))
+            {
+                _extraInfoText = reader.ReadElementString();
+                ExtraInfo = AuditLogMessage.ToLogText(AuditLogMessageText.Parse(_extraInfoText));
+            }
+            else
+            {
+                ExtraInfo = reader.ReadContentAsString().UnescapeNonPrintableChars();
+            }
+            reader.ReadEndElement();
         }
 
         public void ReadXml(XmlReader reader)
@@ -1451,7 +1525,7 @@ namespace pwiz.Skyline.Model.AuditLog
             reader.ReadStartElement();
 
             Reason = reader.IsStartElement(EL.reason) ? reader.ReadElementString() : string.Empty;
-            ExtraInfo = reader.IsStartElement(EL.extra_info) ? reader.ReadElementString().UnescapeNonPrintableChars() : string.Empty;
+            ReadExtraInfo(reader);
 
             EL allInfoEnum;
             if (reader.IsStartElement(EL.undo_redo))
@@ -1551,13 +1625,14 @@ namespace pwiz.Skyline.Model.AuditLog
                 encodedBytes.Add(enc.GetBytes(User));
                 if (DocumentType != SrmDocument.DOCUMENT_TYPE.none && DocumentType != SrmDocument.DOCUMENT_TYPE.proteomic)
                     encodedBytes.Add(BitConverter.GetBytes((char)DocumentType));
-                if (!string.IsNullOrEmpty(EnExtraInfo))
-                    encodedBytes.Add(enc.GetBytes(EnExtraInfo));
-                encodedBytes.Add(UndoRedo.GetBytesForHash(enc, CultureInfo.InvariantCulture));
-                encodedBytes.Add(Summary.GetBytesForHash(enc, CultureInfo.InvariantCulture));
+                var extraInfo = docFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT ? ExtraInfoText : EnExtraInfo;
+                if (!string.IsNullOrEmpty(extraInfo))
+                    encodedBytes.Add(enc.GetBytes(extraInfo));
+                encodedBytes.Add(UndoRedo.GetBytesForHash(enc, docFormat));
+                encodedBytes.Add(Summary.GetBytesForHash(enc, docFormat));
                 if (!string.IsNullOrEmpty(Reason))
                     encodedBytes.Add(enc.GetBytes(Reason));
-                _allInfoNoUndoRedo.ForEach(l => encodedBytes.Add(l.GetBytesForHash(enc, CultureInfo.InvariantCulture)));
+                _allInfoNoUndoRedo.ForEach(l => encodedBytes.Add(l.GetBytesForHash(enc, docFormat)));
                 encodedBytes.Add(enc.GetBytes(SkylineVersion));
                 encodedBytes.Add(GetTimeStampBytesForHash());
                 encodedBytes.Add(enc.GetBytes(TimeZoneOffset.TotalHours.ToString(CultureInfo.InvariantCulture)));

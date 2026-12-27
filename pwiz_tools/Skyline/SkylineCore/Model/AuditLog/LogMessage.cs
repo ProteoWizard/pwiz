@@ -32,6 +32,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -300,8 +301,36 @@ namespace pwiz.Skyline.Model.AuditLog
                 writer.WriteElementString(EL.name, name);
         }
 
+        /// <summary>
+        /// The type and names of a message. A template that is not the text of a type is given
+        /// whole as the argument of <see cref="MessageType.empty_single_arg"/>.
+        /// </summary>
+        public static MessageInfo FromAuditLogMessage(AuditLogMessage message)
+        {
+            if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) &&
+                Enum.TryParse(message.Template.ResourceName, out MessageType type))
+            {
+                var placeholderTypes = MessageTemplate.ExtractArgumentTypes(
+                    AuditLogMessages.ResourceManager.GetString(message.Template.ResourceName, CultureInfo.InvariantCulture), out _);
+                var names = message.Arguments.Select((argument, i) => (object) AuditLogMessage.ArgumentToLogText(argument,
+                    message.Template.GetArgumentType(i), i < placeholderTypes.Count ? placeholderTypes[i] : ArgumentType.STRING));
+                return new MessageInfo(type, SrmDocument.DOCUMENT_TYPE.none, names.ToArray());
+            }
+            return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, AuditLogMessage.ToLogText(message));
+        }
+
+        /// <summary>
+        /// Whether any name has a token that released versions of Skyline show as it is written.
+        /// </summary>
+        public bool HasNewTokens
+        {
+            get { return Names.Any(LogMessage.HasNewTokens); }
+        }
+
         public MessageInfo ChangeDocumentType(SrmDocument.DOCUMENT_TYPE documentType)
         {
+            if (ModeUIInvariantMessageTypes.Contains(Type))
+                documentType = SrmDocument.DOCUMENT_TYPE.none;
             return Equals(DocumentType, documentType) ? this : ChangeProp(ImClone(this), im => im.DocumentType = documentType);
         }
 
@@ -375,6 +404,38 @@ namespace pwiz.Skyline.Model.AuditLog
             protected set { _enExpanded = value; }
         }
 
+        private string _messageText;
+        /// <summary>
+        /// The message as its English template with its arguments in place. A message that was read
+        /// keeps the text it was read from, which its hash was calculated from.
+        /// </summary>
+        public string MessageText
+        {
+            get
+            {
+                return _messageText ??= AuditLogMessageText.Format(GetOutermostMessage(ToAuditLogMessage()));
+            }
+        }
+
+        /// <summary>
+        /// A message that only shows another message is written as the other message.
+        /// </summary>
+        private static AuditLogMessage GetOutermostMessage(AuditLogMessage message)
+        {
+            while (message.Arguments.Count == 1 && message.Arguments[0] is AuditLogMessage argument &&
+                   Equals(message.Template.InvariantTemplate, ArgumentType.STRING.Placeholder(0)))
+                message = argument;
+            return message;
+        }
+
+        /// <summary>
+        /// Whether a string has a token that released versions of Skyline show as it is written.
+        /// </summary>
+        public static bool HasNewTokens(string logText)
+        {
+            return ExpansionToken.EnumerateTokens(logText).Any(token => token.ParseIndex > (int) ParseStringType.enum_fn);
+        }
+
         public LogMessage ResetEnExpanded()
         {
             return ChangeProp(ImClone(this), im => im.EnExpanded = null);
@@ -429,9 +490,9 @@ namespace pwiz.Skyline.Model.AuditLog
             return q + s + q;
         }
 
-        public virtual byte[] GetBytesForHash(Encoding encoding, CultureInfo ci)
+        public virtual byte[] GetBytesForHash(Encoding encoding, DocumentFormat documentFormat)
         {
-            return encoding.GetBytes(EnExpanded);
+            return encoding.GetBytes(documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT ? MessageText : EnExpanded);
         }
 
         public string ToString(CultureInfo cultureUI)
@@ -446,13 +507,13 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             // A type from a later version has no text here, but the English text written with it
             if (!MessageInfo.IsKnownType && _enExpanded != null)
-                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<AuditLogArgument>());
+                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<object>());
 
-            var arguments = Names.Select(AuditLogArgument.FromLogText).ToArray();
+            var arguments = Names.Select(AuditLogMessage.FromLogText).ToArray();
             if (AuditLogMessages.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
             {
                 // If the string could not be found, list the names in brackets and separated by commas
-                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => AuditLogMessage.Placeholder(i, argument.TypeName))) + @"]";
+                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => (argument is AuditLogMessage ? ArgumentType.MESSAGE : ArgumentType.STRING).Placeholder(i))) + @"]";
                 return new AuditLogMessage(template, arguments);
             }
             return AuditLogMessage.FromResource(AuditLogMessages.ResourceManager, MessageInfo.TypeName, true, arguments);
@@ -601,7 +662,7 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             if (str == null)
                 return null;
-            return AuditLogArgument.FromLogText(str).ToString(new AuditLogFormatContext(cultureUI, logLevel, docType));
+            return AuditLogMessage.LogTextToString(str, new AuditLogFormatContext(cultureUI, logLevel, docType));
         }
 
         public static string ParseLogString(string str, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE docType)
@@ -611,7 +672,8 @@ namespace pwiz.Skyline.Model.AuditLog
 
         protected bool Equals(LogMessage other)
         {
-            return Equals(MessageInfo, other.MessageInfo) && Level == other.Level &&
+            // The same message has different names once it has been read from a file
+            return MessageText == other.MessageText && DocumentType == other.DocumentType && Level == other.Level &&
                    Expanded == other.Expanded;
         }
 
@@ -627,7 +689,8 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             unchecked
             {
-                var hashCode = (MessageInfo != null ? MessageInfo.GetHashCode() : 0);
+                var hashCode = MessageText.GetHashCode();
+                hashCode = (hashCode * 397) ^ (int) DocumentType;
                 hashCode = (hashCode * 397) ^ (int) Level;
                 hashCode = (hashCode * 397) ^ Expanded.GetHashCode();
                 return hashCode;
@@ -646,6 +709,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         protected enum EL
         {
+            text,
             en_expanded
         }
 
@@ -654,19 +718,56 @@ namespace pwiz.Skyline.Model.AuditLog
             return reader.Deserialize(new LogMessage());
         }
 
-        public virtual void WriteXml(XmlWriter writer)
+        public void WriteXml(XmlWriter writer)
         {
-            MessageInfo.WriteXml(writer);
+            WriteXml(writer, DocumentFormat.CURRENT);
+        }
+
+        public void WriteXml(XmlWriter writer, DocumentFormat documentFormat)
+        {
+            if (documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT)
+            {
+                writer.WriteElementString(EL.text, MessageText);
+                WriteReason(writer);
+                return;
+            }
+
+            // A version that cannot show the names gets the English text
+            var messageInfo = MessageInfo.HasNewTokens
+                ? new MessageInfo(MessageType.empty_single_arg, DocumentType, EnExpanded)
+                : MessageInfo;
+            messageInfo.WriteXml(writer);
+            WriteReason(writer);
 
             // Write text, even if it does not contain expansion tokens
             writer.WriteElementString(EL.en_expanded, EnExpanded);
+        }
+
+        protected virtual void WriteReason(XmlWriter writer)
+        {
+        }
+
+        /// <summary>
+        /// Reads the text of the message, or its type and names from an earlier version.
+        /// </summary>
+        protected void ReadMessageInfo(XmlReader reader)
+        {
+            if (reader.IsStartElement(EL.text))
+            {
+                _messageText = reader.ReadElementString();
+                MessageInfo = MessageInfo.FromAuditLogMessage(AuditLogMessageText.Parse(_messageText));
+            }
+            else
+            {
+                MessageInfo = MessageInfo.ReadXml(reader);
+            }
         }
 
         public virtual void ReadXml(XmlReader reader)
         {
             reader.ReadStartElement();
 
-            MessageInfo = MessageInfo.ReadXml(reader);
+            ReadMessageInfo(reader);
 
             EnExpanded = reader.IsStartElement(EL.en_expanded)
                 ? reader.ReadElementString()
@@ -701,9 +802,9 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im.Reason = reason);
         }
 
-        public override byte[] GetBytesForHash(Encoding encoding, CultureInfo ci)
+        public override byte[] GetBytesForHash(Encoding encoding, DocumentFormat documentFormat)
         {
-            return base.GetBytesForHash(encoding, ci).Concat(encoding.GetBytes(Reason)).ToArray();
+            return base.GetBytesForHash(encoding, documentFormat).Concat(encoding.GetBytes(Reason)).ToArray();
         }
 
         protected bool Equals(DetailLogMessage other)
@@ -744,22 +845,17 @@ namespace pwiz.Skyline.Model.AuditLog
             return reader.Deserialize(new DetailLogMessage());
         }
 
-        public override void WriteXml(XmlWriter writer)
+        protected override void WriteReason(XmlWriter writer)
         {
-            MessageInfo.WriteXml(writer);
-
             if (!string.IsNullOrEmpty(Reason))
                 writer.WriteElementString(EL2.reason, Reason);
-
-            // Write text, even if it does not contain expansion tokens
-            writer.WriteElementString(EL.en_expanded, EnExpanded);
         }
 
         public override void ReadXml(XmlReader reader)
         {
             reader.ReadStartElement();
 
-            MessageInfo = MessageInfo.ReadXml(reader);
+            ReadMessageInfo(reader);
 
             Reason = reader.IsStartElement(EL2.reason)
                 ? reader.ReadElementString()

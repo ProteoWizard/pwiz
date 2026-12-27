@@ -133,7 +133,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added {0:int} peptide decoy using {1:message} method.
+        ///   Looks up a localized string similar to Added {0:int} peptide decoy using {1:msg} method.
         /// </summary>
         public static string added_peptide_decoy {
             get {
@@ -142,7 +142,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added {0:int} peptide decoys using {1:message} method.
+        ///   Looks up a localized string similar to Added {0:int} peptide decoys using {1:msg} method.
         /// </summary>
         public static string added_peptide_decoys {
             get {
@@ -151,7 +151,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added peptide {0:message} from library &quot;{1}&quot;.
+        ///   Looks up a localized string similar to Added peptide {0:msg} from library &quot;{1}&quot;.
         /// </summary>
         public static string added_peptide_from_library {
             get {
@@ -178,7 +178,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added molecule {0:message}.
+        ///   Looks up a localized string similar to Added molecule {0:msg}.
         /// </summary>
         public static string added_small_molecule {
             get {
@@ -187,7 +187,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added molecule precursor {0:message}.
+        ///   Looks up a localized string similar to Added molecule precursor {0:msg}.
         /// </summary>
         public static string added_small_molecule_precursor {
             get {
@@ -196,7 +196,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Added molecule transition {0:message}.
+        ///   Looks up a localized string similar to Added molecule transition {0:msg}.
         /// </summary>
         public static string added_small_molecule_transition {
             get {
@@ -223,7 +223,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} : {1:message} was added.
+        ///   Looks up a localized string similar to {0:msg} : {1:msg} was added.
         /// </summary>
         public static string added_to {
             get {
@@ -232,7 +232,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Applied peak {0:message} to all.
+        ///   Looks up a localized string similar to Applied peak {0:msg} to all.
         /// </summary>
         public static string applied_peak_all {
             get {
@@ -241,7 +241,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Applied peak {0:message} to subsequent.
+        ///   Looks up a localized string similar to Applied peak {0:msg} to subsequent.
         /// </summary>
         public static string applied_peak_subsequent {
             get {
@@ -277,7 +277,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} changed.
+        ///   Looks up a localized string similar to {0:msg} changed.
         /// </summary>
         public static string changed {
             get {
@@ -286,7 +286,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} changed from {1:message} to {2:message}.
+        ///   Looks up a localized string similar to {0:msg} changed from {1:msg} to {2:msg}.
         /// </summary>
         public static string changed_from_to {
             get {
@@ -304,7 +304,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed peak bounds of {0:message}.
+        ///   Looks up a localized string similar to Changed peak bounds of {0:msg}.
         /// </summary>
         public static string changed_peak_bounds_of {
             get {
@@ -313,7 +313,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed end time of peak {0:message} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed end time of peak {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
         /// </summary>
         public static string changed_peak_end {
             get {
@@ -322,7 +322,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed end time of all peaks of {0:message} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed end time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
         /// </summary>
         public static string changed_peak_end_all {
             get {
@@ -331,7 +331,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed start time of peak {0:message} in &quot;{1}&quot; to from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed start time of peak {0:msg} in &quot;{1}&quot; to from {2:double} to {3:double}.
         /// </summary>
         public static string changed_peak_start {
             get {
@@ -340,7 +340,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed start time of all peaks of {0:message} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed start time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
         /// </summary>
         public static string changed_peak_start_all {
             get {
@@ -349,7 +349,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed quantitative on {0:message}.
+        ///   Looks up a localized string similar to Changed quantitative on {0:msg}.
         /// </summary>
         public static string changed_quantitative {
             get {
@@ -358,7 +358,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} changed to {1:message}.
+        ///   Looks up a localized string similar to {0:msg} changed to {1:msg}.
         /// </summary>
         public static string changed_to {
             get {
@@ -367,7 +367,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cleared {0:message} of {1} in document grid.
+        ///   Looks up a localized string similar to Cleared {0:msg} of {1} in document grid.
         /// </summary>
         public static string cleared_cell_in_document_grid {
             get {
@@ -385,7 +385,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cleared {0:message} value in document grid.
+        ///   Looks up a localized string similar to Cleared {0:msg} value in document grid.
         /// </summary>
         public static string cleared_document_grid_single {
             get {
@@ -394,7 +394,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} : contains {1:message}.
+        ///   Looks up a localized string similar to {0:msg} : contains {1:msg}.
         /// </summary>
         public static string contains {
             get {
@@ -403,7 +403,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Deleted target {0:message}.
+        ///   Looks up a localized string similar to Deleted target {0:msg}.
         /// </summary>
         public static string deleted_target {
             get {
@@ -421,7 +421,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Drag and dropped {0:message} to {1:message}.
+        ///   Looks up a localized string similar to Drag and dropped {0:msg} to {1:msg}.
         /// </summary>
         public static string drag_and_dropped_node {
             get {
@@ -430,7 +430,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Drag and dropped {0:int} nodes to {1:message}.
+        ///   Looks up a localized string similar to Drag and dropped {0:int} nodes to {1:msg}.
         /// </summary>
         public static string drag_and_dropped_nodes {
             get {
@@ -448,7 +448,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Edited note of {0:message}.
+        ///   Looks up a localized string similar to Edited note of {0:msg}.
         /// </summary>
         public static string edited_note {
             get {
@@ -619,7 +619,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filled down {0:message} value in the document grid.
+        ///   Looks up a localized string similar to Filled down {0:msg} value in the document grid.
         /// </summary>
         public static string fill_down_document_grid_single {
             get {
@@ -628,7 +628,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Imported annotations from &quot;{0:message}&quot;.
+        ///   Looks up a localized string similar to Imported annotations from &quot;{0:msg}&quot;.
         /// </summary>
         public static string imported_annotations {
             get {
@@ -691,7 +691,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Imported peak boundaries from &quot;{0:message}&quot;.
+        ///   Looks up a localized string similar to Imported peak boundaries from &quot;{0:msg}&quot;.
         /// </summary>
         public static string imported_peak_boundaries {
             get {
@@ -763,7 +763,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Imputed boundaries for &apos;{0:message}&apos;.
+        ///   Looks up a localized string similar to Imputed boundaries for &apos;{0:msg}&apos;.
         /// </summary>
         public static string imputed_boundaries {
             get {
@@ -826,7 +826,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Inserted transition into {0:message}.
+        ///   Looks up a localized string similar to Inserted transition into {0:msg}.
         /// </summary>
         public static string inserted_transition {
             get {
@@ -844,7 +844,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} is {1:message}.
+        ///   Looks up a localized string similar to {0:msg} is {1:msg}.
         /// </summary>
         public static string is_ {
             get {
@@ -961,7 +961,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Modified {0:message}.
+        ///   Looks up a localized string similar to Modified {0:msg}.
         /// </summary>
         public static string modified {
             get {
@@ -988,7 +988,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Pasted {0:message} value into the document grid.
+        ///   Looks up a localized string similar to Pasted {0:msg} value into the document grid.
         /// </summary>
         public static string pasted_document_grid_single {
             get {
@@ -1042,7 +1042,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Picked child {0:message} for {1:message}.
+        ///   Looks up a localized string similar to Picked child {0:msg} for {1:msg}.
         /// </summary>
         public static string picked_child {
             get {
@@ -1051,7 +1051,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Picked {0:int} children for {1:message}.
+        ///   Looks up a localized string similar to Picked {0:int} children for {1:msg}.
         /// </summary>
         public static string picked_children {
             get {
@@ -1060,7 +1060,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Picked peak {0:message} in &quot;{1}&quot; at {2:double}.
+        ///   Looks up a localized string similar to Picked peak {0:msg} in &quot;{1}&quot; at {2:double}.
         /// </summary>
         public static string picked_peak {
             get {
@@ -1086,7 +1086,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Reintegrated peaks using &quot;{0:message}&quot;.
+        ///   Looks up a localized string similar to Reintegrated peaks using &quot;{0:msg}&quot;.
         /// </summary>
         public static string reintegrated_peaks {
             get {
@@ -1095,7 +1095,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message}: removed all.
+        ///   Looks up a localized string similar to {0:msg}: removed all.
         /// </summary>
         public static string removed_all {
             get {
@@ -1113,7 +1113,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Removed all peaks from {0:message} in replicate &quot;{1}&quot;.
+        ///   Looks up a localized string similar to Removed all peaks from {0:msg} in replicate &quot;{1}&quot;.
         /// </summary>
         public static string removed_all_peaks_from {
             get {
@@ -1194,7 +1194,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0:message} : {1:message} was removed.
+        ///   Looks up a localized string similar to {0:msg} : {1:msg} was removed.
         /// </summary>
         public static string removed_from {
             get {
@@ -1230,7 +1230,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Removed peak from {0:message} in replicate &quot;{1}&quot;.
+        ///   Looks up a localized string similar to Removed peak from {0:msg} in replicate &quot;{1}&quot;.
         /// </summary>
         public static string removed_peak_from {
             get {
@@ -1293,7 +1293,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Removed {0:message} RT outlier.
+        ///   Looks up a localized string similar to Removed {0:msg} RT outlier.
         /// </summary>
         public static string removed_rt_outlier {
             get {
@@ -1347,7 +1347,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Renamed node {0:message} to {1} in the Targets window.
+        ///   Looks up a localized string similar to Renamed node {0:msg} to {1} in the Targets window.
         /// </summary>
         public static string renamed_node {
             get {
@@ -1392,7 +1392,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Excluding peptide {0:message} replicate {1} from calibration curve.
+        ///   Looks up a localized string similar to Excluding peptide {0:msg} replicate {1} from calibration curve.
         /// </summary>
         public static string set_excluded_standard {
             get {
@@ -1401,7 +1401,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Including peptide {0:message} replicate {1} in calibration curve.
+        ///   Looks up a localized string similar to Including peptide {0:msg} replicate {1} in calibration curve.
         /// </summary>
         public static string set_included_standard {
             get {
@@ -1410,7 +1410,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set standard type for {0:message}.
+        ///   Looks up a localized string similar to Set standard type for {0:msg}.
         /// </summary>
         public static string set_standard_type {
             get {
@@ -1428,7 +1428,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set {0:message} of {1} to {2:message}.
+        ///   Looks up a localized string similar to Set {0:msg} of {1} to {2:msg}.
         /// </summary>
         public static string set_to_in_document_grid {
             get {

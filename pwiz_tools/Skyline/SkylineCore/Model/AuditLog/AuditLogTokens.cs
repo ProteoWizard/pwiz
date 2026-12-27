@@ -30,7 +30,6 @@ using System.Text.RegularExpressions;
 using pwiz.BiblioSpec;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -58,16 +57,6 @@ namespace pwiz.Skyline.Model.AuditLog
 
         private static readonly ConcurrentDictionary<string, ResourceManager[]> RESOURCE_MANAGERS =
             new ConcurrentDictionary<string, ResourceManager[]>();
-
-        /// <summary>
-        /// The types a value token may hold, by the name written in the token, each with the
-        /// function that reads the invariant text of a value into an object whose ToString shows
-        /// it in the thread's language. The names are written into audit logs and cannot be changed.
-        /// </summary>
-        private static readonly IDictionary<string, Func<string, object>> VALUE_TYPES = new Dictionary<string, Func<string, object>>
-        {
-            { SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, SpectrumClassFilter.ParseAuditLogValue }
-        };
 
         /// <summary>
         /// Log text for delimited text a user pasted or typed, such as a transition list, read with
@@ -159,20 +148,6 @@ namespace pwiz.Skyline.Model.AuditLog
             var numberFormat = NumberFormatInfo.GetInstance(formatProvider);
             return invariantText.Replace(@".", numberFormat.NumberDecimalSeparator)
                 .Replace(@"-", numberFormat.NegativeSign);
-        }
-
-        public static bool IsValueTypeName(string typeName)
-        {
-            return VALUE_TYPES.ContainsKey(typeName);
-        }
-
-        /// <summary>
-        /// The value of a type read from its invariant text, as an object whose ToString shows it
-        /// in the thread's language, or the invariant text for a type this version does not have.
-        /// </summary>
-        public static object ParseValue(string typeName, string invariantText)
-        {
-            return VALUE_TYPES.TryGetValue(typeName, out var parse) ? parse(invariantText) : invariantText;
         }
 
         /// <summary>

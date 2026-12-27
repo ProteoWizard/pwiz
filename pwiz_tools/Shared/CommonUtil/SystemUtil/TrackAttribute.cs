@@ -302,7 +302,8 @@ namespace pwiz.Common.SystemUtil
         number,
         format,
         list,
-        value
+        value,
+        message
     }
 
     public class AuditLogParseHelper

@@ -189,10 +189,17 @@ namespace pwiz.SkylineTest
             // Shown with the English text the later version wrote
             AssertEx.AreEqual(entry.UndoRedo.EnExpanded, entry.UndoRedo.ToString());
 
-            // Saved with the type it was read with
+            // Saved for an earlier version with the type it was read with
+            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.VERSION_26_1), "<type>future_message</type>");
+            // Otherwise saved as its English text
+            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.CURRENT), "<text>Future message about foo</text>");
+        }
+
+        private static string SerializeAuditLog(AuditLogList auditLog, DocumentFormat documentFormat)
+        {
             var serialized = new StringWriter();
-            new XmlSerializer(typeof(AuditLogList)).Serialize(serialized, auditLog);
-            AssertEx.Contains(serialized.ToString(), "<type>future_message</type>");
+            new XmlSerializer(typeof(AuditLogList)).Serialize(serialized, auditLog.RecalculateHashValues(documentFormat, null));
+            return serialized.ToString();
         }
 
         [TestMethod]

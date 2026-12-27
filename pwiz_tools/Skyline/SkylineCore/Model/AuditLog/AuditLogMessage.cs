@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -28,30 +29,30 @@ using System.Threading;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util;
-using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
     /// <summary>
-    /// A message in an audit log: an English template and the arguments that fill its placeholders.
-    /// A placeholder is "{0}" for a string, or names the type of its argument, as in "{0:int}", or
-    /// "{0:message}" for a nested message. The types say how to read the arguments; localized
-    /// templates do not repeat them. The message is shown in a language by giving the localized
-    /// string of the template, or the template itself when no resource has it, with the types
-    /// removed, to <see cref="string.Format(IFormatProvider, string, object[])"/> while the
-    /// thread's cultures are those of the language.
+    /// A message in an audit log: a <see cref="MessageTemplate"/> and the values that fill its
+    /// placeholders. A value is a string, an int, a bool, a nested <see cref="AuditLogMessage"/>,
+    /// a list of values, or, for a type kept independent of language such as a double, a path or
+    /// a spectrum filter, the invariant text of the value. The template's type for each argument
+    /// says how its value is shown. The message is shown in a language by giving the localized
+    /// text of the template, without the argument types, to
+    /// <see cref="string.Format(IFormatProvider, string, object[])"/> while the thread's cultures
+    /// are those of the language.
     /// </summary>
     public class AuditLogMessage
     {
-        public AuditLogMessage(string template, IEnumerable<AuditLogArgument> arguments)
-            : this(template, null, arguments)
+        public AuditLogMessage(string template, IEnumerable<object> arguments)
+            : this(new MessageTemplate(template, null), false, arguments)
         {
         }
 
-        private AuditLogMessage(string template, AuditLogTemplateResource resource, IEnumerable<AuditLogArgument> arguments)
+        public AuditLogMessage(MessageTemplate template, bool peptideToMolecule, IEnumerable<object> arguments)
         {
             Template = template;
-            Resource = resource;
+            PeptideToMolecule = peptideToMolecule;
             Arguments = ImmutableList.ValueOf(arguments);
         }
 
@@ -61,87 +62,69 @@ namespace pwiz.Skyline.Model.AuditLog
         /// The English text of the key itself is the template if there is no such resource.
         /// </summary>
         public static AuditLogMessage FromResource(ResourceManager resourceManager, string key, bool peptideToMolecule,
-            params AuditLogArgument[] arguments)
+            params object[] arguments)
         {
-            var resource = new AuditLogTemplateResource(resourceManager, key, peptideToMolecule);
-            return new AuditLogMessage(resource.GetString(CultureInfo.InvariantCulture) ?? key, resource, arguments);
+            var text = resourceManager.GetString(key, CultureInfo.InvariantCulture);
+            var template = text == null
+                ? new MessageTemplate(key, null)
+                : new MessageTemplate(text, resourceManager) { ResourceName = key };
+            return new AuditLogMessage(template, peptideToMolecule, arguments);
         }
 
-        public string Template { get; }
-        public ImmutableList<AuditLogArgument> Arguments { get; }
+        /// <summary>
+        /// The resources the templates of messages are found in, to show them in other languages.
+        /// Messages from these resources say "molecule" for "peptide" in a document of small molecules.
+        /// </summary>
+        private static readonly ResourceManager[] TEMPLATE_RESOURCES =
+        {
+            AuditLogMessages.ResourceManager,
+            AuditLogStrings.ResourceManager,
+            PropertyNames.ResourceManager,
+            PropertyElementNames.ResourceManager,
+            EnumNames.ResourceManager
+        };
 
         /// <summary>
-        /// The resource the template came from, while messages are still built from resource keys.
+        /// A message with an English template, which is found in the resources of audit log text so
+        /// that it is shown in other languages. A template that is not in them is shown in English.
         /// </summary>
-        private AuditLogTemplateResource Resource { get; }
+        public static AuditLogMessage FromTemplate(string annotatedTemplate, IEnumerable<object> arguments)
+        {
+            var template = TEMPLATE_RESOURCES.Select(resourceManager => new MessageTemplate(annotatedTemplate, resourceManager))
+                .FirstOrDefault(t => t.ResourceName != null);
+            return new AuditLogMessage(template ?? new MessageTemplate(annotatedTemplate, null), template != null, arguments);
+        }
+
+        public MessageTemplate Template { get; }
+        public bool PeptideToMolecule { get; }
+        public ImmutableList<object> Arguments { get; }
+
+        /// <summary>
+        /// Whether the template is a resource with nothing to fill in, which is shown as it is.
+        /// </summary>
+        public bool IsPlainText
+        {
+            get { return Template.ResourceManager != null && Arguments.Count == 0; }
+        }
 
         public string ToString(AuditLogFormatContext context)
         {
             return context.CallInCulture(() =>
             {
-                var template = Resource?.GetString(context.CultureUI) ?? Template;
-                if (Resource != null && Resource.PeptideToMolecule)
+                var template = Template.GetLocalizedTemplate(CultureInfo.CurrentUICulture);
+                if (PeptideToMolecule)
                     template = Helpers.PeptideToMoleculeTextMapper.Translate(template, context.DocumentType);
-                // A resource with nothing to fill in is shown as it is
-                if (Resource != null && Arguments.Count == 0)
+                if (IsPlainText)
                     return template;
-                var formatArguments = Arguments.Select(argument => argument.GetFormatArgument(context)).ToArray();
-                return string.Format(CultureInfo.CurrentCulture, RemovePlaceholderTypes(template), formatArguments);
+                var formatArguments = Arguments.Select((argument, i) =>
+                    Template.GetArgumentType(i).GetFormatArgument(argument, context)).ToArray();
+                return string.Format(CultureInfo.CurrentCulture, template, formatArguments);
             });
         }
 
         public override string ToString()
         {
             return ToString(new AuditLogFormatContext(CultureInfo.CurrentUICulture, LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none));
-        }
-
-        /// <summary>
-        /// A template for <see cref="string.Format(IFormatProvider, string, object[])"/>: each
-        /// placeholder without the type of its argument, e.g. "{0}" for "{0:int}", and "{0:0.##}"
-        /// for "{0:double:0.##}". A placeholder whose second part is not a type, such as "{0:G}",
-        /// is kept as it is.
-        /// </summary>
-        public static string RemovePlaceholderTypes(string template)
-        {
-            if (template.IndexOf(':') < 0)
-                return template;
-            var result = new StringBuilder(template.Length);
-            for (int i = 0; i < template.Length; i++)
-            {
-                var c = template[i];
-                if ((c == '{' || c == '}') && i + 1 < template.Length && template[i + 1] == c)
-                {
-                    result.Append(c).Append(c);
-                    i++;
-                    continue;
-                }
-                if (c == '{')
-                {
-                    int end = template.IndexOf('}', i + 1);
-                    if (end > i && TryParsePlaceholder(template.Substring(i + 1, end - i - 1), out var index, out var typeName, out var format) &&
-                        typeName != null)
-                    {
-                        result.Append('{').Append(index);
-                        if (format != null)
-                            result.Append(':').Append(format);
-                        result.Append('}');
-                        i = end;
-                        continue;
-                    }
-                }
-                result.Append(c);
-            }
-            return result.ToString();
-        }
-
-        /// <summary>
-        /// The text of a placeholder for an argument of a type, e.g. "{0}" for a string or "{1:int}".
-        /// </summary>
-        public static string Placeholder(int index, string typeName)
-        {
-            return string.IsNullOrEmpty(typeName)
-                ? string.Format(CultureInfo.InvariantCulture, @"{{{0}}}", index)
-                : string.Format(CultureInfo.InvariantCulture, @"{{{0}:{1}}}", index, typeName);
         }
 
         /// <summary>
@@ -153,84 +136,176 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// The type named in each placeholder of a template that has one, e.g. "int" for "{0:int}".
+        /// The text of a string written with the tokens of earlier versions, such as
+        /// "{0:Settings}" for a property name or "{7:1.5}" for a number, in a language.
         /// </summary>
-        public static IEnumerable<string> GetPlaceholderTypeNames(string template)
+        public static string LogTextToString(string logText, AuditLogFormatContext context)
         {
-            for (int i = 0; i < template.Length; i++)
+            return context.CallInCulture(() =>
+                Convert.ToString(ArgumentType.STRING.GetFormatArgument(FromLogText(logText), context), CultureInfo.CurrentCulture));
+        }
+
+        /// <summary>
+        /// The value for a string written with the tokens of earlier versions: the string itself if
+        /// it has no tokens, otherwise a message.
+        /// </summary>
+        public static object FromLogText(string logText)
+        {
+            if (string.IsNullOrEmpty(logText))
+                return logText ?? string.Empty;
+            var tokens = LogMessage.ExpansionToken.EnumerateTokens(logText).ToList();
+            if (tokens.Count == 0)
+                return logText;
+            if (tokens.Count == 1 && tokens[0].StartIndex == 0 && tokens[0].Length == logText.Length)
             {
-                var c = template[i];
-                if ((c == '{' || c == '}') && i + 1 < template.Length && template[i + 1] == c)
-                {
-                    i++;
-                    continue;
-                }
-                if (c != '{')
-                    continue;
-                int end = template.IndexOf('}', i + 1);
-                if (end < 0)
-                    yield break;
-                var placeholder = template.Substring(i + 1, end - i - 1);
-                if (TryParsePlaceholder(placeholder, out _, out _, out _))
-                {
-                    var typeStart = placeholder.IndexOf(':');
-                    if (typeStart >= 0)
-                    {
-                        var typeEnd = placeholder.IndexOf(':', typeStart + 1);
-                        yield return typeEnd < 0
-                            ? placeholder.Substring(typeStart + 1)
-                            : placeholder.Substring(typeStart + 1, typeEnd - typeStart - 1);
-                    }
-                }
-                i = end;
+                var value = FromToken(logText, tokens[0], out var type);
+                if (value is AuditLogMessage || type == ArgumentType.STRING)
+                    return value;
+                return new AuditLogMessage(type.Placeholder(0), new[] { value });
+            }
+
+            var template = new StringBuilder();
+            var arguments = new List<object>();
+            int start = 0;
+            foreach (var token in tokens)
+            {
+                template.Append(EscapeTemplateText(logText.Substring(start, token.StartIndex - start)));
+                var value = FromToken(logText, token, out var type);
+                template.Append(type.Placeholder(arguments.Count));
+                arguments.Add(value);
+                start = token.StartIndex + token.Length;
+            }
+            template.Append(EscapeTemplateText(logText.Substring(start)));
+            return new AuditLogMessage(template.ToString(), arguments);
+        }
+
+        /// <summary>
+        /// The message for a string written with the tokens of earlier versions. A string with no
+        /// tokens is the one argument of a message that shows it as it is.
+        /// </summary>
+        public static AuditLogMessage MessageFromLogText(string logText)
+        {
+            var value = FromLogText(logText);
+            return value as AuditLogMessage ?? new AuditLogMessage(ArgumentType.STRING.Placeholder(0), new[] { value });
+        }
+
+        /// <summary>
+        /// The text of a message as a string with tokens, which <see cref="FromLogText"/> reads.
+        /// </summary>
+        public static string ToLogText(AuditLogMessage message)
+        {
+            if (Equals(message.Template.AnnotatedTemplate, ArgumentType.STRING.Placeholder(0)) && message.Arguments.Count == 1)
+                return ArgumentToLogText(message.Arguments[0], ArgumentType.STRING, ArgumentType.STRING);
+            return AuditLogFormat.Message(AuditLogMessageText.Format(message));
+        }
+
+        /// <summary>
+        /// The value of an argument as a string with tokens. The string is only the text of the
+        /// value if it is for a placeholder of the same type.
+        /// </summary>
+        public static string ArgumentToLogText(object value, ArgumentType type, ArgumentType placeholderType)
+        {
+            if (value is AuditLogMessage message)
+                return ToLogText(message);
+            if (value is string || !(value is IEnumerable))
+            {
+                var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+                if ((type == placeholderType || type == ArgumentType.STRING) && !LogMessage.ExpansionToken.EnumerateTokens(text).Any())
+                    return text;
+            }
+            return AuditLogFormat.Message(AuditLogMessageText.Format(new AuditLogMessage(type.Placeholder(0), new[] { value })));
+        }
+
+        private static object FromToken(string logText, LogMessage.ExpansionToken token, out ArgumentType type)
+        {
+            var input = token.ParseInput;
+            type = ArgumentType.MESSAGE;
+            switch ((ParseStringType) token.ParseIndex)
+            {
+                case ParseStringType.property_names:
+                    return FromResource(PropertyNames.ResourceManager, input, true);
+                case ParseStringType.property_element_names:
+                    return FromResource(PropertyElementNames.ResourceManager, input, true);
+                case ParseStringType.audit_log_strings:
+                    return FromResource(AuditLogStrings.ResourceManager, input, true);
+                case ParseStringType.enum_fn:
+                    return FromResource(EnumNames.ResourceManager, input, true);
+                case ParseStringType.primitive:
+                    return FromPrimitiveText(input, out type);
+                case ParseStringType.path:
+                    type = ArgumentType.PATH;
+                    return input;
+                case ParseStringType.column_caption:
+                    type = ArgumentType.COLUMN_CAPTION;
+                    return input;
+                case ParseStringType.number:
+                    type = ArgumentType.DOUBLE;
+                    return input;
+                case ParseStringType.format:
+                    return FromFormatText(input, out type);
+                case ParseStringType.list:
+                    type = ArgumentType.LIST;
+                    return ImmutableList.ValueOf(input.Length == 0
+                        ? Array.Empty<object>()
+                        : AuditLogFormat.SplitEscaped(input).Select(FromLogText));
+                case ParseStringType.value:
+                    var parts = AuditLogFormat.SplitEscaped(input);
+                    type = (parts.Count == 2 ? ArgumentType.FromName(parts[0]) : null) ?? ArgumentType.STRING;
+                    return parts[parts.Count - 1];
+                case ParseStringType.message:
+                    return AuditLogMessageText.Parse(AuditLogFormat.SplitEscaped(input)[0]);
+                default:
+                    // A token of a later version shows as it was written
+                    type = ArgumentType.STRING;
+                    return logText.Substring(token.StartIndex, token.Length);
             }
         }
 
         /// <summary>
-        /// Reads a placeholder (without its braces): the argument index, then the type of the
-        /// argument if the part after the first colon is a type, then any format after that.
+        /// A value written by its invariant text: true and false are shown as words and anything
+        /// else in quotes, with numbers in the format of the language.
         /// </summary>
-        private static bool TryParsePlaceholder(string placeholder, out int index, out string typeName, out string format)
+        private static object FromPrimitiveText(string text, out ArgumentType type)
         {
-            typeName = null;
-            format = null;
-            var typeStart = placeholder.IndexOf(':');
-            var indexText = typeStart < 0 ? placeholder : placeholder.Substring(0, typeStart);
-            if (!int.TryParse(indexText, NumberStyles.None, CultureInfo.InvariantCulture, out index))
-                return false;
-            if (typeStart < 0)
-                return true;
-            var rest = placeholder.Substring(typeStart + 1);
-            var typeEnd = rest.IndexOf(':');
-            var candidate = typeEnd < 0 ? rest : rest.Substring(0, typeEnd);
-            if (!AuditLogArgument.IsKnownTypeName(candidate))
+            if (bool.TryParse(text, out bool b))
             {
-                format = rest;
-                return true;
+                type = ArgumentType.BOOL;
+                return b;
             }
-            typeName = candidate;
-            if (typeEnd >= 0)
-                format = rest.Substring(typeEnd + 1);
-            return true;
+            object value;
+            ArgumentType valueType;
+            if (int.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out int i))
+            {
+                value = i;
+                valueType = ArgumentType.INT;
+            }
+            else if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
+            {
+                value = text;
+                valueType = ArgumentType.DOUBLE;
+            }
+            else
+            {
+                value = text;
+                valueType = ArgumentType.STRING;
+            }
+            type = ArgumentType.MESSAGE;
+            return new AuditLogMessage(LogMessage.Quote(valueType.Placeholder(0)), new[] { value });
         }
 
-        private class AuditLogTemplateResource
+        private static object FromFormatText(string input, out ArgumentType type)
         {
-            public AuditLogTemplateResource(ResourceManager resourceManager, string key, bool peptideToMolecule)
+            var parts = AuditLogFormat.SplitEscaped(input);
+            var resourceManager = AuditLogTokens.FindResourceManager(parts[0], out var key);
+            if (resourceManager == null)
             {
-                ResourceManager = resourceManager;
-                Key = key;
-                PeptideToMolecule = peptideToMolecule;
+                // A resource this version does not have, written by a later version
+                type = ArgumentType.STRING;
+                return parts[0].Substring(parts[0].IndexOf(AuditLogFormat.KEY_SEPARATOR) + 1);
             }
-
-            private ResourceManager ResourceManager { get; }
-            private string Key { get; }
-            public bool PeptideToMolecule { get; }
-
-            public string GetString(CultureInfo cultureUI)
-            {
-                return ResourceManager.GetString(Key, cultureUI);
-            }
+            type = ArgumentType.MESSAGE;
+            var arguments = parts.Skip(1).Select(FromLogText).ToArray();
+            return FromResource(resourceManager, key, false, arguments);
         }
     }
 
@@ -275,322 +350,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 thread.CurrentCulture = originalCulture;
                 thread.CurrentUICulture = originalUICulture;
             }
-        }
-    }
-
-    /// <summary>
-    /// A value that fills a placeholder of an <see cref="AuditLogMessage"/>, kept independent of
-    /// language and shown in the language of the message.
-    /// </summary>
-    public abstract class AuditLogArgument
-    {
-        /// <summary>
-        /// The type written in the placeholder for this argument, or null for a string.
-        /// </summary>
-        public abstract string TypeName { get; }
-
-        /// <summary>
-        /// The object given to <see cref="string.Format(IFormatProvider, string, object[])"/> for
-        /// this argument, whose text is right for the thread's cultures.
-        /// </summary>
-        public abstract object GetFormatArgument(AuditLogFormatContext context);
-
-        public string ToString(AuditLogFormatContext context)
-        {
-            return context.CallInCulture(() => Convert.ToString(GetFormatArgument(context), CultureInfo.CurrentCulture));
-        }
-
-        /// <summary>
-        /// The types a placeholder may name: those of the arguments here and of the values whose
-        /// types Skyline knows how to show.
-        /// </summary>
-        public static bool IsKnownTypeName(string typeName)
-        {
-            return BASIC_TYPE_NAMES.Contains(typeName) || AuditLogTokens.IsValueTypeName(typeName);
-        }
-
-        private static readonly ICollection<string> BASIC_TYPE_NAMES = new HashSet<string>
-        {
-            @"message", @"int", @"double", @"bool", @"path", @"column_caption", @"list"
-        };
-
-        /// <summary>
-        /// The argument for log text written with the tokens of earlier versions, such as
-        /// "{0:Settings}" for a property name or "{7:1.5}" for a number.
-        /// </summary>
-        public static AuditLogArgument FromLogText(string logText)
-        {
-            if (string.IsNullOrEmpty(logText))
-                return new StringArgument(logText ?? string.Empty);
-            var tokens = LogMessage.ExpansionToken.EnumerateTokens(logText).ToList();
-            if (tokens.Count == 0)
-                return new StringArgument(logText);
-            if (tokens.Count == 1 && tokens[0].StartIndex == 0 && tokens[0].Length == logText.Length)
-                return FromToken(logText, tokens[0]);
-
-            var template = new StringBuilder();
-            var arguments = new List<AuditLogArgument>();
-            int start = 0;
-            foreach (var token in tokens)
-            {
-                template.Append(AuditLogMessage.EscapeTemplateText(logText.Substring(start, token.StartIndex - start)));
-                var argument = FromToken(logText, token);
-                template.Append(AuditLogMessage.Placeholder(arguments.Count, argument.TypeName));
-                arguments.Add(argument);
-                start = token.StartIndex + token.Length;
-            }
-            template.Append(AuditLogMessage.EscapeTemplateText(logText.Substring(start)));
-            return new MessageArgument(new AuditLogMessage(template.ToString(), arguments));
-        }
-
-        private static AuditLogArgument FromToken(string logText, LogMessage.ExpansionToken token)
-        {
-            var input = token.ParseInput;
-            switch ((ParseStringType) token.ParseIndex)
-            {
-                case ParseStringType.property_names:
-                    return Resource(PropertyNames.ResourceManager, input);
-                case ParseStringType.property_element_names:
-                    return Resource(PropertyElementNames.ResourceManager, input);
-                case ParseStringType.audit_log_strings:
-                    return Resource(AuditLogStrings.ResourceManager, input);
-                case ParseStringType.primitive:
-                    return FromPrimitiveText(input);
-                case ParseStringType.path:
-                    return new PathArgument(input);
-                case ParseStringType.column_caption:
-                    return new ColumnCaptionArgument(input);
-                case ParseStringType.enum_fn:
-                    return Resource(EnumNames.ResourceManager, input);
-                case ParseStringType.number:
-                    return new DoubleArgument(input);
-                case ParseStringType.format:
-                    return FromFormatText(input);
-                case ParseStringType.list:
-                    return new ListArgument(input.Length == 0
-                        ? Array.Empty<AuditLogArgument>()
-                        : AuditLogFormat.SplitEscaped(input).Select(FromLogText));
-                case ParseStringType.value:
-                    var parts = AuditLogFormat.SplitEscaped(input);
-                    return parts.Count == 2
-                        ? new ValueArgument(parts[0], parts[1])
-                        : (AuditLogArgument) new StringArgument(parts[parts.Count - 1]);
-                default:
-                    // A token of a later version shows as it was written
-                    return new StringArgument(logText.Substring(token.StartIndex, token.Length));
-            }
-        }
-
-        private static AuditLogArgument Resource(ResourceManager resourceManager, string key)
-        {
-            return new MessageArgument(AuditLogMessage.FromResource(resourceManager, key, true));
-        }
-
-        /// <summary>
-        /// A value written by its invariant text: true and false are shown as words and anything
-        /// else in quotes, with numbers in the format of the language.
-        /// </summary>
-        private static AuditLogArgument FromPrimitiveText(string text)
-        {
-            if (bool.TryParse(text, out bool b))
-                return new BoolArgument(b);
-            AuditLogArgument argument;
-            if (int.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out int i))
-                argument = new IntArgument(i);
-            else if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
-                argument = new DoubleArgument(text);
-            else
-                argument = new StringArgument(text);
-            var template = LogMessage.Quote(AuditLogMessage.Placeholder(0, argument.TypeName));
-            return new MessageArgument(new AuditLogMessage(template, new[] { argument }));
-        }
-
-        private static AuditLogArgument FromFormatText(string input)
-        {
-            var parts = AuditLogFormat.SplitEscaped(input);
-            var resourceManager = AuditLogTokens.FindResourceManager(parts[0], out var key);
-            if (resourceManager == null)
-            {
-                // A resource this version does not have, written by a later version
-                return new StringArgument(parts[0].Substring(parts[0].IndexOf(AuditLogFormat.KEY_SEPARATOR) + 1));
-            }
-            var arguments = parts.Skip(1).Select(FromLogText).ToArray();
-            return new MessageArgument(AuditLogMessage.FromResource(resourceManager, key, false, arguments));
-        }
-    }
-
-    public class StringArgument : AuditLogArgument
-    {
-        public StringArgument(string text)
-        {
-            Text = text;
-        }
-
-        public string Text { get; }
-        public override string TypeName => null;
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return Text;
-        }
-    }
-
-    public class MessageArgument : AuditLogArgument
-    {
-        public MessageArgument(AuditLogMessage message)
-        {
-            Message = message;
-        }
-
-        public AuditLogMessage Message { get; }
-        public override string TypeName => @"message";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return Message.ToString(context);
-        }
-    }
-
-    public class IntArgument : AuditLogArgument
-    {
-        public IntArgument(int value)
-        {
-            Value = value;
-        }
-
-        public int Value { get; }
-        public override string TypeName => @"int";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return Value;
-        }
-    }
-
-    /// <summary>
-    /// A decimal number, kept as the invariant text it was written with so that it shows the same
-    /// digits in every language and on every version of .NET, with the separators of the thread's
-    /// culture.
-    /// </summary>
-    public class DoubleArgument : AuditLogArgument
-    {
-        public DoubleArgument(string invariantText)
-        {
-            InvariantText = invariantText;
-        }
-
-        public string InvariantText { get; }
-        public override string TypeName => @"double";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return this;
-        }
-
-        public override string ToString()
-        {
-            var text = AuditLogTokens.LocalizeNumberText(InvariantText, CultureInfo.CurrentCulture);
-            if (text != null)
-                return text;
-            return double.TryParse(InvariantText, NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
-                ? value.ToString(CultureInfo.CurrentCulture)
-                : InvariantText;
-        }
-    }
-
-    public class BoolArgument : AuditLogArgument
-    {
-        public BoolArgument(bool value)
-        {
-            Value = value;
-        }
-
-        public bool Value { get; }
-        public override string TypeName => @"bool";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return AuditLogStrings.ResourceManager.GetString(
-                Value ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", context.CultureUI);
-        }
-    }
-
-    /// <summary>
-    /// A file path, shown as the file name except in the full detail of a log entry.
-    /// </summary>
-    public class PathArgument : AuditLogArgument
-    {
-        public PathArgument(string path)
-        {
-            Path = path;
-        }
-
-        public string Path { get; }
-        public override string TypeName => @"path";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return LogMessage.GetPathText(Path, context.LogLevel);
-        }
-    }
-
-    public class ColumnCaptionArgument : AuditLogArgument
-    {
-        public ColumnCaptionArgument(string invariantCaption)
-        {
-            InvariantCaption = invariantCaption;
-        }
-
-        public string InvariantCaption { get; }
-        public override string TypeName => @"column_caption";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return LogMessage.GetColumnCaptionText(InvariantCaption, context.CultureUI, context.DocumentType);
-        }
-    }
-
-    /// <summary>
-    /// Items shown separated by the list separator of the language.
-    /// </summary>
-    public class ListArgument : AuditLogArgument
-    {
-        public ListArgument(IEnumerable<AuditLogArgument> items)
-        {
-            Items = ImmutableList.ValueOf(items);
-        }
-
-        public ImmutableList<AuditLogArgument> Items { get; }
-        public override string TypeName => @"list";
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            if (Items.Count == 0)
-                return string.Empty;
-            return Items.Select(item => item.ToString(context)).ToDsvLine(TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture));
-        }
-    }
-
-    /// <summary>
-    /// A value of a type that Skyline knows how to show, such as a spectrum filter, kept as the
-    /// text the type is written as independent of language, and read into an object whose text is
-    /// right for the thread's cultures.
-    /// </summary>
-    public class ValueArgument : AuditLogArgument
-    {
-        public ValueArgument(string valueTypeName, string invariantText)
-        {
-            ValueTypeName = valueTypeName;
-            InvariantText = invariantText;
-        }
-
-        public string ValueTypeName { get; }
-        public string InvariantText { get; }
-        public override string TypeName => ValueTypeName;
-
-        public override object GetFormatArgument(AuditLogFormatContext context)
-        {
-            return AuditLogTokens.ParseValue(ValueTypeName, InvariantText);
         }
     }
 }

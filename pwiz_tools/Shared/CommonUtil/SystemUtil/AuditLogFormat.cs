@@ -104,6 +104,14 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// Log text for a message written as its English template with its arguments in place.
+        /// </summary>
+        public static string Message(string messageText)
+        {
+            return GetEscapedParseString(ParseStringType.message, new[] { messageText });
+        }
+
+        /// <summary>
         /// Log text for the list separator alone, as between charges in "++, +5".
         /// </summary>
         public static string ListSeparator()
@@ -137,7 +145,7 @@ namespace pwiz.Common.SystemUtil
         public static bool IsEscapedParseIndex(int parseIndex)
         {
             return parseIndex == (int) ParseStringType.format || parseIndex == (int) ParseStringType.list ||
-                   parseIndex == (int) ParseStringType.value;
+                   parseIndex == (int) ParseStringType.value || parseIndex == (int) ParseStringType.message;
         }
 
         /// <summary>
