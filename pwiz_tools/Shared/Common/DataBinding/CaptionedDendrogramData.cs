@@ -45,7 +45,7 @@ namespace pwiz.Common.DataBinding
 
         public int LeafCount => DendrogramData.LeafCount;
 
-        public IEnumerable<IColumnCaption> GetLeafCaptions()
+        public IEnumerable<ILocalizableText> GetLeafCaptions()
         {
             for (int iLeaf = 0; iLeaf < LeafCount; iLeaf++)
             {

@@ -332,10 +332,10 @@ namespace pwiz.Skyline.Model.Databinding
                 return description;
             }
             var columnCaption = GetColumnCaption(columnDescriptor);
-            return ColumnToolTips.ResourceManager.GetString(columnCaption.GetCaption(DataSchemaLocalizer.INVARIANT));
+            return ColumnToolTips.ResourceManager.GetString(columnCaption.GetText(DataSchemaLocalizer.INVARIANT));
         }
 
-        public override IColumnCaption GetInvariantDisplayName(string uiMode, Type type)
+        public override ILocalizableText GetInvariantDisplayName(string uiMode, Type type)
         {
             if (typeof(ListItem).IsAssignableFrom(type))
             {
@@ -440,7 +440,7 @@ namespace pwiz.Skyline.Model.Databinding
                         plural = MessageType.cleared_document_grid;
                         detailType = MessageType.cleared_cell_in_document_grid;
                         getArgsFunc = descr => new[]
-                            {(object) GetColumnLogText(descr), descr.ElementRefName};
+                            {(object) descr.AuditLogParseString, descr.ElementRefName};
                         break;
                     case BatchModifyAction.FillDown:
                         singular = MessageType.fill_down_document_grid_single;
@@ -452,7 +452,7 @@ namespace pwiz.Skyline.Model.Databinding
 
                 var entry = AuditLogEntry.CreateCountChangeEntry(singular, plural, docPair.NewDocumentType,
                     _batchChangesState.EditDescriptions,
-                    descr => MessageArgs.Create(GetColumnLogText(descr)),
+                    descr => MessageArgs.Create(descr.AuditLogParseString),
                     null).ChangeExtraInfo(batchModifyInfo.ExtraInfo + Environment.NewLine);
 
                 entry = entry.Merge(batchModifyInfo.EntryCreator.Create(docPair));
@@ -466,14 +466,6 @@ namespace pwiz.Skyline.Model.Databinding
         {
             _batchChangesState = null;
             _document = _documentContainer.Document;
-        }
-
-        /// <summary>
-        /// The column an edit changed, named for an audit log independent of language.
-        /// </summary>
-        private string GetColumnLogText(EditDescription editDescription)
-        {
-            return editDescription.AuditLogParseString ?? editDescription.ColumnCaption.GetCaption(DataSchemaLocalizer);
         }
 
         private static string CellValueToString(object value)

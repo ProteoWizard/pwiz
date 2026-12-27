@@ -165,7 +165,7 @@ namespace pwiz.SkylineTest.Reporting
                 foreach (var columnDescriptor in EnumerateAllColumnDescriptors(dataSchema, STARTING_TYPES))
                 {
                     var invariantCaption = dataSchema.GetColumnCaption(columnDescriptor);
-                    columnCaptions.Remove(invariantCaption.GetCaption(DataSchemaLocalizer.INVARIANT));
+                    columnCaptions.Remove(invariantCaption.GetText(DataSchemaLocalizer.INVARIANT));
                 }
             }
 
@@ -195,7 +195,7 @@ namespace pwiz.SkylineTest.Reporting
                 foreach (var columnDescriptor in EnumerateAllColumnDescriptors(dataSchema, STARTING_TYPES))
                 {
                     var invariantCaption = dataSchema.GetColumnCaption(columnDescriptor);
-                    columnCaptions.Remove(invariantCaption.GetCaption(DataSchemaLocalizer.INVARIANT));
+                    columnCaptions.Remove(invariantCaption.GetText(DataSchemaLocalizer.INVARIANT));
                 }
             }
 

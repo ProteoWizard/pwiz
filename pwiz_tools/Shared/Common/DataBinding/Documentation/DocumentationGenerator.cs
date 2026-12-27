@@ -134,7 +134,7 @@ namespace pwiz.Common.DataBinding.Documentation
                 var columnCaption = DataSchema.GetColumnCaption(child);
 
                 stringWriter.Write("<tr><td class=\"" + captionClass + "\">" +
-                                   HtmlEncode(columnCaption.GetCaption(DataSchema.DataSchemaLocalizer)) + "</td>");
+                                   HtmlEncode(columnCaption.GetText(DataSchema.DataSchemaLocalizer)) + "</td>");
                 stringWriter.Write("<td class=\"ColumnDescription\">");
                 String tooltip = DataSchema.GetColumnDescription(child);
                 stringWriter.Write(HtmlEncode(tooltip));
@@ -204,7 +204,7 @@ namespace pwiz.Common.DataBinding.Documentation
 
         public string GetTypeName(Type type)
         {
-            return DataSchema.GetInvariantDisplayName(RootColumn.UiMode, type).GetCaption(DataSchema.DataSchemaLocalizer);
+            return DataSchema.GetInvariantDisplayName(RootColumn.UiMode, type).GetText(DataSchema.DataSchemaLocalizer);
         }
 
         public string GetTypeDescription(Type type)

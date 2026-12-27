@@ -19,42 +19,61 @@
  */
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
+using pwiz.CommonMsData;
+using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Model.Results.Spectra;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
     /// <summary>
     /// The type of an argument of a <see cref="MessageTemplate"/>, named in its placeholder, as in
-    /// "{0:int}". A placeholder that names no type is a string. The type says how the value of an
-    /// argument is shown in a language.
+    /// "{0:int}". A placeholder that names no type is a string. The type says how to read an
+    /// argument from its text in an audit log. The names are written into audit logs and cannot
+    /// be changed.
     /// </summary>
-    public abstract class ArgumentType
+    public class ArgumentType
     {
-        public static readonly ArgumentType STRING = new StringType();
-        public static readonly ArgumentType MESSAGE = new MessageType();
-        public static readonly ArgumentType INT = new IntType();
-        public static readonly ArgumentType DOUBLE = new DoubleType();
-        public static readonly ArgumentType BOOL = new BoolType();
-        public static readonly ArgumentType PATH = new PathType();
-        public static readonly ArgumentType COLUMN_CAPTION = new ColumnCaptionType();
-        public static readonly ArgumentType LIST = new ListType();
+        public static readonly ArgumentType STRING = new ArgumentType(@"string", text => new ConstantText(text));
+        public static readonly ArgumentType INT = new ArgumentType(@"int", ParseInt);
+        public static readonly ArgumentType COLUMN_CAPTION = new ArgumentType(@"column_caption", text => new ColumnCaption(text));
+        public static readonly ArgumentType DOUBLE = new ArgumentType(@"double", GetNumberText);
+        public static readonly ArgumentType BOOL = new ArgumentType(@"bool", GetBoolText);
+        public static readonly ArgumentType PATH = new ArgumentType(@"path", GetPathText);
         public static readonly ArgumentType SPECTRUM_FILTER =
-            new InvariantValueType(SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, SpectrumClassFilter.ParseAuditLogValue);
+            new ArgumentType(SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, GetSpectrumFilterText);
+        /// <summary>
+        /// A nested <see cref="AuditLogMessage"/>, which <see cref="AuditLogMessageText"/> reads.
+        /// </summary>
+        public static readonly ArgumentType MESSAGE = new ArgumentType(@"msg", text => new ConstantText(text));
+        /// <summary>
+        /// A <see cref="LocalizableList"/>, which <see cref="AuditLogMessageText"/> reads.
+        /// </summary>
+        public static readonly ArgumentType LIST = new ArgumentType(@"list", text => new ConstantText(text));
 
         private static readonly IDictionary<string, ArgumentType> TYPES = new[]
         {
-            STRING, MESSAGE, INT, DOUBLE, BOOL, PATH, COLUMN_CAPTION, LIST, SPECTRUM_FILTER
+            STRING, INT, COLUMN_CAPTION, DOUBLE, BOOL, PATH, SPECTRUM_FILTER, MESSAGE, LIST
         }.ToDictionary(type => type.Name);
 
-        protected ArgumentType(string name)
+        private readonly Func<string, ILocalizableText> _parse;
+
+        private ArgumentType(string name, Func<string, ILocalizableText> parse)
         {
             Name = name;
+            _parse = parse;
+        }
+
+        private ArgumentType(string name, Func<string, DataSchemaLocalizer, string> getText)
+        {
+            Name = name;
+            _parse = text => new TypedText(this, text, getText);
         }
 
         public string Name { get; }
@@ -73,35 +92,56 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
+        /// The type of an argument. Text of a kind that audit logs have no type for is a string.
+        /// </summary>
+        public static ArgumentType FromArgument(ILocalizableText argument)
+        {
+            switch (argument)
+            {
+                case AuditLogMessage _:
+                    return MESSAGE;
+                case LocalizableList _:
+                    return LIST;
+                case ColumnCaption _:
+                    return COLUMN_CAPTION;
+                case TypedText typedText:
+                    return typedText.ArgumentType;
+                case FormattableText formattableText when formattableText.Value is int:
+                    return INT;
+                default:
+                    return STRING;
+            }
+        }
+
+        /// <summary>
+        /// The text of an argument that its type reads it from.
+        /// </summary>
+        public static string GetInvariantText(ILocalizableText argument)
+        {
+            switch (argument)
+            {
+                case ColumnCaption columnCaption:
+                    return columnCaption.InvariantCaption;
+                case TypedText typedText:
+                    return typedText.InvariantText;
+                default:
+                    return argument?.GetText(DataSchemaLocalizer.INVARIANT) ?? string.Empty;
+            }
+        }
+
+        public ILocalizableText ParseArgument(string invariantText)
+        {
+            return _parse(invariantText);
+        }
+
+        /// <summary>
         /// The text of a placeholder for an argument of this type, e.g. "{1:int}".
         /// </summary>
-        public virtual string Placeholder(int index)
+        public string Placeholder(int index)
         {
-            return string.Format(CultureInfo.InvariantCulture, @"{{{0}:{1}}}", index, Name);
-        }
-
-        /// <summary>
-        /// The object given to <see cref="string.Format(IFormatProvider, string, object[])"/> for
-        /// a value of this type, whose text is right for the thread's cultures. A nested message
-        /// is shown as a message, whatever the type of its placeholder.
-        /// </summary>
-        public object GetFormatArgument(object value, AuditLogFormatContext context)
-        {
-            if (value == null)
-                return string.Empty;
-            if (value is AuditLogMessage message)
-                return message.ToString(context);
-            return FormatValue(value, context);
-        }
-
-        protected abstract object FormatValue(object value, AuditLogFormatContext context);
-
-        /// <summary>
-        /// The value of this type whose invariant text is given.
-        /// </summary>
-        public virtual object ParseValue(string invariantText)
-        {
-            return invariantText;
+            return this == STRING
+                ? string.Format(CultureInfo.InvariantCulture, @"{{{0}}}", index)
+                : string.Format(CultureInfo.InvariantCulture, @"{{{0}:{1}}}", index, Name);
         }
 
         public override string ToString()
@@ -109,167 +149,98 @@ namespace pwiz.Skyline.Model.AuditLog
             return Name;
         }
 
-        private class StringType : ArgumentType
+        private static ILocalizableText ParseInt(string text)
         {
-            public StringType() : base(@"string")
-            {
-            }
-
-            public override string Placeholder(int index)
-            {
-                return string.Format(CultureInfo.InvariantCulture, @"{{{0}}}", index);
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                return value;
-            }
-        }
-
-        private class MessageType : ArgumentType
-        {
-            public MessageType() : base(@"msg")
-            {
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                return value;
-            }
-        }
-
-        private class IntType : ArgumentType
-        {
-            public IntType() : base(@"int")
-            {
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                return value;
-            }
-
-            public override object ParseValue(string invariantText)
-            {
-                // Text a number would not be written as is kept as it is
-                return int.TryParse(invariantText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var i) &&
-                       i.ToString(CultureInfo.InvariantCulture) == invariantText
-                    ? i
-                    : base.ParseValue(invariantText);
-            }
+            // Text a number would not be written as is kept as it is
+            return int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var i) &&
+                   i.ToString(CultureInfo.InvariantCulture) == text
+                ? new FormattableText(i)
+                : new ConstantText(text);
         }
 
         /// <summary>
-        /// A number held as its invariant text, which is shown with the same digits in the
-        /// format of the language, so that trailing zeros are kept.
+        /// A number is shown with the same digits in the format of the language, so that trailing
+        /// zeros are kept.
         /// </summary>
-        private class DoubleType : ArgumentType
+        private static string GetNumberText(string text, DataSchemaLocalizer localizer)
         {
-            public DoubleType() : base(@"double")
-            {
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                if (!(value is string text))
-                    return value;
-                var localized = AuditLogTokens.LocalizeNumberText(text, CultureInfo.CurrentCulture);
-                if (localized != null)
-                    return localized;
-                return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
-                    ? number.ToString(CultureInfo.CurrentCulture)
-                    : text;
-            }
+            var localized = AuditLogTokens.LocalizeNumberText(text, localizer.FormatProvider);
+            if (localized != null)
+                return localized;
+            return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
+                ? number.ToString(localizer.FormatProvider)
+                : text;
         }
 
-        private class BoolType : ArgumentType
+        private static string GetBoolText(string text, DataSchemaLocalizer localizer)
         {
-            public BoolType() : base(@"bool")
-            {
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                if (!(value is bool b) && !bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out b))
-                    return value;
-                return AuditLogStrings.ResourceManager.GetString(
-                    b ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", CultureInfo.CurrentUICulture);
-            }
-
-            public override object ParseValue(string invariantText)
-            {
-                return bool.TryParse(invariantText, out var b) ? b : base.ParseValue(invariantText);
-            }
+            if (!bool.TryParse(text, out var b))
+                return text;
+            return AuditLogStrings.ResourceManager.GetString(
+                b ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", localizer.Language);
         }
 
         /// <summary>
-        /// A file path, shown as the file name alone in a summary.
+        /// A path is shown as the file name alone except in the details of an entry.
         /// </summary>
-        private class PathType : ArgumentType
+        private static string GetPathText(string path, DataSchemaLocalizer localizer)
         {
-            public PathType() : base(@"path")
-            {
-            }
+            var logLevel = (localizer as AuditLogLocalizer)?.LogLevel ?? LogLevel.all_info;
+            if (logLevel == LogLevel.all_info && !AuditLogEntry.ConvertPathsToFileNames)
+                return path;
 
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                return LogMessage.GetPathText(Convert.ToString(value, CultureInfo.InvariantCulture), context.LogLevel);
-            }
+            // Remote URLs (e.g. waters_connect:, unifi:, ardia:) are not filesystem paths and can
+            // exceed the Windows MAX_PATH limit, so DirectoryInfo would throw. Use the remote file name.
+            if (MsDataFileUri.IsRemoteUrl(path))
+                return ((RemoteUrl) MsDataFileUri.Parse(path)).GetFileName();
+
+            return new DirectoryInfo(path).Name;
+        }
+
+        private static string GetSpectrumFilterText(string filterString, DataSchemaLocalizer localizer)
+        {
+            return localizer.CallWithCultureInfo(() => SpectrumClassFilter.GetAuditLogDisplayText(filterString));
         }
 
         /// <summary>
-        /// The invariant caption of a column, shown as the caption in the language.
+        /// A value held as its invariant text, which its type shows in each language.
         /// </summary>
-        private class ColumnCaptionType : ArgumentType
+        private class TypedText : ILocalizableText
         {
-            public ColumnCaptionType() : base(@"column_caption")
+            private readonly Func<string, DataSchemaLocalizer, string> _getText;
+
+            public TypedText(ArgumentType argumentType, string invariantText, Func<string, DataSchemaLocalizer, string> getText)
             {
+                ArgumentType = argumentType;
+                InvariantText = invariantText;
+                _getText = getText;
             }
 
-            protected override object FormatValue(object value, AuditLogFormatContext context)
+            public ArgumentType ArgumentType { get; }
+            public string InvariantText { get; }
+
+            public string GetText(DataSchemaLocalizer localizer)
             {
-                return LogMessage.GetColumnCaptionText(Convert.ToString(value, CultureInfo.InvariantCulture),
-                    CultureInfo.CurrentUICulture, context.DocumentType);
+                return _getText(InvariantText, localizer);
             }
         }
+    }
 
-        /// <summary>
-        /// A list of values, each a string or a message, joined with the list separator of the
-        /// language.
-        /// </summary>
-        private class ListType : ArgumentType
+    /// <summary>
+    /// Items joined with the list separator of the language.
+    /// </summary>
+    public class LocalizableList : ILocalizableText
+    {
+        public LocalizableList(IEnumerable<ILocalizableText> items)
         {
-            public ListType() : base(@"list")
-            {
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                if (value is string || !(value is IEnumerable items))
-                    return value;
-                return items.Cast<object>()
-                    .Select(item => Convert.ToString(STRING.GetFormatArgument(item, context), CultureInfo.CurrentCulture))
-                    .ToDsvLine(TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture));
-            }
+            Items = ImmutableList.ValueOf(items);
         }
 
-        /// <summary>
-        /// A value held as its invariant text, which is read into an object whose ToString shows
-        /// it in the thread's language.
-        /// </summary>
-        private class InvariantValueType : ArgumentType
+        public ImmutableList<ILocalizableText> Items { get; }
+
+        public string GetText(DataSchemaLocalizer localizer)
         {
-            private readonly Func<string, object> _parse;
-
-            public InvariantValueType(string name, Func<string, object> parse) : base(name)
-            {
-                _parse = parse;
-            }
-
-            protected override object FormatValue(object value, AuditLogFormatContext context)
-            {
-                return value is string text ? _parse(text) : value;
-            }
+            return Items.Select(item => item.GetText(localizer)).ToDsvLine(TextUtil.GetCsvSeparator(localizer.FormatProvider));
         }
     }
 }

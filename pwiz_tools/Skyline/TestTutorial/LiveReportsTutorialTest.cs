@@ -536,7 +536,7 @@ namespace pwiz.SkylineTestTutorial
             RunUIForScreenShot(() => documentGrid.FloatingPane.FloatingWindow.Width = ScaledWidth(documentGrid.FloatingPane.FloatingWindow, 800));
             PauseForScreenShot<DocumentGridForm>("Document Grid: Peptide Areas pivoted on SubjectID");
             var captionDrizzleNormalizedArea =
-                TextUtil.SpaceSeparate("Drizzle", AggregateOperation.Cv.QualifyColumnCaption(new ColumnCaption(ColumnCaptions.NormalizedAreaRaw)).GetCaption(SkylineDataSchema.GetLocalizedSchemaLocalizer()));
+                TextUtil.SpaceSeparate("Drizzle", AggregateOperation.Cv.QualifyColumnCaption(new ColumnCaption(ColumnCaptions.NormalizedAreaRaw)).GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer()));
             SetSortDirection(documentGrid.DataboundGridControl, captionDrizzleNormalizedArea, ListSortDirection.Ascending);
             PauseForScreenShot<DocumentGridForm>("Document Grid: Peptide Areas pivoted on SubjectID and sorted");
             RunUI(() =>
@@ -755,7 +755,7 @@ namespace pwiz.SkylineTestTutorial
             for (int i = 0; i < pivotEditor.AvailableProperties.Count; i++)
             {
                 var invariantCaption = pivotEditor.AvailableProperties[i].ColumnCaption
-                    .GetCaption(DataSchemaLocalizer.INVARIANT);
+                    .GetText(DataSchemaLocalizer.INVARIANT);
                 bool selected = invariantCaptionNames.Contains(invariantCaption);
                 pivotEditor.AvailableColumnList.Items[i].Selected = selected;
             }

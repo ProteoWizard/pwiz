@@ -693,7 +693,7 @@ namespace pwiz.Skyline.Model.AuditLog
             get
             {
                 if (_extraInfoText == null && !string.IsNullOrEmpty(ExtraInfo))
-                    _extraInfoText = AuditLogMessageText.Format(AuditLogMessage.MessageFromLogText(ExtraInfo));
+                    _extraInfoText = AuditLogMessageText.Format(AuditLogMessage.Wrap(AuditLogMessage.FromLogText(ExtraInfo)));
                 return _extraInfoText;
             }
         }
@@ -1439,8 +1439,9 @@ namespace pwiz.Skyline.Model.AuditLog
                 writer.WriteElementString(EL.reason, Reason);
 
             var writeMessageText = documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT;
-            // A version that cannot show the extra info gets the English text
-            var writeEnglishExtraInfo = !writeMessageText && LogMessage.HasNewTokens(ExtraInfo);
+            var releasedExtraInfo = writeMessageText || string.IsNullOrEmpty(ExtraInfo)
+                ? null
+                : new ReleasedFormatConverter(documentFormat, LogLevel.all_info, DocumentType).GetLogText(AuditLogMessage.FromLogText(ExtraInfo));
             if (!string.IsNullOrEmpty(ExtraInfo))
             {
                 if (writeMessageText)
@@ -1451,7 +1452,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
                 else
                 {
-                    writer.WriteElementString(EL.extra_info, writeEnglishExtraInfo ? EnExtraInfo : ExtraInfo.EscapeNonPrintableChars());
+                    writer.WriteElementString(EL.extra_info, releasedExtraInfo.EscapeNonPrintableChars());
                 }
             }
 
@@ -1461,7 +1462,7 @@ namespace pwiz.Skyline.Model.AuditLog
             foreach (var allInfo in _allInfoNoUndoRedo)
                 WriteMessage(writer, EL.all_info, allInfo, documentFormat);
 
-            if (!writeMessageText && !writeEnglishExtraInfo && !string.IsNullOrEmpty(ExtraInfo) && LogMessage.ExpansionToken.EnumerateTokens(ExtraInfo).Any())
+            if (releasedExtraInfo != null && LogMessage.ExpansionToken.EnumerateTokens(releasedExtraInfo).Any())
             {
                 writer.WriteElementString(EL.en_extra_info, EnExtraInfo);
             }

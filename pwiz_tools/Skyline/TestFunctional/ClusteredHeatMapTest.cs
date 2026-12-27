@@ -68,7 +68,7 @@ namespace pwiz.SkylineTestFunctional
             CollectionAssert.AreEqual(expectedRowLabels, actualRowLabels);
             List<string> expectedColumnLabels = documentGrid.BindingListSource.ItemProperties.OfType<ColumnPropertyDescriptor>()
                 .Where(c => c.PropertyPath.Name == "NormalizedArea").Select(col =>
-                    col.PivotedColumnId.PivotKeyCaption.GetCaption(SkylineDataSchema.GetLocalizedSchemaLocalizer())).ToList();
+                    col.PivotedColumnId.PivotKeyCaption.GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer())).ToList();
             List<string> actualColumnLabels = heatMapResults.ColumnGroups.First().Headers.Select(header=>header.Caption).ToList();
             CollectionAssert.AreEqual(expectedColumnLabels, actualColumnLabels);
 

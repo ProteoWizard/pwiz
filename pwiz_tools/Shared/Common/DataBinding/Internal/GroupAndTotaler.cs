@@ -47,9 +47,9 @@ namespace pwiz.Common.DataBinding.Internal
         }
 
         public CancellationToken CancellationToken { get; private set; }
-        public ImmutableList<Tuple<DataPropertyDescriptor, IColumnCaption>> RowHeaders { get; private set; }
+        public ImmutableList<Tuple<DataPropertyDescriptor, ILocalizableText>> RowHeaders { get; private set; }
         public ImmutableList<DataPropertyDescriptor> ColumnHeaders { get; private set; }
-        public ImmutableList<Tuple<DataPropertyDescriptor, IColumnCaption, AggregateOperation>> AggregateColumns { get; private set; }
+        public ImmutableList<Tuple<DataPropertyDescriptor, ILocalizableText, AggregateOperation>> AggregateColumns { get; private set; }
         public DataSchema DataSchema { get; private set; }
         public IEnumerable<RowItem> GroupAndTotal(IEnumerable<RowItem> rows, IList<DataPropertyDescriptor> propertyDescriptors)
         {
@@ -118,9 +118,9 @@ namespace pwiz.Common.DataBinding.Internal
         }
 
         public IndexedPropertyDescriptor MakePropertyDescriptor(int index, ImmutableList<object> columnHeaderKey,
-            PropertyDescriptor originalPropertyDescriptor, IColumnCaption caption, AggregateOperation aggregateOperation)
+            PropertyDescriptor originalPropertyDescriptor, ILocalizableText caption, AggregateOperation aggregateOperation)
         {
-            IColumnCaption qualifiedCaption;
+            ILocalizableText qualifiedCaption;
             PivotedColumnId pivotedColumnId = null;
             if (columnHeaderKey.Count == 0)
             {

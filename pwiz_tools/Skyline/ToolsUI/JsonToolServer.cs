@@ -2040,7 +2040,7 @@ namespace pwiz.Skyline.ToolsUI
                 byName[properties[i].DisplayName] = i;
             for (int i = 0; i < properties.Count; i++)
             {
-                string invariant = properties[i].ColumnCaption?.GetCaption(DataSchemaLocalizer.INVARIANT);
+                string invariant = properties[i].ColumnCaption?.GetText(DataSchemaLocalizer.INVARIANT);
                 if (!string.IsNullOrEmpty(invariant) && !byName.ContainsKey(invariant))
                     byName[invariant] = i;
             }

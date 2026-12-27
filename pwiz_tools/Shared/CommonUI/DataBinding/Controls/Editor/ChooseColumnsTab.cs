@@ -116,7 +116,7 @@ namespace pwiz.Common.DataBinding.Controls.Editor
                 listViewItem.Font = new Font(listViewItem.Font, FontStyle.Bold | listViewItem.Font.Style);
                 DataSchema dataSchema = gridColumn.DataSchema;
                 var columnCaption = dataSchema.GetColumnCaption(gridColumn.ColumnDescriptor);
-                listViewItem.ToolTipText = columnCaption.GetCaption(dataSchema.DataSchemaLocalizer);
+                listViewItem.ToolTipText = columnCaption.GetText(dataSchema.DataSchemaLocalizer);
             }
             return listViewItem;
         }

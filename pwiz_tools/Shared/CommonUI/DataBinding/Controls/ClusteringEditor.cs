@@ -72,7 +72,7 @@ namespace pwiz.Common.DataBinding.Controls
                 }
 
                 var row = new ClusterSpecRow(columnRef, null,
-                    p.ColumnCaption.GetCaption(dataSchema.DataSchemaLocalizer), false, p.PropertyType);
+                    p.ColumnCaption.GetText(dataSchema.DataSchemaLocalizer), false, p.PropertyType);
                 if (transforms.TryGetValue(columnRef, out ClusterRole transform))
                 {
                     row.Transform = transform.Name;
@@ -103,7 +103,7 @@ namespace pwiz.Common.DataBinding.Controls
                         }
                     }
                     var row = new ClusterSpecRow(columnRef, columnGroupIndex,
-                        series.SeriesCaption.GetCaption(dataSchema.DataSchemaLocalizer), equalInAllRows,
+                        series.SeriesCaption.GetText(dataSchema.DataSchemaLocalizer), equalInAllRows,
                         series.PropertyType);
                     if (transforms.TryGetValue(columnRef, out ClusterRole transform))
                     {

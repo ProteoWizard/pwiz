@@ -189,8 +189,10 @@ namespace pwiz.SkylineTest
             // Shown with the English text the later version wrote
             AssertEx.AreEqual(entry.UndoRedo.EnExpanded, entry.UndoRedo.ToString());
 
-            // Saved for an earlier version with the type it was read with
-            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.VERSION_26_1), "<type>future_message</type>");
+            // Saved for an earlier version as its English text, since released versions cannot read a
+            // log with a type they do not know
+            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.VERSION_26_1),
+                "<type>empty_single_arg</type>", "<name>Future message about foo</name>");
             // Otherwise saved as its English text
             AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.CURRENT), "<text>Future message about foo</text>");
         }

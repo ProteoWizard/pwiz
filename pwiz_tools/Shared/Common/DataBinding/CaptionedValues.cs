@@ -25,14 +25,14 @@ namespace pwiz.Common.DataBinding
 {
     public class CaptionedValues
     {
-        public CaptionedValues(IColumnCaption caption, Type valueType, IEnumerable values)
+        public CaptionedValues(ILocalizableText caption, Type valueType, IEnumerable values)
         {
             Caption = caption;
             ValueType = valueType;
             Values = ImmutableList.ValueOf(values.Cast<object>());
         }
 
-        public IColumnCaption Caption { get; private set; }
+        public ILocalizableText Caption { get; private set; }
 
         public Type ValueType { get; private set; }
         public ImmutableList<object> Values { get; private set; }

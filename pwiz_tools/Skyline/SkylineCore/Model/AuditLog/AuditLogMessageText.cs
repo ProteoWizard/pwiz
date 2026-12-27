@@ -19,11 +19,11 @@
  */
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using pwiz.Common.DataBinding;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
@@ -71,32 +71,27 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (part.Text != null)
                     AppendEscaped(result, part.Text);
                 else
-                    AppendArgument(result, message.Template.GetArgumentType(part.ArgumentIndex),
-                        part.ArgumentIndex < message.Arguments.Count ? message.Arguments[part.ArgumentIndex] : null);
+                    AppendArgument(result, part.ArgumentIndex < message.Arguments.Count ? message.Arguments[part.ArgumentIndex] : null);
             }
         }
 
-        private static void AppendArgument(StringBuilder result, ArgumentType type, object value)
+        private static void AppendArgument(StringBuilder result, ILocalizableText argument)
         {
             result.Append('{');
-            if (value is AuditLogMessage message)
+            var type = ArgumentType.FromArgument(argument);
+            if (argument is AuditLogMessage message)
             {
                 AppendMessage(result, message);
-                type = ArgumentType.MESSAGE;
             }
-            else if (value is IEnumerable items && !(value is string))
+            else if (argument is LocalizableList list)
             {
-                foreach (var item in items)
-                    AppendArgument(result, ArgumentType.STRING, item);
-                type = ArgumentType.LIST;
+                foreach (var item in list.Items)
+                    AppendArgument(result, item);
             }
             else
             {
-                var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+                var text = ArgumentType.GetInvariantText(argument);
                 AppendEscaped(result, text);
-                // Text given for a nested message or a list is only a string
-                if (type == ArgumentType.MESSAGE || type == ArgumentType.LIST)
-                    type = ArgumentType.STRING;
                 if (type == ArgumentType.STRING && text.IndexOf(TYPE_SEPARATOR) < 0)
                     type = null;
             }
@@ -194,14 +189,14 @@ namespace pwiz.Skyline.Model.AuditLog
 
         private class Argument
         {
-            public Argument(ArgumentType type, object value)
+            public Argument(ArgumentType type, ILocalizableText value)
             {
                 Type = type;
                 Value = value;
             }
 
             public ArgumentType Type { get; }
-            public object Value { get; }
+            public ILocalizableText Value { get; }
         }
 
         /// <summary>
@@ -259,10 +254,10 @@ namespace pwiz.Skyline.Model.AuditLog
                     _text.Length = _typeSeparator;
                 }
                 if (type == ArgumentType.LIST)
-                    return new Argument(type, _arguments.Select(argument => argument.Value).ToArray());
+                    return new Argument(type, new LocalizableList(_arguments.Select(argument => argument.Value)));
                 if (type == ArgumentType.MESSAGE || _arguments.Count > 0)
                     return new Argument(ArgumentType.MESSAGE, ToMessage());
-                return new Argument(type, type.ParseValue(_text.ToString()));
+                return new Argument(type, type.ParseArgument(_text.ToString()));
             }
         }
     }

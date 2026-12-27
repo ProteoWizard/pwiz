@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
@@ -29,9 +28,6 @@ using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.CommonMsData;
-using pwiz.CommonMsData.RemoteApi;
-using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Util;
 
@@ -313,18 +309,10 @@ namespace pwiz.Skyline.Model.AuditLog
                 var placeholderTypes = MessageTemplate.ExtractArgumentTypes(
                     AuditLogMessages.ResourceManager.GetString(message.Template.ResourceName, CultureInfo.InvariantCulture), out _);
                 var names = message.Arguments.Select((argument, i) => (object) AuditLogMessage.ArgumentToLogText(argument,
-                    message.Template.GetArgumentType(i), i < placeholderTypes.Count ? placeholderTypes[i] : ArgumentType.STRING));
+                    i < placeholderTypes.Count ? placeholderTypes[i] : ArgumentType.STRING));
                 return new MessageInfo(type, SrmDocument.DOCUMENT_TYPE.none, names.ToArray());
             }
             return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, AuditLogMessage.ToLogText(message));
-        }
-
-        /// <summary>
-        /// Whether any name has a token that released versions of Skyline show as it is written.
-        /// </summary>
-        public bool HasNewTokens
-        {
-            get { return Names.Any(LogMessage.HasNewTokens); }
         }
 
         public MessageInfo ChangeDocumentType(SrmDocument.DOCUMENT_TYPE documentType)
@@ -422,53 +410,12 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         private static AuditLogMessage GetOutermostMessage(AuditLogMessage message)
         {
-            while (message.Arguments.Count == 1 && message.Arguments[0] is AuditLogMessage argument &&
-                   Equals(message.Template.InvariantTemplate, ArgumentType.STRING.Placeholder(0)))
-                message = argument;
-            return message;
-        }
-
-        /// <summary>
-        /// Whether a string has a token that released versions of Skyline show as it is written.
-        /// </summary>
-        public static bool HasNewTokens(string logText)
-        {
-            return ExpansionToken.EnumerateTokens(logText).Any(token => token.ParseIndex > (int) ParseStringType.enum_fn);
+            return message.Unwrap() as AuditLogMessage ?? message;
         }
 
         public LogMessage ResetEnExpanded()
         {
             return ChangeProp(ImClone(this), im => im.EnExpanded = null);
-        }
-
-        public static string GetPathText(string path, LogLevel logLevel)
-        {
-            return ParsePath(path, logLevel);
-        }
-
-        public static string GetColumnCaptionText(string invariantCaption, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            return ParseColumnCaption(invariantCaption, cultureUI, docType);
-        }
-
-        private static string ParsePath(string s, LogLevel logLevel)
-        {
-            if (logLevel == LogLevel.all_info && !AuditLogEntry.ConvertPathsToFileNames)
-                return s;
-
-            // Remote URLs (e.g. waters_connect:, unifi:, ardia:) are not filesystem paths and can
-            // exceed the Windows MAX_PATH limit, so DirectoryInfo would throw. Use the remote file name.
-            if (MsDataFileUri.IsRemoteUrl(s))
-                return ((RemoteUrl) MsDataFileUri.Parse(s)).GetFileName();
-
-            return new DirectoryInfo(s).Name;
-        }
-
-        private static string ParseColumnCaption(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var val =  new DataSchemaLocalizer(CultureInfo.CurrentCulture, cultureUI, ColumnCaptions.ResourceManager)
-                .LookupColumnCaption(new ColumnCaption(s));
-            return Helpers.PeptideToMoleculeTextMapper.Translate(val, docType); // Perform "peptide"->"molecule" translation as needed
         }
 
         public LogMessage ChangeLevel(LogLevel level)
@@ -497,7 +444,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string ToString(CultureInfo cultureUI)
         {
-            return ToAuditLogMessage().ToString(new AuditLogFormatContext(cultureUI, Level, DocumentType));
+            return ToAuditLogMessage().GetText(new AuditLogLocalizer(cultureUI, Level, DocumentType));
         }
 
         /// <summary>
@@ -507,16 +454,16 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             // A type from a later version has no text here, but the English text written with it
             if (!MessageInfo.IsKnownType && _enExpanded != null)
-                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<object>());
+                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<ILocalizableText>());
 
             var arguments = Names.Select(AuditLogMessage.FromLogText).ToArray();
             if (AuditLogMessages.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
             {
                 // If the string could not be found, list the names in brackets and separated by commas
-                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => (argument is AuditLogMessage ? ArgumentType.MESSAGE : ArgumentType.STRING).Placeholder(i))) + @"]";
+                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => ArgumentType.FromArgument(argument).Placeholder(i))) + @"]";
                 return new AuditLogMessage(template, arguments);
             }
-            return AuditLogMessage.FromResource(AuditLogMessages.ResourceManager, MessageInfo.TypeName, true, arguments);
+            return AuditLogMessage.FromResource(AuditLogMessages.ResourceManager, MessageInfo.TypeName, arguments);
         }
 
         public override string ToString()
@@ -662,7 +609,7 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             if (str == null)
                 return null;
-            return AuditLogMessage.LogTextToString(str, new AuditLogFormatContext(cultureUI, logLevel, docType));
+            return AuditLogMessage.FromLogText(str).GetText(new AuditLogLocalizer(cultureUI, logLevel, docType));
         }
 
         public static string ParseLogString(string str, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE docType)
@@ -732,11 +679,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 return;
             }
 
-            // A version that cannot show the names gets the English text
-            var messageInfo = MessageInfo.HasNewTokens
-                ? new MessageInfo(MessageType.empty_single_arg, DocumentType, EnExpanded)
-                : MessageInfo;
-            messageInfo.WriteXml(writer);
+            new ReleasedFormatConverter(documentFormat, Level, DocumentType).GetMessageInfo(ToAuditLogMessage()).WriteXml(writer);
             WriteReason(writer);
 
             // Write text, even if it does not contain expansion tokens

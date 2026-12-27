@@ -362,13 +362,13 @@ namespace pwiz.Skyline.Model.Databinding
         private string GetInvariantName(ColumnDescriptor child)
         {
             return _dataSchema.GetColumnCaption(child)
-                .GetCaption(DataSchemaLocalizer.INVARIANT);
+                .GetText(DataSchemaLocalizer.INVARIANT);
         }
 
         private string GetGroupName(Type wrappedType)
         {
             return _dataSchema.GetInvariantDisplayName(_dataSchema.DefaultUiMode, wrappedType)
-                .GetCaption(DataSchemaLocalizer.INVARIANT);
+                .GetText(DataSchemaLocalizer.INVARIANT);
         }
 
         private void AddEntityTopic(ColumnDescriptor entityRoot, List<TopicInfo> topics,
@@ -515,7 +515,7 @@ namespace pwiz.Skyline.Model.Databinding
         private string GetTopicDisplayName(ColumnDescriptor column)
         {
             return _dataSchema.GetColumnCaption(column)
-                .GetCaption(DataSchemaLocalizer.INVARIANT);
+                .GetText(DataSchemaLocalizer.INVARIANT);
         }
 
         /// <summary>

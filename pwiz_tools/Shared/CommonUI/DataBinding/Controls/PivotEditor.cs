@@ -119,7 +119,7 @@ namespace pwiz.Common.DataBinding.Controls
             }
         }
 
-        private ListViewItem MakeListItem(PivotSpec.Column column, Func<IColumnCaption, IColumnCaption> captionMaker)
+        private ListViewItem MakeListItem(PivotSpec.Column column, Func<ILocalizableText, ILocalizableText> captionMaker)
         {
             var pd = FindPropertyDescriptor(column.SourceColumn);
             var listViewItem = new ListViewItem();
@@ -130,11 +130,11 @@ namespace pwiz.Common.DataBinding.Controls
             }
             else if (pd != null)
             {
-                listViewItem.Text = captionMaker(ColumnCaption.GetColumnCaption(pd)).GetCaption(DataSchemaLocalizer);
+                listViewItem.Text = captionMaker(ColumnCaption.GetColumnCaption(pd)).GetText(DataSchemaLocalizer);
             }
             else
             {
-                listViewItem.Text = captionMaker(ColumnCaption.UnlocalizableCaption(column.SourceColumn.ToString())).GetCaption(DataSchemaLocalizer);
+                listViewItem.Text = captionMaker(ColumnCaption.UnlocalizableCaption(column.SourceColumn.ToString())).GetText(DataSchemaLocalizer);
             }
             if (pd == null)
             {
