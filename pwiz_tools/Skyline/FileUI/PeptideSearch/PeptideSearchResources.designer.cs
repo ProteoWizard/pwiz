@@ -538,15 +538,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
 
 
         /// <summary>
-        ///   Looks up a localized string similar to Reusing Koina predictions from: {0}.
-        /// </summary>
-        public static string EncyclopeDiaSearchControl_Search_Reusing_Koina_predictions_from___0_ {
-            get {
-                return ResourceManager.GetString("EncyclopeDiaSearchControl_Search_Reusing_Koina_predictions_from___0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Ran EncyclopeDIA Search.
         /// </summary>
         public static string EncyclopeDiaSearchDlg_ImportEncyclopediaLibrary_Ran_EncyclopeDIA_Search {

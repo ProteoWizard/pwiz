@@ -20,7 +20,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.Chemistry;
@@ -32,7 +31,6 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.UtilUI;
@@ -40,7 +38,7 @@ using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
-    public partial class EncyclopeDiaSearchDlg : FormEx, IModifyDocumentContainer, IAuditLogModifier<EncyclopeDiaSearchDlg.EncyclopeDiaSettings>, IMultipleViewProvider, ILongWaitForm
+    public partial class EncyclopeDiaSearchDlg : FormEx, IModifyDocumentContainer, IAuditLogModifier<EncyclopeDiaSettings>, IMultipleViewProvider, ILongWaitForm
     {
         public SkylineWindow SkylineWindow { get; set; }
         public EncyclopeDiaSearchControl SearchControl { get; private set; }
@@ -476,67 +474,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             PreviousPage();
         }
 
-        public class EncyclopeDiaSettings : AuditLogOperationSettings<EncyclopeDiaSettings>, IAuditLogComparable
-        {
-            [TrackChildren]
-            public ImportFastaControl.ImportFastaSettings FastaSettings { get; }
-            [TrackChildren]
-            public EncyclopeDiaHelpers.FastaToKoinaInputCsvConfig KoinaSettings { get; }
-            [Track]
-            public List<AuditLogPath> NarrowWindowResults { get; }
-            [Track]
-            public List<AuditLogPath> WideWindowResults { get; }
-            [Track]
-            public EncyclopeDiaHelpers.EncyclopeDiaConfig EncyclopeDiaConfig { get; }
-            [Track]
-            public AuditLogPath EncyclopeDiaChromLibrary { get; }
-            [Track]
-            public AuditLogPath EncyclopeDiaQuantLibrary { get; }
-
-            public EncyclopeDiaSettings(ImportFastaControl.ImportFastaSettings fastaSettings,
-                EncyclopeDiaHelpers.FastaToKoinaInputCsvConfig koinaSettings,
-                IEnumerable<MsDataFileUri> narrowWindowResults,
-                IEnumerable<MsDataFileUri> wideWindowResults,
-                EncyclopeDiaHelpers.EncyclopeDiaConfig encyclopeDiaConfig,
-                string encyclopeDiaChromLibrary,
-                string encyclopeDiaQuantLibrary)
-            {
-                FastaSettings = fastaSettings;
-                KoinaSettings = koinaSettings;
-                NarrowWindowResultUris = narrowWindowResults;
-                WideWindowResultUris = wideWindowResults;
-                NarrowWindowResults = NarrowWindowResultUris?.Select(r => AuditLogPath.Create(r.GetFilePath())).ToList();
-                WideWindowResults = WideWindowResultUris?.Select(r => AuditLogPath.Create(r.GetFilePath())).ToList();
-                EncyclopeDiaConfig = encyclopeDiaConfig;
-                EncyclopeDiaChromLibrary = AuditLogPath.Create(encyclopeDiaChromLibrary);
-                EncyclopeDiaQuantLibrary = AuditLogPath.Create(encyclopeDiaQuantLibrary);
-            }
-
-            public IEnumerable<MsDataFileUri> NarrowWindowResultUris { get; }
-            public IEnumerable<MsDataFileUri> WideWindowResultUris { get; }
-
-            public override MessageInfo MessageInfo => new MessageInfo(MessageType.added_spectral_library,
-                SrmDocument.DOCUMENT_TYPE.proteomic,
-                string.Join(@", ", EncyclopeDiaChromLibrary, EncyclopeDiaQuantLibrary));
-
-            public object GetDefaultObject(ObjectInfo<object> info)
-            {
-
-                var doc = info.OldRootObject as SrmDocument;
-                if (doc == null)
-                    return null;
-
-                return new EncyclopeDiaSettings(
-                    ImportFastaControl.ImportFastaSettings.GetDefault(doc.Settings.PeptideSettings),
-                    new EncyclopeDiaHelpers.FastaToKoinaInputCsvConfig(),
-                    null,
-                    null,
-                    new EncyclopeDiaHelpers.EncyclopeDiaConfig(),
-                    null,
-                    null);
-            }
-        }
-
         private void btnAdditionalSettings_Click(object sender, EventArgs e)
         {
             KeyValueGridDlg.Show(this, PeptideSearchResources.SearchSettingsControl_Additional_Settings,
@@ -605,11 +542,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             Parent = HostDialog = hostControl;
         }
 
-        public EncyclopeDiaSearchDlg.EncyclopeDiaSettings Settings { get; set; }
+        public EncyclopeDiaSettings Settings { get; set; }
         public string EncyclopeDiaChromLibraryPath { get; private set; }
         public string EncyclopeDiaQuantLibraryPath { get; private set; }
         
-        private bool Search(EncyclopeDiaSearchDlg.EncyclopeDiaSettings settings, CancellationTokenSource token, IProgressStatus status)
+        private bool Search(EncyclopeDiaSettings settings, CancellationTokenSource token, IProgressStatus status)
         {
             ParallelRunnerProgressControl multiProgressControl = null;
             try
@@ -617,61 +554,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 if (!EnsureRequiredFilesDownloaded(EncyclopeDiaHelpers.FilesToDownload, this))
                     throw new InvalidOperationException(Resources.EncyclopeDiaHelpers_ConvertFastaToKoinaInputCsv_could_not_find_EncyclopeDia);
 
-                status = status.ChangeSegments(0, 7);
-
-                string fastaFilepath = Settings.FastaSettings.FastaFile.Path;
-                string fastaBasename = Path.Combine(Path.GetDirectoryName(fastaFilepath) ?? "",
-                    Path.GetFileNameWithoutExtension(fastaFilepath));
-                string koinaBasename = fastaBasename + string.Format(@"-z{0}_nce{1}",
-                    settings.KoinaSettings.DefaultCharge, settings.KoinaSettings.DefaultNCE);
-                string dlibFilepath = koinaBasename + @"-koina.dlib";
-
-                string koinaCsvFilepath = koinaBasename + @"-koina.csv";
-                EncyclopeDiaHelpers.ConvertFastaToKoinaInputCsv(fastaFilepath, koinaCsvFilepath, this, ref status, Settings.KoinaSettings);
-                status = status.NextSegment();
-
-                // hash Koina CSV input to generate blib filename (so if blib file already exists there's no need to go to Koina)
-                var hasher = new BlockHash(MD5.Create());
-                var hashBytes = hasher.HashFile(koinaCsvFilepath);
-                var hashString = string.Join("", hashBytes.Select(b => b.ToString(@"X")));
-                string modelSuffix = Properties.Settings.Default.KoinaIntensityModel + @"-" +
-                                     Properties.Settings.Default.KoinaRetentionTimeModel;
-                string blibFilepath = koinaBasename + @"-koina-" + modelSuffix + @"-" + hashString + @".blib";
-
-                if (!File.Exists(blibFilepath))
+                EncyclopeDiaSearch.Run(settings, this, () =>
                 {
-                    var koinaMs2Spectra = KoinaHelpers.PredictBatchesFromKoinaCsv(koinaCsvFilepath, this, ref status, token.Token);
-                    status = status.NextSegment();
-                    KoinaHelpers.ExportKoinaSpectraToBlib(koinaMs2Spectra, blibFilepath, this, ref status);
-                }
-                else
-                {
-                    UpdateProgress(status.ChangeMessage(string.Format(
-                        PeptideSearchResources.EncyclopeDiaSearchControl_Search_Reusing_Koina_predictions_from___0_,
-                        blibFilepath)));
-                    status = status.NextSegment(); // after generating koina input rows
-                    status = status.NextSegment(); // after intensity model
-                    status = status.NextSegment(); // after PredictBatchesFromKoinaCsv
-                }
-
-                status = status.NextSegment();
-
-                EncyclopeDiaHelpers.ConvertKoinaOutputToDlib(blibFilepath, fastaFilepath, dlibFilepath, this, ref status);
-                status = status.NextSegment();
-
-                Invoke(new MethodInvoker(() =>
-                {
-                    multiProgressControl = new ParallelRunnerProgressControl(this);
-                    multiProgressControl.Dock = DockStyle.Fill;
-                    progressSplitContainer.Panel1.Controls.Add(multiProgressControl);
-                }));
-
-                EncyclopeDiaChromLibraryPath = koinaBasename + @".elib";
-                EncyclopeDiaQuantLibraryPath = koinaBasename + @"-quant.elib";
-                EncyclopeDiaHelpers.Generate(dlibFilepath, EncyclopeDiaChromLibraryPath,
-                    EncyclopeDiaQuantLibraryPath, fastaFilepath, settings.EncyclopeDiaConfig,
-                    settings.NarrowWindowResultUris, settings.WideWindowResultUris,
-                    this, multiProgressControl, token.Token, status);
+                    Invoke(new MethodInvoker(() =>
+                    {
+                        multiProgressControl = new ParallelRunnerProgressControl(this);
+                        multiProgressControl.Dock = DockStyle.Fill;
+                        progressSplitContainer.Panel1.Controls.Add(multiProgressControl);
+                    }));
+                    return multiProgressControl;
+                }, token.Token, ref status);
+                EncyclopeDiaChromLibraryPath = EncyclopeDiaSearch.GetChromLibraryPath(settings);
+                EncyclopeDiaQuantLibraryPath = EncyclopeDiaSearch.GetQuantLibraryPath(settings);
             }
             catch (OperationCanceledException e)
             {

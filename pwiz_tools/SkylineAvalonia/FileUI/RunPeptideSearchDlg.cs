@@ -149,11 +149,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     private readonly CheckBox _includeAmbiguousMatches = new() { Content = "Include ambiguous matches" };
 
     // Search page
-    private readonly TextBox _log = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Name = "txtSearchProgress" };
-    private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 16 };
-    private readonly Button _cancelSearch = new() { Content = "Cancel Search", IsEnabled = false };
-    private readonly CheckBox _showTimestamps = new() { Content = "Show timestamps" };
-    private readonly List<(DateTime Time, string Text)> _logLines = new();
+    private readonly SearchProgressPanel _searchProgress = new();
     private CancellationTokenSource? _cancellation; // Set while the run is in progress
     private bool _runCompleted;
     private string? _searchFastaPath;
@@ -206,8 +202,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
         _diaUmpireAdditionalSettings.Click += async (_, _) => await ShowDiaUmpireSettings();
         _hardklorAnalyzer.SelectionChanged += (_, _) => UpdateHardklorResolution();
 
-        _cancelSearch.Click += (_, _) => _cancellation?.Cancel();
-        _showTimestamps.IsCheckedChanged += (_, _) => ShowLog();
+        _searchProgress.CancelClick += (_, _) => _cancellation?.Cancel();
         Closing += ConfirmCancelRun;
         Closed += (_, _) => _importPeptideSearch.SearchEngine?.Dispose();
         ShowPage(Pages.spectra_page);
@@ -282,7 +277,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
                 Pages.transition_settings_page => CreateTransitionSettingsPage(),
                 Pages.protein_import_page => CreateProteinImportPage(),
                 Pages.full_scan_settings_page => CreateFullScanPage(),
-                _ => CreateSearchPage(),
+                _ => _searchProgress,
             };
         }
         return content;
@@ -302,8 +297,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
         };
         // Once the document has the results there is nothing to go back to
         _back.IsEnabled = CurrentPage != Pages.spectra_page && !running && !_runCompleted;
-        _cancelSearch.IsEnabled = running;
-        _progress.IsVisible = running || _runCompleted;
+        _searchProgress.SetRunning(running, running || _runCompleted);
     }
 
     private void PreviousPage()
@@ -1074,28 +1068,12 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
             SearchEngine.Comet => CometSearchEngine.FilesToDownload,
             _ => TideSearchEngine.FilesToDownload,
         };
-        var missingTool = SimpleFileDownloader.SearchToolsConfiguredButMissing(requiredFiles).FirstOrDefault();
-        if (missingTool != null)
-        {
-            await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture, "The search tool {0} was not found.", missingTool.Path));
-            await EditSearchTools();
+        if (!await SearchToolDownload.CheckConfiguredTools(this, requiredFiles, EditSearchTools))
             return false;
-        }
         if (SelectedSearchEngine == SearchEngine.MSFragger && !SimpleFileDownloader.FileAlreadyDownloaded(MsFraggerSearchEngine.MsFraggerDownloadInfo) &&
             !await new MsFraggerDownloadDlg().ShowDialog<bool>(this))
             return false;
-        var filesToDownload = SimpleFileDownloader.FilesNotAlreadyDownloaded(requiredFiles).ToList();
-        if (filesToDownload.Count == 0)
-            return true;
-        var urls = filesToDownload.Select(file => file.DownloadUrl.ToString()).Distinct().ToList();
-        string message = urls.Count == 1
-            ? "The following file is required. Do you want to download it?"
-            : "The following files are required. Do you want to download them?";
-        if (!await MultiButtonMsgDlg.ShowYesNo(this, TextUtil.LineSeparate(urls.Prepend(string.Empty).Prepend(message))))
-            return false;
-        return await PerformWork(string.Format(CultureInfo.CurrentCulture, "Download {0}", _searchEngine.SelectedItem),
-                   monitor => SimpleFileDownloader.DownloadRequiredFiles(filesToDownload, monitor)) &&
-               !SimpleFileDownloader.FilesNotAlreadyDownloaded(filesToDownload).Any();
+        return await SearchToolDownload.Download(this, _searchEngine.SelectedItem as string ?? string.Empty, requiredFiles);
     }
 
     #endregion
@@ -1299,89 +1277,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
 
     #region Search page
 
-    private Control CreateSearchPage()
-    {
-        var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-        DockPanel.SetDock(_cancelSearch, PanelDock.Right);
-        DockPanel.SetDock(_showTimestamps, PanelDock.Right);
-        _showTimestamps.Margin = _cancelSearch.Margin = new Thickness(8, 0, 0, 0);
-        bottom.Children.Add(_cancelSearch);
-        bottom.Children.Add(_showTimestamps);
-        bottom.Children.Add(_progress);
-        var panel = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(bottom, PanelDock.Bottom);
-        panel.Children.Add(bottom);
-        panel.Children.Add(_log);
-        return panel;
-    }
-
-    private void AddLogLine(string message)
-    {
-        // As SearchControl.UpdateSearchEngineProgress: neither a line shown a moment ago nor a bare percent
-        if (string.IsNullOrEmpty(message) || _logLines.TakeLast(10).Any(line => line.Text == message) ||
-            message.EndsWith('%') && double.TryParse(message.AsSpan(0, message.Length - 1), out _))
-            return;
-        _logLines.Add((DateTime.Now, message));
-        _log.Text += (_logLines.Count > 1 ? Environment.NewLine : string.Empty) + LogText(_logLines.Count - 1);
-        _log.CaretIndex = _log.Text.Length;
-    }
-
-    private string LogText(int line)
-    {
-        var (time, text) = _logLines[line];
-        return _showTimestamps.IsChecked == true ? $@"[{time.ToString(@"yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture)}]  {text}" : text;
-    }
-
-    private void ShowLog()
-    {
-        _log.Text = TextUtil.LineSeparate(Enumerable.Range(0, _logLines.Count).Select(LogText));
-        _log.CaretIndex = _log.Text.Length;
-    }
-
-    private void ShowProgress(IProgressStatus status)
-    {
-        if (status.IsError)
-        {
-            AddLogLine(status.ErrorException.Message);
-            return;
-        }
-        int percent = status.SegmentCount > 0
-            ? status.Segment * 100 / status.SegmentCount + status.ZoomedPercentComplete / status.SegmentCount
-            : status.PercentComplete;
-        _progress.IsIndeterminate = status.PercentComplete < 0;
-        _progress.Value = Math.Clamp(percent, 0, 100);
-        AddLogLine(string.IsNullOrEmpty(status.WarningMessage) ? status.Message : status.WarningMessage);
-    }
-
-    /// <summary>Shows the progress of the run's thread in the page, and cancels it with the page's button.</summary>
-    private sealed class RunProgressMonitor : IProgressMonitorWithCancellationToken
-    {
-        private readonly RunPeptideSearchDlg _dlg;
-        private IProgressStatus? _lastStatus;
-
-        public RunProgressMonitor(RunPeptideSearchDlg dlg, CancellationToken cancellationToken)
-        {
-            _dlg = dlg;
-            CancellationToken = cancellationToken;
-        }
-
-        public CancellationToken CancellationToken { get; }
-        public bool IsCanceled => CancellationToken.IsCancellationRequested;
-        public bool HasUI => true;
-
-        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
-        {
-            // An engine reports the same status for each spectrum it reads
-            var last = _lastStatus;
-            if (last == null || last.Message != status.Message || last.PercentComplete != status.PercentComplete ||
-                last.Segment != status.Segment || last.WarningMessage != status.WarningMessage || last.State != status.State)
-            {
-                _lastStatus = status;
-                Dispatcher.UIThread.Post(() => _dlg.ShowProgress(status));
-            }
-            return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
-        }
-    }
+    private void AddLogLine(string message) => _searchProgress.AddLogLine(message);
 
     /// <summary>
     /// As RunPeptideSearchDlg.AskOverwriteDocumentLibrary: whether the run's library replaces the document's or is added
@@ -1406,10 +1302,9 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
     private async Task Run()
     {
         var cancellation = _cancellation = new CancellationTokenSource();
-        _logLines.Clear();
-        _log.Text = string.Empty;
+        _searchProgress.Clear();
         UpdateButtons();
-        var monitor = new RunProgressMonitor(this, cancellation.Token);
+        var monitor = _searchProgress.CreateMonitor(cancellation.Token);
         var pipeline = new RunPeptideSearchPipeline(_importPeptideSearch, _container.LibraryManager, new RunPeptideSearchPipeline.Options
         {
             CutoffScore = CutoffScore,
@@ -1455,8 +1350,7 @@ internal sealed class RunPeptideSearchDlg : PeptideSearchWizardDlg
             ApplyResult(result);
             pipeline.KeepLibrary();
             _runCompleted = true;
-            _progress.IsIndeterminate = false;
-            _progress.Value = 100;
+            _searchProgress.ShowCompleted();
             AddSummary(result);
         }
         catch (Exception x)

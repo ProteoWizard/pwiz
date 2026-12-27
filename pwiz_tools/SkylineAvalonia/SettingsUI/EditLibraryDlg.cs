@@ -96,17 +96,38 @@ internal sealed class EditLibraryDlg : Window
     /// <summary>Asks for the library file.</summary>
     public FileDialogs FileDialogs { get; set; } = new();
 
-    /// <summary>As EditLibraryDlg.GetLibraryPath: the spectral library files Skyline reads.</summary>
-    private void Browse()
+    /// <summary>As EditLibraryDlg.GetLibraryPath: asks for one of the spectral library files Skyline reads.</summary>
+    public static Task<string?> AskLibraryPath(Window owner, FileDialogs fileDialogs)
     {
-        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
+        return fileDialogs.ShowOpenFileDialog(owner, new FileDialogOptions
         {
             DefaultExt = BiblioSpecLibSpec.EXT,
             Filter = TextUtil.FileDialogFiltersAll(
                 TextUtil.FileDialogFilter("Spectral Libraries", BiblioSpecLiteSpec.EXT, ChromatogramLibrarySpec.EXT,
                     XHunterLibSpec.EXT, NistLibSpec.EXT, SpectrastSpec.EXT, MidasLibSpec.EXT, EncyclopeDiaSpec.EXT),
                 TextUtil.FileDialogFilter("Legacy Libraries", BiblioSpecLibSpec.EXT)),
-        }).ContinueWith(task =>
+        });
+    }
+
+    /// <summary>As EditLibraryDlg.ValidateLibraryPath: why the path cannot be that of a library, or null.</summary>
+    public static string? GetLibraryPathError(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return string.Format(CultureInfo.CurrentCulture,
+                Directory.Exists(path) ? "The path {0} is a directory." : "The file {0} does not exist.", path);
+        }
+        if (path.EndsWith(BiblioSpecLiteSpec.EXT_REDUNDANT))
+        {
+            return string.Format(CultureInfo.CurrentCulture, "The file {0} appears to be a redundant library.", path) +
+                   Environment.NewLine + "Please choose a non-redundant library.";
+        }
+        return null;
+    }
+
+    private void Browse()
+    {
+        AskLibraryPath(this, FileDialogs).ContinueWith(task =>
         {
             if (task.Result == null)
                 return;
@@ -131,16 +152,9 @@ internal sealed class EditLibraryDlg : Window
             return;
         }
         string path = _path.Text?.Trim() ?? string.Empty;
-        if (!File.Exists(path))
+        if (GetLibraryPathError(path) is { } error)
         {
-            ShowError(string.Format(CultureInfo.CurrentCulture,
-                Directory.Exists(path) ? "The path {0} is a directory." : "The file {0} does not exist.", path), _path);
-            return;
-        }
-        if (path.EndsWith(BiblioSpecLiteSpec.EXT_REDUNDANT))
-        {
-            ShowError(string.Format(CultureInfo.CurrentCulture, "The file {0} appears to be a redundant library.", path) +
-                      Environment.NewLine + "Please choose a non-redundant library.", _path);
+            ShowError(error, _path);
             return;
         }
         var librarySpec = LibrarySpec.CreateFromPath(name, path);

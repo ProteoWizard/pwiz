@@ -68,7 +68,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// (EncyclopeDIA, Osprey) and the spectrum files that search used.
         /// </summary>
         public ImportPeptideSearchDlg(SkylineWindow skylineWindow, LibraryManager libraryManager, Workflow workflowType,
-            IList<ImportPeptideSearch.FoundResultsFile> resultFiles, ImportFastaControl.ImportFastaSettings fastaSettings,
+            IList<ImportPeptideSearch.FoundResultsFile> resultFiles, ImportFastaSettings fastaSettings,
             IEnumerable<string> existingLibraryFilepaths)
             : this(skylineWindow, libraryManager, workflowType)
         {

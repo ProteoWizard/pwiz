@@ -20,6 +20,8 @@
 
 using System.Globalization;
 using Avalonia.Controls;
+using Microsoft.Data.Sqlite;
+using pwiz.Common.Database;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
@@ -82,6 +84,13 @@ internal static class LibraryIrts
             return null;
         }
         return calibration.Standard;
+    }
+
+    /// <summary>Whether a library file has a table of iRT values.</summary>
+    public static bool HasIrts(Library library)
+    {
+        return library is pwiz.Skyline.Model.Lib.BiblioSpecLiteLibrary { ReadStream: ConnectionId<SqliteConnection> connection } &&
+               SqliteOperations.TableExists(connection.Connection, @"IrtLibrary");
     }
 
     // Shows what went wrong, after errorMessage when there is one, and gives false for that or when the user cancelled

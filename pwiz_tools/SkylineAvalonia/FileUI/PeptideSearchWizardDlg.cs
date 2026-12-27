@@ -166,6 +166,22 @@ internal abstract class PeptideSearchWizardDlg : Window
         return await new ImportResultsNameDlg(prefix, suffix, resultNames).ShowDialog<Func<string, string>?>(this);
     }
 
+    /// <summary>
+    /// As ImportResultsDIAControl.Browse: the results files chosen in an <see cref="OpenDataSourceDialog"/>, starting
+    /// in the document's folder, join the list, each named by its file name without the extension, unless the list
+    /// already has it.
+    /// </summary>
+    protected async Task BrowseResultsFiles(List<ImportPeptideSearch.FoundResultsFile> resultsFiles)
+    {
+        var dataSources = await new OpenDataSourceDialog(Path.GetDirectoryName(_documentPath)) { Title = "Browse for Results Files" }
+            .ShowDialog<MsDataFileUri[]?>(this);
+        if (dataSources == null)
+            return;
+        var paths = resultsFiles.Select(file => file.Path).ToHashSet();
+        foreach (var dataSource in dataSources.Where(dataSource => !paths.Contains(dataSource.ToString())))
+            resultsFiles.Add(new ImportPeptideSearch.FoundResultsFile(dataSource.GetFileNameWithoutExtension(), dataSource.ToString()));
+    }
+
     #region Transition settings page
 
     /// <summary>

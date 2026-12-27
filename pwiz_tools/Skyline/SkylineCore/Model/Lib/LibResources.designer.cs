@@ -965,5 +965,14 @@ namespace pwiz.Skyline.Model.Lib {
                 return ResourceManager.GetString("ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reusing Koina predictions from: {0}.
+        /// </summary>
+        public static string EncyclopeDiaSearch_Run_Reusing_Koina_predictions_from___0_ {
+            get {
+                return ResourceManager.GetString("EncyclopeDiaSearch_Run_Reusing_Koina_predictions_from___0_", resourceCulture);
+            }
+        }
     }
 }

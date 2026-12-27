@@ -52,7 +52,7 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// Finish imports the results files into replicates. Each page shows alone, and Next takes the page's choices into the wizard's copy of the
 /// document, as Skyline's wizard keeps a stack of them; the library is added to the open document as soon as it
 /// is built, as Skyline adds it, with iRT values when the user chooses an iRT standard. An existing library
-/// and the DIA searches Skyline runs itself are not here yet; <see cref="RunPeptideSearchDlg"/> runs a DDA search.
+/// can be used instead of building one. <see cref="RunPeptideSearchDlg"/> runs a search itself.
 /// </summary>
 internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
 {
@@ -64,6 +64,12 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     private readonly RadioButton _workflowDda = new() { Content = "DDA with MS1 filtering", GroupName = "Workflow", IsChecked = true };
     private readonly RadioButton _workflowPrm = new() { Content = "PRM", GroupName = "Workflow" };
     private readonly RadioButton _workflowDia = new() { Content = "DIA", GroupName = "Workflow" };
+    private readonly RadioButton _newLibrary = new() { Content = "_Build", GroupName = "Library", IsChecked = true };
+    private readonly RadioButton _existingLibrary = new() { Content = "_Use existing", GroupName = "Library" };
+    private readonly TextBox _libraryPath = new() { MinWidth = 420 };
+    private readonly StackPanel _newLibraryPanel = new() { Spacing = 6 };
+    private readonly StackPanel _existingLibraryPanel = new() { Spacing = 6, IsVisible = false };
+    private SearchedFiles? _searchedFiles;
     private readonly BuildLibraryGridView _searchFiles = new() { Height = 160, MinWidth = 520 };
     private readonly ComboBox _irtStandards = new() { MinWidth = 220 };
     private readonly CheckBox _filterForDocumentPeptides = new() { Content = "Filter for document peptides" };
@@ -103,11 +109,7 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         _workflowPrm.IsChecked = workflow == Workflow.prm;
         _workflowDia.IsChecked = workflow == Workflow.dia;
         _workflowDda.IsChecked = workflow == Workflow.dda;
-        _searchFiles.FilesChanged += (_, _) =>
-        {
-            if (CurrentPage == Pages.spectra_page)
-                _next.IsEnabled = IsSpectraPageReady;
-        };
+        _searchFiles.FilesChanged += (_, _) => UpdateSpectraPageReady();
         Closed += (_, _) => _searchFiles.Cancel();
         _irtStandards.ItemsSource = Settings.Default.IrtStandardList.ToList();
         _irtStandards.SelectedItem = Settings.Default.IrtStandardList.FirstOrDefault(standard => standard.IsEmpty);
@@ -115,7 +117,37 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         _autoTrain.IsCheckedChanged += (_, _) => CheckAutoTrain();
         _simultaneousFiles.SelectedIndex = Math.Clamp(Settings.Default.ImportResultsSimultaneousFiles, 0, 2);
         _autoRetry.IsChecked = Settings.Default.ImportResultsDoAutoRetry;
+        _existingLibrary.IsCheckedChanged += (_, _) =>
+        {
+            _existingLibraryPanel.IsVisible = UseExistingLibrary;
+            _newLibraryPanel.IsVisible = !UseExistingLibrary;
+            UpdateSpectraPageReady();
+        };
+        _libraryPath.TextChanged += (_, _) => UpdateSpectraPageReady();
         ShowPage(Pages.spectra_page);
+    }
+
+    /// <summary>What a search already run read and made: its library, its files, and how it digested its FASTA file.</summary>
+    public sealed record SearchedFiles(string LibraryPath, IReadOnlyList<ImportPeptideSearch.FoundResultsFile> ResultsFiles,
+        string FastaPath, string? EnzymeName, int MaxMissedCleavages);
+
+    /// <summary>The wizard for what a DIA search made, beginning with the files to extract chromatograms from.</summary>
+    public ImportPeptideSearchDlg(MainWindow mainWindow, ResultsMemoryDocumentContainer container, string documentPath, SearchedFiles searchedFiles)
+        : this(mainWindow, container, documentPath, Workflow.dia)
+    {
+        _searchedFiles = searchedFiles;
+        _existingLibrary.IsChecked = true;
+        _libraryPath.Text = searchedFiles.LibraryPath;
+        _fastaFile.Text = searchedFiles.FastaPath;
+        Opened += async (_, _) => await AddExistingLibrary();
+    }
+
+    private bool UseExistingLibrary => _existingLibrary.IsChecked == true;
+
+    private void UpdateSpectraPageReady()
+    {
+        if (CurrentPage == Pages.spectra_page)
+            _next.IsEnabled = IsSpectraPageReady;
     }
 
     public Pages CurrentPage { get; private set; }
@@ -158,7 +190,10 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         switch (CurrentPage)
         {
             case Pages.spectra_page:
-                BuildPeptideSearchLibrary();
+                if (UseExistingLibrary)
+                    _ = AddExistingLibrary();
+                else
+                    BuildPeptideSearchLibrary();
                 return;
             case Pages.chromatograms_page:
                 _importPeptideSearch.IsGpfData = _chooseResultsFiles && _gpf.IsChecked == true;
@@ -193,8 +228,25 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         workflows.Children.Add(_workflowPrm);
         workflows.Children.Add(_workflowDia);
         panel.Children.Add(workflows);
-        panel.Children.Add(new TextBlock { Text = "Result files:", Margin = new Thickness(0, 6, 0, 0) });
-        panel.Children.Add(_searchFiles);
+        var libraries = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(8, 0, 0, 0) };
+        libraries.Children.Add(_newLibrary);
+        libraries.Children.Add(_existingLibrary);
+        panel.Children.Add(new TextBlock { Text = "Spectral library:" });
+        panel.Children.Add(libraries);
+        var browse = new Button { Content = "Browse..." };
+        browse.Click += async (_, _) =>
+        {
+            if (await EditLibraryDlg.AskLibraryPath(this, FileDialogs) is { } path)
+                _libraryPath.Text = path;
+        };
+        var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        libraryRow.Children.Add(_libraryPath);
+        libraryRow.Children.Add(browse);
+        _existingLibraryPanel.Children.Add(Field("Path:", libraryRow));
+        panel.Children.Add(_existingLibraryPanel);
+        panel.Children.Add(_newLibraryPanel);
+        _newLibraryPanel.Children.Add(new TextBlock { Text = "Result files:", Margin = new Thickness(0, 6, 0, 0) });
+        _newLibraryPanel.Children.Add(_searchFiles);
         var addFiles = new Button { Content = "Add Files..." };
         addFiles.Click += (_, _) => AddFiles();
         var removeFiles = new Button { Content = "Remove Files" };
@@ -202,15 +254,87 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         var fileButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         fileButtons.Children.Add(addFiles);
         fileButtons.Children.Add(removeFiles);
-        panel.Children.Add(fileButtons);
-        panel.Children.Add(Field("iRT standard peptides:", _irtStandards));
-        panel.Children.Add(_includeAmbiguousMatches);
+        _newLibraryPanel.Children.Add(fileButtons);
+        _newLibraryPanel.Children.Add(Field("iRT standard peptides:", _irtStandards));
+        _newLibraryPanel.Children.Add(_includeAmbiguousMatches);
         panel.Children.Add(_filterForDocumentPeptides);
         return panel;
     }
 
-    /// <summary>As BuildLibraryGridView.IsReady: files, each with its score type and threshold.</summary>
-    private bool IsSpectraPageReady => _searchFiles.IsReady;
+    /// <summary>As BuildPeptideSearchLibraryControl.IsReady: a library, or files, each with its score type and threshold.</summary>
+    private bool IsSpectraPageReady => UseExistingLibrary ? !string.IsNullOrWhiteSpace(_libraryPath.Text) : _searchFiles.IsReady;
+
+    /// <summary>
+    /// As BuildPeptideSearchLibraryControl.AddExistingLibrary: the library joins the settings lists and the open document,
+    /// with a retention time predictor for its iRT values when the user wants one, and the pages that follow are set up for it.
+    /// </summary>
+    private async Task AddExistingLibrary()
+    {
+        string libraryPath = (_libraryPath.Text ?? string.Empty).Trim();
+        if (EditLibraryDlg.GetLibraryPathError(libraryPath) is { } error)
+        {
+            _libraryPath.Focus();
+            await MessageDlg.Show(this, error);
+            return;
+        }
+        _next.IsEnabled = false;
+        try
+        {
+            var document = _mainWindow.Document!;
+            var librarySpecs = document.Settings.PeptideSettings.Libraries.LibrarySpecs;
+            var spec = librarySpecs.FirstOrDefault(existing => existing.FilePath == libraryPath);
+            if (spec == null && Equals(Path.GetFullPath(libraryPath), Path.GetFullPath(BiblioSpecLiteSpec.GetLibraryFileName(_documentPath))))
+            {
+                spec = new BiblioSpecLiteSpec(Path.GetFileNameWithoutExtension(_documentPath), libraryPath).ChangeDocumentLibrary(true);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, spec);
+            }
+            spec ??= Settings.Default.SpectralLibraryList.FirstOrDefault(existing => existing.FilePath == libraryPath);
+            if (spec == null)
+            {
+                var existingNames = Settings.Default.SpectralLibraryList.Select(existing => existing.Name)
+                    .Concat(librarySpecs.Select(existing => existing.Name)).ToHashSet();
+                spec = LibrarySpec.CreateFromPath(Helpers.GetUniqueName(Path.GetFileNameWithoutExtension(libraryPath), existingNames), libraryPath);
+                if (spec == null)
+                {
+                    await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture, "The file {0} is not a supported spectral library file format.", libraryPath));
+                    return;
+                }
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeValue(spec);
+            }
+            bool loaded = false;
+            if (!await LongWaitDlg.PerformWork(this, "Loading Library", "Loading Library", broker => new ProgressWaitBroker(monitor =>
+                    loaded = _importPeptideSearch.LoadPeptideSearchLibrary(_container.LibraryManager, spec, monitor)).PerformWork(broker)))
+                return;
+            if (!loaded)
+            {
+                await MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture, "An error occurred attempting to import the {0} library.", spec.Name));
+                return;
+            }
+            if (!librarySpecs.Contains(spec))
+            {
+                var docNew = _importPeptideSearch.AddDocumentSpectralLibrary(document, spec);
+                if (docNew == null)
+                    return;
+                if (LibraryIrts.HasIrts(_importPeptideSearch.DocLib) && await MultiButtonMsgDlg.ShowYesNo(this,
+                        "This library contains iRT values. Do you want to create a retention time predictor with these values?"))
+                {
+                    docNew = ImportPeptideSearch.AddRetentionTimePredictor(docNew, spec);
+                }
+                _mainWindow.DocumentWindow.ModifyDocument("Add spectral library", _ => docNew, AuditLogEntry.SettingsLogFunction);
+            }
+            _document = _mainWindow.Document!;
+            InitializeLaterPages();
+            ShowNextPage();
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, x.Message);
+        }
+        finally
+        {
+            _next.IsEnabled = CurrentPage != Pages.spectra_page || IsSpectraPageReady;
+        }
+    }
 
     /// <summary>As BuildPeptideSearchLibraryControl's Add Files.</summary>
     private async void AddFiles()
@@ -318,11 +442,13 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles().ToList();
         // As ImportPeptideSearchDlg.NextPage: for DIA the results are runs the user chooses, not the runs the library's
         // spectra came from, unless the search results are peak boundaries or the library's spectra are DIA
-        _hasPeakBoundaries = _searchFiles.FilePaths.All(path => path.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
+        _hasPeakBoundaries = !UseExistingLibrary && _searchFiles.FilePaths.All(path => path.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
         bool librarySpectraDia = _importPeptideSearch.DocLib.LibraryDetails.DataFiles.All(dataFile =>
             dataFile.WorkflowType == pwiz.Skyline.Model.Lib.WorkflowType.DIA);
         _chooseResultsFiles = WorkflowType == Workflow.dia && !_hasPeakBoundaries && !librarySpectraDia;
-        if (_chooseResultsFiles)
+        if (_searchedFiles != null)
+            _foundResultsFiles = _searchedFiles.ResultsFiles.ToList();
+        else if (_chooseResultsFiles)
             _foundResultsFiles.Clear();
 
         _importPeptideSearch.InitializeModifications(_document);
@@ -337,6 +463,9 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
             _pagesToSkip.Add(Pages.import_fasta_page);
         if (IsDdaWorkflow)
             _pagesToSkip.Add(Pages.transition_settings_page);
+        // The search's own library has no modifications the document lacks
+        if (_searchedFiles != null)
+            _pagesToSkip.Add(Pages.match_modifications_page);
     }
 
     #endregion
@@ -389,27 +518,10 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         panel.Children.Add(_autoRetry);
     }
 
-    /// <summary>
-    /// As ImportResultsDIAControl.Browse: the results files chosen in an <see cref="OpenDataSourceDialog"/>, starting
-    /// in the document's folder, join the list, each named by its file name without the extension, unless the list
-    /// already has it.
-    /// </summary>
-    private void BrowseResultsFiles()
+    private async void BrowseResultsFiles()
     {
-        new OpenDataSourceDialog(Path.GetDirectoryName(_documentPath)) { Title = "Browse for Results Files" }
-            .ShowDialog<MsDataFileUri[]?>(this).ContinueWith(task =>
-            {
-                var dataSources = task.Result;
-                if (dataSources == null || dataSources.Length == 0)
-                    return;
-                var paths = _foundResultsFiles.Select(file => file.Path).ToHashSet();
-                foreach (var dataSource in dataSources.Where(dataSource => !paths.Contains(dataSource.ToString())))
-                {
-                    _foundResultsFiles.Add(new ImportPeptideSearch.FoundResultsFile(
-                        dataSource.GetFileNameWithoutExtension(), dataSource.ToString()));
-                }
-                UpdateResultsFiles();
-            }, TaskScheduler.FromCurrentSynchronizationContext());
+        await BrowseResultsFiles(_foundResultsFiles);
+        UpdateResultsFiles();
     }
 
     /// <summary>The results files selected in the list leave it.</summary>
@@ -540,6 +652,11 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         row.Children.Add(browse);
 
         panel.Children.Add(CreateDigestFields());
+        if (_searchedFiles != null)
+        {
+            _enzyme.SelectedItem = _searchedFiles.EnzymeName;
+            _maxMissedCleavages.SelectedItem = _searchedFiles.MaxMissedCleavages;
+        }
         panel.Children.Add(Field("FASTA file:", row));
         if (OffersDecoys)
         {
@@ -661,6 +778,6 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
                 ? ResultsImport.AddResults(docNew, _documentPath, namedResults, ExportOptimize.NONE, false)
                 : docNew,
             AuditLogEntry.SettingsLogFunction);
-        Close();
+        Close(true);
     }
 }

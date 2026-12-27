@@ -262,63 +262,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public ImportFastaSettings ImportSettings
         {
-            get { return new ImportFastaSettings(this); }
-        }
-
-        public class ImportFastaSettings
-        {
-            public ImportFastaSettings(ImportFastaControl control) : this(control.Enzyme, control.MaxMissedCleavages,
-                control.FastaFile, control.FastaText, control.FastaImportTargetsFile, control.DecoyGenerationMethod, control.NumDecoys,
-                control.AutoTrain, control.QValueFilterControls.Filter)
+            get
             {
+                return new ImportFastaSettings(Enzyme, MaxMissedCleavages, FastaFile, FastaText, FastaImportTargetsFile, DecoyGenerationMethod, NumDecoys,
+                    AutoTrain, QValueFilterControls.Filter);
             }
-
-            public static ImportFastaSettings GetDefault(PeptideSettings peptideSettings)
-            {
-                return new ImportFastaSettings(peptideSettings.Enzyme,
-                    peptideSettings.DigestSettings.MaxMissedCleavages, null, null, null, string.Empty, null, false, null);
-            }
-
-            public ImportFastaSettings(Enzyme enzyme, int maxMissedCleavages, string fastaFile, string fastaText, string fastaImportTargetsFile, string decoyGenerationMethod, double? numDecoys, bool autoTrain,
-                GlobalQValueFilter qValueFilter)
-            {
-                Enzyme = enzyme;
-                MaxMissedCleavages = maxMissedCleavages;
-                FastaFile = AuditLogPath.Create(fastaFile);
-                FastaText = fastaText;
-                FastaImportTargetsFile = AuditLogPath.Create(fastaImportTargetsFile);
-                DecoyGenerationMethod = decoyGenerationMethod;
-                NumDecoys = numDecoys;
-                AutoTrain = autoTrain;
-                QValueFilter = qValueFilter;
-            }
-
-            private class FastaTextDefault : DefaultValues
-            {
-                public override bool IsDefault(object obj, object parentObject)
-                {
-                    return !string.IsNullOrEmpty(((ImportFastaSettings) parentObject).FastaText);
-                }
-            }
-
-            [Track]
-            public Enzyme Enzyme { get; private set; }
-            [Track]
-            public int MaxMissedCleavages { get; private set; }
-            [Track(defaultValues:typeof(DefaultValuesNull))]
-            public AuditLogPath FastaFile { get; private set; }
-            [Track(defaultValues: typeof(FastaTextDefault))]
-            public string FastaText { get; private set; }
-            [Track(defaultValues: typeof(DefaultValuesNull))]
-            public AuditLogPath FastaImportTargetsFile { get; private set; }
-            [Track]
-            public string DecoyGenerationMethod { get; private set; }
-            [Track]
-            public double? NumDecoys { get; private set; }
-            [Track]
-            public bool AutoTrain { get; private set; }
-            [TrackChildren(defaultValues: typeof(DefaultValuesNull))]
-            public GlobalQValueFilter QValueFilter { get; private set; }
         }
 
         public Enzyme Enzyme

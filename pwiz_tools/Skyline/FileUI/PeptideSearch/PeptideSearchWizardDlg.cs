@@ -397,7 +397,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 MatchModificationsControl.MatchModificationsSettings modificationsSettings,
                 TransitionSettingsControl.TransitionFilterAndLibrariesSettings filterAndLibSettings,
                 TransitionFullScan fullScanSettings,
-                ImportFastaControl.ImportFastaSettings importFastaSettings,
+                ImportFastaSettings importFastaSettings,
                 AssociateProteinsSettings associateProteinsSettings,
                 SearchSettingsControl.DdaSearchSettings ddaSearchSettings,
                 ConverterSettingsControl.DdaConverterSettings ddaConverterSettings,
@@ -441,7 +441,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             // Import FASTA
             [TrackChildren]
-            public ImportFastaControl.ImportFastaSettings ImportFastaSettings { get; private set; }
+            public ImportFastaSettings ImportFastaSettings { get; private set; }
 
             // Associate proteins
             [TrackChildren(defaultValues:typeof(DefaultValuesNull))]
@@ -475,7 +475,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     MatchModificationsControl.MatchModificationsSettings.DEFAULT,
                     TransitionSettingsControl.TransitionFilterAndLibrariesSettings.GetDefault(doc.Settings.TransitionSettings),
                     doc.Settings.TransitionSettings.FullScan,
-                    ImportFastaControl.ImportFastaSettings.GetDefault(doc.Settings.PeptideSettings),
+                    ImportFastaSettings.GetDefault(doc.Settings.PeptideSettings),
                     AssociateProteinsSettings.DEFAULT,
                     null,
                     null,

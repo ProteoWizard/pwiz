@@ -566,6 +566,9 @@ internal sealed partial class MainWindow : Window
         var diannSearch = new MenuItem { Header = "_DIA-NN Search..." };
         diannSearch.Click += (_, _) => ShowRunPeptideSearchDlg(directDiaSearchEngine: SearchEngine.DIANN);
         search.Items.Add(diannSearch);
+        var encyclopeDiaSearch = new MenuItem { Header = "_EncyclopeDIA Search..." };
+        encyclopeDiaSearch.Click += (_, _) => ShowEncyclopeDiaSearchDlg();
+        search.Items.Add(encyclopeDiaSearch);
         var featureDetection = new MenuItem { Header = "_Feature Detection..." };
         featureDetection.Click += (_, _) => ShowRunPeptideSearchDlg(isFeatureDetection: true);
         search.Items.Add(featureDetection);
@@ -1254,6 +1257,21 @@ internal sealed partial class MainWindow : Window
             _ = MessageDialog.ShowAsync(this, "The document must be fully loaded before " + (isFeatureDetection ? "performing feature detection." : "running a peptide search."), AppName);
         else
             new FileUI.RunPeptideSearchDlg(this, container, documentPath, isFeatureDetection, directDiaSearchEngine) { FileDialogs = FileDialogs }.ShowDialog(this);
+    }
+
+    private async void ShowEncyclopeDiaSearchDlg()
+    {
+        if (Document == null || DocumentContainer is not { } container)
+            return;
+        await ToolsUI.ToolOptionsUI.CheckKoinaSettings(this, this);
+        if (!pwiz.Skyline.Model.Koina.Models.KoinaHelpers.KoinaSettingsValid)
+            return;
+        if (DocumentFilePath is not { } documentPath)
+            _ = MessageDialog.ShowAsync(this, "You must save this document before importing a peptide search.", AppName);
+        else if (!Document.IsLoaded)
+            _ = MessageDialog.ShowAsync(this, "The document must be fully loaded before importing a peptide search.", AppName);
+        else
+            _ = new FileUI.EncyclopeDiaSearchDlg(this, container, documentPath) { FileDialogs = FileDialogs }.ShowDialog(this);
     }
 
     /// <summary>

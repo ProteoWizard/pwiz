@@ -418,4 +418,7 @@ This usually means the search returned no identifications, or the cutoff is set 
   <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
     <value>Skipping {0} already present</value>
   </data>
+  <data name="EncyclopeDiaSearch_Run_Reusing_Koina_predictions_from___0_" xml:space="preserve">
+    <value>Reusing Koina predictions from: {0}</value>
+  </data>
 </root>

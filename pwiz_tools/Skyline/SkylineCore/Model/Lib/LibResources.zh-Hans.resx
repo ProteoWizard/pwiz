@@ -368,4 +368,7 @@
   <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
     <value>跳过{0}已经存在</value>
   </data>
+  <data name="EncyclopeDiaSearch_Run_Reusing_Koina_predictions_from___0_" xml:space="preserve">
+    <value>再次使用来自 {0} 的 Koina 预测</value>
+  </data>
 </root>
