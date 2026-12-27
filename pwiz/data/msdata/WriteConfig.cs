@@ -29,6 +29,8 @@ public enum WriteFormat
     Bms2,
     /// <summary>Legacy CMS2 binary format (zlib-compressed peaks).</summary>
     Cms2,
+    /// <summary>mzPeak Parquet-archive format.</summary>
+    MzPeak,
 }
 
 /// <summary>Output formats the cpp msconvert offered that pwiz-sharp does not write, keyed by

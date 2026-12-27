@@ -315,7 +315,7 @@ public class ArgParserTests
         // The parser and the help read the same option table; check the help shows every option
         // under its own name (aliases such as --32-bit and -h are accepted but not shown).
         string usage = ArgParser.Usage();
-        string[] undocumented = { "--mzml", "--MGF", "--output-path", "--32-bit", "--32bit", "--64-bit", "--64bit", "--runIndex", "-h" };
+        string[] undocumented = { "--mzml", "--mzpeak", "--MGF", "--output-path", "--32-bit", "--32bit", "--64-bit", "--64bit", "--runIndex", "-h" };
         string[] unsupported = { "--mz5", "--text" };
         foreach (string name in ArgParser.OptionNames.Except(undocumented).Except(unsupported))
         {
