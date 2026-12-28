@@ -59,7 +59,8 @@ namespace pwiz.Skyline.Model.AuditLog
             DocumentFormat.VERSION_25_1, SCHEMA_RESOURCE_NAMES, MessageType.added_spectrum_filter);
         public static readonly AuditLogFormatVersion V26_1 = new AuditLogFormatVersion(
             DocumentFormat.VERSION_26_1, SCHEMA_RESOURCE_NAMES, MessageType.files_tree_spectral_library_update);
-        // Messages are English text with their arguments in place, and not the names of resources
+        // Messages are English text with their arguments in place, and not the names of resources,
+        // and hashes are SHA-256
         public static readonly AuditLogFormatVersion V26_12 = new AuditLogFormatVersion(
             DocumentFormat.AUDIT_LOG_MESSAGE_TEXT, SCHEMA_MESSAGE_TEXT, null);
 

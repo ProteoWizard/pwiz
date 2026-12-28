@@ -126,12 +126,12 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public DocumentFormat? FormatVersion { get; private set; }
 
-        private static byte[] CalculateRootHash(IEnumerable<Hash> hashes)
+        private static byte[] CalculateRootHash(IEnumerable<Hash> hashes, DocumentFormat documentFormat)
         {
             // Calculate root hash
-            using (var sha1 = SHA1.Create())
+            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(AuditLogHashAlgorithm.UsesSha256(documentFormat)))
             {
-                var blockHash = new BlockHash(sha1);
+                var blockHash = new BlockHash(hashAlgorithm);
                 hashes.ForEach(h => blockHash.ProcessBytes(Encoding.UTF8.GetBytes(h.HashString)));
                 blockHash.FinalizeHashBytes();
                 return blockHash.HashBytes;
@@ -216,7 +216,7 @@ namespace pwiz.Skyline.Model.AuditLog
             }
 
             hashes.Reverse();
-            Hash rootHash = CalculateRootHash(hashes);
+            Hash rootHash = CalculateRootHash(hashes, documentFormat);
             return ChangeProp(ImClone(this), im =>
             {
                 im.FormatVersion = documentFormat;
@@ -400,7 +400,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
                 hashes.Add(entry.Hash);
             }
-            Hash expectedRootHash = CalculateRootHash(hashes);
+            Hash expectedRootHash = CalculateRootHash(hashes, FormatVersion.Value);
             if (entriesWithIncorrectHash.Count > 0 || !HashesEqual(RootHash, expectedRootHash))
             {
                 throw new AuditLogException(
@@ -1629,7 +1629,7 @@ namespace pwiz.Skyline.Model.AuditLog
             if (User == null || UndoRedo == null || Summary == null || _allInfoNoUndoRedo == null)
                 return null;
 
-            using (var sha1 = SHA1.Create())
+            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(AuditLogHashAlgorithm.UsesSha256(formatVersion.DocumentFormat)))
             {
                 var enc = Encoding.UTF8;
                 var encodedBytes = new List<byte[]>(7+_allInfoNoUndoRedo.Count());
@@ -1653,7 +1653,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
 
                 // Avoid heap thrash performance issue by carefully allocating hash buffer size
-                var blockHash = new BlockHash(sha1, encodedBytes.Sum(b => b.Length)); 
+                var blockHash = new BlockHash(hashAlgorithm, encodedBytes.Sum(b => b.Length));
                 encodedBytes.ForEach(b => blockHash.ProcessBytes(b));
 
                 return blockHash.FinalizeHashBytes();

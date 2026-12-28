@@ -19,6 +19,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using pwiz.Skyline.Model.Serialization;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
@@ -107,19 +108,79 @@ namespace pwiz.Skyline.Model.AuditLog
         }
     }
 
+    /// <summary>
+    /// Audit log hash algorithms. Format <see cref="DocumentFormat.SHA256_LOG_HASH"/> and later hash the document,
+    /// the root and all entries with SHA-256; earlier formats use SHA-1, which no longer resists collisions.
+    /// </summary>
+    public static class AuditLogHashAlgorithm
+    {
+        private const int SHA256_LENGTH = 32;
+
+        public static bool UsesSha256(DocumentFormat format)
+        {
+            return format >= DocumentFormat.SHA256_LOG_HASH;
+        }
+
+        /// <summary>
+        /// True when a stored hash was made with SHA-256.
+        /// </summary>
+        public static bool IsSha256(Hash hash)
+        {
+            return hash?.HashString != null && Convert.FromBase64String(hash.HashString).Length == SHA256_LENGTH;
+        }
+
+        public static HashAlgorithm Create(bool sha256)
+        {
+            return sha256 ? SHA256.Create() : SHA1.Create();
+        }
+    }
+
+    /// <summary>
+    /// SHA-1 and SHA-256 hashes of the same bytes, so a file read before its audit log can be compared with whichever
+    /// algorithm the audit log used.
+    /// </summary>
+    public class FileHashes
+    {
+        public FileHashes(string sha1, string sha256)
+        {
+            Sha1 = sha1;
+            Sha256 = sha256;
+        }
+
+        public string Sha1 { get; }
+        public string Sha256 { get; }
+
+        public string ForFormat(DocumentFormat format)
+        {
+            return AuditLogHashAlgorithm.UsesSha256(format) ? Sha256 : Sha1;
+        }
+
+        /// <summary>
+        /// The hash made with the same algorithm as <paramref name="stored"/>.
+        /// </summary>
+        public string Matching(Hash stored)
+        {
+            return AuditLogHashAlgorithm.IsSha256(stored) ? Sha256 : Sha1;
+        }
+    }
+
     public class HashingStream : Stream
     {
         private readonly Stream _inner;
-        private readonly SHA1 _sha1;
-        private readonly BlockHash _blockHash;
+        private readonly HashAlgorithm _sha1;
+        private readonly HashAlgorithm _sha256;
+        private readonly BlockHash _blockHashSha1;
+        private readonly BlockHash _blockHashSha256;
         private readonly bool _keepOpen;
 
         public HashingStream(Stream inner, bool keepOpen)
         {
             _inner = inner;
             _keepOpen = keepOpen;
-            _sha1 = SHA1.Create();
-            _blockHash = new BlockHash(_sha1);
+            _sha1 = AuditLogHashAlgorithm.Create(false);
+            _sha256 = AuditLogHashAlgorithm.Create(true);
+            _blockHashSha1 = new BlockHash(_sha1);
+            _blockHashSha256 = new BlockHash(_sha256);
         }
 
         public static Stream CreateWriteStream(string path)
@@ -139,7 +200,8 @@ namespace pwiz.Skyline.Model.AuditLog
             var bytesRead = _inner.Read(buffer, offset, count);
             if (bytesRead <= 0)
                 return bytesRead;
-            _blockHash.ProcessBytes(buffer, bytesRead);
+            _blockHashSha1.ProcessBytes(buffer, bytesRead);
+            _blockHashSha256.ProcessBytes(buffer, bytesRead);
 
             return bytesRead;
         }
@@ -148,24 +210,16 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             _inner.Write(buffer, offset, count);
 
-            _blockHash.ProcessBytes(buffer, count);
+            _blockHashSha1.ProcessBytes(buffer, count);
+            _blockHashSha256.ProcessBytes(buffer, count);
         }
 
-
-        public string Hash
+        public FileHashes Done()
         {
-            get { return BlockHash.SafeToBase64(HashBytes); }
-        }
-
-        public byte[] HashBytes
-        {
-            get { return _blockHash.HashBytes; }
-        }
-
-        public string Done()
-        {
-            _blockHash.FinalizeHashBytes();
-            return Hash;
+            _blockHashSha1.FinalizeHashBytes();
+            _blockHashSha256.FinalizeHashBytes();
+            return new FileHashes(BlockHash.SafeToBase64(_blockHashSha1.HashBytes),
+                BlockHash.SafeToBase64(_blockHashSha256.HashBytes));
         }
 
         protected override void Dispose(bool disposing)
@@ -179,6 +233,7 @@ namespace pwiz.Skyline.Model.AuditLog
                     _inner.Dispose();
                 }
                 _sha1.Dispose();
+                _sha256.Dispose();
             }
         }
 
