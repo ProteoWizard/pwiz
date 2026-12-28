@@ -42,9 +42,10 @@ public class SkylineCall
 
     // Older Skylines cannot do anything else until this call disconnects. They do not have the tools for jobs either.
     private const string SINGLE_CLIENT_MESSAGE =
-        "This call did not finish in time and was abandoned, and its result is not available. Skyline can accept new " +
-        "commands. It is STILL DOING the work it started (a document load, an import, a report export) -- nothing was " +
-        "undone or cancelled. For work running behind a progress dialog, call skyline_get_open_forms to find the " +
+        "This call did not finish in time and was abandoned, and its result is not available. Skyline is STILL DOING " +
+        "the work it started (a document load, an import, a report) -- nothing was undone or cancelled. It can usually " +
+        "accept other calls now, but this version of Skyline does not respond until it has finished reading report rows. " +
+        "For work running behind a progress dialog, call skyline_get_open_forms to find the " +
         "dialog and skyline_dismiss_with_cancel_button on it to stop it. Otherwise wait and retry.";
 
     private static readonly object _lock = new object();
