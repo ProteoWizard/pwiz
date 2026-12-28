@@ -23,8 +23,8 @@ using System.Linq;
 namespace SkylineAiConnector
 {
     /// <summary>
-    /// The connector started with --sandbox, as the hidden "AI Connector (Sandbox)" item on Skyline's
-    /// Tools menu starts it: for trying a connector other than the one in everyday use without
+    /// The connector started with --sandbox, which a developer adds to the tool's arguments in the
+    /// External Tools dialog: for trying a connector other than the one in everyday use without
     /// disturbing it. The sandbox deploys its MCP server to a folder of its own and registers it with
     /// chat apps under a name of its own, both from the connector's version, so the "skyline" server
     /// stays as it is and launching the same connector again reuses the same sandbox.
