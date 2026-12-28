@@ -60,7 +60,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     /// <summary>
     /// Diagnostic log content from the most recent response, or null if absent.
     /// </summary>
-    public static string LastLog { get; set; }
+    public string LastLog { get; private set; }
 
     private SkylineConnection(SkylineJsonToolClient client)
     {
@@ -163,7 +163,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     }
 
     /// <summary>
-    /// Abandons a call that has waited too long: cancelling the response read releases the pipe handle so that
+    /// Abandons a call whose result nobody wants any more: cancelling the response read releases the pipe handle so that
     /// disposing this connection really does disconnect, which is what tells Skyline to stop waiting. See
     /// <see cref="SkylineJsonToolClient.CancellationToken"/>.
     /// </summary>
@@ -295,7 +295,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
 
     private static (SkylineConnection Connection, string Error) TryConnectToInstance(ConnectionInfo info)
     {
-        // Connect opens the pipe for overlapped I/O, which is what lets a call that has run too long be abandoned:
+        // Connect opens the pipe for overlapped I/O, which is what lets a call be abandoned:
         // cancelling the read releases the pipe handle, so disposing the connection actually disconnects it -- and
         // Skyline, seeing the disconnect, abandons the call. It also disposes the pipe if connecting fails.
         try

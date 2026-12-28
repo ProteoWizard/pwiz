@@ -57,7 +57,12 @@ public static class Program
             // Every tool is offered whichever Skyline is running, or none. Whether the connected
             // Skyline can run one is answered when it is called (SkylineTools.MethodNotFoundMessage),
             // so the list never changes under a chat app that read it once.
-            .WithTools(CreateTools());
+            .WithTools(CreateTools())
+            .AddCallToolFilter(next => async (request, cancellationToken) =>
+            {
+                ToolRequest.Current = new ToolRequest(request.Params?.Name, cancellationToken);
+                return await next(request, cancellationToken);
+            });
 
         await builder.Build().RunAsync();
     }

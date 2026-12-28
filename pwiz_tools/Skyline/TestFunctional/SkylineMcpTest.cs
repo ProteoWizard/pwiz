@@ -26,6 +26,7 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -52,7 +53,7 @@ namespace pwiz.SkylineTestFunctional
             RunFunctionalTest();
         }
 
-        private const int EXPECTED_TOOL_COUNT = 58;
+        private const int EXPECTED_TOOL_COUNT = 59;
 
         // The version stamped into the committed SkylineAiConnector.zip: both
         // tool-inf/info.properties (what the Tool Store shows) and the bundled
@@ -64,7 +65,7 @@ namespace pwiz.SkylineTestFunctional
         // this file without the ZIP, fails here. (A stale ZIP once shipped
         // stamped 26.1.1.077 while its own info.properties Requires line
         // demanded 26.1.1.083 - a ZIP that fails its own stated requirement.)
-        private const string EXPECTED_ZIP_VERSION = "26.1.2.358";
+        private const string EXPECTED_ZIP_VERSION = "26.1.2.362";
 
         // Short FASTA for a quick import test
         private const string TEST_FASTA =
@@ -164,6 +165,85 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             {
                 ValidateImageCapFallback(mcpProcess, dispatcher);
             });
+
+            // Phase 3: a server which waits only a moment for each call, so that calls take too long.
+            var waitEnv = new Dictionary<string, string>
+            {
+                ["SKYLINE_MCP_CALL_WAIT_MILLIS"] = "500"
+            };
+            RunMcpScenario(mcpServerPath, extraEnv: waitEnv, (mcpProcess, dispatcher) =>
+            {
+                ValidateWaitForCall(mcpProcess);
+            });
+        }
+
+        /// <summary>
+        /// A call which takes too long returns an id, and its result can still be received with that id. Other calls
+        /// work in the meantime.
+        /// </summary>
+        private void ValidateWaitForCall(Process mcpProcess)
+        {
+            var stdin = new StreamWriter(mcpProcess.StandardInput.BaseStream, new UTF8Encoding(false))
+                { AutoFlush = false };
+            var stdout = mcpProcess.StandardOutput;
+            int id = 0;
+            InitializeMcpSession(mcpProcess, stdin, stdout, ref id);
+
+            var expectedUiMode = CallUI(() => SkylineWindow.ModeUI.ToString());
+            using var unblockMainThread = new ManualResetEventSlim();
+            using var mainThreadUnblocked = new ManualResetEventSlim();
+            SkylineWindow.BeginInvoke(new Action(() =>
+            {
+                unblockMainThread.Wait();
+                mainThreadUnblocked.Set();
+            }));
+            try
+            {
+                string uiMode = McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_get_ui_mode");
+                Assert.AreEqual(1, GetUnfinishedCallId(uiMode), uiMode);
+                uiMode = McpWaitForCall(mcpProcess, stdin, stdout, ref id, 1);
+                Assert.AreEqual(1, GetUnfinishedCallId(uiMode), uiMode);
+
+                // This one does not need the main thread. It gets an id too if the computer is slow.
+                string jobs = McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_get_running_jobs");
+                jobs = WaitForCallResult(mcpProcess, stdin, stdout, ref id, jobs);
+                Assert.IsNull(GetUnfinishedCallId(jobs), jobs);
+
+                unblockMainThread.Set();
+                uiMode = WaitForCallResult(mcpProcess, stdin, stdout, ref id, uiMode);
+                Assert.AreEqual(expectedUiMode, uiMode);
+                // The result is kept
+                Assert.AreEqual(expectedUiMode, McpWaitForCall(mcpProcess, stdin, stdout, ref id, 1));
+            }
+            finally
+            {
+                unblockMainThread.Set();
+                mainThreadUnblocked.Wait();
+            }
+        }
+
+        private static string McpWaitForCall(Process mcpProcess, StreamWriter stdin, StreamReader stdout, ref int id,
+            int callId)
+        {
+            return McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_wait_for_call",
+                new JObject { ["callId"] = callId });
+        }
+
+        /// <summary>
+        /// Waits for a call until it has finished, for up to a minute.
+        /// </summary>
+        private static string WaitForCallResult(Process mcpProcess, StreamWriter stdin, StreamReader stdout, ref int id,
+            string result)
+        {
+            for (int i = 0; i < 120 && GetUnfinishedCallId(result) is { } callId; i++)
+                result = McpWaitForCall(mcpProcess, stdin, stdout, ref id, callId);
+            return result;
+        }
+
+        private static int? GetUnfinishedCallId(string result)
+        {
+            var match = Regex.Match(result, @"skyline_wait_for_call with callId (\d+)");
+            return match.Success ? int.Parse(match.Groups[1].Value) : null;
         }
 
         /// <summary>

@@ -1370,10 +1370,20 @@ public static class SkylineTools
         });
     }
 
+    [McpServerTool(Name = "skyline_wait_for_call"),
+     Description("Wait for the result of an earlier tool call which took so long that it returned a call id instead. " +
+        "Returns what the original tool would have returned, or says that Skyline is still working on it, in which " +
+        "case you can call this again.")]
+    public static CallToolResult WaitForCall(
+        [Description("The call id which the earlier tool call returned.")] int callId)
+    {
+        return ToCallToolResult(SkylineCall.WaitForResult(callId));
+    }
+
     [McpServerTool(Name = "skyline_get_running_jobs"),
      Description("List the background jobs Skyline is still working on. " +
-        "A call that timed out keeps running as a job, so this is how to see whether it is still going, " +
-        "how far along it is, and get the id needed to stop it with skyline_cancel_job. " +
+        "Use this to see how far along a slow call is, such as a report export, and to get the id needed to " +
+        "stop it with skyline_cancel_job. To get the result of a slow call, use skyline_wait_for_call. " +
         "The list also includes operations the user sent to the background with 'Run in Background' " +
         "(the same list as Tools > Running Jobs); do not stop one of those unless the user asks. " +
         "It also includes operations which keep Skyline from answering most other calls until they end, " +
@@ -1695,39 +1705,24 @@ public static class SkylineTools
             : $"{doneMessage} This did not complete: {result.Message}.{formHint}";
     }
 
-    /// <summary>
-    /// How long one Skyline call may block before the MCP gives up on it, so a verb riding a long operation (a big
-    /// document load sitting behind its LongWaitDlg) cannot leave the model waiting with nothing to tell its user.
-    /// On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone and abandons the waiting
-    /// call (the work itself keeps running).
-    /// </summary>
-    private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
-
-    // The message a timed-out call returns. It has to tell the caller two non-obvious things: the operation is still
-    // running (nothing was undone), and Skyline is nevertheless reachable again right now.
-    private const string CALL_TIMED_OUT_MESSAGE =
-        "This call did not finish in time and was abandoned. Skyline can accept new commands. It is STILL DOING the " +
-        "work it started (a document load, an import, a report export, updating a graph) -- nothing was undone or " +
-        "cancelled, except that reading report rows stops. Call skyline_get_running_jobs to see whether it is " +
-        "running as a job, and skyline_cancel_job to stop that job. For work running behind a progress dialog, call " +
-        "skyline_get_open_forms to find the dialog and skyline_dismiss_with_cancel_button on it to stop it. " +
-        "Otherwise wait and retry.";
+    private const string CALL_CANCELLED_MESSAGE =
+        "This call was cancelled, and its result is not available. Skyline may still be doing the work it started.";
 
     /// <summary>
-    /// Runs one call to Skyline, giving up after <see cref="CallTimeout"/>. The deadline is applied to the response
-    /// read itself (which is cancellable overlapped I/O), so the timeout releases the pipe handle -- and the
-    /// <c>using (connection)</c> around this then really disconnects, which is the signal Skyline abandons the call on.
+    /// Makes a tool's call to Skyline. If it takes too long, returns a message with the id for skyline_wait_for_call.
     /// </summary>
-    private static T RunWithTimeout<T>(SkylineConnection connection, Func<T> call)
+    private static string Invoke(Func<SkylineConnection, string> action)
     {
-        using (var timeout = new CancellationTokenSource(CallTimeout))
-        {
-            connection.CancellationToken = timeout.Token;
-            return call();
-        }
+        return (string) RunCall(cancellationToken => ConnectAndInvoke(action, cancellationToken));
     }
 
-    private static string Invoke(Func<SkylineConnection, string> action)
+    private static object RunCall(Func<CancellationToken, object> action)
+    {
+        var request = ToolRequest.Current;
+        return SkylineCall.Run(request.ToolName, request.CancellationToken, action);
+    }
+
+    private static string ConnectAndInvoke(Func<SkylineConnection, string> action, CancellationToken cancellationToken)
     {
         SkylineConnection connection = null;
         try
@@ -1739,16 +1734,15 @@ public static class SkylineTools
 
             using (connection)
             {
-                string result = RunWithTimeout(connection, () => action(connection));
-                return AppendDiagnosticLog(result);
+                connection.CancellationToken = cancellationToken;
+                string result = action(connection);
+                return AppendDiagnosticLog(connection, result);
             }
         }
         catch (Exception ex)
         {
-            // Gave up waiting. The read was cancelled and the connection dropped (the using block above) -- which is
-            // what tells Skyline to abandon the call it was still working on.
             if (ex is OperationCanceledException)
-                return CALL_TIMED_OUT_MESSAGE;
+                return CALL_CANCELLED_MESSAGE;
 
             // Check if this is a broken pipe (Skyline exited mid-call)
             if (ex is IOException)
@@ -1852,6 +1846,21 @@ public static class SkylineTools
     /// </summary>
     private static CallToolResult InvokeContent(Func<SkylineConnection, CallToolResult> action)
     {
+        return ToCallToolResult(RunCall(cancellationToken => ConnectAndInvokeContent(action, cancellationToken)));
+    }
+
+    // A call which returned a string, or which has not finished, has only text
+    private static CallToolResult ToCallToolResult(object result)
+    {
+        return result as CallToolResult ?? new CallToolResult
+        {
+            Content = new List<ContentBlock> { new TextContentBlock { Text = (string) result } }
+        };
+    }
+
+    private static CallToolResult ConnectAndInvokeContent(Func<SkylineConnection, CallToolResult> action,
+        CancellationToken cancellationToken)
+    {
         SkylineConnection connection = null;
         try
         {
@@ -1862,15 +1871,16 @@ public static class SkylineTools
 
             using (connection)
             {
-                var result = RunWithTimeout(connection, () => action(connection));
-                AppendDiagnosticLog(result);
+                connection.CancellationToken = cancellationToken;
+                var result = action(connection);
+                AppendDiagnosticLog(connection, result);
                 return result;
             }
         }
         catch (Exception ex)
         {
             if (ex is OperationCanceledException)
-                return ErrorResult(CALL_TIMED_OUT_MESSAGE);
+                return ErrorResult(CALL_CANCELLED_MESSAGE);
 
             if (ex is IOException)
             {
@@ -1901,23 +1911,19 @@ public static class SkylineTools
         };
     }
 
-    private static void AppendDiagnosticLog(CallToolResult result)
+    private static void AppendDiagnosticLog(SkylineConnection connection, CallToolResult result)
     {
-        string log = SkylineConnection.LastLog;
+        string log = connection.LastLog;
         if (string.IsNullOrEmpty(log) || result?.Content == null)
             return;
         result.Content.Add(new TextContentBlock { Text = "\n--- Diagnostic Log ---\n" + log });
-        SkylineConnection.LastLog = null;
     }
 
-    private static string AppendDiagnosticLog(string result)
+    private static string AppendDiagnosticLog(SkylineConnection connection, string result)
     {
-        string log = SkylineConnection.LastLog;
+        string log = connection.LastLog;
         if (!string.IsNullOrEmpty(log))
-        {
             result = result + "\n\n--- Diagnostic Log ---\n" + log;
-            SkylineConnection.LastLog = null;
-        }
         return result;
     }
 
