@@ -64,7 +64,7 @@ namespace pwiz.SkylineTestFunctional
         // this file without the ZIP, fails here. (A stale ZIP once shipped
         // stamped 26.1.1.077 while its own info.properties Requires line
         // demanded 26.1.1.083 - a ZIP that fails its own stated requirement.)
-        private const string EXPECTED_ZIP_VERSION = "26.1.2.344";
+        private const string EXPECTED_ZIP_VERSION = "26.1.2.362";
 
         // Short FASTA for a quick import test
         private const string TEST_FASTA =
@@ -101,7 +101,6 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             RunDlg<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg, dlg =>
             {
                 dlg.InstallZipTool(zipPath);
-                // The dialog selects the last item installed, the hidden sandbox one
                 AssertEx.AreEqual(expectedToolName, dlg.ToolList.First().Title);
                 dlg.OkDialog();
             });
