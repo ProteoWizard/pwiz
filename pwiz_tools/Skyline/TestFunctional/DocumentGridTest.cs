@@ -17,7 +17,10 @@
  * limitations under the License.
  */
 
+using System.Linq;
+using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.FileUI;
@@ -108,7 +111,52 @@ namespace pwiz.SkylineTestFunctional
             WaitForConditionUI(() => liveResultsGrid.IsComplete);
             Assert.AreEqual(2, liveResultsGrid.RowCount);
 
+            VerifyRowSelection(peptideReplicatesForm);
+
             OkDialog(peptideReplicatesForm, peptideReplicatesForm.Close);
+        }
+
+        /// <summary>
+        /// Verifies that the Actions menu uses the correct rows, and that opening it does not give the selected rows
+        /// their own row objects, which is slow when there are many rows.
+        /// </summary>
+        private void VerifyRowSelection(DataboundGridForm databoundGridForm)
+        {
+            RunUI(() =>
+            {
+                var grid = databoundGridForm.DataGridView;
+                var rowItems = databoundGridForm.BindingListSource.Cast<RowItem>().ToList();
+                Assert.IsTrue(rowItems.Count > 3);
+
+                grid.SelectAll();
+                int unsharedRowCount = CountUnsharedRows(grid);
+                Assert.IsTrue(unsharedRowCount < rowItems.Count);
+                CollectionAssert.AreEqual(rowItems, grid.GetSelectedRowItems().ToList());
+                using (var menu = new ContextMenuStrip())
+                {
+                    databoundGridForm.BindingListSource.ViewContext.RowActionsDropDownOpening(menu.Items);
+                    Assert.IsTrue(menu.Items.OfType<ToolStripMenuItem>().Any(item => item.Enabled));
+                }
+                Assert.IsFalse(databoundGridForm.DataboundGridControl.IsEnableFillDown());
+                Assert.AreEqual(unsharedRowCount, CountUnsharedRows(grid));
+
+                // Rows are returned from top to bottom
+                grid.ClearSelection();
+                grid.Rows[2].Selected = true;
+                grid.Rows[0].Selected = true;
+                CollectionAssert.AreEqual(new[] { rowItems[0], rowItems[2] }, grid.GetSelectedRowItems().ToList());
+
+                // When no rows are selected, the current row is used
+                grid.ClearSelection();
+                grid.CurrentCell = grid.Rows[1].Cells[grid.FirstDisplayedCell.ColumnIndex];
+                CollectionAssert.AreEqual(new[] { rowItems[1] }, grid.GetSelectedRowItems().ToList());
+            });
+        }
+
+        private static int CountUnsharedRows(DataGridView grid)
+        {
+            // The Index of a shared row is -1
+            return Enumerable.Range(0, grid.RowCount).Count(i => grid.Rows.SharedRow(i).Index >= 0);
         }
 
         private void WaitForResultsImport()
