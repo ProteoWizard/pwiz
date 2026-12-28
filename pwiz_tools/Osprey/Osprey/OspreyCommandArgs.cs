@@ -604,7 +604,8 @@ namespace pwiz.Osprey
 
         // One choice for whichever path makes the decoys: DecoyGenerator from a -l library's
         // targets, or the --fasta library build (CarafeSharp's digest, predicted like the
-        // targets). A library that supplies its decoys refuses it (Program.ValidateArgs).
+        // targets). The two paths differ in their default: swap for generated decoys, reverse
+        // for the build. A library that supplies its decoys refuses it (Program.ValidateArgs).
         public static readonly OspreyArgument ARG_DECOY_METHOD = new OspreyArgument(OspreyArgNames.DECOY_METHOD,
             new[] { DECOY_METHOD_REVERSE, DECOY_METHOD_SWAP },
             (c, p) =>

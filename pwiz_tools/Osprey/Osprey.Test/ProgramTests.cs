@@ -169,8 +169,10 @@ namespace pwiz.Osprey.Test
             var library = new LibrarySettings();
             var build = new OspreyConfig();
             var buildSettings = new LibraryBuildSettings(library, null);
+            // A library build predicts its decoys, so it reverses them unless swap is asked for.
+            Assert.AreEqual(DecoyMethod.Swap, build.DecoyMethod);
             Assert.IsFalse(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, false).SwapDecoys);
-            build.DecoyMethod = DecoyMethod.Swap;
+            build.DecoyMethodGiven = true;
             Assert.IsTrue(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, true).SwapDecoys);
         }
 

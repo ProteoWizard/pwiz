@@ -158,14 +158,32 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public double ReconciliationCompactionFdr { get; set; } = 0.01;
 
-        /// <summary>The decoy generation method when none is set.</summary>
-        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Reverse;
+        /// <summary>
+        /// The method for the decoys <c>DecoyGenerator</c> makes in memory when none is set. A
+        /// generated decoy keeps its target's fragment intensities, which stay close to a
+        /// prediction for the decoy's own sequence only while most residues stay in place: a
+        /// swap leaves them nearer than a reversal does.
+        /// </summary>
+        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Swap;
 
         /// <summary>
-        /// Decoy generation method: for the decoys <c>DecoyGenerator</c> makes in memory from a
-        /// library's targets, and with <c>--fasta</c> for those the library build predicts.
+        /// The method for the decoys a <c>--fasta</c> library build predicts when none is set.
+        /// Their spectra are predicted like the targets', so the reversal needs no help.
+        /// </summary>
+        public const DecoyMethod DEFAULT_LIBRARY_BUILD_DECOY_METHOD = DecoyMethod.Reverse;
+
+        /// <summary>
+        /// Decoy generation method for the decoys <c>DecoyGenerator</c> makes in memory from a
+        /// library's targets. A <c>--fasta</c> library build reads <see cref="LibraryBuildDecoyMethod"/>.
         /// </summary>
         public DecoyMethod DecoyMethod { get; set; } = DEFAULT_DECOY_METHOD;
+
+        /// <summary>
+        /// Decoy generation method for the decoys a <c>--fasta</c> library build predicts:
+        /// <see cref="DecoyMethod"/> when <c>--decoy-method</c> was given, otherwise the build's
+        /// own default.
+        /// </summary>
+        public DecoyMethod LibraryBuildDecoyMethod => DecoyMethodGiven ? DecoyMethod : DEFAULT_LIBRARY_BUILD_DECOY_METHOD;
 
         /// <summary>
         /// True when <c>--decoy-method</c> was given, which a library that supplies its own

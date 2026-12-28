@@ -259,15 +259,15 @@ namespace pwiz.Osprey.Test
         /// <see cref="DecoyMethod.Swap"/> exchanges the 2nd and penultimate residues, keeping the
         /// composition (so the precursor m/z) and both termini. Where those two residues are
         /// the same, the next pair inward is used; a modification moves with its residue; and
-        /// every copied fragment gets the decoy's own m/z. The default,
-        /// <see cref="DecoyMethod.Reverse"/>, still reverses. Measured on SEA-AD, 82 files:
+        /// every copied fragment gets the decoy's own m/z. It is the default for generated
+        /// decoys; <see cref="DecoyMethod.Reverse"/> still reverses. Measured on SEA-AD, 82 files:
         /// entrapment FDP at q 1% 1.38% for the swap against 2.34% for the reversal, both with
         /// copied spectra.
         /// </summary>
         [TestMethod]
         public void SwapDecoyExchangesTheSecondAndPenultimateResidues()
         {
-            Assert.AreEqual(DecoyMethod.Reverse, new OspreyConfig().DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Swap, new OspreyConfig().DecoyMethod);
 
             // ACDEFGHK: C (1) and H (6) exchange; the carbamidomethyl moves with the C.
             const double carbamidomethyl = 57.021464;
@@ -298,10 +298,10 @@ namespace pwiz.Osprey.Test
 
             // The batch honors the configured method.
             var targets = new List<LibraryEntry> { target };
-            var reversed = DecoyGenerator.GenerateAllWithCollisionDetection(targets, new OspreyConfig(), null, false, out _);
+            var reverseConfig = new OspreyConfig { DecoyMethod = DecoyMethod.Reverse };
+            var reversed = DecoyGenerator.GenerateAllWithCollisionDetection(targets, reverseConfig, null, false, out _);
             Assert.AreEqual(@"HGFEDCAK", reversed.Single().Sequence);
-            var swapConfig = new OspreyConfig { DecoyMethod = DecoyMethod.Swap };
-            var swapped = DecoyGenerator.GenerateAllWithCollisionDetection(targets, swapConfig, null, false, out _);
+            var swapped = DecoyGenerator.GenerateAllWithCollisionDetection(targets, new OspreyConfig(), null, false, out _);
             Assert.AreEqual(@"AHDEFGCK", swapped.Single().Sequence);
         }
 
