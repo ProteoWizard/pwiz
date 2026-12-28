@@ -68,6 +68,8 @@ namespace SkylineTool
         public const int ERROR_METHOD_NOT_FOUND = -32601;
         public const int ERROR_INVALID_PARAMS = -32602;
         public const int ERROR_INTERNAL = -32603;
+        // Not defined by JSON-RPC. The Language Server Protocol uses this code for a cancelled request.
+        public const int ERROR_CANCELLED = -32800;
 
         // --- API value constants ---
 

@@ -19,8 +19,10 @@
  */
 
 using System;
+using System.Text;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -58,6 +60,7 @@ namespace pwiz.SkylineTestFunctional
                 TestJobIdNotAnId(client);
                 TestFinishedVerbLeavesNoJob(client);
             }
+            TestCancelledErrorCode();
         }
 
         private static void TestNothingRunning(IJsonToolService client)
@@ -125,6 +128,27 @@ namespace pwiz.SkylineTestFunctional
                 JsonToolConstants.CULTURE_INVARIANT);
             AssertEx.IsNotNull(rows);
             AssertEx.AreEqual(0, client.GetRunningJobs().Length);
+        }
+
+        /// <summary>
+        /// A client can tell from the error code that its call was cancelled and did not fail.
+        /// </summary>
+        private static void TestCancelledErrorCode()
+        {
+            var request = new JObject
+            {
+                [nameof(JsonToolConstants.JSON_RPC.method)] = nameof(IJsonToolService.GetReportFromDefinitionRows),
+                [nameof(JsonToolConstants.JSON_RPC.@params)] = new JArray(
+                    new JObject { [@"select"] = new JArray(@"ProteinName") }, 0, 10, false,
+                    JsonToolConstants.CULTURE_INVARIANT),
+                [nameof(JsonToolConstants.JSON_RPC.id)] = 1
+            };
+            var response = JObject.Parse(Program.MainJsonRpcDispatcher.HandleRequest(
+                Encoding.UTF8.GetBytes(request.ToString()), new CancellationToken(true)));
+            var error = response[nameof(JsonToolConstants.JSON_RPC.error)];
+            AssertEx.IsNotNull(error);
+            AssertEx.AreEqual(JsonToolConstants.ERROR_CANCELLED,
+                (int) error[nameof(JsonToolConstants.JSON_RPC.code)]);
         }
 
         /// <summary>

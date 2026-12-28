@@ -474,6 +474,8 @@ namespace pwiz.Skyline.ToolsUI
                 return rpcEx.Code;
             if (ex is ArgumentException || ex is FormatException)
                 return JsonToolConstants.ERROR_INVALID_PARAMS;
+            if (ex is OperationCanceledException)
+                return JsonToolConstants.ERROR_CANCELLED;
             return JsonToolConstants.ERROR_INTERNAL;
         }
 

@@ -1707,6 +1707,13 @@ public static class SkylineTools
     private const string CALL_CANCELLED_MESSAGE =
         "This call was cancelled, and its result is not available. Skyline may still be doing the work it started.";
 
+    private const string CANCELLED_IN_SKYLINE_MESSAGE =
+        "This call was cancelled in Skyline before it finished, so it has no result.";
+
+    private const string DISCONNECTED_MESSAGE =
+        "Skyline disconnected before it finished this call, probably because it exited. If you did not expect that, call " +
+        "skyline_get_instances to see whether Skyline is running.";
+
     /// <summary>
     /// Makes a tool's call to Skyline. If it takes too long, returns a message with the id for skyline_wait_for_call.
     /// </summary>
@@ -1745,10 +1752,10 @@ public static class SkylineTools
 
             // Check if this is a broken pipe (Skyline exited mid-call)
             if (ex is IOException)
-            {
-                return "Skyline disconnected during the operation. " +
-                       "The Skyline process may have exited or been restarted. Try again.";
-            }
+                return DISCONNECTED_MESSAGE;
+
+            if (IsCancelledInSkyline(ex))
+                return CANCELLED_IN_SKYLINE_MESSAGE;
 
             // Enrich version mismatch errors with Skyline and MCP server identity.
             // Match on the JSON-RPC error code (-32601 method-not-found) instead of
@@ -1835,6 +1842,11 @@ public static class SkylineTools
         return ex is JsonRpcException rpc && rpc.Code == JsonToolConstants.ERROR_METHOD_NOT_FOUND;
     }
 
+    private static bool IsCancelledInSkyline(Exception ex)
+    {
+        return ex is JsonRpcException rpc && rpc.Code == JsonToolConstants.ERROR_CANCELLED;
+    }
+
     /// <summary>
     /// CallToolResult-returning counterpart of <see cref="Invoke"/>. Used by tools
     /// that emit non-text content blocks (e.g. <see cref="ImageContentBlock"/>).
@@ -1881,10 +1893,10 @@ public static class SkylineTools
                 return ErrorResult(CALL_CANCELLED_MESSAGE);
 
             if (ex is IOException)
-            {
-                return ErrorResult("Skyline disconnected during the operation. " +
-                                   "The Skyline process may have exited or been restarted. Try again.");
-            }
+                return ErrorResult(DISCONNECTED_MESSAGE);
+
+            if (IsCancelledInSkyline(ex))
+                return ErrorResult(CANCELLED_IN_SKYLINE_MESSAGE);
 
             if (IsMethodNotFound(ex))
             {
