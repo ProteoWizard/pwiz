@@ -48,7 +48,7 @@ namespace pwiz.Skyline.Model.AuditLog
         private static readonly Assembly[] RESOURCE_ASSEMBLIES =
         {
             typeof(AuditLogTokens).Assembly,
-            typeof(ColumnCaption).Assembly,
+            typeof(ColumnSpec).Assembly,
             typeof(AuditLogFormat).Assembly,
             typeof(ScoreType).Assembly
         };
