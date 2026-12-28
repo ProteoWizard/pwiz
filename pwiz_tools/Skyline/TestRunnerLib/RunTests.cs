@@ -431,8 +431,10 @@ namespace TestRunnerLib
             // Allow as much to be garbage collected as possible
             MemoryManagement.FlushMemory();
 
-            // GC leak checking and dotMemory snapshot handling
-            exception = HandlePostTestProfiling(test.TestMethod.Name, pass, testNumber, exception);
+            // GC leak checking and dotMemory snapshot handling. The result line is already started,
+            // so lines that must not split it are held in postResultLog until it is complete.
+            var postResultLog = new StringBuilder();
+            exception = HandlePostTestProfiling(test.TestMethod.Name, pass, testNumber, exception, postResultLog);
 
             var heapCounts = ReportSystemHeaps
                 ? MemoryManagement.GetProcessHeapSizes(heapOutput ? dmpDir : null)
@@ -467,7 +469,8 @@ namespace TestRunnerLib
                     LastUserHandleCount + LastGdiHandleCount,
                     LastTotalHandleCount,
                     LastTestDuration/1000);
-                
+                Log(@"{0}", postResultLog);
+
                 // Report heap counts if requested (usually only useful when handles are not leaking)
                 if (ReportHeaps && ReportSystemHeaps)
                 {
@@ -560,6 +563,7 @@ namespace TestRunnerLib
                 test.TestMethod.Name,
                 message,
                 exception);
+            Log(@"{0}", postResultLog);
             return false;
         }
 
@@ -1246,11 +1250,14 @@ namespace TestRunnerLib
         }
 
         /// <summary>
-        /// Handles all post-test profiling: GC leak checks, dotMemory snapshots,
-        /// and ProfilingComplete signaling. Returns the exception to propagate
-        /// (may be the original or a new GC-LEAK exception).
+        /// Handles all post-test profiling: GC leak checks, the keyboard tooltip table check,
+        /// dotMemory snapshots, and ProfilingComplete signaling. Returns the exception to
+        /// propagate (may be the original or a new GC-LEAK or GC-COST exception). The keyboard
+        /// tooltip table check writes its lines to postResultLog, for the caller to log after
+        /// the test's result line.
         /// </summary>
-        private Exception HandlePostTestProfiling(string testName, int pass, int testNumber, Exception exception)
+        private Exception HandlePostTestProfiling(string testName, int pass, int testNumber, Exception exception,
+            StringBuilder postResultLog)
         {
             // Check for GC leaks - objects registered by test code that should
             // have been collected after FlushMemory's full GC cycle.
@@ -1261,6 +1268,13 @@ namespace TestRunnerLib
                 Log("!!! {0} GC-LEAK {1}\n", testName, gcLeakMessage);
                 exception = new Exception(gcLeakMessage);
             }
+
+            // Report a test that filled WinForms' keyboard tooltip table, which would slow every
+            // later collection, then empty the table for the next test.
+            var toolTipTableMessage = KeyboardToolTipTableCheck.CheckAfterTest(testName,
+                (format, args) => postResultLog.AppendFormat(format, args));
+            if (toolTipTableMessage != null)
+                exception ??= new Exception(toolTipTableMessage);
 
             _process.Refresh();
 
