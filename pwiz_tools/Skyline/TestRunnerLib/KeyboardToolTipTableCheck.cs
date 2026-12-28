@@ -64,7 +64,9 @@ namespace TestRunnerLib
 
         private const BindingFlags INSTANCE_FIELD = BindingFlags.NonPublic | BindingFlags.Instance;
 
-        private static bool _disabled;
+        // Why the check stopped, kept until a call with a logger has reported it.
+        private static Exception _disabledBy;
+        private static bool _disabledReported;
 
         /// <summary>
         /// Call after a test, on the thread that ran it. Returns a failure message when the test
@@ -148,8 +150,11 @@ namespace TestRunnerLib
 
         private static object GetTable(Action<string, object[]> log)
         {
-            if (_disabled)
+            if (_disabledBy != null)
+            {
+                ReportDisabled(log);
                 return null;
+            }
             try
             {
                 var stateMachineType = typeof(Control).Assembly.GetType(@"System.Windows.Forms.KeyboardToolTipStateMachine", true);
@@ -194,9 +199,17 @@ namespace TestRunnerLib
 
         private static void Disable(Action<string, object[]> log, Exception x)
         {
-            _disabled = true;
-            log?.Invoke("# GC-COST check disabled, WinForms internals not found ({0}: {1})\n",
-                new object[] { x.GetType().Name, x.Message });
+            _disabledBy = x;
+            ReportDisabled(log);
+        }
+
+        private static void ReportDisabled(Action<string, object[]> log)
+        {
+            if (log == null || _disabledReported)
+                return;
+            _disabledReported = true;
+            log("# GC-COST check disabled, WinForms internals not found ({0}: {1})\n",
+                new object[] { _disabledBy.GetType().Name, _disabledBy.Message });
         }
 
         private static object GetField(object target, string name)
