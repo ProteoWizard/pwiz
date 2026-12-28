@@ -191,11 +191,11 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             var expectedUiMode = CallUI(() => SkylineWindow.ModeUI.ToString());
             using var unblockMainThread = new ManualResetEventSlim();
             using var mainThreadUnblocked = new ManualResetEventSlim();
-            SkylineWindow.BeginInvoke(new Action(() =>
+            SkylineWindow.BeginInvoke(() =>
             {
                 unblockMainThread.Wait();
                 mainThreadUnblocked.Set();
-            }));
+            });
             try
             {
                 string uiMode = McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_get_ui_mode");
@@ -573,12 +573,14 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
         private void TestDisconnectedDuringCall()
         {
             string pipeName = @"test-" + Guid.NewGuid();
-            using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
+            var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
             ActionUtil.RunAsync(() =>
             {
-                pipe.WaitForConnection();
-                ReadPipeMessage(pipe);
-                pipe.Dispose();
+                using (pipe)
+                {
+                    pipe.WaitForConnection();
+                    ReadPipeMessage(pipe);
+                }
             });
             using var client = SkylineJsonToolClient.Connect(pipeName);
             AssertEx.ThrowsException<EndOfStreamException>(() => client.GetVersion());
