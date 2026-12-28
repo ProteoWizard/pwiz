@@ -48,34 +48,19 @@ namespace pwiz.Skyline.Model.AuditLog
             Tuple.Create(EnumNames.ResourceManager, ParseStringType.enum_fn)
         };
 
-        /// <summary>
-        /// The last of the message types that each version added, in the order of the types.
-        /// </summary>
-        private static readonly Tuple<MessageType, DocumentFormat>[] LAST_MESSAGE_TYPES =
-        {
-            Tuple.Create(MessageType.start_log_existing_doc, DocumentFormat.VERSION_4_2),
-            Tuple.Create(MessageType.removed_peaks, DocumentFormat.VERSION_19_1),
-            Tuple.Create(MessageType.changed_quantitative, DocumentFormat.VERSION_20_1),
-            Tuple.Create(MessageType.edited_ion_mobility_library, DocumentFormat.VERSION_20_2),
-            Tuple.Create(MessageType.permuted_isotope_label_complete, DocumentFormat.VERSION_21_1),
-            Tuple.Create(MessageType.associated_peptides_with_protein_groups, DocumentFormat.VERSION_22_2),
-            Tuple.Create(MessageType.added_spectrum_filter, DocumentFormat.VERSION_23_1),
-            Tuple.Create(MessageType.files_tree_spectral_library_update, DocumentFormat.VERSION_26_1)
-        };
-
-        private readonly DocumentFormat _documentFormat;
+        private readonly AuditLogFormatVersion _formatVersion;
         private readonly AuditLogLocalizer _englishLocalizer;
 
-        public ReleasedFormatConverter(DocumentFormat documentFormat, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE documentType)
+        public ReleasedFormatConverter(AuditLogFormatVersion formatVersion, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE documentType)
         {
-            _documentFormat = documentFormat;
+            _formatVersion = formatVersion;
             _englishLocalizer = new AuditLogLocalizer(CultureInfo.InvariantCulture, logLevel, documentType);
         }
 
         public MessageInfo GetMessageInfo(AuditLogMessage message)
         {
             if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) &&
-                Enum.TryParse(message.Template.ResourceName, out MessageType type) && HasMessageType(type))
+                Enum.TryParse(message.Template.ResourceName, out MessageType type) && _formatVersion.SupportsMessageType(type))
             {
                 return new MessageInfo(type, _englishLocalizer.DocumentType,
                     message.Arguments.Select(argument => (object) GetLogText(argument)).ToArray());
@@ -143,16 +128,11 @@ namespace pwiz.Skyline.Model.AuditLog
             return string.Concat(message.Template.GetParts().Select(part => part.Text ?? GetLogText(message.Arguments[part.ArgumentIndex])));
         }
 
-        private bool HasMessageType(MessageType type)
-        {
-            return LAST_MESSAGE_TYPES.First(last => type <= last.Item1).Item2 <= _documentFormat;
-        }
-
         private bool HasResource(MessageTemplate template)
         {
             return template.ResourceManager != null && template.ResourceName != null &&
                    RELEASED_RESOURCES.Value.TryGetValue(Tuple.Create(GetResourceSetName(template.ResourceManager), template.ResourceName), out var firstFormat) &&
-                   firstFormat <= _documentFormat;
+                   firstFormat <= _formatVersion.DocumentFormat;
         }
 
         private static string GetResourceSetName(ResourceManager resourceManager)

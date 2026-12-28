@@ -28,7 +28,6 @@ using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -36,7 +35,7 @@ namespace pwiz.Skyline.Model.AuditLog
     /// <summary>
     /// The types of messages that released versions of Skyline up to 26.1 know, whose text is the
     /// string with the same name in AuditLogMessages.resx. They are in the order of the versions
-    /// that they were added in, which <see cref="ReleasedFormatConverter"/> depends on.
+    /// that they were added in, which <see cref="AuditLogFormatVersion"/> depends on.
     /// <para>Do not add to these. A new message is only a string in AuditLogMessages.resx, and is
     /// given by its name, as in nameof(AuditLogMessages.ran_command_line).</para>
     /// </summary>
@@ -463,9 +462,9 @@ namespace pwiz.Skyline.Model.AuditLog
             return q + s + q;
         }
 
-        public virtual byte[] GetBytesForHash(Encoding encoding, DocumentFormat documentFormat)
+        public virtual byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
-            return encoding.GetBytes(documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT ? MessageText : EnExpanded);
+            return encoding.GetBytes(formatVersion.HasMessageText ? MessageText : EnExpanded);
         }
 
         public string ToString(CultureInfo cultureUI)
@@ -680,19 +679,19 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public void WriteXml(XmlWriter writer)
         {
-            WriteXml(writer, DocumentFormat.CURRENT);
+            WriteXml(writer, AuditLogFormatVersion.CURRENT);
         }
 
-        public void WriteXml(XmlWriter writer, DocumentFormat documentFormat)
+        public void WriteXml(XmlWriter writer, AuditLogFormatVersion formatVersion)
         {
-            if (documentFormat >= DocumentFormat.AUDIT_LOG_MESSAGE_TEXT)
+            if (formatVersion.HasMessageText)
             {
                 writer.WriteElementString(EL.text, MessageText);
                 WriteReason(writer);
                 return;
             }
 
-            new ReleasedFormatConverter(documentFormat, Level, DocumentType).GetMessageInfo(ToAuditLogMessage()).WriteXml(writer);
+            new ReleasedFormatConverter(formatVersion, Level, DocumentType).GetMessageInfo(ToAuditLogMessage()).WriteXml(writer);
             WriteReason(writer);
 
             // Write text, even if it does not contain expansion tokens
@@ -758,9 +757,9 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im.Reason = reason);
         }
 
-        public override byte[] GetBytesForHash(Encoding encoding, DocumentFormat documentFormat)
+        public override byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
-            return base.GetBytesForHash(encoding, documentFormat).Concat(encoding.GetBytes(Reason)).ToArray();
+            return base.GetBytesForHash(encoding, formatVersion).Concat(encoding.GetBytes(Reason)).ToArray();
         }
 
         protected bool Equals(DetailLogMessage other)
