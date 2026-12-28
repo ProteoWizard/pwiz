@@ -140,7 +140,7 @@ public class SkylineCall
     private string GetUnfinishedMessage()
     {
         int seconds = (int) (DateTime.UtcNow - _startTime).TotalSeconds;
-        return $"Skyline is still working on this {_toolName} call after {seconds} seconds. Nothing was cancelled, and " +
+        return $"Skyline is still working on this {_toolName} call after {seconds} seconds. The call goes on, and " +
                "Skyline can accept other calls in the meantime. " +
                $"Call skyline_wait_for_call with callId {_id} to get the result; do not repeat the original call, which " +
                "would do the work again. " +

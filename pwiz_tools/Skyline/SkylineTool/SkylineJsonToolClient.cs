@@ -352,6 +352,8 @@ namespace SkylineTool
             byte[] requestBytes = WriteRequest(method, args);
             JsonPipeMessages.Write(_pipe, requestBytes);
             byte[] responseBytes = JsonPipeMessages.Read(_pipe, CancellationToken);
+            if (responseBytes.Length == 0)
+                throw new EndOfStreamException(@"Skyline disconnected without responding.");
             string responseJson = Encoding.UTF8.GetString(responseBytes);
 
             using (var doc = JsonDocument.Parse(responseJson))

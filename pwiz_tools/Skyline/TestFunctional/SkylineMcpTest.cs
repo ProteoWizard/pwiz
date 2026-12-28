@@ -564,6 +564,25 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             TestVersionMismatchError(dispatcher);
 
             TestConcurrentConnections(dispatcher);
+
+            TestDisconnectedDuringCall();
+        }
+
+        /// <summary>
+        /// A call throws an IOException, which the MCP server explains to the model, if Skyline exits during it.
+        /// </summary>
+        private void TestDisconnectedDuringCall()
+        {
+            string pipeName = @"test-" + Guid.NewGuid();
+            using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
+            ActionUtil.RunAsync(() =>
+            {
+                pipe.WaitForConnection();
+                ReadPipeMessage(pipe);
+                pipe.Dispose();
+            });
+            using var client = SkylineJsonToolClient.Connect(pipeName);
+            AssertEx.ThrowsException<EndOfStreamException>(() => client.GetVersion());
         }
 
         /// <summary>
