@@ -1478,6 +1478,9 @@
   <data name="AuditLogSettings_MaxFileMegabytes" xml:space="preserve">
     <value>Maximum size of imported files to remember (MB)</value>
   </data>
+  <data name="AuditLogSettings_HashResultsFiles" xml:space="preserve">
+    <value>Hash results files</value>
+  </data>
   <data name="AuditLogSettings_RememberFiles" xml:space="preserve">
     <value>Remember contents of imported files</value>
   </data>

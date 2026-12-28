@@ -203,6 +203,18 @@
   <data name="UnrecognizedPeptides" xml:space="preserve">
     <value>Unrecognized peptides</value>
   </data>
+  <data name="AuditLogExtraInfoForm_Remembered" xml:space="preserve">
+    <value>Remembered</value>
+  </data>
+  <data name="AuditLogExtraInfoForm_Original_file" xml:space="preserve">
+    <value>Original file</value>
+  </data>
+  <data name="AuditLogExtraInfoForm_Original_file__remembered_contents_are_missing" xml:space="preserve">
+    <value>Original file, remembered contents are missing</value>
+  </data>
+  <data name="AuditLogExtraInfoForm_File_not_found" xml:space="preserve">
+    <value>File not found</value>
+  </data>
   <data name="AuditLogSettings_MaxFileMegabytes_No_limit" xml:space="preserve">
     <value>No limit</value>
   </data>

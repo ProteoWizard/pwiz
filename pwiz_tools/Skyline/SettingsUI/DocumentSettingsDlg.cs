@@ -91,6 +91,7 @@ namespace pwiz.Skyline.SettingsUI
             _panoramaFolderUri = auditLogSettings.PanoramaUri;
             cbVerifyWithPanorama.Checked = _panoramaFolderUri != null;
             cbRememberFiles.Checked = auditLogSettings.RememberFiles;
+            cbHashResultsFiles.Checked = auditLogSettings.HashResultsFiles;
             cbEnableAuditLogging.Checked = dataSettings.AuditLogging;
             UpdateAuditLogControls();
             UpdateSignatureStatus();
@@ -124,6 +125,7 @@ namespace pwiz.Skyline.SettingsUI
                 ? AuditLogSettings.DEFAULT.ChangePanoramaUri(AuditLogPanoramaUri)
                     .ChangeRememberFiles(RememberFiles)
                     .ChangeMaxFileMegabytes(_auditLogMaxFileMegabytes)
+                    .ChangeHashResultsFiles(HashResultsFiles)
                 : null;
             return dataSettings.ChangeAnnotationDefs(_annotationsListBoxDriver.Chosen)
                 .ChangeGroupComparisonDefs(_groupComparisonsListBoxDriver.Chosen)
@@ -325,6 +327,13 @@ namespace pwiz.Skyline.SettingsUI
         {
             get { return cbRememberFiles.Checked; }
             set { cbRememberFiles.Checked = value; }
+        }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool HashResultsFiles
+        {
+            get { return cbHashResultsFiles.Checked; }
+            set { cbHashResultsFiles.Checked = value; }
         }
 
         /// <summary>

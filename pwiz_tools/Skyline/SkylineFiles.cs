@@ -2643,6 +2643,7 @@ namespace pwiz.Skyline
                 var current = docCurrent;
                 var status = longWaitDlg0.PerformWork(this, 1000, longWaitBroker =>
                 {
+                    inputs.RememberFile(current, longWaitDlg0.CancellationToken);
                     // PreImport of mass list
                     importer = current.PreImportMassList(inputs, longWaitBroker, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);                  
                 });
@@ -2782,9 +2783,6 @@ namespace pwiz.Skyline
                 return doc;
             }, docPair =>
             {
-                MessageType msgType;
-                object[] args;
-
                 // Log the column assignments
                 // CONSIDER(brendanx): It would be better to use an object that subclasses AuditLogOperationSettings
                 var columnsUsed = (colSelections == null || colSelections.Count == 0)
@@ -2792,34 +2790,14 @@ namespace pwiz.Skyline
                     : AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_),
                         AuditLogFormat.List(colSelections.Select(s => $@"'{ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s)}'")));
 
-                var extraInfo = new List<string>
-                {
-                    AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added),
-                        docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount)
-                };
-                if (isAssociateProteins)
-                {
-                    extraInfo.Add(AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled)));
-                }
-                extraInfo.Add(columnsUsed);
+                var associateProteins = isAssociateProteins
+                    ? AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled))
+                    : null;
+                // Showing the full text of a file may be too much, even causing out of memory error.
+                var pastedText = string.IsNullOrEmpty(inputs.InputFilename) ? gridValues ?? inputs.InputText : null;
 
-                // Imported from file
-                if (!string.IsNullOrEmpty(inputs.InputFilename))
-                {
-                    msgType = assayLibrary ? MessageType.imported_assay_library_from_file : MessageType.imported_transition_list_from_file;
-                    args = new object[] { AuditLogPath.Create(inputs.InputFilename) };
-                    // Showing the full text of the file may be too much, even causing out of memory error.
-                    // extraInfo.Add(gridValues);
-                }
-                else
-                {
-                    msgType = assayLibrary ? MessageType.imported_assay_library : MessageType.imported_transition_list;
-                    args = Array.Empty<object>();
-                    extraInfo.Add(gridValues ?? inputs.InputText);
-                }
-
-                return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(msgType, docPair.NewDocumentType, args), 
-                    TextUtil.LineSeparate(extraInfo.Where(s => !string.IsNullOrEmpty(s)))).Merge(docPair, entryCreators);
+                return inputs.CreateAuditLogEntry(docPair, assayLibrary, irtInputs, associateProteins, columnsUsed, pastedText)
+                    .Merge(docPair, entryCreators);
             });
 
             if (selectPath != null)
@@ -2907,8 +2885,7 @@ namespace pwiz.Skyline
                         doc = dlg.Document;
                         calcIrt = (RCalcIrt) doc.Settings.PeptideSettings.Prediction.RetentionTime.Calculator;
                         dlg.UpdateLists(librarySpectra, dbIrtPeptides);
-                        if (!string.IsNullOrEmpty(dlg.IrtFile))
-                            irtInputs = new MassListInputs(dlg.IrtFile);
+                        irtInputs = dlg.IrtInputs;
                     }
                 }
                 var dbPath = calcIrt.DatabasePath;
@@ -2947,8 +2924,7 @@ namespace pwiz.Skyline
 
                         doc = dlg.Document;
                         dlg.UpdateLists(librarySpectra, dbIrtPeptides, rescale);
-                        if (!string.IsNullOrEmpty(dlg.IrtFile))
-                            irtInputs = new MassListInputs(dlg.IrtFile);
+                        irtInputs = dlg.IrtInputs;
                     }
                 }
 
@@ -3415,7 +3391,8 @@ namespace pwiz.Skyline
                             }
                             return ImportResults(doc, namedResults, dlg.OptimizationName);
                         },
-                        docPair => dlg.FormSettings.EntryCreator.Create(docPair).Merge(docPair, entryCreatorList));
+                        docPair => dlg.FormSettings.EntryCreator.Create(docPair).Merge(docPair, entryCreatorList)
+                            .AddFiles(AuditLogFile.CreateForResults(docPair.NewDoc, namedResults.SelectMany(entry => entry.Value))));
 
                     // Select the first replicate to which results were added.
                     if (ComboResults.Visible)

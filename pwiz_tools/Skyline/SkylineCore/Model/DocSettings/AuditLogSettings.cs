@@ -95,12 +95,25 @@ namespace pwiz.Skyline.Model.DocSettings
             return ChangeProp(ImClone(this), im => im.MaxFileMegabytes = megabytes);
         }
 
+        /// <summary>
+        /// True if the audit log has the hashes of the mass spectrometry data files that results are imported from.
+        /// It always has their paths.
+        /// </summary>
+        [Track]
+        public bool HashResultsFiles { get; private set; }
+
+        public AuditLogSettings ChangeHashResultsFiles(bool hashResultsFiles)
+        {
+            return ChangeProp(ImClone(this), im => im.HashResultsFiles = hashResultsFiles);
+        }
+
         #region Implementation of IXmlSerializable
         private enum ATTR
         {
             panorama_uri,
             remember_files,
-            max_file_mb
+            max_file_mb,
+            hash_results_files
         }
 
         public static AuditLogSettings Deserialize(XmlReader reader)
@@ -121,6 +134,7 @@ namespace pwiz.Skyline.Model.DocSettings
             RememberFiles = reader.GetBoolAttribute(ATTR.remember_files, true);
             var maxFileMegabytes = reader.GetIntAttribute(ATTR.max_file_mb, DEFAULT_MAX_FILE_MEGABYTES);
             MaxFileMegabytes = maxFileMegabytes < 0 ? null : maxFileMegabytes;
+            HashResultsFiles = reader.GetBoolAttribute(ATTR.hash_results_files);
             reader.Skip();
         }
 
@@ -130,6 +144,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 writer.WriteAttributeIfString(ATTR.panorama_uri, PanoramaUri.ToString());
             writer.WriteAttribute(ATTR.remember_files, RememberFiles, true);
             writer.WriteAttribute(ATTR.max_file_mb, MaxFileMegabytes ?? NO_LIMIT, DEFAULT_MAX_FILE_MEGABYTES);
+            writer.WriteAttribute(ATTR.hash_results_files, HashResultsFiles, false);
         }
         #endregion
 
@@ -137,7 +152,7 @@ namespace pwiz.Skyline.Model.DocSettings
         protected bool Equals(AuditLogSettings other)
         {
             return Equals(PanoramaUri, other.PanoramaUri) && RememberFiles == other.RememberFiles &&
-                   MaxFileMegabytes == other.MaxFileMegabytes;
+                   MaxFileMegabytes == other.MaxFileMegabytes && HashResultsFiles == other.HashResultsFiles;
         }
 
         public override bool Equals(object obj)
@@ -150,7 +165,7 @@ namespace pwiz.Skyline.Model.DocSettings
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(PanoramaUri, RememberFiles, MaxFileMegabytes);
+            return HashCode.Combine(PanoramaUri, RememberFiles, MaxFileMegabytes, HashResultsFiles);
         }
         #endregion
     }

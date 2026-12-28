@@ -28,6 +28,8 @@ using System.Text;
 using System.Threading;
 using System.Xml;
 using pwiz.Common.Collections;
+using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -82,7 +84,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         private (string Path, long Length, DateTime LastWriteTimeUtc) _verifiedCopy;
 
-        private AuditLogFile(string path, string storedName, long size, string sha256, params string[] folders)
+        private AuditLogFile(string path, string storedName, long? size, string sha256, params string[] folders)
         {
             FilePath = path;
             StoredName = storedName;
@@ -131,6 +133,53 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
+        /// Describes mass spectrometry data files whose results are about to be imported. Their contents are never
+        /// kept, and their hashes are not known until the import has read them.
+        /// </summary>
+        public static AuditLogFile[] CreateForResults(SrmDocument document, IEnumerable<MsDataFileUri> dataFiles)
+        {
+            if (!document.Settings.DataSettings.AuditLogging)
+                return Array.Empty<AuditLogFile>();
+            return dataFiles.OfType<MsDataFilePath>()
+                .SelectMany(dataFile => DataSourceUtil.GetCompanionFiles(dataFile.FilePath)).Distinct()
+                .Select(path => new AuditLogFile(path, null, GetTotalSize(path), null)).ToArray();
+        }
+
+        /// <summary>
+        /// Describes mass spectrometry data files whose results have been imported, with their hashes if the
+        /// document's settings say to have them.
+        /// </summary>
+        public static AuditLogFile[] CreateForFinishedResults(SrmDocument document, IEnumerable<ChromFileInfo> dataFiles, CancellationToken cancellationToken)
+        {
+            if (document.Settings.DataSettings.AuditLogSettings?.HashResultsFiles != true)
+                return CreateForResults(document, dataFiles.Select(file => file.FilePath));
+            return dataFiles.SelectMany(file =>
+            {
+                var hashes = ResultsFileHasher.GetHashes(file, cancellationToken);
+                return hashes == null
+                    ? CreateForResults(document, new[] { file.FilePath })
+                    : hashes.Select(hash => new AuditLogFile(hash.Path, null, hash.Size, Convert.ToBase64String(hash.Sha256)));
+            }).GroupBy(file => file.FilePath).Select(group => group.First()).ToArray();
+        }
+
+        /// <summary>
+        /// The size of a file, or of all of the files in a directory, or null if that cannot be found out.
+        /// </summary>
+        private static long? GetTotalSize(string path)
+        {
+            try
+            {
+                return Directory.Exists(path)
+                    ? new DirectoryInfo(path).EnumerateFiles(@"*", SearchOption.AllDirectories).Sum(file => file.Length)
+                    : new FileInfo(path).Length;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// The folder beside a document that holds the files its audit log refers to. Its name does not depend
         /// on the document's, so that renaming the document does not separate it from its files.
         /// </summary>
@@ -149,8 +198,21 @@ namespace pwiz.Skyline.Model.AuditLog
         /// name can be in the folder together. Null if there is no copy.
         /// </summary>
         public string StoredName { get; }
-        public long Size { get; }
+
+        /// <summary>
+        /// Null if the file was not there, or could not be read.
+        /// </summary>
+        public long? Size { get; }
+
+        /// <summary>
+        /// Null for mass spectrometry data files, unless the document's settings say to calculate their hashes.
+        /// </summary>
         public string Sha256 { get; }
+
+        public string Sha256Hex
+        {
+            get { return Sha256 == null ? null : Convert.ToHexString(Convert.FromBase64String(Sha256)).ToLowerInvariant(); }
+        }
 
         /// <summary>
         /// The path to a copy of the file which still has the contents that the hash is of, or null if there is none.
@@ -183,7 +245,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 yield break;
             yield return Path.Combine(folder, StoredName);
             yield return Path.Combine(folder,
-                Convert.ToHexString(Convert.FromBase64String(Sha256)).ToLowerInvariant() + StoredName.Substring(Math.Min(HASH_PREFIX_LENGTH, StoredName.Length)));
+                Sha256Hex + StoredName.Substring(Math.Min(HASH_PREFIX_LENGTH, StoredName.Length)));
         }
 
         private bool IsCopy(string path)
@@ -258,8 +320,10 @@ namespace pwiz.Skyline.Model.AuditLog
             yield return encoding.GetBytes(FilePath);
             if (StoredName != null)
                 yield return encoding.GetBytes(StoredName);
-            yield return encoding.GetBytes(Size.ToString(CultureInfo.InvariantCulture));
-            yield return Convert.FromBase64String(Sha256);
+            if (Size.HasValue)
+                yield return encoding.GetBytes(Size.Value.ToString(CultureInfo.InvariantCulture));
+            if (Sha256 != null)
+                yield return Convert.FromBase64String(Sha256);
         }
 
         private enum ATTR
@@ -274,9 +338,10 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             // Without a folder, so that an audit log cannot name a file somewhere else
             var storedName = Path.GetFileName(reader.GetAttribute(ATTR.stored_name));
+            var size = reader.GetAttribute(ATTR.size);
             var file = new AuditLogFile(reader.GetAttribute(ATTR.path) ?? string.Empty, storedName,
-                long.Parse(reader.GetAttribute(ATTR.size) ?? string.Empty, CultureInfo.InvariantCulture),
-                reader.GetAttribute(ATTR.sha256) ?? string.Empty);
+                size == null ? null : long.Parse(size, CultureInfo.InvariantCulture),
+                reader.GetAttribute(ATTR.sha256));
             reader.Skip();
             return file;
         }
@@ -287,8 +352,10 @@ namespace pwiz.Skyline.Model.AuditLog
             writer.WriteAttributeString(ATTR.path, FilePath);
             if (StoredName != null)
                 writer.WriteAttributeString(ATTR.stored_name, StoredName);
-            writer.WriteAttributeString(ATTR.size, Size.ToString(CultureInfo.InvariantCulture));
-            writer.WriteAttributeString(ATTR.sha256, Sha256);
+            if (Size.HasValue)
+                writer.WriteAttributeString(ATTR.size, Size.Value.ToString(CultureInfo.InvariantCulture));
+            if (Sha256 != null)
+                writer.WriteAttributeString(ATTR.sha256, Sha256);
             writer.WriteEndElement();
         }
 

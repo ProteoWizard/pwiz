@@ -56,15 +56,17 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
             get
             {
                 string extraText = null;
+                IList<AuditLogFile> files = Array.Empty<AuditLogFile>();
                 Action undoAction = null;
 
                 if (AuditLogRow.Entry.InsertUndoRedoIntoAllInfo && _detailIndex == 0)
                 {
                     extraText = LogMessage.ParseLogString(AuditLogRow.Entry.ExtraInfo, LogLevel.all_info, AuditLogRow.Entry.DocumentType);
+                    files = AuditLogRow.Entry.Files;
                     undoAction = AuditLogRow.Entry.UndoAction;
                 }
 
-                return new AuditLogRow.AuditLogRowText(AuditLogRow.Entry.AllInfo[_detailIndex].ToString(), extraText,
+                return new AuditLogRow.AuditLogRowText(AuditLogRow.Entry.AllInfo[_detailIndex].ToString(), extraText, files,
                     undoAction, AuditLogRow.IsMultipleUndo);
             }
         }

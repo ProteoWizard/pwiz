@@ -334,8 +334,9 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private static void VerifyAuditLogSettings(OspreyAdditionalSettings settings, bool predictsLibrary)
         {
-            var entry = SkylineWindow.Document.AuditLog.AuditLogEntries;
-            AssertEx.AreEqual(MessageType.imported_peptide_search, entry.UndoRedo.Type);
+            // Newer entries say when the results finished importing
+            var entry = SkylineWindow.Document.AuditLog.AuditLogEntries.Enumerate()
+                .First(e => MessageType.imported_peptide_search == e.UndoRedo.Type);
             string allInfo = TextUtil.LineSeparate(entry.AllInfo.Select(message => message.ToString()));
             AssertEx.Contains(allInfo, PropertyNames.ImportPeptideSearchSettings_OspreySearchSettings,
                 PropertyNames.OspreySearchSettings_RunFdr, PropertyNames.OspreySearchSettings_NonDefaultAdditionalSettings,

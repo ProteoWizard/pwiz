@@ -125,7 +125,7 @@ namespace pwiz.SkylineTestData
             if (auditLogging)
             {
                 var docWithAuditLog = DeserializeWithAuditLog(outPath);
-                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.imported_result);
+                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.finished_importing_result);
             }
 
             //Test --import-append
@@ -148,7 +148,7 @@ namespace pwiz.SkylineTestData
             if (auditLogging)
             {
                 var docWithAuditLog = DeserializeWithAuditLog(outPath);
-                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.imported_result);
+                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.finished_importing_result);
             }
         }
 

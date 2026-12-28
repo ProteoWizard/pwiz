@@ -53,12 +53,16 @@
       <xs:documentation>
         A file that the change read. The copy named "stored_name" is in the folder beside the document.
         There is no "stored_name" if the document's settings say not to keep the contents.
+        Mass spectrometry data files never have a "stored_name", and only have a "sha256" if the document's
+        settings say to calculate it. The hash of a directory is the hash of UTF-8 text with a line for each file
+        in it, in ordinal order of path: the file's hash in lowercase hexadecimal, two spaces, the path relative to
+        the directory with forward slashes, and a line feed. There is no "size" if the file was not there.
       </xs:documentation>
     </xs:annotation>
     <xs:attribute name="path" type="xs:string" use="required"/>
     <xs:attribute name="stored_name" type="xs:string"/>
-    <xs:attribute name="size" type="xs:long" use="required"/>
-    <xs:attribute name="sha256" type="xs:base64Binary" use="required"/>
+    <xs:attribute name="size" type="xs:long"/>
+    <xs:attribute name="sha256" type="xs:base64Binary"/>
   </xs:complexType>
 
   <xs:complexType name="extra_info_type">

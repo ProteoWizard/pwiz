@@ -127,7 +127,7 @@
     <value>6, 13</value>
   </data>
   <data name="$this.ClientSize" type="System.Drawing.Size, System.Drawing">
-    <value>497, 296</value>
+    <value>497, 426</value>
   </data>
   <data name="$this.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>2, 2, 2, 2</value>
@@ -168,6 +168,24 @@
   <data name="&gt;&gt;label1.ZOrder" xml:space="preserve">
     <value>4</value>
   </data>
+  <data name="&gt;&gt;labelFiles.Name" xml:space="preserve">
+    <value>labelFiles</value>
+  </data>
+  <data name="&gt;&gt;labelFiles.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;labelFiles.ZOrder" xml:space="preserve">
+    <value>5</value>
+  </data>
+  <data name="&gt;&gt;listViewFiles.Name" xml:space="preserve">
+    <value>listViewFiles</value>
+  </data>
+  <data name="&gt;&gt;listViewFiles.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;listViewFiles.ZOrder" xml:space="preserve">
+    <value>6</value>
+  </data>
   <data name="&gt;&gt;messageTextBox.Name" xml:space="preserve">
     <value>messageTextBox</value>
   </data>
@@ -189,6 +207,39 @@
   <data name="&gt;&gt;okButton.ZOrder" xml:space="preserve">
     <value>2</value>
   </data>
+  <data name="&gt;&gt;showInExplorerButton.Name" xml:space="preserve">
+    <value>showInExplorerButton</value>
+  </data>
+  <data name="&gt;&gt;showInExplorerButton.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;showInExplorerButton.ZOrder" xml:space="preserve">
+    <value>7</value>
+  </data>
+  <data name="columnContents.Text" xml:space="preserve">
+    <value>Contents</value>
+  </data>
+  <data name="columnContents.Width" type="System.Int32, mscorlib">
+    <value>110</value>
+  </data>
+  <data name="columnFile.Text" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="columnFile.Width" type="System.Int32, mscorlib">
+    <value>330</value>
+  </data>
+  <data name="columnSha256.Text" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="columnSha256.Width" type="System.Int32, mscorlib">
+    <value>230</value>
+  </data>
+  <data name="columnSize.Text" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="columnSize.Width" type="System.Int32, mscorlib">
+    <value>70</value>
+  </data>
   <data name="copyButton.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
     <value>Bottom, Left</value>
   </data>
@@ -196,7 +247,7 @@
     <value>NoControl</value>
   </data>
   <data name="copyButton.Location" type="System.Drawing.Point, System.Drawing">
-    <value>11, 264</value>
+    <value>11, 394</value>
   </data>
   <data name="copyButton.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>4, 4, 4, 4</value>
@@ -249,6 +300,36 @@
   <data name="label1.Text" xml:space="preserve">
     <value>&amp;Message:</value>
   </data>
+  <data name="labelFiles.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Bottom, Left</value>
+  </data>
+  <data name="labelFiles.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="labelFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>8, 264</value>
+  </data>
+  <data name="labelFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>31, 13</value>
+  </data>
+  <data name="labelFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>7</value>
+  </data>
+  <data name="labelFiles.Text" xml:space="preserve">
+    <value>&amp;Files:</value>
+  </data>
+  <data name="listViewFiles.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Bottom, Left, Right</value>
+  </data>
+  <data name="listViewFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>11, 282</value>
+  </data>
+  <data name="listViewFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>478, 104</value>
+  </data>
+  <data name="listViewFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>8</value>
+  </data>
   <data name="messageTextBox.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
     <value>Top, Left, Right</value>
   </data>
@@ -271,7 +352,7 @@
     <value>NoControl</value>
   </data>
   <data name="okButton.Location" type="System.Drawing.Point, System.Drawing">
-    <value>413, 264</value>
+    <value>413, 394</value>
   </data>
   <data name="okButton.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>4, 4, 4, 4</value>
@@ -284,5 +365,20 @@
   </data>
   <data name="okButton.Text" xml:space="preserve">
     <value>&amp;OK</value>
+  </data>
+  <data name="showInExplorerButton.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Bottom, Left</value>
+  </data>
+  <data name="showInExplorerButton.Location" type="System.Drawing.Point, System.Drawing">
+    <value>92, 394</value>
+  </data>
+  <data name="showInExplorerButton.Size" type="System.Drawing.Size, System.Drawing">
+    <value>130, 23</value>
+  </data>
+  <data name="showInExplorerButton.TabIndex" type="System.Int32, mscorlib">
+    <value>9</value>
+  </data>
+  <data name="showInExplorerButton.Text" xml:space="preserve">
+    <value>Show in &amp;Explorer</value>
   </data>
 </root>

@@ -2025,6 +2025,8 @@ namespace pwiz.Skyline
                 ModifyDocument(d => d.ChangeSettingsNoDiff(d.Settings.ChangeIsResultsJoiningDisabled(true)));
             }
 
+            var importEntryPair = SrmDocumentPair.Create(_doc, _doc, SrmDocument.DOCUMENT_TYPE.none);
+            _doc = AuditLogEntry.UpdateDocument(AuditLogImportResults(importEntryPair, listNamedPaths), importEntryPair);
             DocContainer.SetDocument(_doc, DocContainer.Document, true);
 
             // If this has not already been designated a multi-process import, and no specific
@@ -2072,7 +2074,7 @@ namespace pwiz.Skyline
                 multiStatus = lastProgress as MultiProgressStatus;
             }
 
-            ModifyDocument(doc=>DocContainer.Document, docPair=>AuditLogImportResults(docPair, listNamedPaths));
+            ModifyDocument(doc=>DocContainer.Document);
             DocContainer.ResetProgress();
 
             if (_doc.Settings.HasResults)
@@ -2120,7 +2122,7 @@ namespace pwiz.Skyline
                 if (!_doc.IsLoaded)
                 {
                     DocContainer.SetDocument(_doc, DocContainer.Document, true);
-                    ModifyDocument(doc => DocContainer.Document, docPair => AuditLogImportResults(docPair, listNamedPaths));
+                    ModifyDocument(doc => DocContainer.Document);
                     DocContainer.ResetProgress();
                     // If not fully loaded now, there must have been an error.
                     if (!_doc.IsLoaded)
@@ -2138,7 +2140,8 @@ namespace pwiz.Skyline
                 entry.Value.Select(path => AuditLogPath.Create(path.ToString()))).ToList();
             return AuditLogEntry.CreateCountChangeEntry(MessageType.imported_result,
                 MessageType.imported_results, docPair.NewDocumentType, auditLogPaths,
-                MessageArgs.DefaultSingular, null);
+                MessageArgs.DefaultSingular, null)
+                .AddFiles(AuditLogFile.CreateForResults(docPair.NewDoc, listNamedPaths.SelectMany(entry => entry.Value)));
         }
 
         private ChromatogramSet RemoveErrors(ChromatogramSet set, MultiProgressStatus multiStatus)
@@ -3176,6 +3179,8 @@ namespace pwiz.Skyline
 
             var progressMonitor = CreateProgressMonitor(new ProgressStatus(string.Empty));
             var inputs = new MassListInputs(commandArgs.TransitionListPath);
+            inputs.RememberFile(_doc, CancellationToken.None);
+            MassListInputs irtInputs = null;
             var tolerateErrors = commandArgs.IsIgnoreTransitionErrors;
             var importer = _doc.PreImportMassList(inputs, progressMonitor, tolerateErrors, SrmDocument.DOCUMENT_TYPE.none, false, Document.DocumentType);
             var docNew = _doc.ImportMassList(inputs, importer, progressMonitor, null,
@@ -3199,8 +3204,7 @@ namespace pwiz.Skyline
             }
             if (!commandArgs.IsTransitionListAssayLibrary)
             {
-                // TODO(nicksh): Audit logging
-                ModifyDocument(d => docNew);
+                ModifyDocument(d => docNew, docPair => inputs.CreateAuditLogEntry(docPair, false, null));
                 return true;
             }
             if (irtPeptides.Count == 0 || librarySpectra.Count == 0)
@@ -3246,11 +3250,12 @@ namespace pwiz.Skyline
                     if (!string.IsNullOrEmpty(commandArgs.IrtStandardsPath))
                     {
                         _out.WriteLine(SkylineResources.CommandLine_ImportTransitionList_Importing_iRT_transition_list__0_, commandArgs.IrtStandardsPath);
-                        var irtInputs = new MassListInputs(commandArgs.IrtStandardsPath);
+                        irtInputs = new MassListInputs(commandArgs.IrtStandardsPath);
                         // ReSharper disable AccessToModifiedClosure
                         if (!HandleExceptions(commandArgs, () =>
                                 {
                                     List<SpectrumMzInfo> irtLibrarySpectra;
+                                    irtInputs.RememberFile(_doc, CancellationToken.None);
                                     docNew = docNew.ImportMassList(irtInputs, null, out _, out irtPeptides,
                                         out irtLibrarySpectra, out errorList);
                                     if (errorList.Any())
@@ -3369,8 +3374,7 @@ namespace pwiz.Skyline
                 }
             }
 
-            // TODO(nicksh): Audit logging
-            ModifyDocument(d => docNew);
+            ModifyDocument(d => docNew, docPair => inputs.CreateAuditLogEntry(docPair, true, irtInputs));
             return true;
         }
 

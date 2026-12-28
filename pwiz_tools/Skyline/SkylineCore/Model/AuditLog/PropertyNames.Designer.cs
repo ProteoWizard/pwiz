@@ -709,6 +709,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Hash results files.
+        /// </summary>
+        public static string AuditLogSettings_HashResultsFiles {
+            get {
+                return ResourceManager.GetString("AuditLogSettings_HashResultsFiles", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Remember contents of imported files.
         /// </summary>
         public static string AuditLogSettings_RememberFiles {

@@ -69,6 +69,7 @@ namespace pwiz.Skyline.SettingsUI
             this.labelMaxFileMegabytes = new System.Windows.Forms.Label();
             this.textMaxFileMegabytes = new System.Windows.Forms.TextBox();
             this.labelNoLimit = new System.Windows.Forms.Label();
+            this.cbHashResultsFiles = new System.Windows.Forms.CheckBox();
             this.helpTip = new System.Windows.Forms.ToolTip(this.components);
             this.btnCancel = new System.Windows.Forms.Button();
             this.btnOK = new System.Windows.Forms.Button();
@@ -345,6 +346,7 @@ namespace pwiz.Skyline.SettingsUI
             this.groupBoxFiles.Controls.Add(this.labelMaxFileMegabytes);
             this.groupBoxFiles.Controls.Add(this.textMaxFileMegabytes);
             this.groupBoxFiles.Controls.Add(this.labelNoLimit);
+            this.groupBoxFiles.Controls.Add(this.cbHashResultsFiles);
             resources.ApplyResources(this.groupBoxFiles, "groupBoxFiles");
             this.groupBoxFiles.Name = "groupBoxFiles";
             this.groupBoxFiles.TabStop = false;
@@ -370,6 +372,13 @@ namespace pwiz.Skyline.SettingsUI
             // 
             resources.ApplyResources(this.labelNoLimit, "labelNoLimit");
             this.labelNoLimit.Name = "labelNoLimit";
+            // 
+            // cbHashResultsFiles
+            // 
+            resources.ApplyResources(this.cbHashResultsFiles, "cbHashResultsFiles");
+            this.cbHashResultsFiles.Name = "cbHashResultsFiles";
+            this.helpTip.SetToolTip(this.cbHashResultsFiles, resources.GetString("cbHashResultsFiles.ToolTip"));
+            this.cbHashResultsFiles.UseVisualStyleBackColor = true;
             // 
             // helpTip
             // 
@@ -465,5 +474,6 @@ namespace pwiz.Skyline.SettingsUI
         private System.Windows.Forms.Label labelMaxFileMegabytes;
         private System.Windows.Forms.TextBox textMaxFileMegabytes;
         private System.Windows.Forms.Label labelNoLimit;
+        private System.Windows.Forms.CheckBox cbHashResultsFiles;
     }
 }

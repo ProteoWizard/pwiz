@@ -1356,7 +1356,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             BeforeImportResults(); // Tweak settings for the workflow if needed
             SkylineWindow.ModifyDocument(description,
-                doc => SkylineWindow.ImportResults(Document, namedResults, ExportOptimize.NONE), FormSettings.EntryCreator.Create);
+                doc => SkylineWindow.ImportResults(Document, namedResults, ExportOptimize.NONE),
+                docPair => FormSettings.EntryCreator.Create(docPair)
+                    .AddFiles(AuditLogFile.CreateForResults(docPair.NewDoc, namedResults.SelectMany(entry => entry.Value))));
         }
 
         /// <summary>

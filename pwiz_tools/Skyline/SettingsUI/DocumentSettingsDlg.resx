@@ -853,7 +853,7 @@
     <value>9, 36</value>
   </data>
   <data name="groupBoxPanorama.Size" type="System.Drawing.Size, System.Drawing">
-    <value>604, 118</value>
+    <value>604, 100</value>
   </data>
   <data name="groupBoxPanorama.TabIndex" type="System.Int32, mscorlib">
     <value>1</value>
@@ -943,10 +943,10 @@ The document itself is not uploaded.</value>
     <value>Top, Left, Right</value>
   </data>
   <data name="textPanoramaFolder.Location" type="System.Drawing.Point, System.Drawing">
-    <value>32, 59</value>
+    <value>74, 40</value>
   </data>
   <data name="textPanoramaFolder.Size" type="System.Drawing.Size, System.Drawing">
-    <value>479, 20</value>
+    <value>437, 20</value>
   </data>
   <data name="textPanoramaFolder.TabIndex" type="System.Int32, mscorlib">
     <value>2</value>
@@ -973,7 +973,7 @@ The document itself is not uploaded.</value>
     <value>Top, Right</value>
   </data>
   <data name="btnBrowsePanoramaFolder.Location" type="System.Drawing.Point, System.Drawing">
-    <value>517, 57</value>
+    <value>517, 38</value>
   </data>
   <data name="btnBrowsePanoramaFolder.Size" type="System.Drawing.Size, System.Drawing">
     <value>75, 23</value>
@@ -1000,7 +1000,7 @@ The document itself is not uploaded.</value>
     <value>Top, Left, Right</value>
   </data>
   <data name="labelSignatureStatus.Location" type="System.Drawing.Point, System.Drawing">
-    <value>29, 84</value>
+    <value>29, 66</value>
   </data>
   <data name="labelSignatureStatus.Size" type="System.Drawing.Size, System.Drawing">
     <value>563, 30</value>
@@ -1024,10 +1024,10 @@ The document itself is not uploaded.</value>
     <value>Top, Left, Right</value>
   </data>
   <data name="groupBoxFiles.Location" type="System.Drawing.Point, System.Drawing">
-    <value>9, 160</value>
+    <value>9, 142</value>
   </data>
   <data name="groupBoxFiles.Size" type="System.Drawing.Size, System.Drawing">
-    <value>604, 88</value>
+    <value>604, 70</value>
   </data>
   <data name="groupBoxFiles.TabIndex" type="System.Int32, mscorlib">
     <value>2</value>
@@ -1078,7 +1078,7 @@ The document itself is not uploaded.</value>
     <value>True</value>
   </data>
   <data name="labelMaxFileMegabytes.Location" type="System.Drawing.Point, System.Drawing">
-    <value>29, 43</value>
+    <value>180, 21</value>
   </data>
   <data name="labelMaxFileMegabytes.Size" type="System.Drawing.Size, System.Drawing">
     <value>122, 13</value>
@@ -1102,10 +1102,10 @@ The document itself is not uploaded.</value>
     <value>1</value>
   </data>
   <data name="textMaxFileMegabytes.Location" type="System.Drawing.Point, System.Drawing">
-    <value>32, 59</value>
+    <value>308, 18</value>
   </data>
   <data name="textMaxFileMegabytes.Size" type="System.Drawing.Size, System.Drawing">
-    <value>100, 20</value>
+    <value>60, 20</value>
   </data>
   <data name="textMaxFileMegabytes.TabIndex" type="System.Int32, mscorlib">
     <value>2</value>
@@ -1126,7 +1126,7 @@ The document itself is not uploaded.</value>
     <value>True</value>
   </data>
   <data name="labelNoLimit.Location" type="System.Drawing.Point, System.Drawing">
-    <value>138, 62</value>
+    <value>374, 21</value>
   </data>
   <data name="labelNoLimit.Size" type="System.Drawing.Size, System.Drawing">
     <value>124, 13</value>
@@ -1148,6 +1148,36 @@ The document itself is not uploaded.</value>
   </data>
   <data name="&gt;&gt;labelNoLimit.ZOrder" xml:space="preserve">
     <value>3</value>
+  </data>
+  <data name="cbHashResultsFiles.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbHashResultsFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>12, 43</value>
+  </data>
+  <data name="cbHashResultsFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>112, 17</value>
+  </data>
+  <data name="cbHashResultsFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>4</value>
+  </data>
+  <data name="cbHashResultsFiles.Text" xml:space="preserve">
+    <value>&amp;Hash results files</value>
+  </data>
+  <data name="cbHashResultsFiles.ToolTip" xml:space="preserve">
+    <value>Records the SHA-256 hash of each mass spectrometry data file that results are imported from, so that anyone can check later whether the file has changed. This makes importing results slower.</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Name" xml:space="preserve">
+    <value>cbHashResultsFiles</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.ZOrder" xml:space="preserve">
+    <value>4</value>
   </data>
   <data name="tabPageAuditLog.Location" type="System.Drawing.Point, System.Drawing">
     <value>4, 22</value>

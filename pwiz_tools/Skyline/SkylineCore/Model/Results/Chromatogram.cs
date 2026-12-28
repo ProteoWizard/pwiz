@@ -28,6 +28,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.DocSettings.MetadataExtraction;
@@ -406,7 +407,8 @@ namespace pwiz.Skyline.Model.Results
                     else if (resultsLoad.IsJoiningDisabled ||   // Always skip settings update if joining is disabled
                         (docCurrent.FormatVersion.CompareTo(DocumentFormat.VERSION_3_53) >= 0 &&
                         resultsLoad.CacheVersion.HasValue &&
-                        resultsPrevious != null && resultsPrevious.IsDeserialized))
+                        resultsPrevious != null && resultsPrevious.IsDeserialized &&
+                        !HasUnloggedResults(docCurrent)))
                     {
                         // Skip settings change for deserialized document when it first becomes connected with its cache
                         results = results.UpdateCaches(documentPath, resultsLoad);
@@ -439,6 +441,12 @@ namespace pwiz.Skyline.Model.Results
                         }
                     }
 
+                    if (docNew != null)
+                    {
+                        using var cancellationTokenSource = new PollingCancellationToken(() => _loadMonitor.IsCanceled);
+                        docNew = AddFinishedImportingEntry(docCurrent, docNew, cancellationTokenSource.Token);
+                    }
+
                     // Block if frozen for screenshot capture before completing
                     _manager.WaitIfProgressFrozen();
                 }
@@ -446,6 +454,51 @@ namespace pwiz.Skyline.Model.Results
 
                 _manager.LoaderTrace(@"chrom FinishLoad doc={0} -> COMMITTED after {2} iteration(s)", _document, null, iteration);
             }
+        }
+
+        /// <summary>
+        /// If any new files have been imported, then adds an audit log entry which says so. Importing them was logged
+        /// when the user asked for it, but the document can be saved and closed before it is finished.
+        /// </summary>
+        private static SrmDocument AddFinishedImportingEntry(SrmDocument docOriginal, SrmDocument docNew, CancellationToken cancellationToken)
+        {
+            if (!docNew.Settings.DataSettings.AuditLogging || docNew.MeasuredResults == null)
+                return docNew;
+            var oldFiles = CollectionUtil.SafeToDictionary(docOriginal.MeasuredResults.MSDataFileInfos
+                .Select(file => new KeyValuePair<int, ChromFileInfo>(file.FileIndex, file)));
+            bool isRescoring = docOriginal.MeasuredResults.IsRescoring;
+            var finishedFiles = docNew.MeasuredResults.MSDataFileInfos.Where(file =>
+                    oldFiles.TryGetValue(file.FileIndex, out var oldFile) && IsNewlyImported(oldFile, file, isRescoring)).ToList();
+            if (finishedFiles.Count == 0)
+                return docNew;
+            var paths = finishedFiles.Select(file => AuditLogPath.Create(file.FilePath.GetFilePath())).Distinct().ToList();
+            return AuditLogEntry.CreateCountChangeEntry(MessageType.finished_importing_result,
+                    MessageType.finished_importing_results, docNew.DocumentType, paths, MessageArgs.DefaultSingular, null)
+                .AddFiles(AuditLogFile.CreateForFinishedResults(docNew, finishedFiles, cancellationToken))
+                .AppendEntryToDocument(docNew);
+        }
+
+        /// <summary>
+        /// Whether a document got results from a file, for the first time or because it was imported again, and not
+        /// because it was opened. A document saved in an old format does not have import times, so getting one does
+        /// not mean that the file is new.
+        /// </summary>
+        private static bool IsNewlyImported(ChromFileInfo oldFile, ChromFileInfo newFile, bool isRescoring)
+        {
+            if (!oldFile.HasBeenImported)
+                return newFile.HasBeenImported;
+            return !isRescoring && oldFile.ImportTime.HasValue && newFile.ImportTime.HasValue &&
+                   !Equals(oldFile.ImportTime, newFile.ImportTime);
+        }
+
+        /// <summary>
+        /// Whether an audited document was saved during an import that finished afterwards, so that the chromatograms
+        /// are there, but the document has neither their peaks nor the audit log entry about them.
+        /// </summary>
+        private static bool HasUnloggedResults(SrmDocument document)
+        {
+            return document.Settings.DataSettings.AuditLogging &&
+                   document.MeasuredResults.MSDataFileInfos.Any(file => !file.HasBeenImported);
         }
 
         /// <summary>
@@ -937,6 +990,12 @@ namespace pwiz.Skyline.Model.Results
                     chromFileInfo = chromFileInfo.ChangeImportTime(XmlConvert.ToDateTime(strImportTime,
                         XmlDateTimeSerializationMode.RoundtripKind));
                 }
+                var strModifiedTime = reader.GetAttribute(ATTR.modified_time);
+                if (strModifiedTime != null)
+                {
+                    chromFileInfo = chromFileInfo.ChangeSavedFileWriteTime(XmlConvert.ToDateTime(strModifiedTime,
+                        XmlDateTimeSerializationMode.RoundtripKind));
+                }
                 chromFileInfos.Add(chromFileInfo);
                 
                 string id = reader.GetAttribute(ATTR.id) ?? GetOrdinalSaveId(fileLoadIds.Count);
@@ -998,9 +1057,10 @@ namespace pwiz.Skyline.Model.Results
                 {
                     writer.WriteAttribute(ATTR.acquired_time, XmlConvert.ToString((DateTime) fileInfo.RunStartTime, @"yyyy-MM-ddTHH:mm:ss"));
                 }
-                if(fileInfo.FileWriteTime != null)
+                var fileWriteTime = fileInfo.FileWriteTime ?? fileInfo.SavedFileWriteTime;
+                if (fileWriteTime != null)
                 {
-                    writer.WriteAttribute(ATTR.modified_time, XmlConvert.ToString((DateTime)fileInfo.FileWriteTime, @"yyyy-MM-ddTHH:mm:ss"));
+                    writer.WriteAttribute(ATTR.modified_time, XmlConvert.ToString((DateTime)fileWriteTime, @"yyyy-MM-ddTHH:mm:ss"));
                 }
 
                 if (fileInfo.ImportTime.HasValue)
@@ -1145,7 +1205,28 @@ namespace pwiz.Skyline.Model.Results
         public ChromFileInfoId FileId { get { return (ChromFileInfoId) Id; }}
         public int FileIndex { get { return Id.GlobalIndex; } }
         public MsDataFileUri FilePath { get; private set; }
+        /// <summary>
+        /// The modified time that the data file had when it was imported, or null until the document is connected to
+        /// its chromatograms.
+        /// </summary>
         public DateTime? FileWriteTime { get; private set; }
+        /// <summary>
+        /// The <see cref="FileWriteTime"/> which was in the .sky file, to the nearest second. Not part of
+        /// <see cref="Equals(ChromFileInfo)"/>, since it says nothing once the document has its chromatograms.
+        /// </summary>
+        public DateTime? SavedFileWriteTime { get; private set; }
+        /// <summary>
+        /// Whether the document has had results from this file. A remote file has a modified time from the start.
+        /// </summary>
+        public bool HasBeenImported
+        {
+            get
+            {
+                return FilePath is RemoteUrl
+                    ? ImportTime.HasValue
+                    : FileWriteTime.HasValue || SavedFileWriteTime.HasValue;
+            }
+        }
         public DateTime? RunStartTime { get; private set; }
         public DateTime? ImportTime { get; private set; }
         public double MaxRetentionTime { get; private set; }
@@ -1221,6 +1302,11 @@ namespace pwiz.Skyline.Model.Results
         public ChromFileInfo ChangeImportTime(DateTime? importTime)
         {
             return ChangeProp(ImClone(this), im => im.ImportTime = importTime);
+        }
+
+        public ChromFileInfo ChangeSavedFileWriteTime(DateTime? savedFileWriteTime)
+        {
+            return ChangeProp(ImClone(this), im => im.SavedFileWriteTime = savedFileWriteTime);
         }
 
         public ChromFileInfo ChangeFileWriteTime(DateTime? fileWriteTime)

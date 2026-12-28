@@ -219,7 +219,11 @@ namespace pwiz.Skyline.Model.AuditLog
         files_tree_rt_calculator_update,
         files_tree_optimization_library_update,
         files_tree_ion_mobility_library_update,
-        files_tree_spectral_library_update
+        files_tree_spectral_library_update,
+
+        // 26.13
+        finished_importing_result,
+        finished_importing_results
     }
 
     /// <summary>

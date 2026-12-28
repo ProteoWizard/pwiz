@@ -34,6 +34,13 @@ namespace pwiz.Skyline.Controls.AuditLog
             this.okButton = new System.Windows.Forms.Button();
             this.copyButton = new System.Windows.Forms.Button();
             this.extraInfoTextBox = new System.Windows.Forms.TextBox();
+            this.labelFiles = new System.Windows.Forms.Label();
+            this.listViewFiles = new System.Windows.Forms.ListView();
+            this.columnFile = new System.Windows.Forms.ColumnHeader();
+            this.columnSize = new System.Windows.Forms.ColumnHeader();
+            this.columnContents = new System.Windows.Forms.ColumnHeader();
+            this.columnSha256 = new System.Windows.Forms.ColumnHeader();
+            this.showInExplorerButton = new System.Windows.Forms.Button();
             this.SuspendLayout();
             // 
             // label1
@@ -69,6 +76,52 @@ namespace pwiz.Skyline.Controls.AuditLog
             this.extraInfoTextBox.Name = "extraInfoTextBox";
             this.extraInfoTextBox.ReadOnly = true;
             // 
+            // labelFiles
+            // 
+            resources.ApplyResources(this.labelFiles, "labelFiles");
+            this.labelFiles.Name = "labelFiles";
+            // 
+            // listViewFiles
+            // 
+            resources.ApplyResources(this.listViewFiles, "listViewFiles");
+            this.listViewFiles.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
+            this.columnFile,
+            this.columnSize,
+            this.columnContents,
+            this.columnSha256});
+            this.listViewFiles.FullRowSelect = true;
+            this.listViewFiles.MultiSelect = false;
+            this.listViewFiles.Name = "listViewFiles";
+            this.listViewFiles.ShowItemToolTips = true;
+            this.listViewFiles.UseCompatibleStateImageBehavior = false;
+            this.listViewFiles.View = System.Windows.Forms.View.Details;
+            this.listViewFiles.ItemActivate += new System.EventHandler(this.listViewFiles_ItemActivate);
+            this.listViewFiles.SelectedIndexChanged += new System.EventHandler(this.listViewFiles_SelectedIndexChanged);
+            // 
+            // columnFile
+            // 
+            resources.ApplyResources(this.columnFile, "columnFile");
+            // 
+            // columnSize
+            // 
+            resources.ApplyResources(this.columnSize, "columnSize");
+            this.columnSize.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+            // 
+            // columnContents
+            // 
+            resources.ApplyResources(this.columnContents, "columnContents");
+            // 
+            // columnSha256
+            // 
+            resources.ApplyResources(this.columnSha256, "columnSha256");
+            // 
+            // showInExplorerButton
+            // 
+            resources.ApplyResources(this.showInExplorerButton, "showInExplorerButton");
+            this.showInExplorerButton.Name = "showInExplorerButton";
+            this.showInExplorerButton.UseVisualStyleBackColor = true;
+            this.showInExplorerButton.Click += new System.EventHandler(this.showInExplorerButton_Click);
+            // 
             // AuditLogExtraInfoForm
             // 
             this.AcceptButton = this.okButton;
@@ -80,6 +133,9 @@ namespace pwiz.Skyline.Controls.AuditLog
             this.Controls.Add(this.okButton);
             this.Controls.Add(this.messageTextBox);
             this.Controls.Add(this.label1);
+            this.Controls.Add(this.labelFiles);
+            this.Controls.Add(this.listViewFiles);
+            this.Controls.Add(this.showInExplorerButton);
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "AuditLogExtraInfoForm";
@@ -96,5 +152,12 @@ namespace pwiz.Skyline.Controls.AuditLog
         private System.Windows.Forms.Button okButton;
         private System.Windows.Forms.Button copyButton;
         private System.Windows.Forms.TextBox extraInfoTextBox;
+        private System.Windows.Forms.Label labelFiles;
+        private System.Windows.Forms.ListView listViewFiles;
+        private System.Windows.Forms.ColumnHeader columnFile;
+        private System.Windows.Forms.ColumnHeader columnSize;
+        private System.Windows.Forms.ColumnHeader columnContents;
+        private System.Windows.Forms.ColumnHeader columnSha256;
+        private System.Windows.Forms.Button showInExplorerButton;
     }
 }

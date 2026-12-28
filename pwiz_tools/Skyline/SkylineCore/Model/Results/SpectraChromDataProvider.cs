@@ -84,6 +84,8 @@ namespace pwiz.Skyline.Model.Results
 
         private const int MAX_FULL_GRADIENT_TRANSITIONS = 20*1000;
 
+        private readonly ResultsFileHasher _resultsFileHasher;
+
         public SpectraChromDataProvider(MsDataFileImpl dataFile,
             ChromFileInfo fileInfo,
             SrmDocument document,
@@ -92,10 +94,12 @@ namespace pwiz.Skyline.Model.Results
             IProgressStatus status,
             int startPercent,
             int endPercent,
-            IProgressMonitor loader)
+            IProgressMonitor loader,
+            ResultsFileHasher resultsFileHasher)
             : base(fileInfo, status, startPercent, endPercent, loader)
         {
             _document = document;
+            _resultsFileHasher = resultsFileHasher;
             _cachePath = cachePath;
             _globalChromatogramExtractor = new GlobalChromatogramExtractor(dataFile);
             if (_document.Settings.TransitionSettings.FullScan.IsEnabledMs 
@@ -202,7 +206,7 @@ namespace pwiz.Skyline.Model.Results
 
             // Create the spectra object responsible for delivering spectra for extraction
             // A sample index is set only for a file holding several samples, such as a multi-injection .wiff
-            _spectra = new Spectra(_document, _filter, _allChromData, dataFile, FileInfo.FilePath.GetSampleIndex() < 0);
+            _spectra = new Spectra(_document, _filter, _allChromData, dataFile, FileInfo.FilePath.GetSampleIndex() < 0, _resultsFileHasher);
 
             // Determine what type of demultiplexer, if any, to use based on settings in the
             // IsolationScheme menu
@@ -897,7 +901,7 @@ namespace pwiz.Skyline.Model.Results
             private SpectrumInfo _currentInfo;
 
             public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData,
-                MsDataFileImpl dataFile, bool singleSample)
+                MsDataFileImpl dataFile, bool singleSample, ResultsFileHasher resultsFileHasher)
             {
                 _document = document;
                 _filter = filter;
@@ -952,7 +956,8 @@ namespace pwiz.Skyline.Model.Results
                     bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
                     _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
                         readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,
-                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null);
+                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null,
+                        resultsFileHasher);
                 }
             }
 

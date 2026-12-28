@@ -23,6 +23,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
@@ -30,6 +31,7 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Irt;
@@ -569,6 +571,8 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(libraryDlgAll, libraryDlgAll.Btn0Click);
             WaitForDocumentLoaded();
             ValidateDocAndIrt(355, 355, 10);
+            CollectionAssert.AreEqual(new[] { textConflict, textIrt },
+                SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Select(file => file.FilePath).ToArray());
             var AQUA4_Human_Blank_Assay = $@"AQUA4_Human_Blank{(_asSmallMolecules ? AsSmallMoleculeTestUtil.SMALL_MOL_CONVERSION_TAG : string.Empty)}-assay";
             RunUI(() =>
             {
@@ -1153,6 +1157,25 @@ importIrt => importIrt.Btn1Click());
             RunUI(() => SkylineWindow.SaveDocument());
         }
 
+        /// <summary>
+        /// Verifies that the newest audit log entry has these files, and that their contents are beside the document
+        /// and in the .sky.zip.
+        /// </summary>
+        private void VerifyRememberedFiles(string documentPath, params string[] filePaths)
+        {
+            var files = SkylineWindow.Document.AuditLog.AuditLogEntries.Files;
+            CollectionAssert.AreEqual(filePaths, files.Select(file => file.FilePath).ToArray());
+            RunUI(() => Assert.IsTrue(SkylineWindow.SaveDocument(documentPath)));
+            var zipPath = Path.ChangeExtension(documentPath, SrmDocumentSharing.EXT_SKY_ZIP);
+            RunUI(() => Assert.IsTrue(SkylineWindow.ShareDocument(zipPath, new ShareType(true, null))));
+            using var zipFile = ZipFile.Read(zipPath);
+            foreach (var file in files)
+            {
+                CollectionAssert.AreEqual(File.ReadAllBytes(file.FilePath), File.ReadAllBytes(file.FindCopy(documentPath)));
+                Assert.IsTrue(zipFile.ContainsEntry(AuditLogFile.FOLDER_NAME + "/" + file.StoredName));
+            }
+        }
+
         private void TestAssayImport2()
         {
             RunUI(() => SkylineWindow.NewDocument(true));
@@ -1234,6 +1257,7 @@ importIrt => importIrt.Btn1Click());
             AssertEx.IsDocumentState(doc, null, 24, 294, 1170);
             CollectionUtil.ForEach(SkylineWindow.Document.MoleculeGroups.Take(10), protein => Assert.IsTrue(protein.Name.StartsWith("AQRT_")));
             CheckAssayLibrarySettings();
+            VerifyRememberedFiles(skyFile, csvFile, irtCsvFile);
 
             DemoPause("Next, Import assay library and choose CiRTs");
             // Import assay library and choose CiRTs

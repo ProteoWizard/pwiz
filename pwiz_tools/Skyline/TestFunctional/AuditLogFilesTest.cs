@@ -19,14 +19,25 @@
  */
 
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
+using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
+using pwiz.Skyline.Controls.AuditLog;
+using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.AuditLog.Databinding;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.SettingsUI;
@@ -47,7 +58,8 @@ namespace pwiz.SkylineTestFunctional
             TestFilesZipPaths = new[]
             {
                 @"TestFunctional\AssociateProteinsTest.zip",
-                @"Test\PeakBoundaryTest.zip"
+                @"Test\PeakBoundaryTest.zip",
+                @"TestFunctional\ZeroLengthSpectraTest.zip"
             };
             RunFunctionalTest();
         }
@@ -69,6 +81,7 @@ namespace pwiz.SkylineTestFunctional
             VerifySharedFolder();
             VerifyCommandLine();
             VerifySizeLimit();
+            VerifyResultsFiles();
         }
 
         private void VerifyAssociateProteins()
@@ -316,12 +329,200 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(maxMegabytes, GetMaxMegabytes());
         }
 
+        /// <summary>
+        /// Verifies that importing results records where the data files are, and their hashes only if the document's
+        /// settings say to, and that the details of an audit log entry can show where its files are.
+        /// </summary>
+        private void VerifyResultsFiles()
+        {
+            var dataFilePath = TestFilesDirs[2].GetTestPath("S_1.mzML");
+            var secondDataFilePath = TestFilesDirs[2].GetTestPath("S_2.mzML");
+            File.Copy(dataFilePath, secondDataFilePath);
+            var expectedHash = Convert.ToBase64String(SHA256.HashData(File.ReadAllBytes(dataFilePath)));
+            var documentPath = TestFilesDirs[2].GetTestPath("ZeroLengthSpectraTest.sky");
+            RunUI(() => SkylineWindow.OpenFile(documentPath));
+            WaitForDocumentLoaded();
+            Assert.IsFalse(SkylineWindow.Document.Settings.DataSettings.AuditLogSettings.HashResultsFiles);
+            ImportResultsFile(dataFilePath);
+            VerifyFinishedImporting(SkylineWindow.Document.AuditLog, dataFilePath, null);
+            var file = SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Single();
+            Assert.AreEqual(dataFilePath, file.FilePath);
+            Assert.AreEqual(new FileInfo(dataFilePath).Length, file.Size);
+            Assert.IsNull(file.Sha256);
+            Assert.IsNull(file.StoredName);
+            RunUI(() => SkylineWindow.SaveDocument());
+            Assert.IsNull(ReadNewestFile(documentPath).Sha256);
+
+            RunDlg<DocumentSettingsDlg>(() => SkylineWindow.DisplayDocumentSettingsDialogPage(DocumentSettingsDlg.TABS.audit_log), dlg =>
+            {
+                dlg.HashResultsFiles = true;
+                dlg.OkDialog();
+            });
+            AssertEx.ValidatesAgainstSchema(SkylineWindow.Document);
+            var midImportPath = TestFilesDirs[2].GetTestPath("MidImport.sky");
+            ImportResultsFile(secondDataFilePath);
+            RunUI(() => SkylineWindow.SaveDocument());
+            VerifyFinishedImporting(ReadAuditLog(documentPath), secondDataFilePath, expectedHash);
+
+            // Rescoring does not read the data files, so it does not finish importing them
+            var entryCount = CountFinishedImporting(SkylineWindow.Document.AuditLog);
+            var manageResultsDlg = ShowDialog<ManageResultsDlg>(SkylineWindow.ManageResults);
+            var rescoreResultsDlg = ShowDialog<RescoreResultsDlg>(manageResultsDlg.Rescore);
+            RunUI(() => rescoreResultsDlg.Rescore(false));
+            WaitForClosedForm(rescoreResultsDlg);
+            WaitForClosedForm(manageResultsDlg);
+            WaitForDocumentLoaded();
+            Assert.AreEqual(entryCount, CountFinishedImporting(SkylineWindow.Document.AuditLog));
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(() => SkylineWindow.NewDocument());
+            RunUI(() => SkylineWindow.OpenFile(documentPath));
+            WaitForDocumentLoaded();
+            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogSettings.HashResultsFiles);
+            VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_Original_file, secondDataFilePath);
+
+            var commandLineDocumentPath = TestFilesDirs[2].GetTestPath("CommandLineResults.sky");
+            var thirdDataFilePath = TestFilesDirs[2].GetTestPath("S_3.mzML");
+            File.Copy(dataFilePath, thirdDataFilePath);
+            RunCommand("--in=" + documentPath, "--import-file=" + thirdDataFilePath, "--out=" + commandLineDocumentPath);
+            VerifyFinishedImporting(ReadAuditLog(commandLineDocumentPath), thirdDataFilePath, expectedHash);
+
+            VerifySavedDuringImport(documentPath, midImportPath, expectedHash);
+
+            // A directory's hash is of the list of hashes of its files
+            var directoryPath = TestFilesDirs[2].GetTestPath("Folder.d");
+            Directory.CreateDirectory(Path.Combine(directoryPath, "Sub"));
+            File.Copy(dataFilePath, Path.Combine(directoryPath, "b.bin"));
+            File.WriteAllText(Path.Combine(directoryPath, "Sub", "a.txt"), "text");
+            var listing = string.Concat(new[] { "Sub/a.txt", "b.bin" }.Select(name =>
+                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(directoryPath, name)))).ToLowerInvariant() + "  " + name + "\n"));
+            var directoryUri = new MsDataFilePath(directoryPath);
+            var directoryFileInfo = new ChromFileInfo(directoryUri).ChangeFileWriteTime(directoryUri.GetFileLastWriteTime());
+            // Bytes that were read out of order do not affect the hash
+            var hasher = new ResultsFileHasher(directoryUri);
+            var firstBytes = File.ReadAllBytes(Path.Combine(directoryPath, "b.bin")).Take(1000).ToArray();
+            hasher.Append(Path.Combine(directoryPath, "b.bin"), 0, firstBytes, firstBytes.Length);
+            hasher.Append(Path.Combine(directoryPath, "b.bin"), 5000, firstBytes, firstBytes.Length);
+            hasher.Finish(directoryFileInfo.FileWriteTime, CancellationToken.None);
+            var missingFileInfo = new ChromFileInfo(new MsDataFilePath(TestFilesDirs[2].GetTestPath("Missing.raw")));
+            var files = AuditLogFile.CreateForFinishedResults(SkylineWindow.Document,
+                new[] { directoryFileInfo, missingFileInfo }, CancellationToken.None);
+            Assert.AreEqual(2, files.Length);
+            Assert.AreEqual(Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(listing))), files[0].Sha256);
+            Assert.AreEqual(new FileInfo(dataFilePath).Length + 4, files[0].Size);
+            Assert.IsNull(files[1].Size);
+            Assert.IsNull(files[1].Sha256);
+
+            // The details show the remembered file instead of the original, unless it is missing
+            var boundariesDocumentPath = TestFilesDirs[1].GetTestPath("CommandLineBoundaries.sky");
+            RunUI(() => SkylineWindow.OpenFile(boundariesDocumentPath));
+            WaitForDocumentLoaded();
+            var rememberedPath = SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Single().FindCopy(boundariesDocumentPath);
+            VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_Remembered, rememberedPath);
+            File.Delete(rememberedPath);
+            var originalPath = SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Single().FilePath;
+            VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_Original_file__remembered_contents_are_missing, originalPath);
+            File.Delete(originalPath);
+            VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_File_not_found, null);
+        }
+
+        /// <summary>
+        /// Verifies that when a document is saved before an import finishes, and closed without saving again, the audit
+        /// log says that the import finished when the document is next opened.
+        /// </summary>
+        private void VerifySavedDuringImport(string documentPath, string midImportPath, string expectedHash)
+        {
+            var dataFilePath = TestFilesDirs[2].GetTestPath("S_4.mzML");
+            File.Copy(TestFilesDirs[2].GetTestPath("S_1.mzML"), dataFilePath);
+            RunUI(() => SkylineWindow.OpenFile(documentPath));
+            WaitForDocumentLoaded();
+            RunUI(() => SkylineWindow.SaveDocument(midImportPath));
+            var entryCount = CountFinishedImporting(SkylineWindow.Document.AuditLog);
+            ImportResultsFile(dataFilePath);
+            Assert.AreEqual(entryCount + 1, CountFinishedImporting(SkylineWindow.Document.AuditLog));
+            // The document as it was before the import finished, beside the chromatograms from after it did
+            var docFinished = SkylineWindow.Document;
+            var docImporting = docFinished.ChangeAuditLog(docFinished.AuditLog.AuditLogEntries.Parent);
+            docImporting = docImporting.ChangeSettingsNoDiff(docImporting.Settings.ChangeMeasuredResults(
+                docImporting.MeasuredResults.ChangeChromatograms(docImporting.MeasuredResults.Chromatograms.Select(chromatogramSet =>
+                    chromatogramSet.ChangeMSDataFileInfos(chromatogramSet.MSDataFileInfos.Select(fileInfo =>
+                        fileInfo.FilePath.GetFilePath() == dataFilePath
+                            ? fileInfo.ChangeImportTime(null).ChangeFileWriteTime(null).ChangeSavedFileWriteTime(null)
+                            : fileInfo).ToList())).ToList())));
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(() => SkylineWindow.NewDocument());
+            docImporting.SerializeToFile(midImportPath, midImportPath, SkylineVersion.CURRENT, new SilentProgressMonitor());
+
+            RunUI(() => SkylineWindow.OpenFile(midImportPath));
+            WaitForDocumentLoaded();
+            Assert.AreEqual(entryCount + 1, CountFinishedImporting(SkylineWindow.Document.AuditLog));
+            VerifyFinishedImporting(SkylineWindow.Document.AuditLog, dataFilePath, expectedHash);
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(() => SkylineWindow.OpenFile(midImportPath));
+            WaitForDocumentLoaded();
+            Assert.AreEqual(entryCount + 1, CountFinishedImporting(SkylineWindow.Document.AuditLog));
+        }
+
+        /// <summary>
+        /// Verifies that the newest entry says that an import finished, and the one before it that it was asked for.
+        /// </summary>
+        private static void VerifyFinishedImporting(AuditLogList auditLog, string dataFilePath, string expectedHash)
+        {
+            var finishedEntry = auditLog.AuditLogEntries;
+            Assert.AreEqual(1, CountFinishedImporting(auditLog) - CountFinishedImporting(new AuditLogList(finishedEntry.Parent)));
+            var finishedFile = finishedEntry.Files.Single();
+            Assert.AreEqual(dataFilePath, finishedFile.FilePath);
+            Assert.AreEqual(new FileInfo(dataFilePath).Length, finishedFile.Size);
+            Assert.AreEqual(expectedHash, finishedFile.Sha256);
+            Assert.IsNull(finishedFile.StoredName);
+            // The hash was not known when the import started
+            var startedFile = finishedEntry.Parent.Files.Single();
+            Assert.AreEqual(dataFilePath, startedFile.FilePath);
+            Assert.IsNull(startedFile.Sha256);
+        }
+
+        private static int CountFinishedImporting(AuditLogList auditLog)
+        {
+            var englishText = AuditLogMessages.ResourceManager.GetString(nameof(MessageType.finished_importing_result), CultureInfo.InvariantCulture);
+            var prefix = englishText!.Substring(0, englishText.IndexOf('"'));
+            return auditLog.AuditLogEntries.Enumerate().Count(entry => LocalizationHelper.CallWithCulture(
+                CultureInfo.InvariantCulture, () => entry.UndoRedo.ToString()).StartsWith(prefix));
+        }
+
+        /// <summary>
+        /// Verifies what the details of the newest audit log entry show for its only file.
+        /// </summary>
+        private void VerifyDetails(string expectedStatus, string expectedPath)
+        {
+            var row = new AuditLogRow(SkylineDataSchema.MemoryDataSchema(SkylineWindow.Document, DataSchemaLocalizer.INVARIANT),
+                SkylineWindow.Document.AuditLog.AuditLogEntries, 1).UndoRedoMessage;
+            RunUI(() =>
+            {
+                using var column = new AuditLogColumn();
+                Assert.IsTrue(column.ShouldDisplay(row, (int) AuditLogColumn.ImageIndex.extra_info));
+            });
+            RunDlg<AuditLogExtraInfoForm>(() =>
+            {
+                using var form = new AuditLogExtraInfoForm(row.Text, row.ExtraInfo, row.Files);
+                form.ShowDialog(SkylineWindow);
+            }, form =>
+            {
+                CollectionAssert.AreEqual(new[] { expectedStatus }, form.FileStatuses.ToArray());
+                Assert.AreEqual(expectedPath, form.SelectedFilePath);
+                form.OkDialog();
+            });
+        }
+
         private static AuditLogFile ReadNewestFile(string documentPath)
+        {
+            return ReadAuditLog(documentPath).AuditLogEntries.Files.Single();
+        }
+
+        private static AuditLogList ReadAuditLog(string documentPath)
         {
             var auditLogPath = SrmDocument.GetAuditLogPath(documentPath);
             AssertEx.ValidateAuditLogAgainstSchema(File.ReadAllText(auditLogPath));
             Assert.IsTrue(AuditLogList.ReadFromFile(auditLogPath, out var auditLog));
-            return auditLog.AuditLogEntries.Files.Single();
+            return auditLog;
         }
 
         /// <summary>

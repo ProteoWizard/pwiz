@@ -2697,6 +2697,9 @@ namespace pwiz.SkylineTestUtil
             }
 
             LogNewEntries(entry.Parent);
+            // How many files finish at a time, and what the test does in the meantime, depend on the computer
+            if (entry.UndoRedo?.Type == MessageType.finished_importing_result || entry.UndoRedo?.Type == MessageType.finished_importing_results)
+                return;
             var preparedEntry = PrepareAuditLogEntry(entry);
             var preparedLastLoggedEntry = lastLoggedEntry == null ? null : PrepareAuditLogEntry(lastLoggedEntry);
             foreach (var culture in AuditLogCultures)

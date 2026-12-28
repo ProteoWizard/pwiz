@@ -185,6 +185,15 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Calculating the hash of {0}.
+        /// </summary>
+        public static string ChromCacheBuilder_FinishHashing_Calculating_the_hash_of__0_ {
+            get {
+                return ResourceManager.GetString("ChromCacheBuilder_FinishHashing_Calculating_the_hash_of__0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Loading {0}.
         /// </summary>
         public static string ChromatogramManager_LoadBackground_Loading__0_ {

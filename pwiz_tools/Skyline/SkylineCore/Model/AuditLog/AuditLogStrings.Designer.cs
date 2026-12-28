@@ -278,6 +278,42 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Remembered.
+        /// </summary>
+        public static string AuditLogExtraInfoForm_Remembered {
+            get {
+                return ResourceManager.GetString("AuditLogExtraInfoForm_Remembered", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Original file.
+        /// </summary>
+        public static string AuditLogExtraInfoForm_Original_file {
+            get {
+                return ResourceManager.GetString("AuditLogExtraInfoForm_Original_file", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Original file, remembered contents are missing.
+        /// </summary>
+        public static string AuditLogExtraInfoForm_Original_file__remembered_contents_are_missing {
+            get {
+                return ResourceManager.GetString("AuditLogExtraInfoForm_Original_file__remembered_contents_are_missing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to File not found.
+        /// </summary>
+        public static string AuditLogExtraInfoForm_File_not_found {
+            get {
+                return ResourceManager.GetString("AuditLogExtraInfoForm_File_not_found", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to No limit.
         /// </summary>
         public static string AuditLogSettings_MaxFileMegabytes_No_limit {

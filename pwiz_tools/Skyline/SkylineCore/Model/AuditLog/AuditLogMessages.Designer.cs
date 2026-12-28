@@ -727,6 +727,24 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Finished importing results from "{0:path}".
+        /// </summary>
+        public static string finished_importing_result {
+            get {
+                return ResourceManager.GetString("finished_importing_result", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Finished importing results from {0:int} files.
+        /// </summary>
+        public static string finished_importing_results {
+            get {
+                return ResourceManager.GetString("finished_importing_results", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Imported results from {0:int} files.
         /// </summary>
         public static string imported_results {

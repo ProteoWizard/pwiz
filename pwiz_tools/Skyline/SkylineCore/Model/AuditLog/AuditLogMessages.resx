@@ -234,6 +234,12 @@
   <data name="set_standard_type_peptides" xml:space="preserve">
     <value>Set standard type for {0:int} peptides</value>
   </data>
+  <data name="finished_importing_result" xml:space="preserve">
+    <value>Finished importing results from "{0:path}"</value>
+  </data>
+  <data name="finished_importing_results" xml:space="preserve">
+    <value>Finished importing results from {0:int} files</value>
+  </data>
   <data name="imported_results" xml:space="preserve">
     <value>Imported results from {0:int} files</value>
   </data>

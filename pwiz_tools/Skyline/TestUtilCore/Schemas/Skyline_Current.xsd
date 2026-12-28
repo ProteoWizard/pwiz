@@ -798,6 +798,13 @@
               </xs:documentation>
             </xs:annotation>
           </xs:attribute>
+          <xs:attribute name="hash_results_files" type="xs:boolean" use="optional" default="false">
+            <xs:annotation>
+              <xs:documentation>
+                Whether the audit log has the hashes of the mass spectrometry data files that results are imported from
+              </xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
         </xs:complexType>
       </xs:element>
     </xs:sequence>

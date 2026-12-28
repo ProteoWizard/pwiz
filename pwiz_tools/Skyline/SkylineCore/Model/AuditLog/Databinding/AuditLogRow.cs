@@ -82,16 +82,18 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
 
         public class AuditLogRowText
         {
-            public AuditLogRowText(string text, string extraInfo, Action undoAction, bool isMultipleUndo)
+            public AuditLogRowText(string text, string extraInfo, IList<AuditLogFile> files, Action undoAction, bool isMultipleUndo)
             {
                 Text = text;
                 ExtraInfo = extraInfo;
+                Files = files;
                 UndoAction = undoAction;
                 IsMultipleUndo = isMultipleUndo;
             }
 
             public string Text { get; private set; }
             public string ExtraInfo { get; private set; }
+            public IList<AuditLogFile> Files { get; private set; }
             public Action UndoAction { get; private set; }
             public bool IsMultipleUndo { get; private set; }
 
@@ -127,7 +129,7 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
             get
             {
                 return new AuditLogRowText(_entry.UndoRedo.ToString(),
-                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.UndoAction,
+                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.Files, _entry.UndoAction,
                     IsMultipleUndo);
             }
         }
@@ -138,7 +140,7 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
             get
             {
                 return new AuditLogRowText(_entry.Summary.ToString(),
-                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.UndoAction,
+                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.Files, _entry.UndoAction,
                     IsMultipleUndo);
             }
         }
