@@ -78,10 +78,11 @@ namespace pwiz.Skyline
         SrmDocument NewDocument(string skylineFile, bool overwrite);
 
         /// <summary>
-        /// Returns false if operation is canceled by the user. Otherwise, it throws
-        /// an exception if there is a true failure, like an IOException.
+        /// Returns the document as it was saved, which has an audit log entry for the save, or null
+        /// if the operation is canceled by the user. Otherwise, it throws an exception if there is
+        /// a true failure, like an IOException.
         /// </summary>
-        bool SaveDocument(SrmDocument doc, string saveFile);
+        SrmDocument SaveDocument(SrmDocument doc, string saveFile);
     }
 
     public class CommandLine : IDisposable, IDocumentOperations/*, IRemoteAccountUserInteraction*/
@@ -1573,6 +1574,7 @@ namespace pwiz.Skyline
                 }
 
                 SetDocument(new SrmDocument(SrmSettingsList.GetDefault()));
+                _openedEntry = null;
                 if (_doc == null)
                     return false;
 
@@ -1626,6 +1628,7 @@ namespace pwiz.Skyline
                 var hash = hashingStream.Done();
 
                 SetDocument(_doc.ReadAuditLog(skylineFile, hash, () => null));
+                _openedEntry = AuditLogEntry.CreateOpenedEntry(_doc, skylineFile);
 
                 // Update settings for this file
                 _doc.Settings.UpdateLists(skylineFile);
@@ -3742,8 +3745,12 @@ namespace pwiz.Skyline
             _out.WriteLine(SkylineResources.CommandLine_SaveFile_Saving_file___);
             return HandleExceptions(commandArgs, () =>
                 {
-                    if (DocumentOperations.SaveDocument(_doc, saveFile))
+                    var savedDocument = DocumentOperations.SaveDocument(_doc, saveFile);
+                    if (savedDocument != null)
+                    {
+                        _doc = savedDocument;
                         _out.WriteLine(Resources.CommandLine_SaveFile_File__0__saved_, Path.GetFileName(saveFile));
+                    }
                     else
                         _out.WriteLine(SkylineResources.CommandLine_SaveFile_File__0__save_canceled, Path.GetFileName(saveFile));
                 },
@@ -4710,8 +4717,14 @@ namespace pwiz.Skyline
             return true;
         }
 
-        public void SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
+        private AuditLogEntry _openedEntry; // Not yet added to the document
+
+        public SrmDocument SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
         {
+            var savedEntry = AuditLogEntry.CreateSavedEntry(doc, outFile);
+            if (savedEntry != null)
+                doc = doc.ChangeAuditLog(doc.AuditLog.InsertEntries(_openedEntry, savedEntry));
+
             // Make sure the containing directory is created
             string dirPath = Path.GetDirectoryName(outFile);
             if (dirPath != null)
@@ -4749,7 +4762,9 @@ namespace pwiz.Skyline
                 }
             }
 
+            _openedEntry = null;
             RecordSaveOnPanorama(doc, outFile, outText);
+            return doc;
         }
 
         /// <summary>
@@ -5113,10 +5128,9 @@ namespace pwiz.Skyline
             return NewSkyFile(skylineFile, overwrite) ? _doc : null;
         }
 
-        bool IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
+        SrmDocument IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
         {
-            SaveDocument(doc, saveFile, _out);
-            return true;    // It didn't throw an exception and there is no user cancellation with the command-line.
+            return SaveDocument(doc, saveFile, _out); // There is no user cancellation with the command-line
         }
 
         #endregion

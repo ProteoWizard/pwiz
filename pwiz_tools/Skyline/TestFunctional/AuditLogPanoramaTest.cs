@@ -277,10 +277,8 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNull(Settings.Default.SrmSettingsList[0].DataSettings.AuditLogSettings?.PanoramaUri);
             SaveAndWaitForRecord(docPath, 2);
 
-            // Saving again without changes is recognized as the save the server already holds
-            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument());
-            Assert.AreEqual(3, _server.RequestCount);
-            Assert.AreEqual(2, _server.AnchorCount);
+            // Saving again without changes adds an audit log entry, which is recorded too
+            SaveAndWaitForRecord(docPath, 3);
         }
 
         private void VerifySignaturesAreShown(string docPath)
@@ -297,7 +295,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
                 filter => filter.ChangeMaxPeptideLength(filter.MaxPeptideLength + 1)), true));
             VerifySignatureStatusShown(status => Assert.IsTrue(status.ChangedSinceSigned));
-            SaveAndWaitForRecord(docPath, 3);
+            SaveAndWaitForRecord(docPath, 4);
             RunUI(() => Assert.IsTrue(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
 
             // Opening a document changed since it was signed says so
@@ -438,6 +436,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(SkylineWindow.Undo);
             Assert.AreEqual(maxPeptideLength - 1, SkylineWindow.Document.Settings.PeptideSettings.Filter.MaxPeptideLength);
             Assert.AreEqual(copyGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+            AssertNewestEntryType(nameof(AuditLogMessages.saved_document));
 
             // Undoing past the start of recording does not stop it
             var documentSettingsDlg = ShowAuditLogSettings();

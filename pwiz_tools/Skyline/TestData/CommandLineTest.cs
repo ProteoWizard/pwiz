@@ -126,6 +126,9 @@ namespace pwiz.SkylineTestData
             {
                 var docWithAuditLog = DeserializeWithAuditLog(outPath);
                 AssertLastEntry(docWithAuditLog.AuditLog, MessageType.finished_importing_result);
+                var entries = docWithAuditLog.AuditLog.AuditLogEntries.Enumerate().ToList();
+                AssertEx.Contains(entries.First().UndoRedo.ToString(), Path.GetFileName(outPath));
+                AssertEx.Contains(entries.Last(entry => entry.IsOpenOrSave).UndoRedo.ToString(), Path.GetFileName(docPath));
             }
 
             //Test --import-append

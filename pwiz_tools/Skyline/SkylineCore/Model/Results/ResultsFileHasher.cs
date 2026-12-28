@@ -182,15 +182,18 @@ namespace pwiz.Skyline.Model.Results
 
             long totalSize = 0;
             var lines = new StringBuilder();
+            var containedFiles = new List<ResultsFileHash>();
             foreach (var name in Directory.EnumerateFiles(path, @"*", SearchOption.AllDirectories)
                          .Select(file => Path.GetRelativePath(path, file).Replace('\\', '/'))
                          .OrderBy(name => name, StringComparer.Ordinal))
             {
                 var fileHash = HashFile(Path.Combine(path, name), cancellationToken);
                 totalSize += fileHash.Size;
+                containedFiles.Add(new ResultsFileHash(name, fileHash.Size, fileHash.Sha256));
                 lines.Append(Convert.ToHexString(fileHash.Sha256).ToLowerInvariant()).Append(@"  ").Append(name).Append('\n');
             }
-            return new ResultsFileHash(path, totalSize, SHA256.HashData(Encoding.UTF8.GetBytes(lines.ToString())));
+            return new ResultsFileHash(path, totalSize, SHA256.HashData(Encoding.UTF8.GetBytes(lines.ToString())),
+                containedFiles);
         }
 
         private ResultsFileHash HashFile(string path, CancellationToken cancellationToken)
@@ -271,15 +274,21 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public class ResultsFileHash
     {
-        public ResultsFileHash(string path, long size, byte[] sha256)
+        public ResultsFileHash(string path, long size, byte[] sha256, IEnumerable<ResultsFileHash> containedFiles = null)
         {
             Path = path;
             Size = size;
             Sha256 = sha256;
+            ContainedFiles = ImmutableList.ValueOfOrEmpty(containedFiles);
         }
 
         public string Path { get; }
         public long Size { get; }
         public byte[] Sha256 { get; }
+
+        /// <summary>
+        /// The files in a directory, whose paths are relative to it and have forward slashes.
+        /// </summary>
+        public IList<ResultsFileHash> ContainedFiles { get; }
     }
 }

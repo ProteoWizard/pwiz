@@ -222,6 +222,12 @@
   <data name="ran_command_line" xml:space="preserve">
     <value>Ran command: {0}</value>
   </data>
+  <data name="opened_document" xml:space="preserve">
+    <value>Opened document "{0:path}"</value>
+  </data>
+  <data name="saved_document" xml:space="preserve">
+    <value>Saved document "{0:path}"</value>
+  </data>
   <data name="refined_targets" xml:space="preserve">
     <value>Refined targets</value>
   </data>

@@ -2697,6 +2697,9 @@ namespace pwiz.SkylineTestUtil
             }
 
             LogNewEntries(entry.Parent);
+            // Where the document is and how often a test saves it are not what the recorded logs are about
+            if (entry.IsOpenOrSave)
+                return;
             // How many files finish at a time, and what the test does in the meantime, depend on the computer
             if (entry.UndoRedo?.Type == MessageType.finished_importing_result || entry.UndoRedo?.Type == MessageType.finished_importing_results)
                 return;

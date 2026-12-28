@@ -59,6 +59,21 @@
         the directory with forward slashes, and a line feed. There is no "size" if the file was not there.
       </xs:documentation>
     </xs:annotation>
+    <xs:sequence>
+      <xs:element name="contained_file" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation>
+            A file in the directory, if hashes were calculated. The "name" is the path relative to the directory
+            with forward slashes.
+          </xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="size" type="xs:long" use="required"/>
+          <xs:attribute name="sha256" type="xs:base64Binary" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
     <xs:attribute name="path" type="xs:string" use="required"/>
     <xs:attribute name="stored_name" type="xs:string"/>
     <xs:attribute name="size" type="xs:long"/>

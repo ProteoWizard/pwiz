@@ -2382,9 +2382,9 @@ namespace pwiz.Skyline.ToolsUI
                 return Program.MainWindow.Document;
             }
 
-            public bool SaveDocument(SrmDocument doc, string saveFile)
+            public SrmDocument SaveDocument(SrmDocument doc, string saveFile)
             {
-                bool success = false;
+                SrmDocument savedDocument = null;
                 InvokeOnMainWindow(mainWindow =>
                 {
                     // Apply any in-memory modifications (from --refine, etc.) before saving
@@ -2400,12 +2400,11 @@ namespace pwiz.Skyline.ToolsUI
                     }
                     // Use no-arg SaveDocument when path is null (--save without --in),
                     // which falls back to the window's current DocumentFilePath
-                    if (string.IsNullOrEmpty(saveFile))
-                        success = mainWindow.SaveDocument();
-                    else
-                        success = mainWindow.SaveDocument(saveFile);
+                    var success = string.IsNullOrEmpty(saveFile) ? mainWindow.SaveDocument() : mainWindow.SaveDocument(saveFile);
+                    if (success)
+                        savedDocument = mainWindow.Document;
                 });
-                return success;
+                return savedDocument;
             }
         }
 

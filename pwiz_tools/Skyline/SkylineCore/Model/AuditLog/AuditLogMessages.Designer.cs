@@ -1095,6 +1095,22 @@ namespace pwiz.Skyline.Model.AuditLog {
             }
         }
         /// <summary>
+        ///   Looks up a localized string similar to Opened document &quot;{0:path}&quot;.
+        /// </summary>
+        public static string opened_document {
+            get {
+                return ResourceManager.GetString("opened_document", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Saved document &quot;{0:path}&quot;.
+        /// </summary>
+        public static string saved_document {
+            get {
+                return ResourceManager.GetString("saved_document", resourceCulture);
+            }
+        }
+        /// <summary>
         ///   Looks up a localized string similar to Refined targets.
         /// </summary>
         public static string refined_targets {

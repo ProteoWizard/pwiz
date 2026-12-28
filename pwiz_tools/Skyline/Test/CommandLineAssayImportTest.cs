@@ -72,7 +72,7 @@ namespace pwiz.SkylineTest
         private static void VerifyAuditLogFiles(string documentPath, params string[] filePaths)
         {
             Assert.IsTrue(AuditLogList.ReadFromFile(SrmDocument.GetAuditLogPath(documentPath), out var auditLog));
-            var files = auditLog.AuditLogEntries.Files;
+            var files = auditLog.Files.ToArray();
             CollectionAssert.AreEqual(filePaths, files.Select(file => file.FilePath).ToArray());
             foreach (var file in files)
                 CollectionAssert.AreEqual(File.ReadAllBytes(file.FilePath), File.ReadAllBytes(file.FindCopy(documentPath)));

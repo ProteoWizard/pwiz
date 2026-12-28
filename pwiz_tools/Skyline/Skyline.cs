@@ -112,6 +112,7 @@ namespace pwiz.Skyline
         private SrmDocument _document;
         private SrmDocument _documentUI;
         private int _savedVersion;
+        private AuditLogEntry _openedEntry; // Added to the document the next time it is saved
         private bool _closing;
         private readonly UndoManager _undoManager;
         private readonly UndoRedoButtons _undoRedoButtons;
@@ -904,6 +905,7 @@ namespace pwiz.Skyline
             var documentPrevious = Document;
             string pathPrevious = DocumentFilePath;
             DocumentFilePath = pathOnDisk;
+            var openedEntry = pathOnDisk == null ? null : AuditLogEntry.CreateOpenedEntry(document, pathOnDisk);
 
             try
             {
@@ -923,6 +925,7 @@ namespace pwiz.Skyline
                 else
                 {
                     _savedVersion = document.UserRevisionIndex;
+                    _openedEntry = openedEntry;
                     SavedDocumentFormat = document.FormatVersion;
 
                     SetActiveFile(pathOnDisk);                    
@@ -980,7 +983,8 @@ namespace pwiz.Skyline
 
         /// <summary>
         /// Returns a document from the undo buffer with what undoing must not change: the document's identity, which
-        /// Save As changes, and its Panorama folder, which only Document Settings can remove, after asking.
+        /// Save As changes, its Panorama folder, which only Document Settings can remove, after asking, and the audit
+        /// log entries for opening and saving it.
         /// </summary>
         private static SrmDocument KeepRecordedIdentity(SrmDocument docUndo, SrmDocument docCurrent)
         {
@@ -994,9 +998,15 @@ namespace pwiz.Skyline
                 dataSettings = dataSettings.ChangeAuditLogSettings(
                     dataSettings.AuditLogSettings?.ChangePanoramaUri(panoramaUri) ?? currentSettings.AuditLogSettings);
             }
-            return ReferenceEquals(dataSettings, docUndo.Settings.DataSettings)
-                ? docUndo
-                : docUndo.ChangeSettingsNoDiff(docUndo.Settings.ChangeDataSettings(dataSettings));
+            if (!ReferenceEquals(dataSettings, docUndo.Settings.DataSettings))
+                docUndo = docUndo.ChangeSettingsNoDiff(docUndo.Settings.ChangeDataSettings(dataSettings));
+            if (dataSettings.AuditLogging)
+            {
+                var auditLog = docUndo.AuditLog.KeepOpenAndSaveEntries(docCurrent.AuditLog);
+                if (!ReferenceEquals(auditLog, docUndo.AuditLog))
+                    docUndo = docUndo.ChangeAuditLog(auditLog);
+            }
+            return docUndo;
         }
 
         #region Implementation of IUndoable
@@ -2409,6 +2419,10 @@ namespace pwiz.Skyline
                 return;
 
             var entries = doc.AuditLog.AuditLogEntries;
+            // The log of a document which was saved must continue from what was saved
+            if (entries.Enumerate().Any(entry => entry.IsOpenOrSave))
+                return;
+
             // Check that we have entries and the oldest one is start_log_existing_doc.
             // Walk to the oldest entry (just before ROOT).
             if (entries.IsRoot)

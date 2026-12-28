@@ -134,6 +134,35 @@ namespace pwiz.Skyline.Model.AuditLog
             get { return AuditLogEntries.Enumerate().SelectMany(entry => entry.Files); }
         }
 
+        /// <summary>
+        /// Adds entries in the order in which entries were created, ignoring nulls. An entry about opening or saving
+        /// the document can be added after entries for later changes.
+        /// </summary>
+        public AuditLogList InsertEntries(params AuditLogEntry[] entries)
+        {
+            var newest = AuditLogEntries;
+            foreach (var entry in entries.Where(entry => entry != null))
+            {
+                var laterEntries = newest.Enumerate().TakeWhile(other => other.LogIndex > entry.LogIndex).ToList();
+                newest = entry.ChangeParent(laterEntries.LastOrDefault()?.Parent ?? newest);
+                foreach (var laterEntry in Enumerable.Reverse(laterEntries))
+                    newest = laterEntry.ChangeParent(newest);
+            }
+
+            return ReferenceEquals(newest, AuditLogEntries) ? this : new AuditLogList(newest);
+        }
+
+        /// <summary>
+        /// Adds the entries about opening and saving which are in another audit log of the same document. Undoing
+        /// must not remove them, because the document file was opened and saved all the same.
+        /// </summary>
+        public AuditLogList KeepOpenAndSaveEntries(AuditLogList other)
+        {
+            var logIndexes = new HashSet<int>(AuditLogEntries.Enumerate().Select(entry => entry.LogIndex));
+            return InsertEntries(other.AuditLogEntries.Enumerate()
+                .Where(entry => entry.IsOpenOrSave && !logIndexes.Contains(entry.LogIndex)).ToArray());
+        }
+
         private static byte[] CalculateRootHash(IEnumerable<Hash> hashes, DocumentFormat documentFormat)
         {
             // Calculate root hash
@@ -743,6 +772,18 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public MessageType? CountEntryType { get; private set; }
 
+        /// <summary>
+        /// Whether this records that the document was opened or saved, and not a change to it.
+        /// </summary>
+        public bool IsOpenOrSave
+        {
+            get
+            {
+                var typeName = UndoRedo?.MessageInfo.TypeName;
+                return typeName == nameof(AuditLogMessages.opened_document) || typeName == nameof(AuditLogMessages.saved_document);
+            }
+        }
+
         public Action UndoAction
         {
             get
@@ -949,6 +990,30 @@ namespace pwiz.Skyline.Model.AuditLog
                 return entry;
 
             return null;
+        }
+
+        /// <summary>
+        /// Creates the entry for opening a document, or returns null if the document has no audit logging. Opening
+        /// does not change the document, so the entry is only added when the document is saved.
+        /// </summary>
+        public static AuditLogEntry CreateOpenedEntry(SrmDocument document, string documentPath)
+        {
+            return CreateDocumentFileEntry(nameof(AuditLogMessages.opened_document), document, documentPath);
+        }
+
+        /// <summary>
+        /// Creates the entry for saving a document, or returns null if the document has no audit logging.
+        /// </summary>
+        public static AuditLogEntry CreateSavedEntry(SrmDocument document, string documentPath)
+        {
+            return CreateDocumentFileEntry(nameof(AuditLogMessages.saved_document), document, documentPath);
+        }
+
+        private static AuditLogEntry CreateDocumentFileEntry(string typeName, SrmDocument document, string documentPath)
+        {
+            return document.Settings.DataSettings.AuditLogging
+                ? CreateSimpleEntry(typeName, document.DocumentType, AuditLogPath.Create(documentPath))
+                : null;
         }
 
         public static AuditLogEntry CreateUndocumentedChangeEntry()

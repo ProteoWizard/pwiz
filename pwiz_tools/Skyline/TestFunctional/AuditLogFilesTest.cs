@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -440,6 +441,11 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(2, files.Length);
             Assert.AreEqual(Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(listing))), files[0].Sha256);
             Assert.AreEqual(new FileInfo(dataFilePath).Length + 4, files[0].Size);
+            CollectionAssert.AreEqual(new[] { "Sub/a.txt", "b.bin" }, files[0].ContainedFiles.Select(file => file.Name).ToArray());
+            Assert.AreEqual(listing, string.Concat(files[0].ContainedFiles.Select(file => file.Sha256Hex + "  " + file.Name + "\n")));
+            CollectionAssert.AreEqual(new[] { 4, new FileInfo(dataFilePath).Length }, files[0].ContainedFiles.Select(file => file.Size).ToArray());
+            VerifyContainedFiles(files);
+            Assert.AreEqual(0, files[1].ContainedFiles.Count);
             Assert.IsNull(files[1].Size);
             Assert.IsNull(files[1].Sha256);
 
@@ -447,13 +453,52 @@ namespace pwiz.SkylineTestFunctional
             var boundariesDocumentPath = TestFilesDirs[1].GetTestPath("CommandLineBoundaries.sky");
             RunUI(() => SkylineWindow.OpenFile(boundariesDocumentPath));
             WaitForDocumentLoaded();
-            var rememberedPath = SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Single().FindCopy(boundariesDocumentPath);
+            var rememberedPath = GetNewestChange(SkylineWindow.Document.AuditLog).Files.Single().FindCopy(boundariesDocumentPath);
             VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_Remembered, rememberedPath);
             File.Delete(rememberedPath);
-            var originalPath = SkylineWindow.Document.AuditLog.AuditLogEntries.Files.Single().FilePath;
+            var originalPath = GetNewestChange(SkylineWindow.Document.AuditLog).Files.Single().FilePath;
             VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_Original_file__remembered_contents_are_missing, originalPath);
             File.Delete(originalPath);
             VerifyDetails(AuditLogStrings.AuditLogExtraInfoForm_File_not_found, null);
+        }
+
+        /// <summary>
+        /// Verifies that the files in a folder are in the XML and the hash, and that the details can show them.
+        /// </summary>
+        private void VerifyContainedFiles(IList<AuditLogFile> files)
+        {
+            var folder = files[0];
+            var xml = new StringBuilder();
+            using (var writer = XmlWriter.Create(xml, new XmlWriterSettings { OmitXmlDeclaration = true, Indent = true }))
+            {
+                folder.Write(writer);
+            }
+            CollectionAssert.AreEqual(folder.GetBytesForHash(Encoding.UTF8), GetFileBytesForHash(xml.ToString()));
+            CollectionAssert.AreNotEqual(folder.GetBytesForHash(Encoding.UTF8),
+                GetFileBytesForHash(xml.ToString().Replace("Sub/a.txt", "Sub/b.txt")));
+
+            var form = ShowDialog<AuditLogExtraInfoForm>(() =>
+            {
+                using var dlg = new AuditLogExtraInfoForm("text", string.Empty, files);
+                dlg.ShowDialog(SkylineWindow);
+            });
+            RunUI(() =>
+            {
+                CollectionAssert.AreEqual(files.Select(file => file.FilePath).ToArray(), form.FileNames.ToArray());
+                form.ExpandFile(0, true);
+                CollectionAssert.AreEqual(new[] { folder.FilePath, "Sub/a.txt", "b.bin", files[1].FilePath }, form.FileNames.ToArray());
+                CollectionAssert.AreEqual(new[]
+                {
+                    AuditLogStrings.AuditLogExtraInfoForm_Original_file, AuditLogStrings.AuditLogExtraInfoForm_Original_file,
+                    AuditLogStrings.AuditLogExtraInfoForm_Original_file, AuditLogStrings.AuditLogExtraInfoForm_File_not_found
+                }, form.FileStatuses.ToArray());
+                form.SelectFile(1);
+                Assert.AreEqual(Path.Combine(folder.FilePath, "Sub", "a.txt"), form.SelectedFilePath);
+                form.ExpandFile(0, false);
+                CollectionAssert.AreEqual(files.Select(file => file.FilePath).ToArray(), form.FileNames.ToArray());
+                Assert.IsNull(form.SelectedFilePath);
+            });
+            OkDialog(form, form.OkDialog);
         }
 
         /// <summary>
@@ -517,11 +562,11 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Verifies that the newest entry says that an import finished, and the one before it that it was asked for.
+        /// Verifies that the newest change says that an import finished, and the one before it that it was asked for.
         /// </summary>
         private static void VerifyFinishedImporting(AuditLogList auditLog, string dataFilePath, string expectedHash)
         {
-            var finishedEntry = auditLog.AuditLogEntries;
+            var finishedEntry = GetNewestChange(auditLog);
             Assert.AreEqual(1, CountFinishedImporting(auditLog) - CountFinishedImporting(new AuditLogList(finishedEntry.Parent)));
             var finishedFile = finishedEntry.Files.Single();
             Assert.AreEqual(dataFilePath, finishedFile.FilePath);
@@ -543,12 +588,12 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Verifies what the details of the newest audit log entry show for its only file.
+        /// Verifies what the details of the newest change show for its only file.
         /// </summary>
         private void VerifyDetails(string expectedStatus, string expectedPath)
         {
             var row = new AuditLogRow(SkylineDataSchema.MemoryDataSchema(SkylineWindow.Document, DataSchemaLocalizer.INVARIANT),
-                SkylineWindow.Document.AuditLog.AuditLogEntries, 1).UndoRedoMessage;
+                GetNewestChange(SkylineWindow.Document.AuditLog), 1).UndoRedoMessage;
             RunUI(() =>
             {
                 using var column = new AuditLogColumn();
@@ -568,7 +613,15 @@ namespace pwiz.SkylineTestFunctional
 
         private static AuditLogFile ReadNewestFile(string documentPath)
         {
-            return ReadAuditLog(documentPath).AuditLogEntries.Files.Single();
+            return GetNewestChange(ReadAuditLog(documentPath)).Files.Single();
+        }
+
+        /// <summary>
+        /// Returns the newest entry which is not about opening or saving the document.
+        /// </summary>
+        private static AuditLogEntry GetNewestChange(AuditLogList auditLog)
+        {
+            return auditLog.AuditLogEntries.Enumerate().First(entry => !entry.IsOpenOrSave);
         }
 
         private static AuditLogList ReadAuditLog(string documentPath)
@@ -580,7 +633,7 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Verifies that the newest entry of a saved audit log has the file, and that the copy beside the
+        /// Verifies that the newest change in a saved audit log has the file, and that the copy beside the
         /// document has the expected contents.
         /// </summary>
         private static void VerifySavedFile(string documentPath, string originalPath, byte[] expectedBytes)

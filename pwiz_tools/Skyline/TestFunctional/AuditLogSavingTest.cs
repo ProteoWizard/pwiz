@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -71,6 +72,8 @@ namespace pwiz.SkylineTestFunctional
                 settings.ChangePeptideFilter(filter => filter.ChangeExcludeNTermAAs(3))); // Change from 2 to 3
 
             RunUI(() => SkylineWindow.SaveDocument());
+            // The document had no audit log when it was opened, so nothing says that it was
+            VerifyEntryTypes(CHANGED, CHANGED, SAVED);
 
             RecordNewestEntry();
 
@@ -123,17 +126,17 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
 
             // Make sure the entry was actually added
-            Assert.AreEqual(3, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            VerifyEntryTypes(CHANGED, CHANGED, SAVED, CHANGED, OPENED, SAVED);
 
             // Check that this entry got saved and read correctly, we don't record here
             if (!IsRecordMode)
                 RunUI(() =>
                 {
-                    LOG_ENTRY_MESSAGES[1].AssertEquals(SkylineWindow.Document.AuditLog.AuditLogEntries.Parent);
+                    LOG_ENTRY_MESSAGES[1].AssertEquals(GetChangeEntries()[1]);
                 });
 
             if (!RecordNewestEntry())
-                RunUI(() => { LOG_ENTRY_MESSAGES[2].AssertEquals(SkylineWindow.Document.AuditLog.AuditLogEntries); });
+                RunUI(() => { LOG_ENTRY_MESSAGES[2].AssertEquals(GetChangeEntries()[0]); });
 
             var fasta = FastaImporter.ToFasta(PROTEINLIST_CLIPBOARD_TEXT, TextUtil.SEPARATOR_TSV);
             RunDlg<EmptyProteinsDlg>(() => SkylineWindow.Paste(fasta), dlg => dlg.KeepEmptyProteins());
@@ -149,7 +152,7 @@ namespace pwiz.SkylineTestFunctional
             // Show extra info for this entry
             RunDlg<AuditLogExtraInfoForm>(() =>
             {
-                Assert.AreEqual(4, auditLogForm1.DataGridView.RowCount);
+                Assert.AreEqual(7, auditLogForm1.DataGridView.RowCount);
                 var fastaRow = auditLogForm1.DataGridView.Rows[0];
                 var undoRedoCol = auditLogForm1.FindColumn(nameof(AuditLogRow.UndoRedoMessage));
                 Assert.IsNotNull(undoRedoCol);
@@ -177,6 +180,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.NewDocument(true));
 
             OpenDocument("Rat_plasma.sky");
+            VerifyOpenAndSaveEntries();
             RunUI(SkylineWindow.ShowAuditLog);
             var auditLogForm2 = WaitForOpenForm<AuditLogForm>();
             RunUI(() => auditLogForm2.ChooseView(AuditLogStrings.AuditLogForm_MakeAuditLogForm_Undo_Redo));
@@ -185,7 +189,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 // Audit logging shold be back on and the entries should still be there
                 Assert.IsTrue(SkylineWindow.DocumentUI.Settings.DataSettings.AuditLogging);
-                Assert.AreEqual(3, SkylineWindow.DocumentUI.AuditLog.AuditLogEntries.Count);
+                Assert.AreEqual(9, SkylineWindow.DocumentUI.AuditLog.AuditLogEntries.Count);
             });
 
             // Disable again, this time save
@@ -193,6 +197,64 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             // audit log should be gone
             Assert.IsFalse(File.Exists(SrmDocument.GetAuditLogPath(SkylineWindow.DocumentFilePath)));
+        }
+
+        private const string OPENED = nameof(AuditLogMessages.opened_document);
+        private const string SAVED = nameof(AuditLogMessages.saved_document);
+        private const string CHANGED = "changed"; // Any change to the document
+
+        /// <summary>
+        /// Verifies the newest entries of the audit log, given oldest first.
+        /// </summary>
+        private static void VerifyEntryTypes(params string[] expectedTypes)
+        {
+            var types = SkylineWindow.Document.AuditLog.AuditLogEntries.Enumerate().Take(expectedTypes.Length)
+                .Select(entry => entry.IsOpenOrSave ? entry.UndoRedo.MessageInfo.TypeName : CHANGED).Reverse().ToArray();
+            CollectionAssert.AreEqual(expectedTypes, types, string.Join(", ", types));
+        }
+
+        private static AuditLogEntry[] GetChangeEntries()
+        {
+            return SkylineWindow.Document.AuditLog.AuditLogEntries.Enumerate().Where(entry => !entry.IsOpenOrSave).ToArray();
+        }
+
+        /// <summary>
+        /// Verifies that opening and saving leave entries even if nothing changes, and that undo and redo keep them.
+        /// </summary>
+        private void VerifyOpenAndSaveEntries()
+        {
+            var docPath = SkylineWindow.DocumentFilePath;
+            // Opening and closing without saving leaves no trace
+            VerifyEntryTypes(CHANGED, OPENED, SAVED);
+            RunUI(() => Assert.IsFalse(SkylineWindow.Dirty));
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(() => Assert.IsFalse(SkylineWindow.Dirty));
+            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED, SAVED);
+            OpenDocument(docPath);
+            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED, SAVED);
+
+            // Save As says where the document came from and where it went
+            var copyPath = TestFilesDir.GetTestPath("Rat_plasma_copy.sky");
+            RunUI(() => SkylineWindow.SaveDocument(copyPath));
+            VerifyEntryTypes(SAVED, SAVED, OPENED, SAVED);
+            var savedEntry = SkylineWindow.Document.AuditLog.AuditLogEntries;
+            AssertEx.Contains(savedEntry.UndoRedo.ToString(), Path.GetFileName(copyPath));
+            AssertEx.Contains(savedEntry.Parent.UndoRedo.ToString(), Path.GetFileName(docPath));
+
+            ChangeSettings(settings => settings.ChangePeptideFilter(filter => filter.ChangeExcludeNTermAAs(7)));
+            VerifyEntryTypes(OPENED, SAVED, CHANGED);
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(SkylineWindow.Undo);
+            VerifyEntryTypes(OPENED, SAVED, SAVED);
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(SkylineWindow.Redo);
+            VerifyEntryTypes(OPENED, SAVED, CHANGED, SAVED, SAVED);
+            RunUI(() => SkylineWindow.SaveDocument());
+            // The order of the entries is checked when they are read
+            OpenDocument(copyPath);
+            VerifyEntryTypes(OPENED, SAVED, CHANGED, SAVED, SAVED, SAVED);
+            OpenDocument(docPath);
         }
 
         private static string Hash(byte[] bytes)

@@ -43,6 +43,7 @@ namespace pwiz.Skyline.Model.AuditLog
     public class AuditLogFile
     {
         public const string XML_ROOT = "file";
+        private const string XML_CONTAINED_FILE = "contained_file";
         public const string FOLDER_NAME = "AuditLogFiles";
         private const string NEUTRAL_SUFFIX = @"_";
         private const int HASH_PREFIX_LENGTH = 16;
@@ -162,7 +163,11 @@ namespace pwiz.Skyline.Model.AuditLog
                 var hashes = ResultsFileHasher.GetHashes(file, cancellationToken);
                 return hashes == null
                     ? CreateForResults(document, new[] { file.FilePath })
-                    : hashes.Select(hash => new AuditLogFile(hash.Path, null, hash.Size, Convert.ToBase64String(hash.Sha256)));
+                    : hashes.Select(hash => new AuditLogFile(hash.Path, null, hash.Size, Convert.ToBase64String(hash.Sha256))
+                    {
+                        ContainedFiles = ImmutableList.ValueOf(hash.ContainedFiles.Select(containedFile =>
+                            new ContainedFile(containedFile.Path, containedFile.Size, Convert.ToBase64String(containedFile.Sha256))))
+                    });
             }).GroupBy(file => file.FilePath).Select(group => group.First()).ToArray();
         }
 
@@ -215,7 +220,18 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string Sha256Hex
         {
-            get { return Sha256 == null ? null : Convert.ToHexString(Convert.FromBase64String(Sha256)).ToLowerInvariant(); }
+            get { return ToHex(Sha256); }
+        }
+
+        /// <summary>
+        /// The files in a folder that a mass spectrometer wrote, if their hashes were calculated. When the folder's
+        /// hash is different, these show whether it is because of a file which matters.
+        /// </summary>
+        public IList<ContainedFile> ContainedFiles { get; private set; } = ImmutableList<ContainedFile>.EMPTY;
+
+        private static string ToHex(string sha256)
+        {
+            return sha256 == null ? null : Convert.ToHexString(Convert.FromBase64String(sha256)).ToLowerInvariant();
         }
 
         /// <summary>
@@ -326,12 +342,12 @@ namespace pwiz.Skyline.Model.AuditLog
         public byte[] GetBytesForHash(Encoding encoding)
         {
             var text = new StringBuilder();
-            foreach (var (attribute, value) in GetAttributes())
+            foreach (var (attribute, value) in GetAttributes().Concat(ContainedFiles.SelectMany(file => file.GetAttributes())))
                 text.Append(attribute).Append('\0').Append(value).Append('\0');
             return encoding.GetBytes(text.ToString());
         }
 
-        private IEnumerable<(ATTR, string)> GetAttributes()
+        private IEnumerable<(Enum, string)> GetAttributes()
         {
             yield return (ATTR.path, FilePath);
             if (StoredName != null)
@@ -345,6 +361,7 @@ namespace pwiz.Skyline.Model.AuditLog
         private enum ATTR
         {
             path,
+            name,
             stored_name,
             size,
             sha256
@@ -358,7 +375,21 @@ namespace pwiz.Skyline.Model.AuditLog
             var file = new AuditLogFile(reader.GetAttribute(ATTR.path) ?? string.Empty, storedName,
                 size == null ? null : long.Parse(size, CultureInfo.InvariantCulture),
                 reader.GetAttribute(ATTR.sha256));
-            reader.Skip();
+            if (reader.IsEmptyElement)
+            {
+                reader.Read();
+                return file;
+            }
+
+            reader.ReadStartElement();
+            var containedFiles = new List<ContainedFile>();
+            while (reader.IsStartElement(XML_CONTAINED_FILE))
+            {
+                containedFiles.Add(ContainedFile.Read(reader));
+                reader.Skip();
+            }
+            reader.ReadEndElement();
+            file.ContainedFiles = ImmutableList.ValueOf(containedFiles);
             return file;
         }
 
@@ -367,6 +398,13 @@ namespace pwiz.Skyline.Model.AuditLog
             writer.WriteStartElement(XML_ROOT);
             foreach (var (attribute, value) in GetAttributes())
                 writer.WriteAttributeString(attribute, value);
+            foreach (var containedFile in ContainedFiles)
+            {
+                writer.WriteStartElement(XML_CONTAINED_FILE);
+                foreach (var (attribute, value) in containedFile.GetAttributes())
+                    writer.WriteAttributeString(attribute, value);
+                writer.WriteEndElement();
+            }
             writer.WriteEndElement();
         }
 
@@ -432,6 +470,49 @@ namespace pwiz.Skyline.Model.AuditLog
                 // The same file was copied before, perhaps just now by another thread
                 if (!File.Exists(target))
                     throw;
+            }
+        }
+
+        /// <summary>
+        /// A file in a folder that a mass spectrometer wrote.
+        /// </summary>
+        public class ContainedFile
+        {
+            public ContainedFile(string name, long size, string sha256)
+            {
+                Name = name;
+                Size = size;
+                Sha256 = sha256;
+            }
+
+            /// <summary>
+            /// The path relative to the folder, with forward slashes.
+            /// </summary>
+            public string Name { get; }
+            public long Size { get; }
+            public string Sha256 { get; }
+
+            public string Sha256Hex
+            {
+                get { return ToHex(Sha256); }
+            }
+
+            /// <summary>
+            /// The first attribute is not one that a "file" element has, so that the hash of the audit log entry
+            /// shows which files are in a folder.
+            /// </summary>
+            internal IEnumerable<(Enum, string)> GetAttributes()
+            {
+                yield return (ATTR.name, Name);
+                yield return (ATTR.size, Size.ToString(CultureInfo.InvariantCulture));
+                yield return (ATTR.sha256, Sha256);
+            }
+
+            internal static ContainedFile Read(XmlReader reader)
+            {
+                return new ContainedFile(reader.GetAttribute(ATTR.name) ?? string.Empty,
+                    long.Parse(reader.GetAttribute(ATTR.size) ?? string.Empty, CultureInfo.InvariantCulture),
+                    reader.GetAttribute(ATTR.sha256));
             }
         }
     }

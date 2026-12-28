@@ -1285,6 +1285,13 @@ namespace pwiz.Skyline
             }
 
             SrmDocument document = Document;
+            // The open document gets these entries only once it has been saved
+            var savedEntry = AuditLogEntry.CreateSavedEntry(document, fileName);
+            SrmDocument AddSavedEntries(SrmDocument doc)
+            {
+                return savedEntry == null ? doc : doc.ChangeAuditLog(doc.AuditLog.InsertEntries(_openedEntry, savedEntry));
+            }
+            var documentToSave = AddSavedEntries(document);
             RenamedDocumentLibrary renamedLibrary = null;
 
             try
@@ -1309,10 +1316,9 @@ namespace pwiz.Skyline
                             // (and the open document is updated) only after the .sky file has
                             // been written successfully, so that cancelling or failing the save
                             // leaves neither the open document nor the library files changed.
-                            var documentToSave = document;
                             if (!Equals(DocumentFilePath, fileName))
                             {
-                                renamedLibrary = RenameDocumentLibraryAs(document, fileName);
+                                renamedLibrary = RenameDocumentLibraryAs(documentToSave, fileName);
                                 if (renamedLibrary != null)
                                     documentToSave = renamedLibrary.Document;
                             }
@@ -1348,29 +1354,33 @@ namespace pwiz.Skyline
                 renamedLibrary?.Dispose();
             }
 
-            // The save succeeded. Now that the .sky file has been written, update the open document to
-            // reference the renamed library. Deferring this until after a successful save avoids leaving
-            // the open document pointing at a renamed library when the save is cancelled or fails.
-            if (renamedLibrary != null)
+            // The save succeeded. Now that the .sky file has been written, update the open document with
+            // the audit log entry for the save, and to reference the renamed library. Deferring this until
+            // after a successful save avoids leaving the open document pointing at a renamed library, or
+            // saying that it was saved, when the save is cancelled or fails.
+            if (!ReferenceEquals(documentToSave, document))
             {
-                if (!SetDocument(renamedLibrary.Document, document))
+                if (!SetDocument(documentToSave, document))
                 {
                     // A background loader changed the document while it was being saved (rare).
-                    // Reapply the library rename to the current document.
+                    // Reapply the audit log entries and the library rename to the current document.
                     SrmDocument docOriginal, docNew;
                     do
                     {
                         docOriginal = Document;
-                        docNew = ChangeDocumentLibraryName(docOriginal, fileName);
+                        docNew = AddSavedEntries(docOriginal);
+                        if (renamedLibrary != null)
+                            docNew = ChangeDocumentLibraryName(docNew, fileName);
                     }
                     while (!SetDocument(docNew, docOriginal));
                     document = docNew;
                 }
                 else
                 {
-                    document = renamedLibrary.Document;
+                    document = documentToSave;
                 }
             }
+            _openedEntry = null;
 
             DocumentFilePath = fileName;
             _savedVersion = document.UserRevisionIndex;
@@ -1407,7 +1417,7 @@ namespace pwiz.Skyline
             }
 
             // After optimizing, so the results file is recorded as this save left it
-            RecordSaveOnPanorama(document, fileName);
+            RecordSaveOnPanorama(documentToSave, fileName);
 
             // CONSIDER: it might be possible to remove the DocumentSaved event by moving DocumentFilePath into SrmSettings.
             //           DocumentSaved lets subscribers know about a new DocumentFilePath. Example: FilesTree uses this event 
