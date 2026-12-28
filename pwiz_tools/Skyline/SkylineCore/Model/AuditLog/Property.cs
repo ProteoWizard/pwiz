@@ -43,15 +43,6 @@ namespace pwiz.Skyline.Model.AuditLog
 
             PropertyInfo = new PropertyInfoWrapper(propertyInfo);
             _trackAttribute = trackAttribute;
-            var logValueAttribute = propertyInfo.GetCustomAttribute<LogValueAttribute>();
-            if (logValueAttribute != null)
-            {
-                var logValueProperty = propertyInfo.DeclaringType?.GetProperty(logValueAttribute.PropertyName);
-                Assume.IsNotNull(logValueProperty, logValueAttribute.PropertyName);
-                // ReSharper disable once PossibleNullReferenceException
-                PropertyInfo.PropertyType = logValueProperty.PropertyType;
-                PropertyInfo.GetValue = logValueProperty.GetValue;
-            }
         }
 
         // Only to be accessed from this class or tests

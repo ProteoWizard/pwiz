@@ -670,9 +670,7 @@ namespace pwiz.Skyline.FileUI
             [Track]
             public bool AddToExistingReplicate { get; private set; }
             [Track]
-            [LogValue(nameof(OptimizationLogText))]
-            public string Optimization { get {return _optimizeFunc();} }
-            public ILocalizableText OptimizationLogText { get { return AuditLogTextUtil.FromLocalizedText(Optimization, ModelResources.ResourceManager); } }
+            public ILocalizableText Optimization { get { return AuditLogTextUtil.FromLocalizedText(_optimizeFunc(), ModelResources.ResourceManager); } }
             [Track(ignoreDefaultParent:true)]
             public MultiFileLoader.ImportResultsSimultaneousFileOptions FileImportOption { get; private set; }
             [Track]

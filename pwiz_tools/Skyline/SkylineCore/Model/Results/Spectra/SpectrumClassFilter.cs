@@ -299,7 +299,7 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 var spectrumClassColumn = SpectrumClassColumn.FindColumn(filterSpec.ColumnId);
                 if (spectrumClassColumn == null)
                 {
-                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, filterSpec.Operation?.DisplayName, filterSpec.Predicate.InvariantOperandText));
+                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, filterSpec.Operation?.DisplayName.ToString(), filterSpec.Predicate.InvariantOperandText));
                 }
                 else
                 {

@@ -43,7 +43,7 @@ namespace pwiz.Common.DataBinding.Controls
         public void SetPropertyDescriptor(DataPropertyDescriptor propertyDescriptor)
         {
             PropertyDescriptor = propertyDescriptor;
-            PopulateCombo(comboOperation1, FilterOperations.OP_HAS_ANY_VALUE.DisplayName, propertyDescriptor);
+            PopulateCombo(comboOperation1, FilterOperations.OP_HAS_ANY_VALUE.DisplayName.ToString(), propertyDescriptor);
             PopulateCombo(comboOperation2, Resources.QuickFilterForm_SetPropertyDescriptor_No_other_filter, propertyDescriptor);
             Text = string.Format(Resources.QuickFilterForm_SetPropertyDescriptor_Show_rows_where__0____, propertyDescriptor.DisplayName);
         }
@@ -64,7 +64,7 @@ namespace pwiz.Common.DataBinding.Controls
                 }
                 else
                 {
-                    displayName = filterOperation.DisplayName;
+                    displayName = filterOperation.DisplayName.ToString();
                 }
                 comboBox.Items.Add(new FilterItem(displayName, filterOperation));
             }

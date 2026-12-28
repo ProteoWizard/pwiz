@@ -653,9 +653,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public string FileName => Path.GetFileName(FilePath);
             public ScoreType ScoreType { get; set; }
             [Track]
-            [LogValue(nameof(ScoreTypeNameLogText))]
-            public string ScoreTypeName => ScoreType?.ToString();
-            public ILocalizableText ScoreTypeNameLogText => AuditLogTextUtil.FromLocalizedText(ScoreTypeName, pwiz.BiblioSpec.Properties.Resources.ResourceManager);
+            public ILocalizableText ScoreTypeName => AuditLogTextUtil.FromLocalizedText(ScoreType?.ToString(), pwiz.BiblioSpec.Properties.Resources.ResourceManager);
             public bool CanSetScore => ScoreType != null && ScoreType.CanSet;
             [Track]
             public double? ScoreThreshold { get; set; }

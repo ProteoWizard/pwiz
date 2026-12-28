@@ -516,7 +516,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 MaxVariableMods = maxVariableMods;
                 FragmentIons = fragmentIons;
                 Ms2Analyzer = ms2Analyzer;
-                ScoreType = scoreType;
+                ScoreType = AuditLogTextUtil.FromLocalizedText(scoreType, PropertyNames.ResourceManager);
                 ScoreThreshold = scoreThreshold;
             }
 
@@ -541,9 +541,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track(defaultValues:typeof(DefaultValuesNull))]
             public string Ms2Analyzer { get; private set; }
             [Track]
-            [LogValue(nameof(ScoreTypeLogText))]
-            public string ScoreType { get; private set; }
-            public ILocalizableText ScoreTypeLogText { get { return AuditLogTextUtil.FromLocalizedText(ScoreType, PropertyNames.ResourceManager); } }
+            public ILocalizableText ScoreType { get; private set; }
             [Track]
             public double ScoreThreshold { get; private set; }
         }

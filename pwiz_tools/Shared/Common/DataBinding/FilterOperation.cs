@@ -29,9 +29,7 @@ namespace pwiz.Common.DataBinding
     {
         string OpName { get; }
         [Track]
-        [LogValue(nameof(AuditLogDisplayName))]
-        string DisplayName { get; }
-        ILocalizableText AuditLogDisplayName { get; }
+        ILocalizableText DisplayName { get; }
         string ShortDisplayName { get; }
         string OpSymbol { get; }
         bool IsValidFor(ColumnDescriptor columnDescriptor);
@@ -115,18 +113,14 @@ namespace pwiz.Common.DataBinding
                 OpName = opName;
             }
             public string OpName { get; private set; }
-            public string DisplayName
-            {
-                get { return Resources.ResourceManager.GetString(DisplayNameKey); }
-            }
-            public ILocalizableText AuditLogDisplayName
+            public ILocalizableText DisplayName
             {
                 get { return AuditLogFormat.Format(Resources.ResourceManager, DisplayNameKey); }
             }
             protected abstract string DisplayNameKey { get; }
             public virtual string ShortDisplayName
             {
-                get { return DisplayName; }
+                get { return DisplayName.ToString(); }
             }
 
             public virtual string OpSymbol

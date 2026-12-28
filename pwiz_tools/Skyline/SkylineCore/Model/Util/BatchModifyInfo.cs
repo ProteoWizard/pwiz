@@ -36,23 +36,19 @@ namespace pwiz.Skyline.Model.Util
 
         /// <param name="batchModifyAction">The kind of change</param>
         /// <param name="viewName">The name of the view the grid shows</param>
-        /// <param name="viewNameLogText">The view name as it is written in the audit log</param>
         /// <param name="rowFilter">The filter on the rows the grid shows</param>
         /// <param name="getExtraInfo">Gives extra text for the audit log, which may be known only once the operation is done</param>
-        public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, ILocalizableText viewNameLogText, RowFilter rowFilter, Func<ILocalizableText> getExtraInfo = null)
+        public BatchModifyInfo(BatchModifyAction batchModifyAction, ILocalizableText viewName, RowFilter rowFilter, Func<ILocalizableText> getExtraInfo = null)
         {
             BatchModifyAction = batchModifyAction;
             ViewName = viewName;
-            ViewNameLogText = viewNameLogText;
             Filter = rowFilter;
             _getExtraInfo = getExtraInfo;
         }
 
         public BatchModifyAction BatchModifyAction { get; private set; }
         [Track(defaultValues: typeof(DefaultValuesNull))]
-        [LogValue(nameof(ViewNameLogText))]
-        public string ViewName { get; private set; }
-        public ILocalizableText ViewNameLogText { get; private set; }
+        public ILocalizableText ViewName { get; private set; }
         [TrackChildren]
         public RowFilter Filter { get; private set; }
         public ILocalizableText ExtraInfo { get { return _getExtraInfo?.Invoke(); } }

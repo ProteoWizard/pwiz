@@ -75,12 +75,12 @@ namespace pwiz.Common.DataBinding.Controls.Editor
                 row.Cells[colFilterOperand.Index].Value = filterInfo.FilterSpec.Predicate.GetOperandDisplayText(filterInfo.ColumnDescriptor);
             }
             var filterOpCell = (DataGridViewComboBoxCell)row.Cells[colFilterOperation.Index];
-            filterOpCell.Value = filterInfo.FilterSpec.Predicate.FilterOperation.DisplayName;
+            filterOpCell.Value = filterInfo.FilterSpec.Predicate.FilterOperation.DisplayName.ToString();
             var filterOpItems = FilterOperations.ListOperations()
                 .Where(filterOp => filterOp == filterInfo.FilterSpec.Predicate.FilterOperation
                                    || filterInfo.ColumnDescriptor == null
                                    || filterOp.IsValidFor(filterInfo.ColumnDescriptor))
-                .Select(filterOp => filterOp.DisplayName)
+                .Select(filterOp => filterOp.DisplayName.ToString())
                 .ToArray();
             filterOpCell.DataSource = filterOpItems;
             if (!filterInfo.FilterSpec.Operation.HasOperand())
@@ -110,7 +110,7 @@ namespace pwiz.Common.DataBinding.Controls.Editor
 
         private IFilterOperation FilterOperationFromDisplayName(string displayName)
         {
-            return FilterOperations.ListOperations().FirstOrDefault(filterOp => filterOp.DisplayName == displayName);
+            return FilterOperations.ListOperations().FirstOrDefault(filterOp => filterOp.DisplayName.ToString() == displayName);
         }
 
         protected override IEnumerable<PropertyPath> GetSelectedPaths()
@@ -339,7 +339,7 @@ namespace pwiz.Common.DataBinding.Controls.Editor
             bool found = false;
             for (int i = 0; i < dataGridViewComboBoxEditingControl.Items.Count; i++)
             {
-                if (Equals(dataGridViewComboBoxEditingControl.Items[i], filterOperation.DisplayName))
+                if (Equals(dataGridViewComboBoxEditingControl.Items[i], filterOperation.DisplayName.ToString()))
                 {
                     dataGridViewComboBoxEditingControl.SelectedIndex = i;
                     found = true;

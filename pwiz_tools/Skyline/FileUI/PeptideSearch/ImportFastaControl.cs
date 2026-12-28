@@ -288,7 +288,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 FastaFile = AuditLogPath.Create(fastaFile);
                 FastaText = fastaText;
                 FastaImportTargetsFile = AuditLogPath.Create(fastaImportTargetsFile);
-                DecoyGenerationMethod = decoyGenerationMethod;
+                DecoyGenerationMethod = DecoyGeneration.GetAuditLogText(decoyGenerationMethod);
                 NumDecoys = numDecoys;
                 AutoTrain = autoTrain;
                 QValueFilter = qValueFilter;
@@ -313,9 +313,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track(defaultValues: typeof(DefaultValuesNull))]
             public AuditLogPath FastaImportTargetsFile { get; private set; }
             [Track]
-            [LogValue(nameof(DecoyGenerationMethodLogText))]
-            public string DecoyGenerationMethod { get; private set; }
-            public ILocalizableText DecoyGenerationMethodLogText { get { return DecoyGeneration.GetAuditLogText(DecoyGenerationMethod); } }
+            public ILocalizableText DecoyGenerationMethod { get; private set; }
             [Track]
             public double? NumDecoys { get; private set; }
             [Track]

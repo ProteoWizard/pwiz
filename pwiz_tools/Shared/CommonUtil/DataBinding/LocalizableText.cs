@@ -264,6 +264,14 @@ namespace pwiz.Common.DataBinding
             return ResourceManager.GetString(ResourceName, localizer.Language) ?? ResourceName;
         }
 
+        /// <summary>
+        /// The text in the current language.
+        /// </summary>
+        public override string ToString()
+        {
+            return GetText(new DataSchemaLocalizer(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture));
+        }
+
         protected bool Equals(ResourceText other)
         {
             return ResourceManager.BaseName == other.ResourceManager.BaseName && ResourceName == other.ResourceName &&

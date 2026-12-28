@@ -813,13 +813,7 @@ namespace pwiz.Skyline.Model.DocSettings
         }
 
         [Track]
-        [LogValue(nameof(UnitsLogText))]
-        public string Units
-        {
-            get { return IonMobilityFilter.IonMobilityUnitsL10NString(IonMobility.Units); }
-        }
-
-        public ILocalizableText UnitsLogText
+        public ILocalizableText Units
         {
             get { return IonMobilityFilter.IonMobilityUnitsLogText(IonMobility.Units); }
         }

@@ -466,23 +466,6 @@ namespace pwiz.Common.SystemUtil
     /// <summary>
     /// Use this attribute on properties where you do not want to recurse into the sub-properties.
     /// </summary>
-    /// <summary>
-    /// Names the property of the same object whose value the audit log records in place of the value
-    /// of the property with this attribute. It is for a property whose value is text in the current
-    /// language, such as the display name of a choice. The other property gives the same text as an
-    /// <see cref="ILocalizableText"/>, and the property with this attribute gives the name in the log.
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Property)]
-    public class LogValueAttribute : Attribute
-    {
-        public LogValueAttribute(string propertyName)
-        {
-            PropertyName = propertyName;
-        }
-
-        public string PropertyName { get; }
-    }
-
     [AttributeUsage(AttributeTargets.Property)]
     public class TrackAttribute : TrackAttributeBase
     {

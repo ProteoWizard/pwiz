@@ -80,10 +80,7 @@ namespace pwiz.Skyline.UtilUI
         public DataGridView DataGridView { get; }
 
         /// <summary>The view name recorded in the audit log for a paste; null for an unbound grid.</summary>
-        protected virtual string ViewName => null;
-
-        /// <summary>The view name as it is written in the audit log; null for an unbound grid.</summary>
-        protected virtual ILocalizableText ViewNameLogText => null;
+        protected virtual ILocalizableText ViewName => null;
 
         /// <summary>The row filter recorded in the audit log for a paste; empty for an unbound grid.</summary>
         protected virtual RowFilter RowFilter => RowFilter.Empty;
@@ -133,7 +130,7 @@ namespace pwiz.Skyline.UtilUI
                 var logLines = new List<ILocalizableText>();
                 return PerformUndoableOperation(UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste,
                     monitor => Paste(monitor, reader, logLines),
-                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, ViewNameLogText, RowFilter, () => AuditLogTextUtil.LineSeparate(logLines)));
+                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, RowFilter, () => AuditLogTextUtil.LineSeparate(logLines)));
             }
         }
 
@@ -406,7 +403,7 @@ namespace pwiz.Skyline.UtilUI
             {
                 return PerformUndoableOperation(
                     UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Clear_cells, ClearCells,
-                    new BatchModifyInfo(BatchModifyAction.Clear, ViewName, ViewNameLogText, RowFilter));
+                    new BatchModifyInfo(BatchModifyAction.Clear, ViewName, RowFilter));
             }
 
             return base.HandleKey(e);
@@ -414,9 +411,7 @@ namespace pwiz.Skyline.UtilUI
 
         private SkylineDataSchema SkylineDataSchema => BindingListSource?.ViewInfo?.DataSchema as SkylineDataSchema;
 
-        protected override string ViewName => BindingListSource?.ViewInfo?.Name;
-
-        protected override ILocalizableText ViewNameLogText => SkylineViewContext.GetViewNameLogText(BindingListSource);
+        protected override ILocalizableText ViewName => SkylineViewContext.GetViewNameLogText(BindingListSource);
 
         protected override RowFilter RowFilter => BindingListSource?.RowFilter ?? RowFilter.Empty;
 
