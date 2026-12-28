@@ -2,6 +2,7 @@
  * Original author: John Chilton <jchilton .at. uw.edu>,
  *                  Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2011 University of Washington - Seattle, WA
  * 
@@ -497,6 +498,12 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 {
                     using (var fileSaver = new FileSaver(path))
                     {
+                        if (!fileSaver.CanSave(this))
+                        {
+                            textDatabase.Focus();
+                            return;
+                        }
+
                         IrtDb db;
                         if (!File.Exists(path))
                         {
@@ -565,8 +572,30 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 MessageDlg.Show(this, GetModeUIHelper().Translate(IrtResources.EditIrtCalcDlg_OkDialog_Failure_updating_peptides_in_the_iRT_database___The_database_may_be_out_of_synch_));
                 return;
             }
+            catch (UnauthorizedAccessException x)
+            {
+                ShowSaveFailure(path, x);
+                return;
+            }
+            catch (IOException x)
+            {
+                ShowSaveFailure(path, x);
+                return;
+            }
 
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Reports a failure writing the iRT database file, e.g. because the user lacks write
+        /// access to it or another process holds it open, leaving the dialog open with its edits.
+        /// </summary>
+        private void ShowSaveFailure(string path, Exception x)
+        {
+            MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                string.Format(IrtResources.EditIrtCalcDlg_OkDialog_Failed_to_save_the_iRT_database__0__, path),
+                x.Message), x);
+            textDatabase.Focus();
         }
 
         /// <summary>
