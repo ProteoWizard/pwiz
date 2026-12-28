@@ -141,7 +141,7 @@ namespace pwiz.Skyline.Model.DocSettings
         void IXmlSerializable.WriteXml(XmlWriter writer)
         {
             if (PanoramaUri != null)
-                writer.WriteAttributeIfString(ATTR.panorama_uri, PanoramaUri.ToString());
+                writer.WriteAttributeIfString(ATTR.panorama_uri, PanoramaUri.AbsoluteUri);
             writer.WriteAttribute(ATTR.remember_files, RememberFiles, true);
             writer.WriteAttribute(ATTR.max_file_mb, MaxFileMegabytes ?? NO_LIMIT, DEFAULT_MAX_FILE_MEGABYTES);
             writer.WriteAttribute(ATTR.hash_results_files, HashResultsFiles, false);

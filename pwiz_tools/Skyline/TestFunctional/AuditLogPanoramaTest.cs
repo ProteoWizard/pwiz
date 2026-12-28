@@ -51,7 +51,7 @@ namespace pwiz.SkylineTestFunctional
     public class AuditLogPanoramaTest : AbstractFunctionalTestEx
     {
         private const string SERVER_URI = "https://part11.example.com/";
-        private const string PART11_FOLDER = "Regulated";
+        private const string PART11_FOLDER = "Regulated Study #1";
         private const string OTHER_FOLDER = "Unregulated";
         private const string NOT_PART11_MESSAGE = "This folder is not set up for 21 CFR Part 11 audit logs";
         private const string SIGNER_NAME = "Test Signer";
@@ -149,7 +149,7 @@ namespace pwiz.SkylineTestFunctional
 
             PickFolderAndRecord(documentSettingsDlg);
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
-            Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogSettings.PanoramaUri);
+            Assert.AreEqual(new Uri(SERVER_URI + "home/" + Uri.EscapeDataString(PART11_FOLDER)), dataSettings.AuditLogSettings.PanoramaUri);
             Assert.IsTrue(dataSettings.AuditLogging);
             AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             // Turning audit logging off would end the record, so it must wait until recording stops
@@ -517,7 +517,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 if (Unreachable)
                     throw new PanoramaServerException(messageOnError);
-                if (!uri.AbsolutePath.StartsWith(@"/home/" + PART11_FOLDER + @"/"))
+                if (!uri.AbsolutePath.StartsWith(@"/home/" + Uri.EscapeDataString(PART11_FOLDER) + @"/"))
                     throw new PanoramaServerException(NOT_PART11_MESSAGE);
                 lock (_lock)
                 {

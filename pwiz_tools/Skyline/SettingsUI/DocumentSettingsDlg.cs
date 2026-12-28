@@ -428,7 +428,9 @@ namespace pwiz.Skyline.SettingsUI
                 var server = picker.FolderBrowser.GetActiveServer();
                 if (server == null || string.IsNullOrEmpty(picker.SelectedPath))
                     return;
-                folderUri = new Uri(server.URI, picker.SelectedPath.Trim('/'));
+                // The server gives folder names as they appear to the user, for example with spaces
+                var folderNames = picker.SelectedPath.Trim('/').Split('/');
+                folderUri = new Uri(server.URI, string.Join(@"/", folderNames.Select(Uri.EscapeDataString)));
             }
 
             var documentGuid = _originalSettings.AuditLogging ? _originalSettings.DocumentGuid : _newDocumentGuid;
