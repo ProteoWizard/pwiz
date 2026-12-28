@@ -3732,6 +3732,8 @@ namespace pwiz.Skyline
             SetResultIndexOnGraphs(_listGraphPeakArea, false);
             SetResultIndexOnGraphs(_listGraphMassError, false);
             SetResultIndexOnGraphs(_listGraphDetections, false);
+            TrackReplicateInSummaryZooming();
+            SynchronizeSummaryZooming();
 
             var liveResultsGrid = _resultsGridForm;
             if (null != liveResultsGrid)
