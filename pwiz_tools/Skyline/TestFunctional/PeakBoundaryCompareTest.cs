@@ -65,6 +65,7 @@ namespace pwiz.SkylineTestFunctional
             AddModel(comparePeakPickingDlg, "skyline_default_plus");
             AddModel(comparePeakPickingDlg, "full model");
             CheckNumberComparisons(comparePeakPickingDlg, 3, 3, 3, 3);
+            CheckGridRowsShared(comparePeakPickingDlg);
 
             int numberResults = 0;
             RunUI(() =>
@@ -379,6 +380,27 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => addPeakCompareDlg.FilePath = peakBoundariesApex);
             MessageDlgError(addPeakCompareDlg.OkDialog, string.Format(Resources.AddPeakCompareDlg_OkDialog_Error_applying_imported_peak_boundaries___0_,
                 string.Format(Resources.PeakBoundaryImporter_Import_The_value___0___on_line__1__is_not_a_valid_time_, "bad_apex", 3)));
+        }
+
+        /// <summary>
+        /// The grids must be filled with a single binding reset. Filling them with one ItemAdded
+        /// notification per row gives every row its own cells, each registered with the WinForms
+        /// keyboard tooltip tracking, which slowed all later garbage collection in the process.
+        /// </summary>
+        private static void CheckGridRowsShared(ComparePeakPickingDlg comparePeakPickingDlg)
+        {
+            const int maxRowObjects = 10;
+            RunUI(() =>
+            {
+                Assert.IsTrue(comparePeakPickingDlg.CountDetailsGridEntries > 10 * maxRowObjects);
+                Assert.IsTrue(comparePeakPickingDlg.CountCompareGridEntries > 10 * maxRowObjects);
+                Assert.IsTrue(comparePeakPickingDlg.CountDetailsGridRowObjects <= maxRowObjects,
+                    string.Format("Details grid has {0} row objects for {1} rows",
+                        comparePeakPickingDlg.CountDetailsGridRowObjects, comparePeakPickingDlg.CountDetailsGridEntries));
+                Assert.IsTrue(comparePeakPickingDlg.CountCompareGridRowObjects <= maxRowObjects,
+                    string.Format("Compare grid has {0} row objects for {1} rows",
+                        comparePeakPickingDlg.CountCompareGridRowObjects, comparePeakPickingDlg.CountCompareGridEntries));
+            });
         }
 
         private static void CheckNumberResults(ComparePeakPickingDlg comparePeakPickingDlg, int numResults)

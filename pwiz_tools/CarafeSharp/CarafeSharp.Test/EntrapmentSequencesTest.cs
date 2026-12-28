@@ -140,6 +140,39 @@ namespace pwiz.CarafeSharp.Test
             return new ModifiedPrecursorMzFilter(settings, new[] { 2 }, minMz, maxMz, nTerm);
         }
 
+        /// <summary>
+        /// The default decoy exchanges the 2nd and penultimate residues, as Osprey's
+        /// DecoyGenerator does by default; the next pair inward when those two are the same or
+        /// I and L, or when the exchange collides with a target-side sequence; the reversal only
+        /// after every swap fails.
+        /// </summary>
+        [TestMethod]
+        public void TestSwapDecoys()
+        {
+            var none = new HashSet<string>();
+            Assert.AreEqual(@"AHDEFGCK", EntrapmentSequences.GenerateSwapDecoy(@"ACDEFGHK", none, none, true));
+            // PEPTIDEK has E at both positions, so (2, 6) is next. Ungated that swap is the decoy;
+            // gated, it and every other inward swap keep 6 of 14 b/y ions (over the 0.4 limit), so
+            // the reversal is.
+            Assert.AreEqual(@"PEETIDPK", EntrapmentSequences.GenerateSwapDecoy(@"PEPTIDEK", none, none, false));
+            Assert.AreEqual(@"EDITPEPK", EntrapmentSequences.GenerateSwapDecoy(@"PEPTIDEK", none, none, true));
+            Assert.IsNull(EntrapmentSequences.SwapResidues(@"AIDEFGLK", 1, 6));
+
+            // An inward swap keeps 6 of the 2(n - 1) b/y ions, so it passes the gate from nine
+            // residues up: ACDEFGHIK's first swap is taken, and (2, 7) is the decoy.
+            var taken = new HashSet<string> { @"AIDEFGHCK" };
+            Assert.AreEqual(@"ACIEFGHDK", EntrapmentSequences.GenerateSwapDecoy(@"ACDEFGHIK", taken,
+                EntrapmentSequences.IlNormalizedSet(taken), true));
+
+            // Nothing to exchange in a six-residue run of one amino acid but the C terminus: the
+            // reverse-then-cycle rule decides, and here it finds nothing either.
+            Assert.IsNull(EntrapmentSequences.GenerateSwapDecoy(@"AAAAAK", none, none, true));
+
+            Assert.IsTrue(EntrapmentSequences.IsSwapOf(@"ACDEFGHK", @"AHDEFGCK"));
+            Assert.IsTrue(EntrapmentSequences.IsSwapOf(@"ACDEFGHIK", @"ACIEFGHDK"));
+            Assert.IsFalse(EntrapmentSequences.IsSwapOf(@"ACDEFGHK", EntrapmentSequences.ReversePreservingCterm(@"ACDEFGHK")));
+        }
+
         private static void AssertShuffles(string sequence, string seed42, string seed42Attempt5, string seed24)
         {
             Assert.AreEqual(seed42, EntrapmentSequences.ShufflePreservingCterm(sequence, 42));

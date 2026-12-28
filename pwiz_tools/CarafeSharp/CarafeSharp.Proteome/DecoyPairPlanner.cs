@@ -39,6 +39,7 @@ namespace pwiz.CarafeSharp.Proteome
     /// the same way with IsEntrapment set. Groups are visited in pair-index order and PairIDs
     /// count from 1. Method is how a row's sequence was made from the row it was made from:
     /// <c>reverse</c> on a decoy that is the C-terminus-preserving reverse of its target, else
+    /// <c>swap</c> on one with a pair of residues exchanged (<c>-swap_decoys</c>), else
     /// <c>cycle</c>; on an entrapment target, the manifest's <c>entrapment_method</c>
     /// (<c>shuffle</c>, <c>foreign</c>) when it has the column; null on an original target.
     /// <para>
@@ -134,7 +135,10 @@ namespace pwiz.CarafeSharp.Proteome
             {
                 return;
             }
-            string method = EntrapmentSequences.ReversePreservingCterm(targetSequence) == decoySequence ? @"reverse" : @"cycle";
+            // The reversal first: a short reversal can equal a swap, and reversal is the default.
+            string method = EntrapmentSequences.ReversePreservingCterm(targetSequence) == decoySequence ? @"reverse"
+                : EntrapmentSequences.IsSwapOf(targetSequence, decoySequence) ? @"swap"
+                : @"cycle";
             var decoyBuckets = BucketByChargeAndMods(decoys).ToDictionary(b => b.Key, b => b.Value, StringComparer.Ordinal);
             foreach (var bucket in BucketByChargeAndMods(targets))
             {

@@ -79,11 +79,11 @@ namespace pwiz.Osprey.Core {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to shuffled-sequence.
+        ///   Looks up a localized string similar to swapped-sequence.
         /// </summary>
-        public static string DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence {
+        public static string DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence {
             get {
-                return ResourceManager.GetString("DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence", resourceCulture);
+                return ResourceManager.GetString("DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence", resourceCulture);
             }
         }
         

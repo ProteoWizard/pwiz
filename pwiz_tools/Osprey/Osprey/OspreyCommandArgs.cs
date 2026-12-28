@@ -602,9 +602,27 @@ namespace pwiz.Osprey
             (c, p) => c._config.StripEntrapment = true)
             { Scope = OspreyPropertyScope.search, DescriptionArgs = () => new object[] { LibrarySource.EXT_BLIB, ARG_MODEL_DIAGNOSTICS.ArgumentText } };
 
+        // One choice for whichever path makes the decoys: DecoyGenerator from a -l library's
+        // targets, or the --fasta library build (CarafeSharp's digest, predicted like the
+        // targets). A library that supplies its decoys refuses it (Program.ValidateArgs).
+        public static readonly OspreyArgument ARG_DECOY_METHOD = new OspreyArgument(OspreyArgNames.DECOY_METHOD,
+            new[] { DECOY_METHOD_REVERSE, DECOY_METHOD_SWAP },
+            (c, p) =>
+            {
+                c._config.DecoyMethod = ParseDecoyMethod(p);
+                c._config.DecoyMethodGiven = true;
+            })
+            {
+                Scope = OspreyPropertyScope.search,
+                DescriptionArgs = () => new object[] { DECOY_METHOD_SWAP, DECOY_METHOD_REVERSE, ARG_LIBRARY.ArgumentText,
+                    ARG_FASTA.ArgumentText, ARG_DECOYS_IN_LIBRARY.ArgumentText }
+            };
+        public const string DECOY_METHOD_SWAP = @"swap";
+        public const string DECOY_METHOD_REVERSE = @"reverse";
+
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_DECOYS =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Decoys, true,
-                ARG_DECOYS_IN_LIBRARY, ARG_DECOY_PAIRING_MANIFEST, ARG_STRIP_ENTRAPMENT);
+                ARG_DECOY_METHOD, ARG_DECOYS_IN_LIBRARY, ARG_DECOY_PAIRING_MANIFEST, ARG_STRIP_ENTRAPMENT);
 
         // --- Training Export ---------------------------------------------------------------
         // A PerFileRescoring product (docs/22-training-export.md; P17 in
@@ -1283,6 +1301,15 @@ namespace pwiz.Osprey
                     return null;
                 return v is Enum e ? e.ToString().ToLowerInvariant() : Convert.ToString(v, CultureInfo.InvariantCulture);
             };
+        }
+
+        private static DecoyMethod ParseDecoyMethod(NameValuePair p)
+        {
+            if (string.Equals(p.Value, DECOY_METHOD_SWAP, StringComparison.OrdinalIgnoreCase))
+                return DecoyMethod.Swap;
+            if (string.Equals(p.Value, DECOY_METHOD_REVERSE, StringComparison.OrdinalIgnoreCase))
+                return DecoyMethod.Reverse;
+            throw new ArgumentException(InvalidValueMessage(p, ARG_DECOY_METHOD.Values));
         }
 
         private static int ParseFdrBenchPass(NameValuePair p)

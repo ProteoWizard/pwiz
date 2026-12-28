@@ -1023,6 +1023,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} does not apply with {1}: the library supplies the decoys..
+        /// </summary>
+        public static string Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_ {
+            get {
+                return ResourceManager.GetString("Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} needs {1}..
         /// </summary>
         public static string Program_LibraryBuildError__0__needs__1__ {

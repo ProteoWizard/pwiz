@@ -115,6 +115,24 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to How a decoy is made from its target: {1} (the default) reverses all but the C-terminal residue....
+        /// </summary>
+        public static string _decoy_method {
+            get {
+                return ResourceManager.GetString("_decoy_method", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Decoy method.
+        /// </summary>
+        public static string _decoy_method_property {
+            get {
+                return ResourceManager.GetString("_decoy_method_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Trust decoys already in the spectral library instead of generating reverse decoys. Stops with an error if none are recognized..
         /// </summary>
         public static string _decoys_in_library {

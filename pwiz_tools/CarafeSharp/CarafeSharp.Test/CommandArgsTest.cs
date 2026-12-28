@@ -65,7 +65,7 @@ namespace pwiz.CarafeSharp.Test
             @"model_dir ms2_model verbose ai_version pretrained model model_info activation analyzer rt_model rt_align " +
             @"rt_select rt_reference library_contract " +
             @"printPTM nm cs ez skyline valid use_all_peaks I2L clip_n_m rf xic export_mgf " +
-            @"no_masking no_similarity_gate ignore_pairing_errors entrapment no_decoys mz_filter " +
+            @"no_masking no_similarity_gate swap_decoys ignore_pairing_errors entrapment no_decoys mz_filter " +
             @"y1 fast ccs torch_compile help " +
             @"log_file timestamp memstamp";
 

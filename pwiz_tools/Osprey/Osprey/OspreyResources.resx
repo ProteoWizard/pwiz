@@ -496,6 +496,9 @@
   <data name="Program_LibraryBuildError_Model_file_not_found___0_" xml:space="preserve">
     <value>Model file not found: {0}</value>
   </data>
+  <data name="Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_" xml:space="preserve">
+    <value>{0} does not apply with {1}: the library supplies the decoys.</value>
+  </data>
   <data name="Program_LibraryBuildError__0__needs__1__" xml:space="preserve">
     <value>{0} needs {1}.</value>
   </data>
