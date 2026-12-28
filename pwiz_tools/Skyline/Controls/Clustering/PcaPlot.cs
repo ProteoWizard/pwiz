@@ -30,9 +30,10 @@ using pwiz.Common.DataBinding.Clustering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Clustering;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering
@@ -127,7 +128,7 @@ namespace pwiz.Skyline.Controls.Clustering
             if (Clusterer.RowHeaderLevels.Any())
             {
                 newDatasetOptions.Add(Tuple.Create(
-                    TextUtil.SpaceSeparate(Clusterer.RowHeaderLevels.Select(pd => pd.ColumnCaption.GetCaption(Localizer))),
+                    TextUtil.SpaceSeparate(Clusterer.RowHeaderLevels.Select(pd => pd.ColumnCaption.GetText(Localizer))),
                     (PivotedProperties.SeriesGroup)null));
             }
 
@@ -142,7 +143,7 @@ namespace pwiz.Skyline.Controls.Clustering
                 var columnHeaders = Clusterer.Properties.GetColumnHeaders(seriesGroup).ToList();
                 if (columnHeaders.Any())
                 {
-                    caption = TextUtil.SpaceSeparate(columnHeaders.Select(c => c.SeriesCaption.GetCaption(Localizer)));
+                    caption = TextUtil.SpaceSeparate(columnHeaders.Select(c => c.SeriesCaption.GetText(Localizer)));
                 }
                 else
                 {
@@ -150,7 +151,7 @@ namespace pwiz.Skyline.Controls.Clustering
                         Clusterer.Properties.GetColumnRole(series) is ClusterRole.Transform).ToList();
                     if (values.Any())
                     {
-                        caption = TextUtil.SpaceSeparate(values.Select(v => v.SeriesCaption.GetCaption(Localizer)));
+                        caption = TextUtil.SpaceSeparate(values.Select(v => v.SeriesCaption.GetText(Localizer)));
                     }
                     else
                     {
@@ -209,12 +210,12 @@ namespace pwiz.Skyline.Controls.Clustering
                 _pcaChoice = _pcaChoice.ConstrainComponents(numberOfDimensions);
                 pointLists = GetColumnPointPairLists(seriesGroup, _pcaChoice.XComponent, _pcaChoice.YComponent);
                 graphTitle = TextUtil.SpaceSeparate(
-                    valueSeriesList.Select(series => series.SeriesCaption.GetCaption(Localizer)));
+                    valueSeriesList.Select(series => series.SeriesCaption.GetText(Localizer)));
                 if (clusteredProperties.RowHeaders.Any())
                 {
                     graphTitle += ClusteringResources.PcaPlot_UpdateGraph__Across_ +
                                   TextUtil.SpaceSeparate(
-                                      clusteredProperties.RowHeaders.Select(pd => pd.ColumnCaption.GetCaption(Localizer)));
+                                      clusteredProperties.RowHeaders.Select(pd => pd.ColumnCaption.GetText(Localizer)));
                 }
 
             }
@@ -378,14 +379,14 @@ namespace pwiz.Skyline.Controls.Clustering
 
         public class HeaderLevel
         {
-            public HeaderLevel(IColumnCaption seriesCaption, object headerValue, Color color)
+            public HeaderLevel(ILocalizableText seriesCaption, object headerValue, Color color)
             {
                 Caption = seriesCaption;
                 Value = headerValue;
                 Color = color;
             }
 
-            public IColumnCaption Caption { get; }
+            public ILocalizableText Caption { get; }
             public object Value { get; }
             public Color Color { get; }
 

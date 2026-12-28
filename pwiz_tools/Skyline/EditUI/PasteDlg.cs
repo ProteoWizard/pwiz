@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -34,9 +35,10 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.EditUI
 {
@@ -51,7 +53,7 @@ namespace pwiz.Skyline.EditUI
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             DocumentUiContainer = documentUiContainer;
             _entryCreators = new AuditLogEntryCreatorList();
@@ -1069,7 +1071,7 @@ namespace pwiz.Skyline.EditUI
 
                     if (grid != null)
                     {
-                        extraInfo = grid.GetCopyText();
+                        extraInfo = grid.GetCopyText(GetColumnHeaderLogText);
 
                         if (col != null)
                         {
@@ -1088,6 +1090,19 @@ namespace pwiz.Skyline.EditUI
             }
             SelectedPath = newSelectedPath;
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Audit log text for a column header, from the form's resources when the header is the
+        /// one designed for the column, or else from the resources the code sets headers from.
+        /// </summary>
+        private static string GetColumnHeaderLogText(DataGridViewColumn column)
+        {
+            var formResources = new ComponentResourceManager(typeof(PasteDlg));
+            var key = column.Name + @".HeaderText";
+            if (Equals(formResources.GetString(key), column.HeaderText))
+                return AuditLogFormat.Format(formResources, key);
+            return AuditLogTokens.FromLocalizedText(column.HeaderText, Resources.ResourceManager);
         }
 
         public override void CancelDialog()

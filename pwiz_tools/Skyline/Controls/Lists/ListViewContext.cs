@@ -29,7 +29,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Lists;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.Lists
 {
@@ -80,7 +80,8 @@ namespace pwiz.Skyline.Controls.Lists
                 return null;
             }
             ListItemId? listItemId = null;
-            SkylineDataSchema.ModifyDocument(EditDescription.Message(ListRef.PROTOTYPE.ChangeName(ListName), string.Format(ListsResources.ListViewContext_CommitAddNew_Add_new_item_to_list___0__, ListName)), doc =>
+            SkylineDataSchema.ModifyDocument(EditDescription.Message(ListRef.PROTOTYPE.ChangeName(ListName), ListsResources.ResourceManager,
+                nameof(ListsResources.ListViewContext_CommitAddNew_Add_new_item_to_list___0__), ListName), doc =>
             {
                 var listData = doc.Settings.DataSettings.FindList(ListName);
                 ListItemId newItemId;

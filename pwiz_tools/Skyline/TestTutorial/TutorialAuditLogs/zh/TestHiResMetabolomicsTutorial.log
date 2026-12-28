@@ -29,7 +29,6 @@ Fatty Acid,FA 20:4 omega-6 (AA),C20H24H'8O2,[M-H],1,1.2
 Fatty Acid,FA 22:6 omega-3 (DHA),C22H32O2,[M-H],1,1.1
 Fatty Acid,FA 22:6 omega-3 (DHA),C22H27H'5O2,[M-H],1,1.1
 
-
 Undo Redo : 设定 FA 22:6 omega-3 (DHA) (C22H32O2) 的标准类型
 Summary   : 目标 > Fatty Acid > FA 22:6 omega-3 (DHA) (C22H32O2) > 标准类型 从 缺失 更改到 "替代标准"
 All Info  :

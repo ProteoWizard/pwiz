@@ -19,7 +19,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SQLite;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -35,6 +34,7 @@ using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 using ExcelDataReader;
 using JetBrains.Annotations;
+using Microsoft.Data.Sqlite;
 // using Microsoft.Diagnostics.Runtime; only needed for stack dump logic, which is currently disabled
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
@@ -63,106 +63,18 @@ using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using TestRunnerLib;
 using ZedGraph;
 using SampleType = pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.SampleType;
 
 namespace pwiz.SkylineTestUtil
 {
-    /// <summary>
-    /// Test method attribute which excludes the test from SkylineTester's list of tutorial L10N checks.
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    public sealed class NoLocalizationAttribute : Attribute
-    {
-    }
-
-    [AttributeUsage(AttributeTargets.Method)]
-    public sealed class MinidumpLeakThresholdAttribute : Attribute
-    {
-        public MinidumpLeakThresholdAttribute(int thresholdMB)
-        {
-            ThresholdMB = thresholdMB;
-        }
-
-        public int ThresholdMB { get; private set; }
-    }
-
-    /// <summary>
-    /// Test method attribute which specifies a test is not suitable for use with Unicode paths
-    /// N.B. it's usually better to fix the test than to exclude it from Unicode testing
-    /// The problem is that some external tool or library doesn't handle Unicode properly. We deal with
-    /// that by passing windows 8.3 short paths in arguments to such tools where Skyline invokes them.
-    /// 
-    /// Note that the constructor expects a string explaining why a test is unsuitable for use with Unicode 
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    public sealed class NoUnicodeTestingAttribute : Attribute
-    {
-        public string Reason { get; private set; } // Reason for declaring test as unsuitable for unicode
-
-        public NoUnicodeTestingAttribute(string reason)
-        {
-            Reason = reason; // e.g. "Invokes external tool that doesn't handle unicode"
-        }
-
-    }
-
-    /// <summary>
-    /// Test method attribute which specifies a test is not suitable for parallel testing
-    /// (e.g. memory hungry or writes to the filesystem outside of the test's working directory)
-    /// Note that the constructor expects a string explaining why a test is unsuitable for parallel use 
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    public sealed class NoParallelTestingAttribute : Attribute
-    {
-        public string Reason { get; private set; } // Reason for declaring test as unsuitable for parallel use
-
-        public NoParallelTestingAttribute(string reason)
-        {
-            Reason = reason; // Usually one of the strings in TestExclusionReason
-        }
-
-    }
-
-    // Some common reasons for excluding test from nightly and/or parallel testing
-    //
-    // CONSIDER: in future we might want more find-grained test exclusion handling
-    // For example RESOURCE_INTENSIVE tests might actually work in parallel with beefier workers,
-    // VENDOR_FILE_LOCKING and SHARED_DIRECTORY_WRITE might be able to run on workers so long as
-    // all instances are queued on same worker
-    public class TestExclusionReason
-    {
-        public const string RESOURCE_INTENSIVE = "Resource heavy test, best to run on server instead of worker";
-        public const string EXCESSIVE_TIME = "Requires more time than can be justified in nightly tests";
-        public const string VENDOR_FILE_LOCKING = "Vendor readers require exclusive read access";
-        public const string SHARED_DIRECTORY_WRITE = "Requires write access to directory shared by all workers";
-        public const string ZIP_INSIDE_ZIP = "ZIP inside ZIP does not seem to work on MACS2";
-        public const string DOCKER_ROOT_CERTS = "Docker runners do not yet have access to the root certificates needed for Koina";
-        public const string WEB_BROWSER_USE = "WebBrowser class throws UnauthorizedAccessException on Wine";
-    }
-
-    /// <summary>
-    /// Test method attribute which specifies a test is not suitable for automated nightly testing
-    /// (e.g. memory hungry or excessively time consuming)
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    public sealed class NoNightlyTestingAttribute : Attribute
-    {
-        public string Reason { get; private set; } // Reason for declaring test as unsuitable for Nightly
-
-        public NoNightlyTestingAttribute(string reason)
-        {
-            Reason = reason; // Usually one of the strings in TestExclusionReason
-        }
-
-    }
-
     /// <summary>
     /// All Skyline functional tests MUST derive from this base class.
     /// Perf tests (long running, huge-data-downloading) should be declared
@@ -382,7 +294,7 @@ namespace pwiz.SkylineTestUtil
                 // with frames added at the scaled title bar sizes (DpiFormIcons).
                 RunUI(() =>
                 {
-                    using var skylineIcon = Resources.Skyline;
+                    using var skylineIcon = ImageResources.Skyline;
                     var isSkylineIcon = AreIconsEqual(dlg.Icon, skylineIcon) ||
                                         AreIconsEqual(dlg.Icon, DpiFormIcons.GetIcon(dlg, skylineIcon));
                     if (isSkylineIcon && !AreIconsEqual(dlg.Icon, SkylineWindow.Icon))
@@ -941,7 +853,7 @@ namespace pwiz.SkylineTestUtil
                 // Wait a little longer for debug build.
                 waitMultiplier = 4;
             }
-            else if (Program.StressTest)
+            else if (ProgramContext.StressTest)
             {
                 // Wait a little longer for stress test.
                 waitMultiplier = 2;
@@ -978,7 +890,7 @@ namespace pwiz.SkylineTestUtil
             int waitCycles = GetWaitCycles(millis);
             for (int i = 0; i < waitCycles; i++)
             {
-                Assert.IsFalse(Program.TestExceptions.Any(), "Exception while running test");
+                Assert.IsFalse(ProgramContext.TestExceptions.Any(), "Exception while running test");
 
                 Form tForm = FindOpenForm(formType);
                 if (tForm != null)
@@ -987,7 +899,9 @@ namespace pwiz.SkylineTestUtil
                     var multipleViewProvider = tForm as IMultipleViewProvider;
                     if (multipleViewProvider != null)
                     {
-                        formTypeName += "." + GetUIValue(() => multipleViewProvider.ShowingFormView.GetType().Name);
+                        // Named by the class that declares the view, as FormSeen and the form lookup do,
+                        // which for views a base form declares is the base, not the form shown
+                        formTypeName = FormSeen.GetViewType(GetUIValue(() => multipleViewProvider.ShowingFormView.GetType()));
                         var formName = "(" + formType.Name + ")";
                         RunUI(() =>
                         {
@@ -1039,7 +953,7 @@ namespace pwiz.SkylineTestUtil
             int waitCycles = GetWaitCycles(millis);
             for (int i = 0; i < waitCycles; i++)
             {
-                Assert.IsFalse(Program.TestExceptions.Any(), "Exception while running test");
+                Assert.IsFalse(ProgramContext.TestExceptions.Any(), "Exception while running test");
                 foreach (var form in FindOpenForms<MultiButtonMsgDlg>())
                 {
                     var message = form.Message;
@@ -1104,7 +1018,7 @@ namespace pwiz.SkylineTestUtil
             var formDetail = string.Empty;
             for (int i = 0; i < waitCycles; i++)
             {
-                Assert.IsFalse(Program.TestExceptions.Any(), "Exception while running test");
+                Assert.IsFalse(ProgramContext.TestExceptions.Any(), "Exception while running test");
 
                 bool isOpen = true;
                 SkylineInvoke(() =>
@@ -1339,7 +1253,7 @@ namespace pwiz.SkylineTestUtil
             for (int i = 0; i < waitCycles; i++)
             {
                 if (throwOnProgramException)
-                    Assert.IsFalse(Program.TestExceptions.Any(), "Exception while running test");
+                    Assert.IsFalse(ProgramContext.TestExceptions.Any(), "Exception while running test");
 
                 if (func())
                     return true;
@@ -1420,7 +1334,7 @@ namespace pwiz.SkylineTestUtil
             for (int i = 0; i < waitCycles; i++)
             {
                 if (throwOnProgramException)
-                    Assert.IsFalse(Program.TestExceptions.Any(), "Exception while running test");
+                    Assert.IsFalse(ProgramContext.TestExceptions.Any(), "Exception while running test");
 
                 bool isCondition = false;
                 hangDetection.InterruptAfter(
@@ -1663,11 +1577,22 @@ namespace pwiz.SkylineTestUtil
             get { return IsTutorial && RecordAuditLogs; }
         }
 
+        /// <summary>
+        /// True for a test that does something different in each language (e.g. pastes text written
+        /// in that language), so a run can only record and verify the audit log of its own language.
+        /// Otherwise audit log entries are language neutral and every run writes and verifies the
+        /// audit logs of all languages.
+        /// </summary>
+        public virtual bool AuditLogIsLanguageSpecific
+        {
+            get { return false; }
+        }
+
         public bool IsTestAuditLogPlacement => false;
 
         public static bool IsDemoMode { get { return Program.DemoMode; } }
 
-        public static bool IsPass0 { get { return Program.IsPassZero; } }
+        public static bool IsPass0 { get { return ProgramContext.IsPassZero; } }
 
         public bool IsFullData { get { return IsRecordingScreenShots || IsDemoMode || IsPass0; } }
 
@@ -2519,31 +2444,31 @@ namespace pwiz.SkylineTestUtil
 
             RunFunctionalTestAttempt(defaultUiMode);
 
-            if (Program.TestExceptions.Count > 0 && RetryDataDownloads)
+            if (ProgramContext.TestExceptions.Count > 0 && RetryDataDownloads)
             {
                 try
                 {
                     if (FreshenTestDataDownloads())
                     {
                         // Clear exceptions and run tests again with the fresh downloads
-                        Program.TestExceptions.Clear();
+                        ProgramContext.TestExceptions.Clear();
 
                         RunFunctionalTestAttempt(defaultUiMode);
                     }
                 }
                 catch (Exception x)
                 {
-                    Program.AddTestException(x); // Some trouble with data download, make a note of it
+                    ProgramContext.AddTestException(x); // Some trouble with data download, make a note of it
                 }
             }
 
-            if (Program.TestExceptions.Count > 0)
+            if (ProgramContext.TestExceptions.Count > 0)
             {
-                //Log<AbstractFunctionalTest>.Exception(@"Functional test exception", Program.TestExceptions[0]);
+                //Log<AbstractFunctionalTest>.Exception(@"Functional test exception", ProgramContext.TestExceptions[0]);
                 const string errorSeparator = "------------------------------------------------------";
                 Assert.Fail(new StringBuilder().AppendLine().AppendLine()
                     .AppendLine(errorSeparator)
-                    .AppendLine(Program.TestExceptions[0].ToString())
+                    .AppendLine(ProgramContext.TestExceptions[0].ToString())
                     .AppendLine(errorSeparator).ToString());
             }
 
@@ -2595,10 +2520,10 @@ namespace pwiz.SkylineTestUtil
             }
             catch (Exception x)
             {
-                Program.AddTestException(x);
+                ProgramContext.AddTestException(x);
             }
 
-            Settings.Default.SrmSettingsList[0] = SrmSettingsList.GetDefault(); // Release memory held in settings
+            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeItemAt(0, SrmSettingsList.GetDefault()); // Release memory held in settings
 
             // Delete unzipped test files.
             if (TestFilesDirs != null)
@@ -2615,7 +2540,7 @@ namespace pwiz.SkylineTestUtil
                     }
                     catch (Exception x)
                     {
-                        Program.AddTestException(x);
+                        ProgramContext.AddTestException(x);
                         FileStreamManager.Default.CloseAllStreams();
                     }
                 }
@@ -2624,9 +2549,9 @@ namespace pwiz.SkylineTestUtil
 
         protected void RunFunctionalTestOrThrow(string defaultUiMode)
         {
-            Program.FunctionalTest = true;
+            ProgramContext.FunctionalTest = true;
             Program.DefaultUiMode = defaultUiMode;
-            Program.TestExceptions = new List<Exception>();
+            ProgramContext.TestExceptions = new List<Exception>();
             Program.GcTracker = new GcTrackerAdapter();
             LocalizationHelper.InitThread();
 
@@ -2669,11 +2594,11 @@ namespace pwiz.SkylineTestUtil
             Settings.Default.SettingsUpgradeRequired = false; // do not restore settings from older versions
             Settings.Default.ImportResultsAutoCloseWindow = true;
             Settings.Default.ImportResultsSimultaneousFiles = (int)MultiFileLoader.ImportResultsSimultaneousFileOptions.many;    // use maximum threads for multiple file import
-            Settings.Default.SrmSettingsList[0] = SrmSettingsList.GetDefault();
+            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeItemAt(0, SrmSettingsList.GetDefault());
             // Reset defaults with names from resources for testing different languages
-            Settings.Default.BackgroundProteomeList[0] = BackgroundProteomeList.GetDefault();
-            Settings.Default.DeclusterPotentialList[0] = DeclusterPotentialList.GetDefault();
-            Settings.Default.RetentionTimeList[0] = RetentionTimeList.GetDefault();
+            Settings.Default.BackgroundProteomeList = Settings.Default.BackgroundProteomeList.ChangeItemAt(0, BackgroundProteomeList.GetDefault());
+            Settings.Default.DeclusterPotentialList = Settings.Default.DeclusterPotentialList.ChangeItemAt(0, DeclusterPotentialList.GetDefault());
+            Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeItemAt(0, RetentionTimeList.GetDefault());
             Settings.Default.ShowStartupForm = ShowStartPage;
             Settings.Default.MruList = SetMru;
             // For automated demos, start with the main window maximized
@@ -2700,6 +2625,25 @@ namespace pwiz.SkylineTestUtil
             CleanupAuditLogs(); // Clean-up after to avoid appending to an existing autid log - if passed, then it matches expected
         }
 
+        /// <summary>
+        /// The languages tutorial audit logs are kept in, one folder per two-letter language name.
+        /// The same set TestRunner runs tests in.
+        /// </summary>
+        private static readonly string[] AUDIT_LOG_CULTURE_NAMES = { @"en-US", @"fr-FR", @"tr-TR", @"ja", @"zh-Hans" };
+
+        /// <summary>
+        /// The cultures this test renders and verifies its audit log in.
+        /// </summary>
+        private IEnumerable<CultureInfo> AuditLogCultures
+        {
+            get
+            {
+                if (AuditLogIsLanguageSpecific)
+                    return new[] { CultureInfo.CurrentCulture };
+                return AUDIT_LOG_CULTURE_NAMES.Select(CultureInfo.GetCultureInfo);
+            }
+        }
+
         private string AuditLogDir
         {
             get { return TestContext.GetTestResultsPath("AuditLog"); }
@@ -2715,7 +2659,7 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         protected string RecordedAuditLogFilePath
         {
-            get { return GetLogFilePath(AuditLogDir); }
+            get { return GetLogFilePath(AuditLogDir, CultureInfo.CurrentCulture); }
         }
 
         private readonly HashSet<AuditLogEntry> _setSeenEntries = new HashSet<AuditLogEntry>();
@@ -2753,10 +2697,49 @@ namespace pwiz.SkylineTestUtil
             }
 
             LogNewEntries(entry.Parent);
-            if (lastLoggedEntry == null)
-                WriteEntryToFile(AuditLogDir, entry);
-            else
-                WriteDiffEntryToFile(AuditLogDir, entry, lastLoggedEntry);
+            var preparedEntry = PrepareAuditLogEntry(entry);
+            var preparedLastLoggedEntry = lastLoggedEntry == null ? null : PrepareAuditLogEntry(lastLoggedEntry);
+            foreach (var culture in AuditLogCultures)
+            {
+                var text = LocalizationHelper.CallWithCulture(culture, () => preparedLastLoggedEntry == null
+                    ? AuditLogEntryToString(preparedEntry) + Environment.NewLine
+                    : AuditLogEntryDiffToString(preparedEntry, preparedLastLoggedEntry));
+                AppendToLogFile(GetLogFilePath(AuditLogDir, culture), text);
+            }
+        }
+
+        /// <summary>
+        /// Changes an audit log entry before it is written to the log of each language. A test
+        /// overrides this when it knows that text in an entry depends on the language the test runs
+        /// in, such as a default name Skyline gave something, and can replace that text with a token
+        /// that shows it in each language (see <see cref="ReplaceAuditLogText"/>). The entry in the
+        /// document is not changed.
+        /// </summary>
+        protected virtual AuditLogEntry PrepareAuditLogEntry(AuditLogEntry entry)
+        {
+            return entry;
+        }
+
+        /// <summary>
+        /// Returns the entry with every occurrence of <paramref name="oldText"/> in its messages and
+        /// extra info replaced by <paramref name="newText"/>.
+        /// </summary>
+        protected static AuditLogEntry ReplaceAuditLogText(AuditLogEntry entry, string oldText, string newText)
+        {
+            string Replace(string text) => text?.Replace(oldText, newText);
+            MessageInfo ReplaceInMessage(LogMessage message) => new MessageInfo(message.Type, message.DocumentType,
+                message.Names.Select(name => (object) Replace(name)).ToArray());
+
+            var allInfo = entry.InsertUndoRedoIntoAllInfo ? entry.AllInfo.Skip(1) : entry.AllInfo;
+            var result = entry;
+            if (entry.UndoRedo != null)
+                result = result.ChangeUndoRedo(ReplaceInMessage(entry.UndoRedo));
+            if (entry.Summary != null)
+                result = result.ChangeSummary(ReplaceInMessage(entry.Summary));
+            return result
+                .ChangeAllInfo(allInfo.Select(message =>
+                    new DetailLogMessage(message.Level, ReplaceInMessage(message), message.Reason, message.Expanded)).ToList())
+                .ChangeExtraInfo(Replace(entry.ExtraInfo));
         }
 
         private AuditLogEntry GetLastLogged(AuditLogEntry entry)
@@ -2772,25 +2755,55 @@ namespace pwiz.SkylineTestUtil
 
         private void VerifyAuditLogCorrect()
         {
-            var recordedFile = GetLogFilePath(AuditLogDir);
             if (!AuditLogCompareLogs)
                 return;
+
+            var mismatches = new List<Tuple<CultureInfo, string, string>>();
+            foreach (var culture in AuditLogCultures)
+            {
+                var mismatch = VerifyAuditLogCorrect(culture);
+                if (mismatch != null)
+                    mismatches.Add(Tuple.Create(culture, mismatch.Item1, mismatch.Item2));
+            }
+            if (mismatches.Count == 0)
+                return;
+
+            // Show the diff for the language the test is running in, if it is one that differs,
+            // and name every language that differs
+            var shown = mismatches.FirstOrDefault(m => Equals(m.Item1.TwoLetterISOLanguageName,
+                CultureInfo.CurrentCulture.TwoLetterISOLanguageName)) ?? mismatches[0];
+            var languages = string.Join(@", ", mismatches.Select(m => m.Item1.TwoLetterISOLanguageName));
+            AssertEx.NoDiff(shown.Item2, shown.Item3, string.Format(
+                @"Audit log for test ""{0}"" differs from the expected log in: {1}. Diff shown for: {2}",
+                TestContext.TestName, languages, shown.Item1.TwoLetterISOLanguageName));
+        }
+
+        /// <summary>
+        /// Compares the audit log recorded for one culture to the expected log in the project, or
+        /// copies it there in record mode. Returns the expected and actual text when they differ
+        /// and the test is not recording, otherwise null.
+        /// </summary>
+        private Tuple<string, string> VerifyAuditLogCorrect(CultureInfo culture)
+        {
+            var recordedFile = GetLogFilePath(AuditLogDir, culture);
 
             // Ensure expected tutorial log file exists unless recording
             if (!IsRecordAuditLogForTutorials)
             {
-                AssertProjectLogFileExists();
+                AssertProjectLogFileExists(culture);
             }
 
             // Compare file contents
-            var projectFile = GetLogFilePath(AuditLogTutorialDir);
+            var projectFile = GetLogFilePath(AuditLogTutorialDir, culture);
             bool existsInProject = File.Exists(projectFile);
             var expected = existsInProject ? ReadTextWithNormalizedLineEndings(projectFile) : string.Empty;
             var actual = ReadTextWithNormalizedLineEndings(recordedFile);
             if (AreEquivalentAuditLogs(expected, actual))
-                return;
+                return null;
 
-            if (ForceMzml)
+            // The logs were recorded with the vendors' files, and a test reads mzML instead when told to
+            // or when vendor readers are not available (as in a ProteoWizard built without them)
+            if (ForceMzml || !UseRawFiles)
             {
                 // If the only difference is in the mention of a raw file extension, ignore that
                 var extMzml = @".mzml";
@@ -2808,7 +2821,7 @@ namespace pwiz.SkylineTestUtil
                             string.Join(extMzml, actualParts); // e.g. "read foo.mzML OK"  -> "read foo.mzml OK"
 
                         if (AreEquivalentAuditLogs(mzmlExpected, mzmlActual))
-                            return;
+                            return null;
 
                         // Make sure to report the difference that causes the failure below
                         expected = mzmlExpected;
@@ -2817,28 +2830,25 @@ namespace pwiz.SkylineTestUtil
                 }
             }
 
-            // They are not equal. So, report an intelligible error and potentially copy
+            // They are not equal. So, return them for an intelligible error, or copy
             // a new expected file to the project if in record mode.
             if (!IsRecordAuditLogForTutorials)
-            {
-                AssertEx.NoDiff(expected, actual);
-            }
-            else
-            {
-                // Copy the just recorded file to the project for comparison or commit
-                File.Copy(recordedFile, projectFile, true);
-                if (!existsInProject)
-                    Console.WriteLine(@"Successfully recorded tutorial audit log");
-                else
-                    Console.WriteLine(@"Successfully recorded changed tutorial audit log");
-            }
+                return Tuple.Create(expected, actual);
+
+            // Copy the just recorded file to the project for comparison or commit
+            File.Copy(recordedFile, projectFile, true);
+            Console.WriteLine(existsInProject
+                ? @"Successfully recorded changed tutorial audit log for {0}"
+                : @"Successfully recorded tutorial audit log for {0}", culture.TwoLetterISOLanguageName);
+            return null;
         }
 
         private void AssertAuditLogCorrectlyPlaced()
         {
             if (AuditLogCompareLogs)
             {
-                AssertProjectLogFileExists();
+                foreach (var culture in AuditLogCultures)
+                    AssertProjectLogFileExists(culture);
 
                 Console.Write(@" found audit log ");
             }
@@ -2848,9 +2858,9 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
-        private void AssertProjectLogFileExists()
+        private void AssertProjectLogFileExists(CultureInfo culture)
         {
-            var projectFile = GetLogFilePath(AuditLogTutorialDir);
+            var projectFile = GetLogFilePath(AuditLogTutorialDir, culture);
             Assert.IsTrue(File.Exists(projectFile),
                 "Log file for test \"{0}\" does not exist at \"{1}\", set IsRecordAuditLogForTutorials=true to create it",
                 TestContext.TestName, projectFile);
@@ -2893,9 +2903,12 @@ namespace pwiz.SkylineTestUtil
 
         private void CleanupAuditLogs()
         {
-            var recordedFile = GetLogFilePath(AuditLogDir);
-            if (File.Exists(recordedFile))
-                TryHelper.TryTwice(() => File.Delete(recordedFile));    // Avoid appending to the same file on multiple runs
+            foreach (var culture in AuditLogCultures)
+            {
+                var recordedFile = GetLogFilePath(AuditLogDir, culture);
+                if (File.Exists(recordedFile))
+                    TryHelper.TryTwice(() => File.Delete(recordedFile));    // Avoid appending to the same file on multiple runs
+            }
             // Release audit log entries that may hold undo action closures
             // capturing SkylineWindow, preventing GC after test cleanup
             lock (_setSeenEntries)
@@ -2905,19 +2918,13 @@ namespace pwiz.SkylineTestUtil
             _lastLoggedEntries.Clear();
         }
 
-        private string GetLogFilePath(string folderPath)
+        private string GetLogFilePath(string folderPath, CultureInfo culture)
         {
-            var language = CultureInfo.CurrentCulture.TwoLetterISOLanguageName;
-            var path = Path.Combine(folderPath, language);
+            var path = Path.Combine(folderPath, culture.TwoLetterISOLanguageName);
             if (!Directory.Exists(path))
                 Directory.CreateDirectory(path);
 
             return Path.Combine(path, TestContext.TestName + ".log");
-        }
-
-        private void WriteDiffEntryToFile(string folderPath, AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
-        {
-            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryDiffToString(entry, lastLoggedEntry));
         }
 
         private string AuditLogEntryDiffToString(AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
@@ -2941,11 +2948,6 @@ namespace pwiz.SkylineTestUtil
                 result = result.Insert(0, string.Format("Reason Changed: {0} \r\n", entry.UndoRedo)) + "\r\n";
 
             return result;
-        }
-
-        private void WriteEntryToFile(string folderPath, AuditLogEntry entry)
-        {
-            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryToString(entry) + Environment.NewLine);
         }
 
         /// <summary>
@@ -3033,7 +3035,7 @@ namespace pwiz.SkylineTestUtil
             {
                 // Save exception for reporting from main thread, naming the locking process if that is the issue.
                 // The exception message carries a full path here, so no containing directory is needed.
-                Program.AddTestException(FileLockingProcessFinder.ToFileLockingException(x, null));
+                ProgramContext.AddTestException(FileLockingProcessFinder.ToFileLockingException(x, null));
             }
 
             EndTest();
@@ -3140,7 +3142,7 @@ namespace pwiz.SkylineTestUtil
                     {
                         // Screenshots should be taken with release icon and "Skyline" in the window title,
                         // with frames at the scaled title bar sizes above 100%
-                        SkylineWindow.Icon = DpiFormIcons.GetIcon(SkylineWindow, Resources.Skyline_Release1);
+                        SkylineWindow.Icon = DpiFormIcons.GetIcon(SkylineWindow, ImageResources.Skyline_Release1);
                     }
                 });
                  
@@ -3225,7 +3227,7 @@ namespace pwiz.SkylineTestUtil
                 {
                     var message = TextUtil.LineSeparate("Streams left open:", string.Empty, report);
                     Console.WriteLine(message);
-                    Program.AddTestException(new IOException(message));
+                    ProgramContext.AddTestException(new IOException(message));
                 }
                 // Wait for FileSystemWatchers to be completely shut down before test cleanup
                 // This prevents race conditions where watchers might access directories during cleanup
@@ -3235,7 +3237,7 @@ namespace pwiz.SkylineTestUtil
                 // Restore minimal View to close dock windows.
                 RestoreMinimalView();
 
-                if (Program.TestExceptions.Count == 0)
+                if (ProgramContext.TestExceptions.Count == 0)
                 {
                     // Short wait for anything else
                     WaitForConditionUI(5000, () => OpenForms.Count() == 1);
@@ -3244,7 +3246,7 @@ namespace pwiz.SkylineTestUtil
             catch (Exception x)
             {
                 // An exception occurred outside RunTest
-                Program.AddTestException(x);
+                ProgramContext.AddTestException(x);
             }
 
             CloseOpenForms(typeof(SkylineWindow));
@@ -3332,7 +3334,7 @@ namespace pwiz.SkylineTestUtil
             {
                 // Same reasoning as the ToolStrip.ToolTip / ToolTip._timer check below: a silent return
                 // here is indistinguishable from "no ToolStrip on this thread", and the leak comes back.
-                Program.AddTestException(new MissingMemberException(
+                ProgramContext.AddTestException(new MissingMemberException(
                     @"WinForms no longer has ToolStripManager.t_activeToolStrips (or the older " +
                     @"t_toolStripWeakArrayList), so tool tip timers left armed by a test can no longer " +
                     @"be found. See ReleaseToolStripToolTips."));
@@ -3344,7 +3346,7 @@ namespace pwiz.SkylineTestUtil
             // net8: ArrayList-derived (IList). net10: WeakRefCollection<ToolStrip>, IEnumerable only.
             if (toolStripsValue is not System.Collections.IEnumerable toolStrips)
             {
-                Program.AddTestException(new MissingMemberException(
+                ProgramContext.AddTestException(new MissingMemberException(
                     @"ToolStripManager's ToolStrip list is no longer enumerable (" +
                     toolStripsValue.GetType().FullName + @"), so tool tip timers left armed by a test " +
                     @"can no longer be stopped. See ReleaseToolStripToolTips."));
@@ -3357,7 +3359,7 @@ namespace pwiz.SkylineTestUtil
                 // Say so rather than quietly doing nothing: without these the leak comes back, and a
                 // GC-leak failure in some unrelated test is a long way from the rename that caused it.
                 // Reported rather than thrown - this runs during teardown, which has to finish.
-                Program.AddTestException(new MissingMemberException(
+                ProgramContext.AddTestException(new MissingMemberException(
                     @"WinForms no longer has ToolStrip.ToolTip or ToolTip._timer, so tool tip timers " +
                     @"left armed by a test can no longer be stopped. See ReleaseToolStripToolTips."));
                 return;
@@ -3382,7 +3384,7 @@ namespace pwiz.SkylineTestUtil
         {
             // Actually throwing an exception can cause an infinite loop in MSTest
             var openForms = OpenForms.Where(form => form.GetType() != exceptType).ToList();
-            Program.TestExceptions.AddRange(
+            ProgramContext.TestExceptions.AddRange(
                 from form in openForms
                 select new AssertFailedException(
                     String.Format(@"Form of type {0} left open at end of test", form.GetType())));
@@ -3422,7 +3424,7 @@ namespace pwiz.SkylineTestUtil
                     // ReSharper disable LocalizableElement
                     Console.WriteLine("\n\nDismissing open ThreadExceptionDialog during teardown\n"); // Not L10N
                     // ReSharper restore LocalizableElement
-                    Program.AddTestException(new InvalidOperationException(
+                    ProgramContext.AddTestException(new InvalidOperationException(
                         @"ThreadExceptionDialog was open at end of test - earlier exception escaped Application.ThreadException handler"));
                     RunUI(() =>
                     {
@@ -4124,7 +4126,7 @@ namespace pwiz.SkylineTestUtil
             return SpectralLibraryTestUtil.GetRefSpectraFromPath(filename);
         }
 
-        public static IList<BlibSpectrumRecord> GetRefSpectra(SQLiteConnection connection)
+        public static IList<BlibSpectrumRecord> GetRefSpectra(SqliteConnection connection)
         {
             return SpectralLibraryTestUtil.GetRefSpectra(connection);
         }

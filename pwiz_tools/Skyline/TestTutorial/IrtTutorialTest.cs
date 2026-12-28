@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -28,13 +29,14 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.Irt;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestTutorial
@@ -46,6 +48,18 @@ namespace pwiz.SkylineTestTutorial
     public class IrtTutorialTest : AbstractFunctionalTestEx
     {
         
+        /// <summary>
+        /// The replicate gets the default name, which is in the language the test runs in, so the
+        /// logs show the default name of each language.
+        /// </summary>
+        protected override AuditLogEntry PrepareAuditLogEntry(AuditLogEntry entry)
+        {
+            var defaultName = Resources.ImportResultsDlg_DefaultNewName_Default_Name;
+            var defaultNameLogText = AuditLogFormat.Format(Resources.ResourceManager,
+                nameof(Resources.ImportResultsDlg_DefaultNewName_Default_Name));
+            return ReplaceAuditLogText(entry, LogMessage.Quote(defaultName), LogMessage.Quote(defaultNameLogText));
+        }
+
         [TestMethod]
         public void TestIrtTutorial()
         {

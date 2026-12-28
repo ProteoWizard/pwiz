@@ -135,7 +135,7 @@ namespace pwiz.Common.DataBinding
 
         public string GetColumnCaption(ColumnCaptionType columnCaptionType)
         {
-            return DataSchema.GetColumnCaption(this).GetCaption(DataSchema.GetDataSchemaLocalizer(columnCaptionType));
+            return DataSchema.GetColumnCaption(this).GetText(DataSchema.GetDataSchemaLocalizer(columnCaptionType));
         }
 
         public ColumnDescriptor CollectionAncestor()

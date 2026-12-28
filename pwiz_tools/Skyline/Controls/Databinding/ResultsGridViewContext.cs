@@ -24,6 +24,7 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Controls.Databinding
 {
@@ -34,6 +35,17 @@ namespace pwiz.Skyline.Controls.Databinding
     {
         public ResultsGridViewContext(SkylineDataSchema dataSchema, IEnumerable<RowSourceInfo> rowSources) : base(dataSchema, rowSources)
         {
+        }
+
+        /// <summary>
+        /// The built-in views of the Results Grid have the same names in every language, unlike
+        /// those of the Document Grid, so they are logged as they are.
+        /// </summary>
+        public override string GetViewNameLogText(ViewInfo viewInfo)
+        {
+            if (Equals(viewInfo.ViewGroup.Id, ViewGroup.BUILT_IN.Id))
+                return viewInfo.Name;
+            return base.GetViewNameLogText(viewInfo);
         }
 
         /// <summary>
@@ -69,9 +81,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 }
                 gridColumnList.Add(new GridColumn(GetPersistedColumnName(columnPropertyDescriptor.PropertyPath), true, column.Width));
             }
-            var allGridColumnLists = Properties.Settings.Default.GridColumnsList;
-            allGridColumnLists.Add(new GridColumns(gridColumnsKey, gridColumnList));
-            Properties.Settings.Default.GridColumnsList = allGridColumnLists;
+            Properties.Settings.Default.GridColumnsList = Properties.Settings.Default.GridColumnsList.ChangeAdd(new GridColumns(gridColumnsKey, gridColumnList));
         }
 
         /// <summary>

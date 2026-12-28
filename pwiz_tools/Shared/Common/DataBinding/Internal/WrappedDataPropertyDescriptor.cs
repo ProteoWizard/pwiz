@@ -24,7 +24,7 @@ namespace pwiz.Common.DataBinding.Internal
 {
     public class WrappedDataPropertyDescriptor : DataPropertyDescriptor
     {
-        public WrappedDataPropertyDescriptor(DataSchema dataSchema, string name, IColumnCaption columnCaption, PropertyDescriptor innerPropertyDescriptor) 
+        public WrappedDataPropertyDescriptor(DataSchema dataSchema, string name, ILocalizableText columnCaption, PropertyDescriptor innerPropertyDescriptor) 
             : base(name, columnCaption, dataSchema, IndexedPropertyDescriptor.MergeAttributes(dataSchema, columnCaption, IndexedPropertyDescriptor.GetAttributes(innerPropertyDescriptor)))
         {
             InnerPropertyDescriptor = innerPropertyDescriptor;

@@ -1,6 +1,7 @@
 /*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2013 University of Washington - Seattle, WA
  * 
@@ -24,7 +25,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.TaskScheduler;
 using pwiz.Common.SystemUtil;
@@ -470,13 +474,13 @@ namespace SkylineTester
                 MainWindow.CommandShell.AddImmediate("# Nightly listener already exists");
             else
             {
-                // With extra logging and exception handling because the unhandled exception
-                // "a registration already exists for net.pipe://localhost/Nightly/SetEndTime"
-                // was causing SkylineTester to crash on some computers
+                // With extra logging and exception handling, because registering the listener
+                // fails when another SkylineTester already holds it (formerly crashing
+                // SkylineTester on some computers)
                 try
                 {
                     MainWindow.CommandShell.AddImmediate("# Adding nightly listener...");
-                    _nightlyListener = new NightlyListener(_stopTimer);
+                    _nightlyListener = new NightlyListener(SetEndTime);
                     MainWindow.CommandShell.AddImmediate("# Added listener");
                 }
                 catch (Exception e)
@@ -486,6 +490,40 @@ namespace SkylineTester
                 }
             }
             MainWindow.RefreshLogs();
+        }
+
+        /// <summary>
+        /// Moves the end of the current nightly run to the given time, as requested by SkylineNightly
+        /// when it detects a hang. The listener is created before the stop timer, so the timer is
+        /// looked up here, at call time, and only touched on the UI thread that owns it.
+        /// </summary>
+        /// <returns>True if the end time was changed; false if there is no run to change</returns>
+        private bool SetEndTime(DateTime endTime)
+        {
+            var applied = false;
+            // Synchronous, so applied is set before this returns
+            RunUI(() =>
+            {
+                if (_stopTimer == null)
+                    return;
+
+                _stopTimer.Stop();
+
+                // Timer.Interval must be at least 1
+                var remainingMsec = (endTime - DateTime.Now).TotalMilliseconds;
+                if (remainingMsec < 1)
+                {
+                    _stopTimer = null;
+                    MainWindow.StopByTimer();
+                }
+                else
+                {
+                    _stopTimer.Interval = (int) Math.Min(remainingMsec, int.MaxValue);
+                    _stopTimer.Start();
+                }
+                applied = true;
+            });
+            return applied;
         }
 
         private int _architecture;
@@ -835,41 +873,112 @@ namespace SkylineTester
 
         BackgroundWorker SkylineTesterWindow.IMemoryGraphContainer.UpdateWorker { get; set; }
 
-        // net8 has no self-hosted WCF: ServiceHost / NetNamedPipeBinding require CoreWCF, a different
-        // (ASP.NET-Core-based) hosting model than the net472 System.ServiceModel self-host above. The
-        // nightly end-time IPC callback from SkylineNightly (itself still net472) is net472-only for
-        // now; this stub keeps the callers (InitNightlyListener / cleanup) framework-agnostic and
-        // no-ops the hosting. The stop-timer logic is retained so a future net8-native IPC (e.g. a
-        // plain named pipe or CoreWCF) can drive SetEndTime directly.
+        /// <summary>
+        /// Receives end-time requests from SkylineNightly, which moves the end of a run when it detects
+        /// a hang, so the hung process stays alive for a debugger. A plain named pipe, because .NET 10
+        /// cannot host WCF. Each request is one line, the end time in round-trip ("o") format, answered
+        /// with "OK" or an error line.
+        /// </summary>
         public class NightlyListener
         {
-            private readonly Timer _stopTimer;
+            // Must match END_TIME_PIPE_NAME in SkylineNightly's Nightly.cs
+            public const string PIPE_NAME = @"SkylineNightly.SetEndTime";
+            // A client that connects and goes silent must not hold the single pipe instance for long
+            private const int REQUEST_TIMEOUT_MSEC = 5000;
 
-            public NightlyListener(Timer stopTimer)
+            private readonly Func<DateTime, bool> _setEndTime;
+            private readonly object _lock = new object();
+            private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
+            private NamedPipeServerStream _server;
+            private bool _stopped;
+
+            public NightlyListener(Func<DateTime, bool> setEndTime)
             {
-                _stopTimer = stopTimer;
+                _setEndTime = setEndTime;
+                // Created here, so that a failure (e.g. another SkylineTester already listening)
+                // reaches InitNightlyListener
+                _server = CreateServer();
+                new Thread(Listen) { IsBackground = true, Name = @"Nightly listener" }.Start();
             }
 
             public void Stop()
             {
+                lock (_lock)
+                {
+                    _stopped = true;
+                    // Ends a pending wait for a connection. Disposing the pipe alone does not, and
+                    // the pipe instance would outlive this listener.
+                    _cancel.Cancel();
+                    _server?.Dispose();
+                    _server = null;
+                }
             }
 
-            public void SetEndTime(DateTime endTime)
+            private static NamedPipeServerStream CreateServer()
             {
-                if (_stopTimer == null)
-                    return;
+                // Asynchronous (overlapped), so that a pending wait for a connection can be canceled
+                return new NamedPipeServerStream(PIPE_NAME, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
 
-                _stopTimer.Stop();
-
-                var now = DateTime.Now;
-                if (endTime <= now)
+            private void Listen()
+            {
+                while (true)
                 {
-                    MainWindow.StopByTimer();
-                    return;
-                }
+                    NamedPipeServerStream server;
+                    lock (_lock)
+                    {
+                        if (_stopped)
+                            return;
+                        server = _server;
+                    }
 
-                _stopTimer.Interval = (int) endTime.Subtract(now).TotalMilliseconds;
-                _stopTimer.Start();
+                    try
+                    {
+                        server.WaitForConnectionAsync(_cancel.Token).Wait();
+                        HandleRequest(server);
+                    }
+                    catch (Exception)
+                    {
+                        // Stop() canceled the wait, or the client broke the connection
+                    }
+
+                    lock (_lock)
+                    {
+                        server.Dispose();
+                        if (_stopped)
+                            return;
+                        try
+                        {
+                            _server = CreateServer();
+                        }
+                        catch (Exception)
+                        {
+                            // Nothing more can be received
+                            _server = null;
+                            return;
+                        }
+                    }
+                }
+            }
+
+            private void HandleRequest(NamedPipeServerStream server)
+            {
+                // One deadline for the request and the reply, so that a client which connects and then
+                // neither writes nor reads cannot hold the single pipe instance. Listen catches the
+                // cancellation and disposes the server.
+                using var deadline = new CancellationTokenSource(REQUEST_TIMEOUT_MSEC);
+                using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, true);
+                var line = reader.ReadLineAsync(deadline.Token).AsTask().Result;
+                string reply;
+                if (!DateTime.TryParse(line, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var endTime))
+                    reply = @"ERROR: Unrecognized end time " + line;
+                else if (!_setEndTime(endTime.ToLocalTime()))
+                    reply = @"ERROR: No nightly run to change";
+                else
+                    reply = @"OK";
+                var replyBytes = Encoding.UTF8.GetBytes(reply + "\n");
+                server.WriteAsync(replyBytes, 0, replyBytes.Length, deadline.Token).Wait();
             }
         }
     }

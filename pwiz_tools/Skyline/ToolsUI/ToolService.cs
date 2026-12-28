@@ -26,7 +26,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using Newtonsoft.Json.Linq;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
@@ -41,9 +40,9 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 
 namespace pwiz.Skyline.ToolsUI
@@ -323,7 +322,7 @@ namespace pwiz.Skyline.ToolsUI
                 _skylineWindow.ModifyDocument(ToolsUIResources.LibrarySpec_Add_spectral_library, doc =>
                     doc.ChangeSettings(doc.Settings.ChangePeptideLibraries(lib => lib.ChangeLibrarySpecs(
                         lib.LibrarySpecs.Union(new[] { librarySpec }).ToArray()))), AuditLogEntry.SettingsLogFunction);
-                Settings.Default.SpectralLibraryList.Add(librarySpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(librarySpec);
             });
         }
 
@@ -514,7 +513,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 _skylineWindow.ImportAnnotations(new StringReader(csvText),
                     new MessageInfo(MessageType.imported_annotations, _skylineWindow.Document.DocumentType,
-                        ToolsUIResources.ToolService_ImportProperties_Import_Properties_from_external_tool));
+                        AuditLogFormat.Format(ToolsUIResources.ResourceManager, nameof(ToolsUIResources.ToolService_ImportProperties_Import_Properties_from_external_tool))));
             });
         }
 
@@ -556,7 +555,7 @@ namespace pwiz.Skyline.ToolsUI
                         }, docPair =>
                             AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(MessageType.imported_peak_boundaries,
                                 _skylineWindow.DocumentUI.DocumentType,
-                                ToolsUIResources.ToolService_ImportPeakBoundaries_Import_peak_boundaries_from_external_tool)));
+                                AuditLogFormat.Format(ToolsUIResources.ResourceManager, nameof(ToolsUIResources.ToolService_ImportPeakBoundaries_Import_peak_boundaries_from_external_tool)))));
                 }
             });
         }
@@ -631,30 +630,10 @@ namespace pwiz.Skyline.ToolsUI
 
         public string StartMcpConnection(string alwaysAtStartup)
         {
-            string status;
             var jsonToolServer = Program.MainJsonToolServer;
             if (jsonToolServer != null)
-            {
-                jsonToolServer.WriteConnectionInfo();
-                status = @"started";
-            }
-            else
-            {
-                status = @"failed";
-            }
-
-            if (bool.TryParse(alwaysAtStartup, out bool enable))
-            {
-                Settings.Default.EnableMcpAutoConnect = enable;
-                Settings.Default.Save();
-            }
-
-            return new JObject
-            {
-                [nameof(JsonToolConstants.JSON.status)] = status,
-                [nameof(JsonToolConstants.JSON.auto_connect)] = Settings.Default.EnableMcpAutoConnect,
-                [nameof(JsonToolConstants.JSON.version)] = Install.ProgramNameAndVersion
-            }.ToString(Newtonsoft.Json.Formatting.None);
+                return jsonToolServer.StartMcpConnection(alwaysAtStartup);
+            return JsonToolServer.GetMcpConnectionStatus(@"failed", alwaysAtStartup);
         }
     }
 }

@@ -170,7 +170,8 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 #ifdef WithVendorSdks
 ; Vendor SDKs, pre-extracted by build.ps1 into exactly the layout
 ; VendorSdkLoader.EnsureExtracted would have produced on first use — one
-; <Vendor>-<ShortSha> directory per pin, flattened, each holding a .ok marker.
+; <Vendor>-<Version> directory per pin (Version = the archive's short git blob
+; ID), flattened, each holding a .ok marker.
 ; The marker is the whole point: with it present the loader neither downloads
 ; nor extracts, so the app works offline and needs no write access to the cache.
 ;
@@ -181,8 +182,13 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 ; version, so side-by-side pwiz-sharp installs share these directories — the
 ; same last-installed-wins / leave-it-alone policy the Explorer verbs use.
 ; Removing every version therefore leaves the cache behind on purpose.
+;
+; onlyifdoesntexist because a directory's name already identifies its content
+; (the archive's blob ID), so an existing file there is the same file. Overwriting
+; it would gain nothing and fails while another installed version has that SDK
+; loaded. Files missing from an earlier, interrupted install are still copied.
 Source: "{#VendorCacheDir}\*"; DestDir: "{commonappdata}\ProteoWizard\vendor"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
+    Flags: onlyifdoesntexist recursesubdirs createallsubdirs uninsneveruninstall
 #endif
 
 [Icons]

@@ -5,7 +5,7 @@ namespace pwiz.Common.DataBinding
 {
     public abstract class DataPropertyDescriptor : PropertyDescriptor
     {
-        protected DataPropertyDescriptor(string name, IColumnCaption caption, DataSchema dataSchema, Attribute[] attrs) : base(name, attrs)
+        protected DataPropertyDescriptor(string name, ILocalizableText caption, DataSchema dataSchema, Attribute[] attrs) : base(name, attrs)
         {
             ColumnCaption = caption;
             DataSchema = dataSchema;
@@ -18,7 +18,7 @@ namespace pwiz.Common.DataBinding
             AttributeArray = newAttributes;
         }
 
-        public IColumnCaption ColumnCaption { get; private set; }
+        public ILocalizableText ColumnCaption { get; private set; }
         public DataSchemaLocalizer DataSchemaLocalizer
         {
             get { return DataSchema.DataSchemaLocalizer; }
@@ -26,7 +26,7 @@ namespace pwiz.Common.DataBinding
 
         public override string DisplayName
         {
-            get { return ColumnCaption.GetCaption(DataSchemaLocalizer); }
+            get { return ColumnCaption.GetText(DataSchemaLocalizer); }
         }
 
         protected bool Equals(DataPropertyDescriptor other)

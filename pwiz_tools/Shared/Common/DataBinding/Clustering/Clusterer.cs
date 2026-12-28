@@ -125,7 +125,7 @@ namespace pwiz.Common.DataBinding.Clustering
         private CaptionedValues GetDefaultColumnHeader(IList<RowItem> rowItems,
             PivotedProperties.SeriesGroup seriesGroup)
         {
-            return new CaptionedValues(CaptionComponentList.EMPTY, typeof(IColumnCaption), seriesGroup.PivotCaptions);
+            return new CaptionedValues(CaptionComponentList.EMPTY, typeof(ILocalizableText), seriesGroup.PivotCaptions);
         }
 
         private ClusterDataSet<RowItem, int> MakeClusterDataSet()

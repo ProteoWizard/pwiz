@@ -30,10 +30,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
@@ -139,9 +139,9 @@ namespace pwiz.SkylineTestFunctional
 
             // Create a new enzyme, serialize via the same path as GetSettingsListItem
             var enzyme = new Enzyme(@"TestMcpEnzyme", @"KR", @"P");
-            Settings.Default.EnzymeList.Add(enzyme);
+            Settings.Default.EnzymeList = Settings.Default.EnzymeList.ChangeAdd(enzyme);
             string enzymeXml = server.GetSettingsListItem(enzymesName, enzyme.GetKey());
-            Settings.Default.EnzymeList.Remove(enzyme);
+            Settings.Default.EnzymeList = Settings.Default.EnzymeList.ChangeRemove(enzyme);
 
             // Add via AddSettingsListItem and verify typed roundtrip
             server.AddSettingsListItem(enzymesName, enzymeXml);
@@ -178,9 +178,9 @@ namespace pwiz.SkylineTestFunctional
             // Add a structural modification to verify a second list type works
             string structModsName = JsonToolServer.GetSettingsListName<StaticModList>();
             var mod = new StaticMod(@"TestMcpMod", @"C", null, @"C2H3NO");
-            Settings.Default.StaticModList.Add(mod);
+            Settings.Default.StaticModList = Settings.Default.StaticModList.ChangeAdd(mod);
             string modXml = server.GetSettingsListItem(structModsName, mod.GetKey());
-            Settings.Default.StaticModList.Remove(mod);
+            Settings.Default.StaticModList = Settings.Default.StaticModList.ChangeRemove(mod);
 
             server.AddSettingsListItem(structModsName, modXml);
             AssertEx.IsTrue(Settings.Default.StaticModList.TryGetValue(mod.GetKey(), out var retrievedMod));
@@ -239,8 +239,9 @@ namespace pwiz.SkylineTestFunctional
         /// the audit log reset behavior.
         /// </summary>
         /// <remarks>
-        /// Scenario 1: --new (non-default settings) then --settings-name=Default + Reset = empty audit log
-        /// Scenario 2: --new (non-default settings) then Reset = one audit entry (diff from defaults)
+        /// --new ignores the user's saved settings, so its document has no initial audit entry.
+        /// Scenario 1: File > New (non-default settings) then --settings-name=Default + Reset = empty audit log
+        /// Scenario 2: File > New (non-default settings) then Reset = one audit entry (diff from defaults)
         /// </remarks>
         private void TestAuditLogResetOnSettingsChange(JsonToolServer server)
         {
@@ -265,8 +266,17 @@ namespace pwiz.SkylineTestFunctional
                     true); // store=true writes to list[0]
             });
 
-            // --new via RunCommand: picks up non-default settings from list[0]
+            // --new via RunCommand starts from the factory defaults, not from list[0]
             server.RunCommand(CommandArgs.ARG_NEW, CommandArgs.ARG_DISCARD_CHANGES);
+            WaitForDocumentLoaded();
+            Assert.AreEqual(defaultSettings.PeptideSettings.Filter.ExcludeNTermAAs,
+                SkylineWindow.Document.Settings.PeptideSettings.Filter.ExcludeNTermAAs,
+                @"--new should ignore the user's saved settings");
+            Assert.AreEqual(0, SkylineWindow.Document.AuditLog.AuditLogEntries.Count,
+                @"New document with default settings should have no initial audit entry");
+
+            // File > New still starts from list[0]
+            RunUI(() => SkylineWindow.NewDocument(true));
             WaitForDocumentLoaded();
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging,
                 @"New document should have audit logging enabled (DataSettings.DEFAULT)");
@@ -284,8 +294,8 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(0, SkylineWindow.Document.AuditLog.AuditLogEntries.Count,
                 @"After --settings-name=Default on empty document, audit log should be empty");
 
-            // --new again (list[0] still has non-default settings)
-            server.RunCommand(CommandArgs.ARG_NEW, CommandArgs.ARG_DISCARD_CHANGES);
+            // File > New again (list[0] still has non-default settings)
+            RunUI(() => SkylineWindow.NewDocument(true));
             WaitForDocumentLoaded();
             Assert.IsTrue(SkylineWindow.Document.AuditLog.AuditLogEntries.Count > 0,
                 @"New document should have initial audit entry again");

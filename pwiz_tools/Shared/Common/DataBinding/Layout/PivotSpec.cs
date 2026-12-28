@@ -203,7 +203,7 @@ namespace pwiz.Common.DataBinding.Layout
                 parts.AddRange(Values.Select(value =>
                     (ColumnCaption.ExplicitCaption(value.Caption) ??
                      value.AggregateOperation.QualifyColumnCaption(value.SourceColumn.ToColumnCaption()))
-                    .GetCaption(dataSchema.DataSchemaLocalizer)));
+                    .GetText(dataSchema.DataSchemaLocalizer)));
             }
             return string.Join(Environment.NewLine, parts);
         }

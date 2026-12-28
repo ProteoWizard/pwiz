@@ -196,7 +196,7 @@ namespace pwiz.Common.DataBinding.Clustering
                     return new ColumnRef(propertyPath);
                 }
 
-                if (series.SeriesId is IColumnCaption caption)
+                if (series.SeriesId is ILocalizableText caption)
                 {
                     return new ColumnRef(new ColumnId(caption));
                 }

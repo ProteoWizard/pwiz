@@ -23,6 +23,7 @@
 
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Osprey.Core;
 
@@ -61,6 +62,21 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromChar('?'));
             Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromChar('q'));
             Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromChar('1'));
+
+            // The three z ions, by the names Skyline reads
+            Assert.AreEqual(IonType.Z, IonTypeExtensions.FromName(@"z"));
+            foreach (string name in new[] { @"z.", @"z*", @"zh", @"ZH", @"z+1" })
+                Assert.AreEqual(IonType.ZH, IonTypeExtensions.FromName(name), name);
+            foreach (string name in new[] { @"z'", @"z""", @"zhh", @"z+2" })
+                Assert.AreEqual(IonType.ZHH, IonTypeExtensions.FromName(name), name);
+            Assert.AreEqual(IonType.Y, IonTypeExtensions.FromName(@"Y"));
+            Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromName(@"zz"));
+            Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromName(@"by"));
+            Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromName(string.Empty));
+            Assert.AreEqual(IonType.Unknown, IonTypeExtensions.FromName(null));
+            // Every type FromName reads comes back from its label
+            foreach (var ionType in new[] { IonType.B, IonType.Y, IonType.A, IonType.C, IonType.X, IonType.Z, IonType.ZH, IonType.ZHH })
+                Assert.AreEqual(ionType, IonTypeExtensions.FromName(ionType.Label()));
         }
 
         #endregion
@@ -73,6 +89,50 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(18.010565, NeutralLoss.H2OMass, TOLERANCE);
             Assert.AreEqual(17.026549, NeutralLoss.NH3Mass, TOLERANCE);
             Assert.AreEqual(97.976896, NeutralLoss.H3PO4Mass, TOLERANCE);
+            ValidatePackedAnnotation();
+        }
+
+        /// <summary>
+        /// A fragment is 16 bytes, its annotation 4, a custom loss keeps its exact mass
+        /// through the table the annotation indexes, and a mass given to any other loss throws.
+        /// </summary>
+        private static void ValidatePackedAnnotation()
+        {
+            Assert.AreEqual(4, Unsafe.SizeOf<FragmentAnnotation>());
+            Assert.AreEqual(16, Unsafe.SizeOf<LibraryFragment>());
+
+            var named = new FragmentAnnotation { IonType = IonType.Y, Ordinal = 7, Charge = 2, NeutralLoss = NeutralLossCode.H2O };
+            Assert.AreEqual(NeutralLossCode.H2O, named.NeutralLoss);
+            Assert.IsTrue(named.HasNeutralLoss);
+            Assert.AreEqual(NeutralLoss.H2OMass, named.NeutralLossMass);
+            // A mass given to a loss that is not custom is an error; zero, which a parser
+            // returns with every named loss, is accepted.
+            named.CustomLossMass = 0.0;
+            Assert.ThrowsException<InvalidOperationException>(() => named.CustomLossMass = 5.5);
+            Assert.ThrowsException<InvalidOperationException>(() =>
+                new FragmentAnnotation { CustomLossMass = 5.5, NeutralLoss = NeutralLossCode.Custom });
+            Assert.AreEqual(NeutralLossCode.H2O, named.NeutralLoss);
+            Assert.AreEqual(0.0, named.CustomLossMass);
+            Assert.IsFalse(new FragmentAnnotation { IonType = IonType.B, Charge = 1 }.HasNeutralLoss);
+
+            double[] masses = { 63.998285, 79.966331, 63.998285, 0.1 + 0.2 };
+            foreach (double mass in masses)
+            {
+                var custom = new FragmentAnnotation
+                {
+                    IonType = IonType.B, Ordinal = 3, Charge = 1, NeutralLoss = NeutralLossCode.Custom, CustomLossMass = mass
+                };
+                Assert.AreEqual(NeutralLossCode.Custom, custom.NeutralLoss);
+                Assert.IsTrue(custom.HasNeutralLoss);
+                Assert.AreEqual(mass, custom.CustomLossMass);
+                Assert.AreEqual(mass, custom.NeutralLossMass);
+                Assert.AreEqual(IonType.B, custom.IonType);
+                // Naming the loss custom again keeps its mass; another loss replaces it.
+                custom.NeutralLoss = NeutralLossCode.Custom;
+                Assert.AreEqual(mass, custom.CustomLossMass);
+                custom.NeutralLoss = NeutralLossCode.NH3;
+                Assert.AreEqual(NeutralLoss.NH3Mass, custom.NeutralLossMass);
+            }
         }
 
         [TestMethod]

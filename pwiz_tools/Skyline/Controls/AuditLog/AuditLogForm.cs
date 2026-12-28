@@ -33,15 +33,16 @@ using pwiz.Skyline.Model.AuditLog.Databinding;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Collections;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.AuditLog
 {
     public partial class AuditLogForm : DocumentGridForm
     {
         // Cached icon to avoid GDI handle leak - ToIcon() creates a native handle that must be disposed
-        private static readonly Icon AUDIT_LOG_ICON = Resources.AuditLog.ToIcon();
+        private static readonly Icon AUDIT_LOG_ICON = ImageResources.AuditLog.ToIcon();
 
         private readonly SkylineWindow _skylineWindow;
         //private readonly ToolStripButton _clearLogButton;
@@ -56,7 +57,7 @@ namespace pwiz.Skyline.Controls.AuditLog
 
             Icon = AUDIT_LOG_ICON;
 
-            _skylineWindow = viewContext.SkylineDataSchema.SkylineWindow;
+            _skylineWindow = viewContext.SkylineDataSchema.GetSkylineWindow();
 
             //_clearLogButton = new ToolStripButton(AuditLogStrings.AuditLogForm_AuditLogForm_Clear_log);
 
@@ -177,7 +178,7 @@ namespace pwiz.Skyline.Controls.AuditLog
                 }
                 catch (Exception e)
                 {
-                    ExceptionUtil.DisplayOrReportException(this, e);
+                    ExceptionUtilUI.DisplayOrReportException(this, e);
                     return;
                 }
                 if (picker.ShowDialog(this) == DialogResult.Cancel)

@@ -18,7 +18,13 @@
 # Skyline-daily(64-bit) 23.1.1.535 (e56850ad6)
 echo "SKYLINE_VERSION:"
 cat SKYLINE_VERSION
-skylineVersion=$(sed -Ee "s/.*([0-9]{2}\.[0-9]+\.[0-9]+\.[0-9]+) \(([0-9a-z]+)\)/\1-\2/" SKYLINE_VERSION | tr -d '\r')
+skylineVersion=$(sed -nEe "s/.*([0-9]{2}\.[0-9]+\.[0-9]+\.[0-9]+) \(([0-9a-z]+)\).*/\1-\2/p" SKYLINE_VERSION | tr -d '\r' | head -n 1)
+if [ -z "$skylineVersion" ]; then
+  echo "##teamcity[buildProblem description='Could not parse Skyline version from SKYLINE_VERSION']"
+  /usr/bin/docker rmi chambm/pwiz-skyline-i-agree-to-the-vendor-licenses:x64
+  exit 1
+fi
+echo "Parsed Skyline version: $skylineVersion"
 
 /usr/bin/docker tag chambm/pwiz-skyline-i-agree-to-the-vendor-licenses:x64 proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses:skyline_$skylineVersion
 

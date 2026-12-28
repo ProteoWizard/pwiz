@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuditLogForm_AuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>撤销恢复</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Summary" xml:space="preserve">
+    <value>总结</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_All_Info" xml:space="preserve">
+    <value>所有信息</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Clear_log" xml:space="preserve">
+    <value>清除日志</value>
+  </data>
+  <data name="AuditLogForm__clearLogButton_Click_Clear_audit_log" xml:space="preserve">
+    <value>清除审计日志</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>缺失</value>
+  </data>
+  <data name="TabSeparator" xml:space="preserve">
+    <value> -- </value>
+    <comment>Used in audit log to separate UI tabs</comment>
+  </data>
+  <data name="PropertySeparator" xml:space="preserve">
+    <value> &gt; </value>
+    <comment>Used in audit log to separate properties</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Enable_audit_logging" xml:space="preserve">
+    <value>启用审计记录</value>
+  </data>
+  <data name="AuditLogRow_Reason_Changed_audit_log_reason" xml:space="preserve">
+    <value>已更改审计日志原因</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>撤销恢复</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Summary" xml:space="preserve">
+    <value>总结</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_All_Info" xml:space="preserve">
+    <value>所有信息</value>
+  </data>
+  <data name="LogMessage_LocalizeValue_True" xml:space="preserve">
+    <value>真</value>
+  </data>
+  <data name="LogMessage_LocalizeValue_False" xml:space="preserve">
+    <value>假</value>
+  </data>
+  <data name="removed_protein" xml:space="preserve">
+    <value>已删除蛋白质 {0}</value>
+  </data>
+  <data name="removed_peptide_from_protein" xml:space="preserve">
+    <value>已从蛋白质 {1} 中删除肽段{0}</value>
+  </data>
+  <data name="removed_transition_from_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>已从蛋白质 {3} 的肽段 {2} 的离子对组 {1}中删除离子对 {0}</value>
+  </data>
+  <data name="removed_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>已从蛋白质 {2} 的肽段 {1} 中删除离子对组 {0}</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="SkylineWindow_SetStandardType__0__peptides" xml:space="preserve">
+    <value>{0} 个肽段</value>
+  </data>
+  <data name="SkylineWindow_EditNote__0__targets" xml:space="preserve">
+    <value>{0} 目标</value>
+  </data>
+  <data name="ExplicitMod_AuditLogText__0__at_index__1_" xml:space="preserve">
+    <value>{0} 在指数 {1}</value>
+  </data>
+  <data name="False" xml:space="preserve">
+    <value>假</value>
+  </data>
+  <data name="True" xml:space="preserve">
+    <value>真</value>
+  </data>
+  <data name="UnrecognizedChargeStates" xml:space="preserve">
+    <value>未识别的价态</value>
+  </data>
+  <data name="UnrecognizedFiles" xml:space="preserve">
+    <value>未识别的文件</value>
+  </data>
+  <data name="UnrecognizedPeptides" xml:space="preserve">
+    <value>未识别的肽段</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>空</value>
+  </data>
+  <data name="added_empty_peptide_group" xml:space="preserve">
+    <value>已在目标窗口添加空肽段群组 {0}</value>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__The_document_was_still_successfully_modified" xml:space="preserve">
+    <value>在创建日志条目时出现一个错误。该文档仍然成功修改</value>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__Action___0___was_still_successfull" xml:space="preserve">
+    <value>在创建日志条目时出现一个错误。操作“{0}”仍然成功</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Audit_Log" xml:space="preserve">
+    <value>审计日志</value>
+  </data>
+  <data name="LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_" xml:space="preserve">
+    <value>在位置 {2} 有 {0} 残留 {1}</value>
+  </data>
+  <data name="SkylineWindow_AskForLogEntry_The_audit_log_does_not_match_the_current_document__Would_you_like_to_add_a_log_entry_describing_the_changes_made_to_the_document_" xml:space="preserve">
+    <value>审计日志与当前文档不匹配。是否要添加描述对文档所做更改的日志条目？</value>
+  </data>
+  <data name="AuditLogList_Validate_Audit_log_is_corrupted__Audit_log_entry_time_stamps_and_indices_should_be_decreasing" xml:space="preserve">
+    <value>审计日志已损坏。审计日志条目时间戳和索引应有序。条目编号 {0} 时间标记 {1:G} 在条目编号之前发生 {2} 时间标记 {3:G}。</value>
+  </data>
+  <data name="AuditLogForm_EnableAuditLogging_This_will_clear_the_audit_log_and_delete_it_permanently_once_the_document_gets_saved__Do_you_want_to_proceed_" xml:space="preserve">
+    <value>这将清除审计日志，并在文档保存后永久删除此日志。您是否想要继续？</value>
+  </data>
+  <data name="AuditLogList_ReadFromFile_The_following_audit_log_entries_were_modified" xml:space="preserve">
+    <value>以下审计日志条目已被修改：
+
+</value>
+  </data>
+  <data name="AuditLogList_ReadFromFile_An_exception_occured_while_reading_the_audit_log" xml:space="preserve">
+    <value>读取审计日志时发生异常。
+
+删除、重命名或移动审计日志文件将防止发生此错误。您还可以将审计日志发送到 Skyline 团队，使其尝试手动修复文件。
+
+作为参考，审计日志位于：“{0}”</value>
+  </data>
+  <data name="AuditLogException_Error_when_loading_document_audit_log__0" xml:space="preserve">
+    <value>导入文档审计日记时出错：{0}.</value>
+  </data>
+  <data name="SkylineWindow_ChangeQuantitative_0_transitions" xml:space="preserve">
+    <value>{0} 个离子对</value>
+  </data>
+</root>

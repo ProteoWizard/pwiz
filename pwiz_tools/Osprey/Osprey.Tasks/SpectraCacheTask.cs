@@ -177,8 +177,8 @@ namespace pwiz.Osprey.Tasks
             SpectraWindowIndex index;
             try
             {
-                // A vendor decode runs on one thread, so lanes run it ungated. An mzML parse
-                // decodes on OSPREY_MZML_DECODE_THREADS of its own and streams the file at disk
+                // A vendor decode runs on one thread, so lanes run it ungated. An mzML read
+                // parses on OSPREY_MZML_DECODE_THREADS of its own and streams the file at disk
                 // speed - sized for one file at a time - so on lanes it still takes the read gate.
                 // Ungated reads on lanes share --threads among their demultiplexers.
                 bool gateRead = lanes > 1 && !SpectrumFileReader.IsVendorFormat(inputFile);
@@ -221,10 +221,9 @@ namespace pwiz.Osprey.Tasks
             // time for a measurement, not a second report of the same numbers.
             // The cache the search will read: the .spectra.bin, or the demultiplexed cache.
             string cachePath = index.CachePath;
-            var cacheInfo = new FileInfo(cachePath);
             ctx.LogInfo(LogTag.TIMING, @"Spectra cache {0}: ms2={1} ms1={2} {3:F2} GB in {4:F1}s",
                 Path.GetFileName(cachePath), index.Ms2Count, index.Ms1Spectra.Count,
-                cacheInfo.Length / (1024.0 * 1024.0 * 1024.0), swFile.Elapsed.TotalSeconds);
+                PathEx.GetTargetFileLength(cachePath) / (1024.0 * 1024.0 * 1024.0), swFile.Elapsed.TotalSeconds);
             return true;
         }
 

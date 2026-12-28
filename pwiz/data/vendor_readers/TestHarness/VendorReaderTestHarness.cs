@@ -569,6 +569,12 @@ public static class VendorReaderTestHarness
                 $"Identify() returned {identified}. Full read+diff is skipped.");
             return;
         }
+        // A reader that read the file has to say so: IsReadSupported is what a caller asks
+        // instead of trying a file. (The converse does not hold - Bruker reads most of its
+        // formats off Windows but not YEP / FID, which throw above.)
+        if (!reader.IsReadSupported)
+            throw new InvalidOperationException(
+                $"{reader.TypeName} read {rawPath} but reports IsReadSupported false.");
 
         string sourceName = Path.GetFileName(rawPath.TrimEnd('/', '\\'));
 

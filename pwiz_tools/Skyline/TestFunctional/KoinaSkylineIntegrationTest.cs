@@ -39,9 +39,9 @@ using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineTestFunctional
 {

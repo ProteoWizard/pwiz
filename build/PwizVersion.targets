@@ -32,7 +32,7 @@
           WorkingDirectory="$(MSBuildProjectDirectory)">
       <Output TaskParameter="ConsoleOutput" PropertyName="_PwizGitCommitDate" />
     </Exec>
-    <Exec Command="git rev-parse --short HEAD"
+    <Exec Command="git rev-parse --short=10 HEAD"
           ConsoleToMSBuild="true"
           EchoOff="true"
           StandardOutputImportance="low"

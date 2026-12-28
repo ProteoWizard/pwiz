@@ -60,8 +60,10 @@ namespace pwiz.Osprey.IO
         ///     the base_ids moved to the analysis-wide retained summary, and the embedded
         ///     validity stamp covers search and library identity. On an 82-run cohort the base
         ///     ids alone were ~466 MB of identical copies.
+        /// v5: added <c>widen_peak_actions</c>, kept peaks whose boundaries were widened to the
+        ///     consensus peak width.
         /// </summary>
-        public const int CurrentFormatVersion = 4;
+        public const int CurrentFormatVersion = 5;
 
         // JSON key a load error names, so a user can find it in the file.
         private const string KEY_FORMAT_VERSION = @"format_version";
@@ -88,6 +90,9 @@ namespace pwiz.Osprey.IO
 
         [JsonProperty(@"use_cwt_peak_actions", Order = 4)]
         public List<UseCwtPeakEntry> UseCwtPeakActions { get; set; }
+
+        [JsonProperty(@"widen_peak_actions", Order = 5)]
+        public List<WidenPeakEntry> WidenPeakActions { get; set; }
 
         /// <summary>
         /// Read a reconciliation file and validate its
@@ -190,6 +195,25 @@ namespace pwiz.Osprey.IO
         public uint EntryId { get; set; }
 
         [JsonProperty(@"start_rt", Order = 4)]
+        public double StartRt { get; set; }
+    }
+
+    /// <summary>
+    /// Wire form of a <c>WidenPeak</c> reconciliation action: a kept peak with widened
+    /// boundaries. Field order alphabetical.
+    /// </summary>
+    public class WidenPeakEntry
+    {
+        [JsonProperty(@"apex_rt", Order = 0)]
+        public double ApexRt { get; set; }
+
+        [JsonProperty(@"end_rt", Order = 1)]
+        public double EndRt { get; set; }
+
+        [JsonProperty(@"entry_id", Order = 2)]
+        public uint EntryId { get; set; }
+
+        [JsonProperty(@"start_rt", Order = 3)]
         public double StartRt { get; set; }
     }
 

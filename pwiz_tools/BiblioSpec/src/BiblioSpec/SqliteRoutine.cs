@@ -1,20 +1,20 @@
 using System.Data;
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 
 namespace Pwiz.Tools.BiblioSpec;
 
 /// <summary>
 /// C# port of cpp <c>BiblioSpec::SqliteRoutine</c> (SqliteRoutine.cpp / SqliteRoutine.h).
-/// Thin convenience layer over <see cref="System.Data.SQLite"/> providing the same
+/// Thin convenience layer over Microsoft.Data.Sqlite providing the same
 /// validate / table-exists / table-rows / exec / escape-apostrophes utilities BlibMaker /
 /// PsmFile / BlibFilter / BuildParser call into, plus a small set of idiomatic helpers
 /// (Open / Scalar / Query / transaction control / Vacuum) that the managed callers will
 /// want once BlibMaker is ported.
 ///
 /// <para>The cpp original wraps the C SQLite API directly (sqlite3_open, sqlite3_exec,
-/// sqlite3_get_table). We forward those onto the managed <c>SQLiteConnection</c> /
-/// <c>SQLiteCommand</c> / <c>SQLiteDataReader</c> surface — the parity contract is the
+/// sqlite3_get_table). We forward those onto the managed <c>SqliteConnection</c> /
+/// <c>SqliteCommand</c> / <c>SqliteDataReader</c> surface — the parity contract is the
 /// resulting database content, not the wire shape of the SQL string, so parameterized
 /// commands replace cpp's sprintf-into-buffer pattern.</para>
 /// </summary>
@@ -28,21 +28,24 @@ public static class SqliteRoutine
     /// <param name="readOnly">When true, opens with <c>ReadOnly=true</c> so concurrent
     /// readers don't take a write lock. Match what cpp does for <c>LibReader</c>-style
     /// callers (read-only) versus <c>BlibBuilder</c> (read-write).</param>
-    /// <returns>An open <see cref="SQLiteConnection"/>. Caller owns the lifetime —
+    /// <returns>An open <see cref="SqliteConnection"/>. Caller owns the lifetime —
     /// wrap in a <c>using</c>.</returns>
-    public static SQLiteConnection Open(string path, bool readOnly = false)
+    public static SqliteConnection Open(string path, bool readOnly = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var csb = new SQLiteConnectionStringBuilder
+        var csb = new SqliteConnectionStringBuilder
         {
             DataSource = WithoutRedundantExtendedPrefix(path),
-            ReadOnly = readOnly,
+            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
             // Pooling=false matches UimfData.cs: pooled handles can outlive a `using`
             // block and surprise callers that delete the file afterward.
             Pooling = false,
+            // The SQLite library Microsoft.Data.Sqlite loads enforces foreign keys, which the cpp
+            // code's sqlite3 never did.
+            ForeignKeys = false,
         };
-        var conn = new SQLiteConnection(csb.ConnectionString);
+        var conn = new SqliteConnection(csb.ConnectionString);
         conn.Open();
         return conn;
     }
@@ -90,7 +93,7 @@ public static class SqliteRoutine
             using var conn = Open(path, readOnly: true);
             return true;
         }
-        catch (SQLiteException)
+        catch (SqliteException)
         {
             return false;
         }
@@ -105,7 +108,7 @@ public static class SqliteRoutine
     /// Queries <c>sqlite_master</c> for a row with <c>name=tableName</c> and
     /// <c>type='table'</c>.
     /// </summary>
-    public static bool TableExists(SQLiteConnection conn, string tableName)
+    public static bool TableExists(SqliteConnection conn, string tableName)
     {
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
@@ -125,7 +128,7 @@ public static class SqliteRoutine
     /// statement. (SQLite doesn't allow binding identifiers, so table names have to be
     /// inlined either way.)
     /// </summary>
-    public static int TableRows(SQLiteConnection conn, string tableName)
+    public static int TableRows(SqliteConnection conn, string tableName)
     {
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
@@ -142,7 +145,7 @@ public static class SqliteRoutine
     /// rows-affected count. cpp swallows errors and prints them — we throw, because the
     /// managed callers will want to surface failures up to <c>BlibException</c>.
     /// </summary>
-    public static int Execute(SQLiteConnection conn, string sql)
+    public static int Execute(SqliteConnection conn, string sql)
     {
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
@@ -153,7 +156,7 @@ public static class SqliteRoutine
     }
 
     /// <summary>
-    /// Parameterized variant of <see cref="Execute(SQLiteConnection, string)"/>. cpp
+    /// Parameterized variant of <see cref="Execute(SqliteConnection, string)"/>. cpp
     /// callers build SQL with sprintf and then run it through <c>SQL_STMT</c>; on the
     /// managed side, prefer this overload so the values are bound rather than
     /// concatenated.
@@ -162,7 +165,7 @@ public static class SqliteRoutine
     /// <param name="sql">SQL with <c>@name</c>-style parameters.</param>
     /// <param name="parameters">Name → value pairs to bind. Use a <c>byte[]</c> value to
     /// bind a BLOB; null values become <c>DBNull</c>.</param>
-    public static int Execute(SQLiteConnection conn, string sql,
+    public static int Execute(SqliteConnection conn, string sql,
         IEnumerable<KeyValuePair<string, object?>> parameters)
     {
         ArgumentNullException.ThrowIfNull(conn);
@@ -177,14 +180,14 @@ public static class SqliteRoutine
     }
 
     /// <summary>
-    /// Single-value query helper. Wraps <c>SQLiteCommand.ExecuteScalar</c> with conversion
+    /// Single-value query helper. Wraps <c>SqliteCommand.ExecuteScalar</c> with conversion
     /// to <typeparamref name="T"/>. Used in cpp via <c>sqlite3_get_table</c> followed by
     /// <c>atoi(result[1])</c>; this is the typed managed equivalent.
     /// </summary>
     /// <typeparam name="T">Target type. <c>int</c>, <c>long</c>, <c>double</c>,
     /// <c>string</c>, and <c>bool</c> are converted via <c>IConvertible</c>.</typeparam>
     /// <returns>Default(T) when the query returns no rows or <c>NULL</c>.</returns>
-    public static T? Scalar<T>(SQLiteConnection conn, string sql)
+    public static T? Scalar<T>(SqliteConnection conn, string sql)
     {
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
@@ -196,9 +199,9 @@ public static class SqliteRoutine
     }
 
     /// <summary>
-    /// Parameterized variant of <see cref="Scalar{T}(SQLiteConnection, string)"/>.
+    /// Parameterized variant of <see cref="Scalar{T}(SqliteConnection, string)"/>.
     /// </summary>
-    public static T? Scalar<T>(SQLiteConnection conn, string sql,
+    public static T? Scalar<T>(SqliteConnection conn, string sql,
         IEnumerable<KeyValuePair<string, object?>> parameters)
     {
         ArgumentNullException.ThrowIfNull(conn);
@@ -220,10 +223,10 @@ public static class SqliteRoutine
     /// </summary>
     /// <param name="conn">Open connection.</param>
     /// <param name="sql">SQL query.</param>
-    /// <returns>An enumerable that yields the same <see cref="SQLiteDataReader"/>
+    /// <returns>An enumerable that yields the same <see cref="SqliteDataReader"/>
     /// instance per row (positioned on that row). Materialize per-row state inside the
     /// loop body — the reader is not safe to retain past the iteration.</returns>
-    public static IEnumerable<SQLiteDataReader> Query(SQLiteConnection conn, string sql)
+    public static IEnumerable<SqliteDataReader> Query(SqliteConnection conn, string sql)
     {
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
@@ -236,9 +239,9 @@ public static class SqliteRoutine
     }
 
     /// <summary>
-    /// Parameterized variant of <see cref="Query(SQLiteConnection, string)"/>.
+    /// Parameterized variant of <see cref="Query(SqliteConnection, string)"/>.
     /// </summary>
-    public static IEnumerable<SQLiteDataReader> Query(SQLiteConnection conn, string sql,
+    public static IEnumerable<SqliteDataReader> Query(SqliteConnection conn, string sql,
         IEnumerable<KeyValuePair<string, object?>> parameters)
     {
         ArgumentNullException.ThrowIfNull(conn);
@@ -259,7 +262,7 @@ public static class SqliteRoutine
     /// call <c>Commit</c> or <c>Rollback</c> before disposal. Matches cpp <c>BEGIN</c> /
     /// <c>COMMIT</c> via <c>SQL_STMT</c> at PsmFile.cpp:59 / 257.
     /// </summary>
-    public static SQLiteTransaction BeginTransaction(SQLiteConnection conn)
+    public static SqliteTransaction BeginTransaction(SqliteConnection conn)
     {
         ArgumentNullException.ThrowIfNull(conn);
         return conn.BeginTransaction();
@@ -269,7 +272,7 @@ public static class SqliteRoutine
     /// Runs <c>VACUUM</c> on the database. Equivalent to <c>SQL_STMT("VACUUM", db)</c>
     /// in cpp BlibFilter.
     /// </summary>
-    public static void Vacuum(SQLiteConnection conn)
+    public static void Vacuum(SqliteConnection conn)
     {
         ArgumentNullException.ThrowIfNull(conn);
         Execute(conn, "VACUUM");

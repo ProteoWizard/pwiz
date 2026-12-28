@@ -34,7 +34,7 @@ using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -105,7 +105,7 @@ namespace pwiz.SkylineTestFunctional
 
             var meanCvCaption = AggregateOperation.Mean.QualifyColumnCaption(
                 AggregateOperation.Cv.QualifyColumnCaption(new ColumnCaption("NormalizedArea")));
-            var invariantMeanCvCaption = meanCvCaption.GetCaption(DataSchemaLocalizer.INVARIANT);
+            var invariantMeanCvCaption = meanCvCaption.GetText(DataSchemaLocalizer.INVARIANT);
             Assert.AreEqual("Mean CV NormalizedArea", invariantMeanCvCaption);
             Assert.AreEqual("-1.34E-23", conditionNumber1.ToString(CultureInfo.InvariantCulture));
             Assert.AreEqual("1.27E+18", conditionNumber2.ToString(CultureInfo.InvariantCulture));
@@ -126,7 +126,7 @@ namespace pwiz.SkylineTestFunctional
             var localizedPreviewRows = CallUI(() => GetDsvRows(localizedPreviewForm.DataGridView, '\t').ToList());
             var localizer = localizedPreviewForm.DataboundGridControl.BindingListSource.ViewInfo.DataSchema
                 .DataSchemaLocalizer;
-            var localizedMeanCvCaption = meanCvCaption.GetCaption(localizer);
+            var localizedMeanCvCaption = meanCvCaption.GetText(localizer);
 
             CollectionAssert.AreEqual(new[]
             {

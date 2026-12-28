@@ -99,7 +99,7 @@ namespace pwiz.Common.DataBinding
 
         public abstract object CalculateValue(DataSchema dataSchema, IEnumerable<object> values);
 
-        public virtual IColumnCaption QualifyColumnCaption(IColumnCaption baseCaption)
+        public virtual ILocalizableText QualifyColumnCaption(ILocalizableText baseCaption)
         {
             return new AggregateCaption(this, baseCaption);
         }
@@ -236,26 +236,22 @@ namespace pwiz.Common.DataBinding
             return result;
         }
 
-        private class AggregateCaption : IColumnCaption
+        private class AggregateCaption : LocalizableMessage
         {
-            private AggregateOperation _aggregateOperation;
-            private IColumnCaption _baseCaption;
-            public AggregateCaption(AggregateOperation aggregateOperation, IColumnCaption baseCaption)
+            private readonly AggregateOperation _aggregateOperation;
+            public AggregateCaption(AggregateOperation aggregateOperation, ILocalizableText baseCaption) : base(new[] { baseCaption })
             {
                 _aggregateOperation = aggregateOperation;
-                _baseCaption = baseCaption;
             }
 
-            public string GetCaption(DataSchemaLocalizer localizer)
+            protected override string GetFormatString(DataSchemaLocalizer localizer)
             {
-                return LocalizationHelper.CallWithCulture(localizer.FormatProvider,
-                    () => string.Format(_aggregateOperation._getCaptionFormatStringFunc(),
-                        _baseCaption.GetCaption(localizer)));
+                return _aggregateOperation._getCaptionFormatStringFunc();
             }
 
             protected bool Equals(AggregateCaption other)
             {
-                return Equals(_aggregateOperation, other._aggregateOperation) && Equals(_baseCaption, other._baseCaption);
+                return Equals(_aggregateOperation, other._aggregateOperation) && Equals(Arguments, other.Arguments);
             }
 
             public override bool Equals(object obj)
@@ -271,7 +267,7 @@ namespace pwiz.Common.DataBinding
                 unchecked
                 {
                     return ((_aggregateOperation != null ? _aggregateOperation.GetHashCode() : 0) * 397) ^
-                           (_baseCaption != null ? _baseCaption.GetHashCode() : 0);
+                           Arguments.GetHashCode();
                 }
             }
         }

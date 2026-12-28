@@ -298,7 +298,12 @@ namespace pwiz.Common.SystemUtil
         primitive,
         path,
         column_caption,
-        enum_fn
+        enum_fn,
+        number,
+        format,
+        list,
+        value,
+        message
     }
 
     public class AuditLogParseHelper
@@ -452,6 +457,13 @@ namespace pwiz.Common.SystemUtil
         /// Number of decimal places to round the value to. Defaults to -1 for no rounding.
         /// </summary>
         public int DecimalPlaces { get; protected set; }
+        /// <summary>
+        /// Name of a property of the same object whose value the audit log records in place of this
+        /// property's value, for a property whose value is text in the current language, such as
+        /// the display name of a choice. The other property returns <see cref="AuditLogFormat"/>
+        /// text, so the log reads correctly in any language, while this property names it.
+        /// </summary>
+        public string LogValueProperty { get; protected set; }
     }
 
     /// <summary>
@@ -485,8 +497,12 @@ namespace pwiz.Common.SystemUtil
             bool ignoreDefaultParent = false,
             Type defaultValues = null,
             Type customLocalizer = null,
-            int decimalPlaces = -1)
-            : base(isTab, ignoreName, ignoreDefaultParent, defaultValues, customLocalizer, decimalPlaces) { }
+            int decimalPlaces = -1,
+            string logValueProperty = null)
+            : base(isTab, ignoreName, ignoreDefaultParent, defaultValues, customLocalizer, decimalPlaces)
+        {
+            LogValueProperty = logValueProperty;
+        }
     }
 
     /// <summary>

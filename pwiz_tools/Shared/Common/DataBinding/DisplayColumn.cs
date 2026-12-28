@@ -42,9 +42,9 @@ namespace pwiz.Common.DataBinding
         public PropertyPath PropertyPath { get { return ColumnSpec.PropertyPath; } }
         public ColumnDescriptor ColumnDescriptor { get; private set; }
         public ColumnDescriptor CollectionColumn { get; private set; }
-        public IColumnCaption GetColumnCaption(PivotKey pivotKey)
+        public ILocalizableText GetColumnCaption(PivotKey pivotKey)
         {
-            IColumnCaption columnCaption;
+            ILocalizableText columnCaption;
             if (null != ColumnSpec.Caption)
             {
                 columnCaption = ColumnCaption.UnlocalizableCaption(ColumnSpec.Caption);
@@ -62,7 +62,7 @@ namespace pwiz.Common.DataBinding
 
         public string GetColumnCaption(PivotKey pivotKey, ColumnCaptionType captionType)
         {
-            return GetColumnCaption(pivotKey).GetCaption(captionType == ColumnCaptionType.invariant
+            return GetColumnCaption(pivotKey).GetText(captionType == ColumnCaptionType.invariant
                 ? DataSchemaLocalizer.INVARIANT
                 : DataSchema.DataSchemaLocalizer);
         }
@@ -76,7 +76,7 @@ namespace pwiz.Common.DataBinding
             return DataSchema.GetColumnDescription(ColumnDescriptor);
         }
 
-        public static IColumnCaption QualifyColumnCaption(PivotKey pivotKey, IColumnCaption columnCaption)
+        public static ILocalizableText QualifyColumnCaption(PivotKey pivotKey, ILocalizableText columnCaption)
         {
             if (null == pivotKey)
             {
@@ -85,7 +85,7 @@ namespace pwiz.Common.DataBinding
             return QualifyColumnCaption(pivotKey.KeyPairs.Select(pair => pair.Value), columnCaption);
         }
 
-        public static IColumnCaption QualifyColumnCaption(IEnumerable<object> values, IColumnCaption columnCaption)
+        public static ILocalizableText QualifyColumnCaption(IEnumerable<object> values, ILocalizableText columnCaption)
         {
             return CaptionComponentList.SpaceSeparate(values.Concat(new[] {columnCaption}));
         }
@@ -137,7 +137,7 @@ namespace pwiz.Common.DataBinding
                 return new Attribute[0];
             }
             var columnCaption = GetColumnCaption(pivotKey);
-            var overrideAttributes = new List<Attribute>{new DisplayNameAttribute(columnCaption.GetCaption(DataSchema.DataSchemaLocalizer)),
+            var overrideAttributes = new List<Attribute>{new DisplayNameAttribute(columnCaption.GetText(DataSchema.DataSchemaLocalizer)),
                 new ColumnCaptionAttribute(columnCaption)};
             if (ColumnDescriptor.IsExpensive)
             {

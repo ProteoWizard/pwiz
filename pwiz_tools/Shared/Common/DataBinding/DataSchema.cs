@@ -235,7 +235,7 @@ namespace pwiz.Common.DataBinding
         {
             return typeof (ILinkValue).IsAssignableFrom(type);
         }
-        private IColumnCaption GetBaseDisplayName(ColumnDescriptor columnDescriptor)
+        private ILocalizableText GetBaseDisplayName(ColumnDescriptor columnDescriptor)
         {
             var oneToManyColumn = columnDescriptor.GetOneToManyColumn();
             if (oneToManyColumn != null)
@@ -272,7 +272,7 @@ namespace pwiz.Common.DataBinding
             return new ColumnCaption(columnDescriptor.Name);
         }
 
-        private IColumnCaption FormatChildDisplayName(ColumnDescriptor columnDescriptor, IColumnCaption childDisplayName)
+        private ILocalizableText FormatChildDisplayName(ColumnDescriptor columnDescriptor, ILocalizableText childDisplayName)
         {
             if (null == columnDescriptor)
             {
@@ -283,12 +283,12 @@ namespace pwiz.Common.DataBinding
                 
             if (null != childDisplayNameAttribute)
             {
-                childDisplayName = new ColumnCaption(string.Format(childDisplayNameAttribute.InvariantFormat, childDisplayName.GetCaption(DataSchemaLocalizer.INVARIANT)));
+                childDisplayName = new ColumnCaption(string.Format(childDisplayNameAttribute.InvariantFormat, childDisplayName.GetText(DataSchemaLocalizer.INVARIANT)));
             }
             return FormatChildDisplayName(columnDescriptor.Parent, childDisplayName);
         }
 
-        public virtual IColumnCaption GetColumnCaption(ColumnDescriptor columnDescriptor)
+        public virtual ILocalizableText GetColumnCaption(ColumnDescriptor columnDescriptor)
         {
             DisplayNameAttribute displayNameAttribute =
                 columnDescriptor.GetAttributes().OfType<DisplayNameAttribute>().FirstOrDefault();
@@ -299,7 +299,7 @@ namespace pwiz.Common.DataBinding
             return FormatChildDisplayName(columnDescriptor.Parent, GetBaseDisplayName(columnDescriptor));
         }
 
-        public virtual IColumnCaption GetInvariantDisplayName(string uiMode, Type type)
+        public virtual ILocalizableText GetInvariantDisplayName(string uiMode, Type type)
         {
             var invariantDisplayName = FilterAttributes(uiMode, type.GetCustomAttributes<InvariantDisplayNameAttribute>())
                 .FirstOrDefault();
@@ -316,7 +316,7 @@ namespace pwiz.Common.DataBinding
             return null;
         }
 
-        public virtual IColumnCaption GetColumnCaption(string uiMode, Type type, string propertyName)
+        public virtual ILocalizableText GetColumnCaption(string uiMode, Type type, string propertyName)
         {
             var columnDescriptor = ColumnDescriptor.RootColumn(this, type, uiMode).ResolveChild(propertyName);
             if (columnDescriptor == null)

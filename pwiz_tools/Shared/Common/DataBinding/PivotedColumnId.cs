@@ -24,7 +24,7 @@ namespace pwiz.Common.DataBinding
     /// </summary>
     public class PivotedColumnId
     {
-        public PivotedColumnId(object pivotKey, IColumnCaption pivotKeyCaption, object seriesId, IColumnCaption seriesCaption)
+        public PivotedColumnId(object pivotKey, ILocalizableText pivotKeyCaption, object seriesId, ILocalizableText seriesCaption)
         {
             PivotKey = pivotKey;
             PivotKeyCaption = pivotKeyCaption;
@@ -33,10 +33,10 @@ namespace pwiz.Common.DataBinding
         }
 
         public object PivotKey { get; }
-        public IColumnCaption PivotKeyCaption { get; }
+        public ILocalizableText PivotKeyCaption { get; }
 
         public object SeriesId { get; }
 
-        public IColumnCaption SeriesCaption { get; }
+        public ILocalizableText SeriesCaption { get; }
     }
 }

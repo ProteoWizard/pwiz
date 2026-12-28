@@ -22,10 +22,10 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Koina.Models;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.Irt;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestConnected

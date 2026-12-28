@@ -47,6 +47,7 @@ namespace CommonTest
             TestHeartbeat();
             TestHeadingAlwaysPrints();
             TestOnlySuccessCompletes();
+            TestDetail();
         }
 
         private static void TestHeartbeat()
@@ -189,6 +190,42 @@ namespace CommonTest
             AssertEx.Contains(unmarked[unmarked.Count - 1], "50%");
             AssertEx.IsFalse(unmarked.Any(line => line.Contains("100%")),
                 "a scope disposed without MarkComplete must not log completion");
+        }
+
+        /// <summary>
+        /// A detail given with a report is written after its percent, and the last one given
+        /// after the closing 100%; a report without one is written as before.
+        /// </summary>
+        private static void TestDetail()
+        {
+            const string half = "half way";
+            const string all = "all of it";
+            var detailed = CaptureLines(total: 100, intervalSeconds: 0.0, heartbeatSeconds: 60.0,
+                act: p =>
+                {
+                    p.Report(50, half);
+                    Thread.Sleep(20);
+                    p.Report(99, all);
+                });
+            AssertEx.AreEqual(4, detailed.Count, "expected the heading, two percents and the completion line");
+            AssertEx.AreEqual("50% - " + half, detailed[1].Trim());
+            AssertEx.AreEqual("99% - " + all, detailed[2].Trim());
+            AssertEx.AreEqual("100% - " + all, detailed[3].Trim());
+
+            var plain = CaptureLines(total: 100, intervalSeconds: 0.0, heartbeatSeconds: 60.0,
+                act: p => p.Report(50));
+            AssertEx.AreEqual("50%", plain[1].Trim());
+            AssertEx.AreEqual("100%", plain[2].Trim());
+
+            // A frozen percent with a detail repeats the percent with the detail, which is what moves
+            var frozen = CaptureLines(total: 100, intervalSeconds: 0.0, heartbeatSeconds: 0.05,
+                act: p =>
+                {
+                    p.Report(50, half);
+                    Thread.Sleep(150);
+                    p.Report(50, all);
+                });
+            AssertEx.AreEqual("50% - " + all, frozen[2].Trim());
         }
 
         /// <summary>

@@ -36,6 +36,11 @@ namespace pwiz.SkylineTestFunctional
         [TestMethod]
         public void ConstantNeutralLossTest()
         {
+            // The data is Agilent's, with no mzML copy of it, so there is nothing to test when the
+            // Agilent reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportAgilentRaw)
+                return;
+
             TestFilesZip = @"TestFunctional\ConstantNeutralLossTest.zip";
             RunFunctionalTest();
         }

@@ -185,7 +185,7 @@ matchPaths = [
     ("pwiz_tools/Skyline/Executables/Hardklor/.*", merge(targets['NativeShims'], targets['Skyline'])),
     ("pwiz_tools/Skyline/.*", merge(targets['Skyline'], targets['Container'])),
     ("pwiz_tools/Shared/CommonMsData/RemoteApi/.*", merge(targets['SkylineWithTestConnected'], targets['Container'])),
-    # Osprey and CarafeSharp import Shared/Lib/Parquet/ParquetNet.targets and its patched Parquet.dll.
+    # Osprey and CarafeSharp import Shared/Lib/Parquet/ParquetNet.targets and its ProteoWizard.Parquet.dll.
     ("pwiz_tools/Shared/Lib/Parquet/.*", merge(targets['Skyline'], targets['CoreNet'], targets['Container'], targets['Osprey'])),
     # The Shared projects Osprey and CarafeSharp build from source (their csproj ProjectReferences):
     # the .blib reader and writer every library they make or read goes through, the utilities, and

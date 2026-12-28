@@ -22,6 +22,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using JSON_RPC = SkylineTool.JsonToolConstants.JSON_RPC;
 // ReSharper disable InvalidXmlDocComment (for direct link into .NET 8.0)
@@ -31,18 +32,11 @@ namespace SkylineTool
     /// <summary>
     /// JSON-RPC 2.0 client for the Skyline JSON tool service. Connects to a
     /// running Skyline instance via named pipe and provides a fully typed
-    /// <see cref="IJsonToolService"/> implementation. Replaces
-    /// <see cref="SkylineToolClient"/> (which uses the deprecated BinaryFormatter
-    /// transport) with modern JSON-RPC.
+    /// <see cref="IJsonToolService"/> implementation. Replaces SkylineToolClient
+    /// (which uses the deprecated BinaryFormatter transport) with modern JSON-RPC.
     ///
-    /// <para><b>.NET Framework 4.7.2 tools</b>: Reference SkylineTool.dll.
-    /// The System.Text.Json dependency is included. Create a
-    /// <see cref="System.IO.Pipes.NamedPipeClientStream"/> connected to the
-    /// Skyline pipe and pass it to the constructor.</para>
-    ///
-    /// <para><b>.NET 8.0+ tools</b>: Link-compile IJsonToolService.cs,
-    /// JsonToolConstants.cs, JsonToolModels.cs, and SkylineJsonToolClient.cs
-    /// into your project. System.Text.Json is built into .NET 8.0.</para>
+    /// <para>Reference the ProteoWizard.Skyline.JsonToolClient NuGet package, for
+    /// .NET Framework 4.7.2 and .NET 10 tools alike.</para>
     ///
     /// <para><b>Usage</b>:</para>
     /// <code>
@@ -56,11 +50,7 @@ namespace SkylineTool
     /// </summary>
     public class SkylineJsonToolClient : IJsonToolService, IDisposable
     {
-        private static readonly JsonSerializerOptions _snakeCaseOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-            PropertyNameCaseInsensitive = true
-        };
+        private static readonly JsonSerializerOptions _snakeCaseOptions = SkylineJsonSerializerContext.Default.Options;
 
         private readonly NamedPipeClientStream _pipe;
 
@@ -94,26 +84,15 @@ namespace SkylineTool
         /// asking every caller to remember them.
         ///
         /// <para><see cref="PipeOptions.Asynchronous"/> is what lets <see cref="CancellationToken"/> abandon a call
-        /// at all, and message <see cref="PipeStream.ReadMode"/> is what makes a response arrive as one message
-        /// (<see cref="ReadAllBytes"/> reads until <see cref="PipeStream.IsMessageComplete"/>). Getting either wrong
-        /// fails quietly and far from the mistake, so the constructor rejects a pipe that has neither.</para>
+        /// at all, and on Windows message <see cref="PipeStream.ReadMode"/> is what makes a response arrive as one
+        /// message (see <see cref="JsonPipeMessages"/>). Getting either wrong fails quietly and far from the
+        /// mistake, so the constructor rejects a pipe that has neither.</para>
         /// </summary>
         /// <param name="pipeName">Skyline's pipe name, from its connection-*.json discovery file.</param>
         /// <param name="timeoutMillis">How long to wait for Skyline to accept the connection.</param>
         public static SkylineJsonToolClient Connect(string pipeName, int timeoutMillis = 5000)
         {
-            var pipe = new NamedPipeClientStream(@".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-            try
-            {
-                pipe.Connect(timeoutMillis);
-                pipe.ReadMode = PipeTransmissionMode.Message;
-                return new SkylineJsonToolClient(pipe);
-            }
-            catch
-            {
-                pipe.Dispose(); // Do not leak the handle when the connection never became a client.
-                throw;
-            }
+            return new SkylineJsonToolClient(JsonPipeMessages.Connect(pipeName, timeoutMillis));
         }
 
         /// <summary>
@@ -130,8 +109,7 @@ namespace SkylineTool
                 throw new ArgumentException(
                     @"The pipe must be opened with PipeOptions.Asynchronous, or a call can never be abandoned.",
                     nameof(pipe));
-            // ReadMode can only be read once connected, and every caller connects before wrapping.
-            if (pipe.IsConnected && pipe.ReadMode != PipeTransmissionMode.Message)
+            if (!JsonPipeMessages.IsFramed(pipe))
                 throw new ArgumentException(
                     @"The pipe must be in message read mode, or a response longer than one buffer is truncated.",
                     nameof(pipe));
@@ -180,6 +158,10 @@ namespace SkylineTool
         public ActionResult DismissWithAcceptButton(string formId) { return CallTyped<ActionResult>(nameof(DismissWithAcceptButton), formId); }
 
         // 1-arg methods
+        public string StartMcpConnection(string alwaysAtStartup = null)
+        {
+            return Call(nameof(StartMcpConnection), alwaysAtStartup);
+        }
         public string GetSelectedElementLocator(string elementType)
         {
             return Call(nameof(GetSelectedElementLocator), elementType);
@@ -365,17 +347,9 @@ namespace SkylineTool
 
         private string Call(string method, params object[] args)
         {
-            // Build JSON-RPC 2.0 request
-            object request = LoggingEnabled
-                // ReSharper disable once RedundantCast (for .NET 8.0)
-                ? (object) new { jsonrpc = JsonToolConstants.JSONRPC_VERSION, method, @params = args, id = 1, _log = true }
-                : new { jsonrpc = JsonToolConstants.JSONRPC_VERSION, method, @params = args, id = 1 };
-            byte[] requestBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, _snakeCaseOptions));
-            _pipe.Write(requestBytes, 0, requestBytes.Length);
-            _pipe.Flush();
-            _pipe.WaitForPipeDrain();
-
-            byte[] responseBytes = ReadAllBytes(_pipe);
+            byte[] requestBytes = WriteRequest(method, args);
+            JsonPipeMessages.Write(_pipe, requestBytes);
+            byte[] responseBytes = JsonPipeMessages.Read(_pipe, CancellationToken);
             string responseJson = Encoding.UTF8.GetString(responseBytes);
 
             using (var doc = JsonDocument.Parse(responseJson))
@@ -427,30 +401,39 @@ namespace SkylineTool
             string json = Call(method, args);
             if (string.IsNullOrEmpty(json))
                 return default(T);
-            return JsonSerializer.Deserialize<T>(json, _snakeCaseOptions);
+            return JsonSerializer.Deserialize(json, (JsonTypeInfo<T>) _snakeCaseOptions.GetTypeInfo(typeof(T)));
+        }
+
+        // Writes the JSON-RPC 2.0 request. Each argument is serialized as its runtime type, which has to be
+        // one SkylineJsonSerializerContext lists.
+        private byte[] WriteRequest(string method, object[] args)
+        {
+            var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                writer.WriteString(nameof(JSON_RPC.jsonrpc), JsonToolConstants.JSONRPC_VERSION);
+                writer.WriteString(nameof(JSON_RPC.method), method);
+                writer.WriteStartArray(nameof(JSON_RPC.@params));
+                foreach (var arg in args)
+                {
+                    if (arg == null)
+                        writer.WriteNullValue();
+                    else
+                        JsonSerializer.Serialize(writer, arg, _snakeCaseOptions.GetTypeInfo(arg.GetType()));
+                }
+                writer.WriteEndArray();
+                writer.WriteNumber(nameof(JSON_RPC.id), 1);
+                if (LoggingEnabled)
+                    writer.WriteBoolean(nameof(JSON_RPC._log), true);
+                writer.WriteEndObject();
+            }
+            return buffer.ToArray();
         }
 
         public void Dispose()
         {
             _pipe.Dispose();
-        }
-
-        // Reads the response, honoring CancellationToken so a caller that has waited long enough can abandon the call
-        // (see CancellationToken). ReadAsync is what makes that possible: on a pipe opened Asynchronous it is real
-        // overlapped I/O, so cancelling it releases the handle and the connection can then actually be dropped.
-        private byte[] ReadAllBytes(PipeStream stream)
-        {
-            var memoryStream = new MemoryStream();
-            do
-            {
-                var buffer = new byte[65536];
-                int count = stream.ReadAsync(buffer, 0, buffer.Length, CancellationToken)
-                    .GetAwaiter().GetResult();
-                if (count == 0)
-                    return memoryStream.ToArray();
-                memoryStream.Write(buffer, 0, count);
-            } while (!stream.IsMessageComplete);
-            return memoryStream.ToArray();
         }
     }
 }

@@ -114,7 +114,7 @@ namespace pwiz.Common.DataBinding
         {
             get
             {
-                IColumnCaption pivotCaption = null;
+                ILocalizableText pivotCaption = null;
                 if (PivotKey != null)
                 {
                     pivotCaption = CaptionComponentList.SpaceSeparate(PivotKey.KeyPairs.Select(kvp => kvp.Value));

@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model.AuditLog;
@@ -35,6 +36,7 @@ namespace pwiz.SkylineTestFunctional
     public class AuditLogCompatibilityTest : AbstractFunctionalTestEx
     {
         private const string RETIRED_MESSAGE_TYPE = "associated_peptides_with_protein";
+        private const string RETIRED_MESSAGE_TEXT = "Associated peptides with gi|171455|gb|AAA88712.1|";
 
         [TestMethod]
         public void TestAuditLogCompatibility()
@@ -47,21 +49,22 @@ namespace pwiz.SkylineTestFunctional
         {
             var documentPath = TestFilesDir.GetTestPath("AuditLogCompatibilityTest.sky");
             OpenDocument(documentPath);
-            VerifyLogHasRetiredMessageType();
+            VerifyLogHasMessage(message => message.MessageInfo.TypeName == RETIRED_MESSAGE_TYPE);
+            VerifyLogHasMessage(message => message.ToString() == RETIRED_MESSAGE_TEXT);
 
-            // Saved with the type as it was read
+            // Saved as the English text that was written with the type
             RunUI(() => SkylineWindow.SaveDocument());
             OpenDocument(documentPath);
-            VerifyLogHasRetiredMessageType();
+            VerifyLogHasMessage(message => message.ToString() == RETIRED_MESSAGE_TEXT);
         }
 
-        private void VerifyLogHasRetiredMessageType()
+        private void VerifyLogHasMessage(Func<LogMessage, bool> predicate)
         {
             RunUI(() =>
             {
                 var messages = SkylineWindow.Document.AuditLog.AuditLogEntries.Enumerate()
                     .SelectMany(entry => new[] { entry.UndoRedo, entry.Summary }.Concat(entry.AllInfo));
-                AssertEx.IsTrue(messages.Any(message => message.MessageInfo.TypeName == RETIRED_MESSAGE_TYPE));
+                AssertEx.IsTrue(messages.Any(predicate));
             });
         }
     }

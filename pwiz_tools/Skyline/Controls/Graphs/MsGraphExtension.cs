@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using pwiz.MSGraph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
@@ -40,7 +40,7 @@ namespace pwiz.Skyline.Controls.Graphs
             CloseButton = new ToolStripButton()
             {
                 Alignment = ToolStripItemAlignment.Right,
-                Image = Resources.Close,
+                Image = ImageResources.Close,
                 ImageTransparentColor = Color.Magenta,
                 DisplayStyle = ToolStripItemDisplayStyle.Image,
                 Tag = @"Close button"

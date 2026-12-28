@@ -22,10 +22,11 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.CommonResources;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Startup;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -61,6 +62,10 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(TestUpdateChecker.NEWER_VERSION.ToString(), upgradeDlg.VersionText);
             RunUI(() =>
             {
+                AssertEx.IsFalse(upgradeDlg.RunsInstaller);
+                AssertEx.AreNotEqual(AlertsResources.UpgradeDlg_RunsInstaller_Upgrade, ((Button)upgradeDlg.AcceptButton).Text,
+                    "A browser download is offered as an upgrade");
+
                 // Changing check at startup should update immediately
                 AssertEx.IsTrue(UpgradeManager.CheckAtStartup);
                 AssertEx.IsTrue(upgradeDlg.CheckAtStartup);
@@ -87,6 +92,36 @@ namespace pwiz.SkylineTestFunctional
                 OkDialog(noUpgradeDlg, noUpgradeDlg.AcceptButton.PerformClick);
             }
             RunUI(() => AssertEx.AreEqual(1, _checker.DownloadsOpened));
+
+            // An installation without its own runtime is offered the installer without one.
+            _checker.NoNetRuntime = true;
+            using (_checker.Publish(TestUpdateChecker.NEWER_VERSION))
+            {
+                var noNetRuntimeDlg = ShowDialog<UpgradeDlg>(SkylineWindow.CheckForUpdate);
+                OkDialog(noNetRuntimeDlg, noNetRuntimeDlg.AcceptButton.PerformClick);
+            }
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(2, _checker.DownloadsOpened);
+                AssertEx.AreEqual(
+                    TestUpdateChecker.INSTALL_URL + TestUpdateChecker.PRODUCT_NAME_ESCAPED + "-NoNetRuntime-Setup-" + TestUpdateChecker.NEWER_VERSION + ".exe",
+                    _checker.DownloadUrl);
+            });
+
+            // When accepting will run the installer, the dialog says Upgrade rather than Download.
+            // Declined, so that no installer replaces the Skyline under test.
+            _checker.RunsInstaller = true;
+            using (_checker.Publish(TestUpdateChecker.NEWER_VERSION))
+            {
+                var runsInstallerDlg = ShowDialog<UpgradeDlg>(SkylineWindow.CheckForUpdate);
+                RunUI(() =>
+                {
+                    AssertEx.IsTrue(runsInstallerDlg.RunsInstaller);
+                    AssertEx.AreEqual(AlertsResources.UpgradeDlg_RunsInstaller_Upgrade, ((Button)runsInstallerDlg.AcceptButton).Text);
+                });
+                OkDialog(runsInstallerDlg, runsInstallerDlg.CancelButton.PerformClick);
+            }
+            RunUI(() => AssertEx.AreEqual(2, _checker.DownloadsOpened));
         }
     }
 
@@ -173,11 +208,12 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.IsNull(TryWaitForOpenForm<MessageDlg>(200));
             AssertEx.IsNull(TryWaitForOpenForm<UpgradeDlg>(200));
 
-            // The manifest cannot be downloaded
+            // No manifest in the folder: nothing has been released, and the message says where it looked
             using (var helper = HttpClientTestHelper.SimulateHttp404())
             {
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
-                AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
+                AssertEx.AreEqual(string.Format(MessageResources.PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_,
+                    _checker.ProductName, _checker.InstallUrl), errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, helper.GetExpectedMessage(_checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {
@@ -192,7 +228,7 @@ namespace pwiz.SkylineTestFunctional
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
                 AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, string.Format(
-                    SkylineResources.UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
+                    MessageResources.PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
                     _checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {
@@ -225,6 +261,11 @@ namespace pwiz.SkylineTestFunctional
             CurrentVersion = CURRENT_VERSION;
             InstallUrl = INSTALL_URL;
             ProductName = PRODUCT_NAME;
+            // The test runs on the machine's runtime, which would make it a NoNetRuntime installation.
+            NoNetRuntime = false;
+            // Accepting an offer opens the browser download, which the test intercepts, rather
+            // than running an installer that would replace the Skyline under test.
+            RunsInstaller = false;
             UpgradeManager.Checker = this;
         }
 

@@ -27,96 +27,45 @@ using pwiz.Common.DataBinding.Attributes;
 
 namespace pwiz.Common.DataBinding
 {
-    public interface IColumnCaption
+    public class CaptionComponentList : ILocalizableText
     {
-        string GetCaption(DataSchemaLocalizer localizer);
-    }
-
-    public class FormattableCaption : IColumnCaption
-    {
-        public FormattableCaption(IFormattable value) : this(@"G", value)
-        {
-        }
-
-        public FormattableCaption(string format, IFormattable value)
-        {
-            Format = format;
-            Value = value;
-        }
-
-        public string Format { get; private set; }
-        public IFormattable Value { get; private set; }
-
-        public string GetCaption(DataSchemaLocalizer localizer)
-        {
-            if (Value == null)
-            {
-                return string.Empty;
-            }
-            return Value.ToString(Format, localizer.FormatProvider);
-        }
-
-        protected bool Equals(FormattableCaption other)
-        {
-            return string.Equals(Format, other.Format) && Equals(Value, other.Value);
-        }
-
-        public override bool Equals(object obj)
-        {
-            if (ReferenceEquals(null, obj)) return false;
-            if (ReferenceEquals(this, obj)) return true;
-            if (obj.GetType() != GetType()) return false;
-            return Equals((FormattableCaption) obj);
-        }
-
-        public override int GetHashCode()
-        {
-            unchecked
-            {
-                return ((Format != null ? Format.GetHashCode() : 0) * 397) ^ (Value != null ? Value.GetHashCode() : 0);
-            }
-        }
-    }
-
-    public class CaptionComponentList : IColumnCaption
-    {
-        public static readonly IColumnCaption SPACE = ColumnCaption.UnlocalizableCaption(@" ");
-        public static readonly IColumnCaption EMPTY = ColumnCaption.UnlocalizableCaption(string.Empty);
-        public CaptionComponentList(IEnumerable<IColumnCaption> components)
+        public static readonly ILocalizableText SPACE = ColumnCaption.UnlocalizableCaption(@" ");
+        public static readonly ILocalizableText EMPTY = ColumnCaption.UnlocalizableCaption(string.Empty);
+        public CaptionComponentList(IEnumerable<ILocalizableText> components)
         {
             Components = ImmutableList.ValueOf(components);
             Separator = SPACE;
         }
 
-        public IColumnCaption Separator { get; private set; }
-        public ImmutableList<IColumnCaption> Components { get; private set; }
+        public ILocalizableText Separator { get; private set; }
+        public ImmutableList<ILocalizableText> Components { get; private set; }
 
-        public string GetCaption(DataSchemaLocalizer localizer)
+        public string GetText(DataSchemaLocalizer localizer)
         {
             StringBuilder stringBuilder = new StringBuilder();
             foreach (var component in Components)
             {
-                var part = component.GetCaption(localizer);
+                var part = component.GetText(localizer);
                 if (part.Length == 0)
                 {
                     continue;
                 }
                 if (stringBuilder.Length > 0)
                 {
-                    stringBuilder.Append(Separator.GetCaption(localizer));
+                    stringBuilder.Append(Separator.GetText(localizer));
                 }
                 stringBuilder.Append(part);
             }
             return stringBuilder.ToString();
         }
 
-        public static IColumnCaption MakeCaptionComponent(object part)
+        public static ILocalizableText MakeCaptionComponent(object part)
         {
             if (part == null)
             {
                 return EMPTY;
             }
-            IColumnCaption captionComponent = part as IColumnCaption;
+            ILocalizableText captionComponent = part as ILocalizableText;
             if (captionComponent != null)
             {
                 return captionComponent;
@@ -124,7 +73,7 @@ namespace pwiz.Common.DataBinding
             var formattable = part as IFormattable;
             if (formattable != null)
             {
-                return new FormattableCaption(formattable);
+                return new FormattableText(formattable);
             }
             return ColumnCaption.UnlocalizableCaption(part.ToString());
         }
@@ -156,43 +105,11 @@ namespace pwiz.Common.DataBinding
         }
     }
 
-    public class ConstantCaption : IColumnCaption
-    {
-        public ConstantCaption(string value)
-        {
-            Value = value;
-        }
-
-        public string Value { get; private set; }
-        public string GetCaption(DataSchemaLocalizer localizer)
-        {
-            return Value;
-        }
-
-        protected bool Equals(ConstantCaption other)
-        {
-            return string.Equals(Value, other.Value);
-        }
-
-        public override bool Equals(object obj)
-        {
-            if (ReferenceEquals(null, obj)) return false;
-            if (ReferenceEquals(this, obj)) return true;
-            if (obj.GetType() != GetType()) return false;
-            return Equals((ConstantCaption) obj);
-        }
-
-        public override int GetHashCode()
-        {
-            return Value.GetHashCode();
-        }
-    }
-
     /// <summary>
     /// Holds the unlocalized invariant column caption.  This column caption string is used as the key
     /// for <see cref="DataSchemaLocalizer" />
     /// </summary>
-    public class ColumnCaption : IColumnCaption
+    public class ColumnCaption : ILocalizableText
     {
         public ColumnCaption(string invariantColumnCaption)
         {
@@ -201,7 +118,7 @@ namespace pwiz.Common.DataBinding
 
         public string InvariantCaption { get; private set; }
 
-        public string GetCaption(DataSchemaLocalizer localizer)
+        public string GetText(DataSchemaLocalizer localizer)
         {
             return localizer.LookupColumnCaption(this);
         }
@@ -217,12 +134,12 @@ namespace pwiz.Common.DataBinding
         /// This is the sort of caption that appears when the name of the column is something that the
         /// user defined, such as an annotation column.
         /// </summary>
-        public static IColumnCaption UnlocalizableCaption(string caption)
+        public static ILocalizableText UnlocalizableCaption(string caption)
         {
-            return new ConstantCaption(caption);
+            return new ConstantText(caption);
         }
 
-        public static IColumnCaption ExplicitCaption(string caption)
+        public static ILocalizableText ExplicitCaption(string caption)
         {
             if (caption == null)
             {
@@ -231,7 +148,7 @@ namespace pwiz.Common.DataBinding
             return UnlocalizableCaption(caption);
         }
 
-        public static IColumnCaption GetColumnCaption(PropertyDescriptor propertyDescriptor)
+        public static ILocalizableText GetColumnCaption(PropertyDescriptor propertyDescriptor)
         {
             var columnCaptionAttribute = (ColumnCaptionAttribute) propertyDescriptor.Attributes[typeof(ColumnCaptionAttribute)];
             if (columnCaptionAttribute != null)

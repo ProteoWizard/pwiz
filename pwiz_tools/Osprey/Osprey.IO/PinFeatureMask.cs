@@ -321,6 +321,21 @@ namespace pwiz.Osprey.IO
         }
 
         /// <summary>
+        /// Where each PIN feature sits in a scored row's feature vector when <paramref name="recorded"/>
+        /// is what the scores parquet records: the recorded features in PIN order, and -1 for the
+        /// rest, which the vector does not hold. The core features are always recorded, so they
+        /// keep slots 0 to <see cref="CORE_FEATURE_COUNT"/> - 1 whatever the set.
+        /// </summary>
+        public static int[] VectorSlots(bool[] recorded)
+        {
+            var slots = new int[recorded.Length];
+            int next = 0;
+            for (int f = 0; f < recorded.Length; f++)
+                slots[f] = recorded[f] ? next++ : -1;
+            return slots;
+        }
+
+        /// <summary>
         /// Which PIN features scoring computes to record <paramref name="recorded"/>: the core
         /// features, and every feature of each family with a recorded feature, because a family's
         /// features share their computation.

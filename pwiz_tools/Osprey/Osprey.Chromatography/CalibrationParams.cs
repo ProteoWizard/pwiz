@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -130,9 +131,19 @@ namespace pwiz.Osprey.Chromatography
         [JsonProperty(@"num_sampled_precursors")]
         public int NumSampledPrecursors { get; set; }
 
+        private bool? _calibrationSuccessful;
+
         /// <summary>Whether calibration was successful.</summary>
         [JsonProperty(@"calibration_successful")]
-        public bool CalibrationSuccessful { get; set; }
+        public bool CalibrationSuccessful
+        {
+            get { return _calibrationSuccessful ?? false; }
+            set { _calibrationSuccessful = value; }
+        }
+
+        /// <summary>A missing outcome is distinct from an explicitly unsuccessful fit.</summary>
+        [JsonIgnore]
+        public bool HasCalibrationOutcome => _calibrationSuccessful.HasValue;
 
         /// <summary>Timestamp when calibration was performed.</summary>
         [JsonProperty(@"timestamp")]
@@ -179,7 +190,7 @@ namespace pwiz.Osprey.Chromatography
         /// (<c>Vec&lt;(f64, f64)&gt;</c>) in
         /// osprey-chromatography/src/calibration/mod.rs, which serializes as JSON
         /// <c>[[center,width],...]</c>. Carries the gap-fill m/z filter's
-        /// per-window coverage to an HPC SecondPassFDR node that has no mzML. Nullable for
+        /// per-window coverage to a PerFileRescoring worker. Nullable for
         /// legacy JSON written before this field existed.
         /// </summary>
         [JsonProperty(@"windows", NullValueHandling = NullValueHandling.Ignore)]

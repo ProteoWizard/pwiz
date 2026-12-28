@@ -21,7 +21,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using Environment = System.Environment;
 
 namespace pwiz.Skyline.Alerts

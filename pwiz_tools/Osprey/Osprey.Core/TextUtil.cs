@@ -26,7 +26,7 @@ namespace pwiz.Osprey.Core
 {
     /// <summary>
     /// Text constants and helpers for delimited files and indented log lines. The names and
-    /// signatures mirror Skyline's <c>pwiz.Skyline.Util.Extensions.TextUtil</c>, so that when
+    /// signatures mirror Skyline's <c>pwiz.Skyline.Model.Util.Extensions.TextUtil</c>, so that when
     /// that class moves to CommonUtil (which Osprey can reference) this one can be deleted and
     /// its callers changed only by a using directive. Two differences until then:
     /// <see cref="ToDsvLine"/> does not quote fields, because no Osprey file has ever quoted

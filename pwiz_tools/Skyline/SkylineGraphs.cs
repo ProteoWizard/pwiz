@@ -51,14 +51,16 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
+using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 using ReplicateValue = pwiz.Skyline.Model.Results.ReplicateValue;
 
@@ -117,7 +119,7 @@ namespace pwiz.Skyline
             }
             catch (Exception x)
             {
-                Program.ReportException(x);
+                ProgramContext.ReportException(x);
             }
         }
 
@@ -310,7 +312,7 @@ namespace pwiz.Skyline
             using (var layoutLock = new DockPanelLayoutLock(dockPanel))
             {
                 bool deserialized = false;
-                string layoutFile = GetViewFile(DocumentFilePath);
+                string layoutFile = SkylineViewFile.GetViewFile(DocumentFilePath);
                 if (docIdChanged && File.Exists(layoutFile))
                 {
                     layoutLock.EnsureLocked();
@@ -1881,7 +1883,7 @@ namespace pwiz.Skyline
                         var name = GetPropertyName(docPair.OldDoc, e.GroupPath, e.TransitionId);
 
                         return AuditLogEntry.CreateSimpleEntry(MessageType.picked_peak, docPair.OldDocumentType, name, e.NameSet,
-                            e.RetentionTime.MeasuredTime.ToString(@"#.0", CultureInfo.CurrentCulture));
+                            e.RetentionTime.MeasuredTime);
                     });
             }
             finally
@@ -1925,7 +1927,7 @@ namespace pwiz.Skyline
             document = document.ChangePeak(e.GroupPath, e.NameSet, e.FilePath, e.TransitionId, e.RetentionTime.MeasuredTime, UserSet.TRUE);
 
             var activeTransitionGroup = (TransitionGroupDocNode) document.FindNode(e.GroupPath);
-            var activeChromInfo = FindChromInfo(document, activeTransitionGroup, e.NameSet, e.FilePath);
+            var activeChromInfo = TransitionGroupDocNode.FindChromInfo(document, activeTransitionGroup, e.NameSet, e.FilePath);
 
             document = ChangePeakBounds(document, GetSynchronizedPeakBoundChanges(document,
                 new ChangedPeakBoundsEventArgs(e.GroupPath, null, e.NameSet, e.FilePath,
@@ -1950,7 +1952,7 @@ namespace pwiz.Skyline
                 {
                     continue;
                 }
-                var chromInfo = FindChromInfo(document, transitionGroup, e.NameSet, e.FilePath);
+                var chromInfo = TransitionGroupDocNode.FindChromInfo(document, transitionGroup, e.NameSet, e.FilePath);
                 if (null == chromInfo)
                 {
                     continue;
@@ -1959,31 +1961,6 @@ namespace pwiz.Skyline
                     activeChromInfo.StartRetentionTime, activeChromInfo.EndRetentionTime, UserSet.TRUE, activeChromInfo.Identified, true);
             }
             return document;
-        }
-
-        /// <summary>
-        /// Finds the TransitionGroupChromInfo that matches the specified ChromatogramSet name and file path.
-        /// </summary>
-        public static TransitionGroupChromInfo FindChromInfo(SrmDocument document,
-            TransitionGroupDocNode transitionGroupDocNode, string nameChromatogramSet, MsDataFileUri filePath)
-        {
-            ChromatogramSet chromatogramSet;
-            int indexSet;
-            if (!document.Settings.MeasuredResults.TryGetChromatogramSet(nameChromatogramSet, out chromatogramSet, out indexSet))
-            {
-                return null;
-            }
-            var chromFileInfoId = chromatogramSet.FindFile(filePath);
-            if (null == chromFileInfoId)
-            {
-                return null;
-            }
-            var results = transitionGroupDocNode.Results[indexSet];
-            if (results.IsEmpty)
-            {
-                return null;
-            }
-            return results.FirstOrDefault(chromInfo => ReferenceEquals(chromFileInfoId, chromInfo.FileId));
         }
 
         private void graphChromatogram_ChangedPeakBounds(object sender, ChangedMultiPeakBoundsEventArgs eMulti)
@@ -2101,16 +2078,16 @@ namespace pwiz.Skyline
                 result.Add(new MessageInfo(
                     singleTransitionDisplay ? MessageType.changed_peak_start : MessageType.changed_peak_start_all,
                     Document.DocumentType,
-                    name, args.NameSet, LogMessage.RoundDecimal(startTime, 2),
-                    LogMessage.RoundDecimal(args.StartTime.MeasuredTime, 2)));
+                    name, args.NameSet, (object) startTime ?? LogMessage.MISSING,
+                    args.StartTime.MeasuredTime));
             }
 
             if (args.ChangeType == PeakBoundsChangeType.end || args.ChangeType == PeakBoundsChangeType.both)
             {
                 result.Add(new MessageInfo(
                     singleTransitionDisplay ? MessageType.changed_peak_end : MessageType.changed_peak_end_all, Document.DocumentType, name,
-                    args.NameSet, LogMessage.RoundDecimal(endTime, 2),
-                    LogMessage.RoundDecimal(args.EndTime.MeasuredTime, 2)));
+                    args.NameSet, (object) endTime ?? LogMessage.MISSING,
+                    args.EndTime.MeasuredTime));
             }
 
             return result;
@@ -2192,7 +2169,7 @@ namespace pwiz.Skyline
                         {
                             continue;
                         }
-                        if (null == FindChromInfo(document, transitionGroup, change.NameSet, change.FilePath))
+                        if (null == TransitionGroupDocNode.FindChromInfo(document, transitionGroup, change.NameSet, change.FilePath))
                         {
                             continue;
                         }
@@ -2583,7 +2560,7 @@ namespace pwiz.Skyline
             }
 
             // Translate "Peptide" to "Molecule" etc. based on UI mode (recurses into submenus)
-            Helpers.PeptideToMoleculeTextMapper.TranslateMenuItems(menuStrip.Items, Program.ModeUI, null, recurse: true);
+            ModeUIHelpers.FormTextMapper.TranslateMenuItems(menuStrip.Items, ProgramContext.ModeUI, null, recurse: true);
         }
 
         /// <summary>
@@ -2615,6 +2592,15 @@ namespace pwiz.Skyline
         public TreeNodeMS SelectedNode
         {
             get { return SequenceTree != null ? SequenceTree.SelectedNode as TreeNodeMS : null; }
+        }
+
+        /// <summary>
+        /// The selected node named for an audit log, independent of the language and of the
+        /// results text the tree shows.
+        /// </summary>
+        public string SelectedNodeLogText
+        {
+            get { return (SelectedNode as SrmTreeNode)?.Model.AuditLogText ?? SelectedNode?.Text; }
         }
 
         public IdentityPath SelectedPath
@@ -2833,7 +2819,7 @@ namespace pwiz.Skyline
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     regression = dlg.Regression;
-                    listRegression.Add(regression);
+                    Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(regression);
 
                     ModifyDocument(string.Format(SkylineResources.SkylineWindow_CreateRegression_Set_regression__0__, regression!.Name),
                                    doc =>
@@ -2868,7 +2854,7 @@ namespace pwiz.Skyline
                 var calcNew = list.EditItem(this, calcOld, list, null);
                 if (calcNew != null && !Equals(calcNew, calcOld))
                 {
-                    list.SetValue(calcNew);
+                    Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeValue(calcNew);
 
                     var regressionRTDoc = DocumentUI.Settings.PeptideSettings.Prediction.RetentionTime;
                     if (regressionRTDoc != null && Equals(calcOld.Name, regressionRTDoc.Calculator.Name) &&
@@ -3893,6 +3879,33 @@ namespace pwiz.Skyline
                 CreateCalibrationForm().Show(dockPanel, rectFloat);
             }
             return _calibrationForm;
+        }
+
+        #endregion
+
+        #region ISkylineDocumentWindow
+
+        bool ISkylineDocumentWindow.HasSequenceTree => SequenceTree != null;
+
+        void ISkylineDocumentWindow.ShowCalibrationForm(bool singleBatch)
+        {
+            var calibrationForm = ShowCalibrationForm();
+            if (singleBatch && calibrationForm != null && !Settings.Default.CalibrationCurveOptions.SingleBatch)
+            {
+                Settings.Default.CalibrationCurveOptions =
+                    Settings.Default.CalibrationCurveOptions.ChangeSingleBatch(true);
+                calibrationForm.UpdateUI(false);
+            }
+        }
+
+        void ISkylineDocumentWindow.ZoomChromatogramToPeak(string replicateName, double startTime, double endTime)
+        {
+            GetGraphChrom(replicateName)?.ZoomToPeak(startTime, endTime);
+        }
+
+        void ISkylineDocumentWindow.ShowGraphFullScan(IScanProvider scanProvider, int transitionIndex, int scanIndex, int? optStep)
+        {
+            ShowGraphFullScan(scanProvider, transitionIndex, scanIndex, optStep);
         }
 
         #endregion

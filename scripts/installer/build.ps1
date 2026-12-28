@@ -4,7 +4,7 @@ Build the pwiz-sharp installer (Inno Setup).
 
 .DESCRIPTION
 End-to-end packaging pipeline:
-  1. build/VendorPinsGenerator — bake the current vendor SDK commit pins into
+  1. build/VendorPinsGenerator — bake the current vendor SDK pins into
      VendorSdkPins.generated.cs (no-op if pins haven't changed).
   2. dotnet build pwiz_tools/MSConvertGUI/MsConvertGUI.csproj -c Release -p:Platform=x64
      (transitively builds MsConvert, vendor projects, etc.)
@@ -267,7 +267,7 @@ if ($sign) {
 
 # 3b. Vendor SDK cache (only for -WithVendorSdks).
 #
-#     Produces one <Vendor>-<ShortSha> directory per Windows pin, laid out exactly as
+#     Produces one <Vendor>-<Version> directory per Windows pin, laid out exactly as
 #     VendorSdkLoader.EnsureExtracted would have produced it on first use, each with the
 #     .ok marker that tells the loader not to download or extract. Mirrors that method
 #     and FlattenVendorArchiveLayout: 7za with the archive password, then hoist

@@ -282,7 +282,8 @@ through `Reader_Thermo`) triggers `VendorSdkLoader.Load(vendor)`. That:
 
 1. Looks up the pinned `(version, sha256, url)` for the vendor.
 2. Downloads the 7z archive into a per-user cache directory if not already
-   present (`%LocalAppData%\Pwiz.Vendor\sdk\<vendor>-<version>.7z`).
+   present (`%LOCALAPPDATA%\ProteoWizard\vendor\<Vendor>-<Version>.7z`, where
+   Version is the archive's short git blob ID; deleted once extracted).
 3. Verifies the SHA-256.
 4. Extracts via `7za.exe` into the cache.
 5. `Assembly.LoadFrom`s the DLLs.

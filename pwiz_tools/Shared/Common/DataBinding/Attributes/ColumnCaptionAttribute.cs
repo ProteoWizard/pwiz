@@ -22,11 +22,11 @@ namespace pwiz.Common.DataBinding.Attributes
 {
     public class ColumnCaptionAttribute : Attribute
     {
-        public ColumnCaptionAttribute(IColumnCaption columnCaption)
+        public ColumnCaptionAttribute(ILocalizableText columnCaption)
         {
             ColumnCaption = columnCaption;
         }
-        public IColumnCaption ColumnCaption { get; private set; }
+        public ILocalizableText ColumnCaption { get; private set; }
 
         protected bool Equals(ColumnCaptionAttribute other)
         {

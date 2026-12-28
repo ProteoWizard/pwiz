@@ -156,6 +156,54 @@ namespace pwiz.SkylineTest
          "</audit_log>\n" +
         "</audit_log_root>";
 
+        /// <summary>
+        /// A log written by a later version, with a message type this version does not have.
+        /// </summary>
+        private const string FUTURE_SKYL =
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+            "<audit_log_root>\n" +
+            " <document_hash />\n" +
+            " <audit_log>\n" +
+            "  <audit_log_entry skyline_version=\"99.1\" time_stamp=\"2026-11-30T10:00:00Z\" user=\"test\" count_type=\"future_count\">\n" +
+            "   <undo_redo>\n" +
+            "    <type>future_message</type>\n" +
+            "    <name>foo</name>\n" +
+            "    <en_expanded>Future message about foo</en_expanded>\n" +
+            "   </undo_redo>\n" +
+            "   <summary>\n" +
+            "    <type>future_message</type>\n" +
+            "    <name>foo</name>\n" +
+            "    <en_expanded>Future message about foo</en_expanded>\n" +
+            "   </summary>\n" +
+            "  </audit_log_entry>\n" +
+            " </audit_log>\n" +
+            "</audit_log_root>";
+
+        [TestMethod]
+        public void TestAuditLogUnknownMessageType()
+        {
+            AssertEx.IsTrue(AuditLogList.ReadFromXmlTextReader(new XmlTextReader(new StringReader(FUTURE_SKYL)), out var auditLog));
+            var entry = auditLog.AuditLogEntries;
+            AssertEx.IsNull(entry.CountEntryType);
+            AssertEx.IsFalse(entry.UndoRedo.MessageInfo.IsKnownType);
+            // Shown with the English text the later version wrote
+            AssertEx.AreEqual(entry.UndoRedo.EnExpanded, entry.UndoRedo.ToString());
+
+            // Saved for an earlier version as its English text, since released versions cannot read a
+            // log with a type they do not know
+            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.VERSION_26_1),
+                "<type>empty_single_arg</type>", "<name>Future message about foo</name>");
+            // Otherwise saved as its English text
+            AssertEx.Contains(SerializeAuditLog(auditLog, DocumentFormat.CURRENT), "<text>Future message about foo</text>");
+        }
+
+        private static string SerializeAuditLog(AuditLogList auditLog, DocumentFormat documentFormat)
+        {
+            var serialized = new StringWriter();
+            new XmlSerializer(typeof(AuditLogList)).Serialize(serialized, auditLog.RecalculateHashValues(documentFormat, null));
+            return serialized.ToString();
+        }
+
         [TestMethod]
         public void TestAuditLogHashUpgrade()
         {
@@ -171,16 +219,21 @@ namespace pwiz.SkylineTest
             Assert.IsTrue(olderHashes.All(hash => !AuditLogHashAlgorithm.IsSha256(hash)));
             Assert.IsFalse(AuditLogHashAlgorithm.IsSha256(olderFormat.RootHash));
 
-            // Saved in the current format, saved entries keep their SHA-1 hashes (Panorama may hold them) and a new
-            // entry gets SHA-256
+            // Saved in the current format, saved entries are still hashed with SHA-1, but of the message text, and a
+            // new entry gets SHA-256
             var newEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(3), SrmDocument.DOCUMENT_TYPE.proteomic, @"new")
                 .ChangeParent(olderFormat.AuditLogEntries);
             var upgraded = new AuditLogList(newEntry).RecalculateHashValues(DocumentFormat.CURRENT, null);
             var upgradedEntries = upgraded.AuditLogEntries.Enumerate().ToList();
             Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgradedEntries[0].Hash));
-            CollectionAssert.AreEqual(olderHashes, upgradedEntries.Skip(1).Select(entry => entry.Hash).ToList());
+            var upgradedHashes = upgradedEntries.Skip(1).Select(entry => entry.Hash).ToList();
+            Assert.IsTrue(upgradedHashes.All(hash => !AuditLogHashAlgorithm.IsSha256(hash)));
+            CollectionAssert.AreNotEqual(olderHashes, upgradedHashes);
             Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgraded.RootHash));
             upgraded.VerifyHashValues();
+            // Saving again in the current format changes no hash, since Panorama may hold them
+            CollectionAssert.AreEqual(upgradedEntries.Select(entry => entry.Hash).ToList(),
+                upgraded.RecalculateHashValues(DocumentFormat.CURRENT, null).AuditLogEntries.Enumerate().Select(entry => entry.Hash).ToList());
 
             // An entry after a SHA-256 entry is always SHA-256, even if its stored hash claims SHA-1
             var newerEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(4), SrmDocument.DOCUMENT_TYPE.proteomic, @"newer")

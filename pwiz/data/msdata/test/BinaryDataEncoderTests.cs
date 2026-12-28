@@ -49,6 +49,58 @@ public class BinaryDataEncoderTests
             $"zlib bytes ({zippedBytes}) should be smaller than uncompressed ({plainBytes})");
     }
 
+    /// <summary>
+    /// The char-span overloads are the mzML reader's path. They rent their intermediate
+    /// buffers instead of allocating them, and must return exactly what the string overloads
+    /// return for every encoding - including data that inflates to many times its compressed
+    /// size, which makes the rented inflate buffer grow.
+    /// </summary>
+    [TestMethod]
+    public void DecodeFromCharSpan_MatchesDecodeFromString()
+    {
+        double[] zeros = new double[200_000];
+        double[] ramp = Enumerable.Range(0, 5000).Select(i => 100 + (i * 0.37)).ToArray();
+        double[] one = { 445.12 };
+        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib, BinaryCompression.Zstd })
+        foreach (var precision in new[] { BinaryPrecision.Bits64, BinaryPrecision.Bits32 })
+        foreach (var order in new[] { BinaryByteOrder.LittleEndian, BinaryByteOrder.BigEndian })
+        {
+            var encoder = new BinaryDataEncoder(new BinaryEncoderConfig
+                { Compression = compression, Precision = precision, ByteOrder = order });
+            foreach (var data in new[] { zeros, ramp, one })
+            {
+                string what = $"{compression}, {precision}, {order}, {data.Length} values";
+                string encoded = encoder.Encode(data);
+                double[] fromString = encoder.DecodeDoubles(encoded);
+                CollectionAssert.AreEqual(fromString, encoder.DecodeDoubles(encoded.AsSpan()), what);
+                if (precision == BinaryPrecision.Bits64)
+                    CollectionAssert.AreEqual(data, fromString, what);
+            }
+        }
+
+        var numpress = new BinaryDataEncoder(new BinaryEncoderConfig
+            { Numpress = BinaryNumpress.Linear, Compression = BinaryCompression.Zlib });
+        string pressed = numpress.Encode(ramp);
+        CollectionAssert.AreEqual(numpress.DecodeDoubles(pressed), numpress.DecodeDoubles(pressed.AsSpan()), "numpress");
+
+        long[] counts = Enumerable.Range(0, 3000).Select(i => (long)i * 7).ToArray();
+        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib })
+        {
+            var encoder = new BinaryDataEncoder(new BinaryEncoderConfig { Compression = compression });
+            string encoded = encoder.EncodeInt64(counts);
+            CollectionAssert.AreEqual(counts, encoder.DecodeIntegers(encoded.AsSpan()), $"integers, {compression}");
+        }
+
+        // The failures are the string overload's failures.
+        var plain = new BinaryDataEncoder();
+        Assert.ThrowsException<FormatException>(() => plain.DecodeDoubles("!!!!!!!!"));
+        Assert.ThrowsException<FormatException>(() => plain.DecodeDoubles("!!!!!!!!".AsSpan()));
+        var zipped = new BinaryDataEncoder(new BinaryEncoderConfig { Compression = BinaryCompression.Zlib });
+        string notZlib = plain.Encode(ramp);
+        Assert.ThrowsException<InvalidDataException>(() => zipped.DecodeDoubles(notZlib));
+        Assert.ThrowsException<InvalidDataException>(() => zipped.DecodeDoubles(notZlib.AsSpan()));
+    }
+
     [TestMethod]
     public void IntegerEncoding_RoundTripsUncompressedAndZlib()
     {

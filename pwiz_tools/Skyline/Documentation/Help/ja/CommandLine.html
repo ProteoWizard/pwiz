@@ -52,7 +52,7 @@ td {
 <tr><td><nobr>--out</nobr>=path/to/file（ファイル）.sky</td><td>指定されたファイルに書き込まれること以外は、保存と同じです。</td></tr>
 <tr><td><nobr>--save-as</nobr>=path/to/file（ファイル）.sky</td><td>Synonym for <nobr>--out</nobr>. Save to the specified file.</td></tr>
 <tr><td><nobr>--save-compact-format</nobr>=&lt;never | largefilesonly | always&gt;</td><td>Sets how transitions are written when the document is saved in this run: &#39;never&#39; writes individual transition elements, &#39;always&#39; writes a compact base64 blob, and &#39;largefilesonly&#39; uses the compact blob only for large documents. Applies only to this invocation and overrides the CompactFormatOption setting persisted in user.config; when this argument is omitted, that persisted setting (which defaults to &#39;largefilesonly&#39;) is used.</td></tr>
-<tr><td><nobr>--new</nobr>[=path/to/file（ファイル）.sky]</td><td>現在のSkyline設定を使用して新規ドキュメントを作成します。</td></tr>
+<tr><td><nobr>--new</nobr>[=path/to/file（ファイル）.sky]</td><td>デフォルトのSkyline設定を使用して新規ドキュメントを作成します。</td></tr>
 <tr><td><nobr>--overwrite</nobr></td><td><nobr>--newで指定されたファイルパスが既に存在する場合に</nobr>、エラーとなる代わりにファイルパスを上書きします。</td></tr>
 <tr><td><nobr>--discard-changes</nobr></td><td>Allows <nobr>--new</nobr> or <nobr>--in</nobr> to proceed when the current document has unsaved changes. Without this flag, the command will fail with an error if there are unsaved changes.</td></tr>
 <tr><td><nobr>--share-zip</nobr>[=path/to/file（ファイル）.sky.zip]</td><td>プロジェクト全体（ドキュメント、結果、ライブラリなど）をZIPアーカイブに保存します。デフォルトは最小限のアーカイブです。</td></tr>
@@ -66,6 +66,9 @@ td {
 <tr><td><nobr>--help</nobr>[=&lt;ascii | <nobr>no-borders</nobr> | sections&gt;]</td><td>このテキストを表示します。</td></tr>
 <tr><td><nobr>--version</nobr></td><td>実行中のインストールのバージョン情報が表示されます</td></tr>
 <tr><td><nobr>--verbose-errors</nobr></td><td>エラーが発生した場合、Skylineの開発者に役立つ可能性のある追加情報をプログラムの出力に追加します。</td></tr>
+<tr><td><nobr>--check-for-updates</nobr></td><td>Asks now whether a newer version has been published, and says which. A copy that was installed also says so after a run at a terminal, from a check it makes about once a day.</td></tr>
+<tr><td><nobr>--update</nobr></td><td>Installs the newer version when one has been published: downloads its installer, checks that it is signed by the publisher of this program, and starts it.</td></tr>
+<tr><td><nobr>--update-notice</nobr>=&lt;on | off&gt;</td><td>Turns off, or back on, the notice of a newer version and the checks behind it, for this user.</td></tr>
 </table>
 <p>設定のカスタマイズという名前のセクションまでは、他のすべてのコマンドライン引数は「--in」引数に依存しています。その理由は、これらすべてがSkylineドキュメントが開いた状態であることに依存しているからです。</p><div class="RowType">結果の繰り返し測定をインポート中</div>
 <table>

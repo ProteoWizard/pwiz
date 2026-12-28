@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Not vendor-gated in build.bat: nothing here touches a vendor SDK. The loader tests build
+       their own small archive with the 7-Zip Vendor.Common copies beside itself, and the
+       generator tests run it against throwaway git repositories. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.6.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vendor.Common.csproj" />
+    <!-- No reference to build\VendorPinsGenerator: it is run as the built tool it is.
+         Building it here as well would compile it into the obj\Release\net10.0 that
+         Vendor.Common's own `dotnet run` of it is compiling into, the race its csproj
+         describes. -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\TestHarness\PwizSharpPaths.cs" Link="PwizSharpPaths.cs" />
+  </ItemGroup>
+
+</Project>

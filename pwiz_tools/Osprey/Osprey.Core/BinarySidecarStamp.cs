@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -108,6 +109,47 @@ namespace pwiz.Osprey.Core
                 recordCount = 0;
                 expectedLength = 0;
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Read a header only if the file has exactly the length it declares. Measure the
+        /// same stream that supplied the header, even when the staged path is a symbolic link.
+        /// Each caller still checks its own magic, version and pass.
+        /// </summary>
+        public static byte[] TryReadHeader(string path, int recordLength)
+        {
+            if (!File.Exists(path))
+                return null;
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    var header = new byte[HEADER_LENGTH];
+                    if (!ReadFully(stream, header) ||
+                        !TryComputeExpectedLength(header, recordLength, out _, out long expectedLength) ||
+                        stream.Length != expectedLength)
+                    {
+                        return null;
+                    }
+                    return header;
+                }
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            catch (NotSupportedException)
+            {
+                return null;
             }
         }
 

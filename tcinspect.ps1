@@ -52,6 +52,10 @@ param(
     # build.bat builds this same tree afterwards, and any property that differs turns that
     # incremental build into a full one.
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Release',
+    # build.bat builds x64, so the pre-build and the inspection build x64 too. An AnyCPU
+    # pre-build fills bin\Release, which is not the tree build.bat then builds on, and its
+    # MSIL projects warn MSB3270 against the x64-only vendor SDK assemblies they reference.
+    [string] $Platform = 'x64',
     [switch] $IAgreeToVendorLicenses,
     [switch] $AutomatedBuild,
     [switch] $WithoutMascot,
@@ -146,7 +150,7 @@ try {
         # Up front, so the check appears on the PR straight away rather than minutes in.
         Send-GitHubStatus 'pending' $(if ($inspect) { 'Checking build warnings and running ReSharper inspection' } else { 'Checking the build for warnings' })
 
-        $properties = [ordered]@{ Configuration = $Configuration }
+        $properties = [ordered]@{ Configuration = $Configuration; Platform = $Platform }
         if ($IAgreeToVendorLicenses) { $properties.IAgreeToVendorLicenses = 'true' }
         if ($AutomatedBuild) { $properties.AutomatedBuild = 'true' }
         if ($WithoutMascot) { $properties.MascotSupport = 'false' }

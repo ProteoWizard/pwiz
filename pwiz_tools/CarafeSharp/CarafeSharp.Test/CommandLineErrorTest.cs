@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -20,9 +21,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.Common.CommonResources;
@@ -62,7 +63,7 @@ namespace pwiz.CarafeSharp.Test
         [TestCleanup]
         public void DeleteFolder()
         {
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_folder))
                 Directory.Delete(_folder, true);
         }
@@ -336,6 +337,44 @@ namespace pwiz.CarafeSharp.Test
         }
 
         [TestMethod]
+        public void TestStagedFastaValidity()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating symbolic links can require elevation.
+
+            string staged = WriteText(@"proteins.fasta", PROTEINS);
+            var task = new PredictLibraryTask(new LibrarySettings { Database = staged });
+            var ctx = new CarafeContext(new[] { task }, TextWriter.Null, TextWriter.Null);
+            string original = task.ValidityKey(ctx);
+
+            // Keep the command line and staged name fixed, even when the target has a different name.
+            string source = Path.Combine(_folder, @"source.fasta");
+            File.Move(staged, source);
+            File.CreateSymbolicLink(staged, @"source.fasta");
+            Assert.AreEqual(original, task.ValidityKey(ctx));
+
+            // Restaging the same file through a chain must not force another prediction.
+            string middle = Path.Combine(_folder, @"intermediate.fasta");
+            File.Move(staged, middle);
+            File.CreateSymbolicLink(staged, middle);
+            Assert.AreEqual(original, task.ValidityKey(ctx));
+
+            // Either a new timestamp or a different size on the target invalidates the library.
+            var modified = File.GetLastWriteTimeUtc(source).AddMinutes(-1);
+            File.SetLastWriteTimeUtc(source, modified);
+            string touched = task.ValidityKey(ctx);
+            Assert.AreNotEqual(original, touched);
+            File.AppendAllText(source, Environment.NewLine);
+            File.SetLastWriteTimeUtc(source, modified);
+            Assert.AreNotEqual(touched, task.ValidityKey(ctx));
+
+            File.Delete(source);
+            string dangling = task.ValidityKey(ctx);
+            File.Delete(staged);
+            Assert.AreEqual(task.ValidityKey(ctx), dangling);
+        }
+
+        [TestMethod]
         public void TestFailedBuildLeavesNoOutput()
         {
             string proteins = WriteText(@"proteins.fasta", PROTEINS);
@@ -403,10 +442,10 @@ namespace pwiz.CarafeSharp.Test
                 .ToDictionary(g => g.Key, g => g.ToDictionary(e => e.PeptideType.Trim().ToLowerInvariant(), e => PairingManifestReconciler.Normalize(e.Sequence)));
             var partners = new Dictionary<string, string> { { @"target", @"decoy" }, { @"decoy", @"target" }, { @"p_target", @"p_decoy" }, { @"p_decoy", @"p_target" } };
             var written = new HashSet<(string, long)>();
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT peptideSeq, precursorCharge FROM RefSpectra", connection))
+                using (var command = new SqliteCommand(@"SELECT peptideSeq, precursorCharge FROM RefSpectra", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -429,11 +468,11 @@ namespace pwiz.CarafeSharp.Test
 
         private static void AssertDecoyPairs(string blib)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
                 var rows = new List<(long Pairing, long Entrapment, long Decoy, string Method, string Sequence, long Charge, long Id, long? Target)>();
-                using (var command = new SQLiteCommand(@"SELECT d.PairingID, d.IsEntrapment, d.IsDecoy, d.Method, r.peptideSeq, r.precursorCharge, d.RefSpectraID, d.TargetRefSpectraID " +
+                using (var command = new SqliteCommand(@"SELECT d.PairingID, d.IsEntrapment, d.IsDecoy, d.Method, r.peptideSeq, r.precursorCharge, d.RefSpectraID, d.TargetRefSpectraID " +
                                                        @"FROM DecoyPairs d JOIN RefSpectra r ON r.id = d.RefSpectraID ORDER BY d.PairingID, d.IsEntrapment, d.IsDecoy", connection))
                 using (var reader = command.ExecuteReader())
                 {

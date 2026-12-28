@@ -7,7 +7,6 @@ Columns identified as 'Molecule List Name','Molecule Name','Label Type','Precurs
 DrugX,Drug,light,283.04,1,129.96,1,26,16,2.7
 DrugX,Drug,heavy,286.04,1,133.00,1,26,16,2.7
 
-
 Undo Redo : Transition Settings changed
 Summary   : Settings > Transition Settings changed
 All Info  :
@@ -244,7 +243,6 @@ QC_Mid_03	Quality Control	346
 SPQC_01	Unknown	
 SPQC_02	Unknown	
 SPQC_03	Unknown	
-
 
 Report name = "Replicates"
 

@@ -92,6 +92,23 @@ public class MzxmlRoundTripTests
         StringAssert.Contains(xml, "</mzXML>", StringComparison.Ordinal);
         StringAssert.Contains(xml, "<scan ", StringComparison.Ordinal);
         StringAssert.Contains(xml, "<peaks", StringComparison.Ordinal);
+
+        // The index footer: <indexOffset> points at the '<' of <index, not at the indent before
+        // it, and <sha1> covers the file up to and including its own open tag, '>' too.
+        var ms = new MemoryStream();
+        new MzxmlWriter().Write(BuildSynthetic(), ms);
+        byte[] bytes = ms.ToArray();
+        string text = System.Text.Encoding.UTF8.GetString(bytes);
+        int valueStart = text.IndexOf("<indexOffset>", StringComparison.Ordinal) + "<indexOffset>".Length;
+        long indexOffset = long.Parse(text.AsSpan(valueStart, text.IndexOf('<', valueStart) - valueStart),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual((long)text.LastIndexOf("<index ", StringComparison.Ordinal), indexOffset, "indexOffset points at <index");
+        int hashBoundary = text.IndexOf("<sha1>", StringComparison.Ordinal) + "<sha1>".Length;
+        string digest = text[hashBoundary..text.IndexOf("</sha1>", hashBoundary, StringComparison.Ordinal)];
+#pragma warning disable CA5350 // SHA-1 is the digest the mzXML index schema mandates.
+        string expected = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes.AsSpan(0, hashBoundary)));
+#pragma warning restore CA5350
+        Assert.AreEqual(expected, digest, "sha1");
     }
 
     [TestMethod]
@@ -190,12 +207,22 @@ public class MzxmlRoundTripTests
             CVID.MS_number_of_detector_counts);
         sl.Spectra.Add(spec2);
 
+        string mzxml = new MzxmlWriter().Write(msd);
+
+        // The eager path must number spectra by position, as the lazy path does.
+        var eager = ReparseMzxml(mzxml).Run.SpectrumList!;
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.AreEqual(i, eager.GetSpectrum(i, getBinaryData: false).Index, $"eager spectrum {i}");
+            Assert.AreEqual(i, eager.SpectrumIdentity(i).Index, $"eager identity {i}");
+        }
+
         string path = Path.Combine(Path.GetTempPath(), $"lazy-mzxml-{System.Guid.NewGuid():N}.mzXML");
         try
         {
             using (var fs = File.Create(path))
             {
-                byte[] xml = System.Text.Encoding.UTF8.GetBytes(new MzxmlWriter().Write(msd));
+                byte[] xml = System.Text.Encoding.UTF8.GetBytes(mzxml);
                 fs.Write(xml, 0, xml.Length);
             }
 
@@ -215,6 +242,7 @@ public class MzxmlRoundTripTests
             // Out-of-order access exercises the seek path properly.
             var s1 = rt.Run.SpectrumList.GetSpectrum(1, getBinaryData: true);
             Assert.AreEqual("scan=2", s1.Id);
+            Assert.AreEqual(1, s1.Index);
             Assert.AreEqual(2, s1.Params.CvParam(CVID.MS_ms_level).ValueAs<int>());
             CollectionAssert.AreEqual(new[] { 250.0, 350.0 }, s1.GetMZArray()!.Data.ToArray());
 

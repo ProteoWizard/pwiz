@@ -129,6 +129,8 @@ tr.sel td{background:color-mix(in srgb,var(--accent) 15%,transparent)}
 .grp{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:600;
   background:var(--grid);color:var(--muted)}
 .flip{color:var(--bad);font-weight:600;margin-left:4px}
+/* The range over runs beside a summary value in the per-run model table. */
+.rng{color:var(--muted);font-size:11px;margin-left:6px;font-weight:400}
 /* Keep the header row fixed while the body scrolls in the collapsed panel. */
 #modelTable thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 #fileTable table{max-width:640px}
@@ -242,6 +244,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
       <a href="#rocCard">ROC card</a>): fold-to-fold weight spread, its own AUROC and Cohen's d, its TPR at 1% FPR, and
       permutation importance. A tag such as <span class="grp">G1</span> marks a group of correlated features
       (<a href="#corrCard">correlation card</a>). Hover a column heading for its definition.</span></p>
+    <div class="calpick" id="modelRunPick" style="display:none"></div>
     <div id="modelNa" class="na" style="display:none"></div>
     <div id="modelWrap" class="collapsewrap collapsed"><div id="modelTable"></div></div>
   </div>
@@ -275,7 +278,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
     <h2>Feature correlation and grouped contribution</h2>
     <p class="desc">Pearson correlation of the standardized features over the training subset (every row once,
       targets and decoys together). Features linked at |r| &gt;= <span id="corrThreshold"></span> (single linkage) form
-      a group. A linear SVM spreads weight across a correlated group, so each member's share and permutation drop can
+      a group. A model spreads its weight across a correlated group, so each member's share and permutation drop can
       look small while the group matters: the group's <b>summed contribution</b> and its <b>joint permutation drop</b>
       (every member shuffled with one shared row order, so the members stay correlated with each other but not with
       the class) are the honest reading. Compare the joint drop with the sum of the members' own drops: a joint drop
@@ -366,6 +369,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
       picture FDRBench collapses runs and cannot show. This is orthogonal to the page-level Pass&nbsp;1&nbsp;/&nbsp;Pass&nbsp;2 switch.</p>
     <div class="vbtns" id="fdrScopeSel"></div>
   </div>
+  <div class="card" id="fdpNoneCard" style="display:none">
+    <h2>FDR calibration &mdash; Osprey q vs true FDP</h2>
+    <p class="desc" id="fdpNoneText"></p>
+  </div>
   <div class="card" id="fdpCard">
     <h2>FDR calibration &mdash; Osprey q vs true FDP</h2>
     <p class="desc">Entrapment-measured true false-discovery proportion versus Osprey's own q-value, computed
@@ -381,13 +388,19 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
   </div>
   <div class="card" id="placementCard">
     <h2>Entrapment FDP by protein placement</h2>
-    <p class="desc">The same combined estimate, split by where the entrapment sits: on <b>target proteins</b> (an
-      entrapment peptide that can receive the protein evidence a false target would) against on <b>entrapment
-      proteins of its own</b> (the standard design, which no protein-aware step can boost). Each half is scaled by
-      its own entrapment-to-target ratio. A step that uses no protein information gives the same curve for both;
-      a protein-aware step that is not calibrated shows as the target-protein half rising above the other.
-      The expected count is what a calibrated q would let through at that threshold, with a Poisson
-      interval, so a thin entrapment arm's noise reads as noise.</p>
+    <p class="desc">The FDP of the whole list, estimated from each half of the entrapment on its own: the half on
+      <b>entrapment proteins of its own</b> (the standard design, which no protein-aware step can boost, so the
+      <b>lower reading</b> under such a step, and what a standard entrapment library sees) and the half on
+      <b>target proteins</b> (entrapment that can receive the protein evidence a false target would, so the
+      <b>upper reading</b> under such a step). Each
+      half is scaled to the whole list with the other half left in it, so a random half of any size gives the
+      combined value on average. A step that uses no protein information gives the same curve for both; a
+      protein-aware step shows as the target-protein half rising above the other. The <b>coverage-weighted</b>
+      estimate discounts the target-protein half: a hit on a target protein stands for false targets only in
+      proportion to the share of that protein's library precursors the search did not report. With no
+      protein-aware step it reads near both halves, and can read slightly under them. The expected count is what a
+      calibrated q would let through at that threshold, with a Poisson interval, so a thin entrapment arm's
+      noise reads as noise.</p>
     <div class="kpis" id="placementKpis"></div>
     <div class="legend" id="placementLegend"></div>
     <div class="chartbox" id="placementChart"></div>
@@ -807,6 +820,7 @@ const HAS_FEATHIST = !!(D.featureHistEdges && D.featureHistEdges.length>1);
 function passBundle(p){
   if(p===1)return {pass:1,label:"1st pass",desc:"pre-compaction first-pass training set",
     hasStructural:true,treeModel:!!D.modelIsTreeEnsemble,
+    runs:(D.modelRuns&&D.modelRuns.length)?D.modelRuns:null,
     features:D.model||[],modelDegenerate:D.modelDegenerate,scores:D.scores,trainingSet:D.trainingSet||null,
     densityRatio:D.densityRatio,winFraction:D.winFraction,
     fdpViews:D.fdpViews,idYield:D.idYield,crossRun:D.crossRun,perFile:D.perFile,
@@ -969,6 +983,136 @@ function buildTreeFeatureTable(host,rows,onRowClick,training){
   });
 }
 
+// ---------- per-run first-pass models ----------
+// Each run trains its own first-pass model, so the pass-1 Model card has a run selector over
+// D.modelRuns: MODEL_RUN is a run's index, or -1 for the summary over every run. A run's arrays
+// hold a value per feature in the model's feature order, which is the pooled rows' r.index.
+let MODEL_RUN=-1;
+function runModelsDesc(tree){
+  return "Each run trains its own first-pass model ("+(tree?"gradient-boosted trees":"a linear SVM")+"). "+
+    "<b>Summary</b> shows each value's median over the runs, with its range; choose a run to see its own model. "+
+    (tree?"<b>Split share</b> is the share of the model's tree splits made on the feature &mdash; how often the "+
+          "trees chose it; a tree ensemble has no coefficients to decompose. "
+         :"<b>Contribution</b> is the feature's share of the composite target&ndash;decoy separation. ")+
+    "<b>Targets alone</b> is how many targets the feature passes at the run's q threshold as the only score "+
+    "(higher values taken as better; most single features pass none at 1%), "+
+    "beside what the model passes; a run whose best single feature passes more than its model is scored with "+
+    "that feature (the safeguard), and such a feature is in <b style=\"color:var(--bad)\">red</b>. "+
+    "<b>Mean gap</b> is the standardized target&ndash;decoy mean difference over the run's rows. "+
+    "Click a feature for its target/decoy distribution: pooled over every run in the summary, the run's own "+
+    "when a run is chosen.";
+}
+function medianOf(a){
+  const s=a.filter(v=>v!=null&&!isNaN(v)).sort((x,y)=>x-y);
+  if(!s.length)return NaN;
+  const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;
+}
+function rangeOf(a){
+  let lo=NaN,hi=NaN;
+  a.forEach(v=>{if(v==null||isNaN(v))return;if(isNaN(lo)||v<lo)lo=v;if(isNaN(hi)||v>hi)hi=v;});
+  return [lo,hi];
+}
+// The share of the model's count a feature passes alone, or NaN where it was not counted.
+function aloneShare(run,j){
+  const n=run.passingAlone[j];
+  return (n<0||!run.modelPassing)?NaN:n/run.modelPassing;
+}
+function runFallbackCount(runs){return runs.filter(x=>x.fallbackFeature).length;}
+
+// The run selector: "Summary" (selected when the tab opens) then every run, with Prev/Next steppers as the CAL file picker has.
+function buildModelRunPicker(b){
+  const p=document.getElementById("modelRunPick");p.innerHTML="";
+  const runs=b.runs,last=runs.length-1;
+  H(p,"label",{for:"modelRunSel"},"Run");
+  const prev=H(p,"button",{class:"step",type:"button",title:"Previous run","aria-label":"Previous run"},"◀");
+  if(MODEL_RUN<0)prev.setAttribute("disabled","");
+  prev.onclick=()=>{setModelRun(MODEL_RUN-1);};
+  const sel=H(p,"select",{id:"modelRunSel"});
+  H(sel,"option",{value:"-1"},"Summary ("+runs.length+" runs)");
+  runs.forEach((x,i)=>H(sel,"option",{value:String(i)},
+    (i+1)+". "+x.name+(x.fallbackFeature?"  · scored by "+x.fallbackFeature:"")));
+  sel.value=String(MODEL_RUN);
+  sel.onchange=()=>{setModelRun(+sel.value);};
+  const next=H(p,"button",{class:"step",type:"button",title:"Next run","aria-label":"Next run"},"▶");
+  if(MODEL_RUN>=last)next.setAttribute("disabled","");
+  next.onclick=()=>{setModelRun(MODEL_RUN+1);};
+  const one=MODEL_RUN>=0?runs[MODEL_RUN]:null;
+  if(one&&one.fallbackFeature)H(p,"span",{class:"flag"},"· scored by its best single feature");
+}
+function setModelRun(i){
+  const b=B();
+  if(!b.runs||i<-1||i>=b.runs.length)return;
+  MODEL_RUN=i;
+  // A feature distribution on show belongs to the view being left.
+  const back=document.getElementById("scoreBack");
+  if(back&&back.style.display!=="none")back.click();
+  renderModelTab(b);
+}
+
+// The Model tab's table when each run has its own model: one run's values, or the medians
+// over the runs with their ranges. Rows are ordered by importance, largest first.
+function buildRunModelTable(host,b,rowClick){
+  const runs=b.runs,tree=!!runs[0].isTreeEnsemble,one=MODEL_RUN>=0?runs[MODEL_RUN]:null;
+  const recs=(b.features||[]).map(r=>{const j=r.index;
+    if(one)return {r:r,imp:one.importance[j],coef:one.coefficient?one.coefficient[j]:NaN,gap:one.deltaMu[j],
+      alone:one.passingAlone[j],share:aloneShare(one,j)};
+    const imps=runs.map(x=>x.importance[j]),shares=runs.map(x=>aloneShare(x,j)),gaps=runs.map(x=>x.deltaMu[j]);
+    return {r:r,imp:medianOf(imps),impR:rangeOf(imps),share:medianOf(shares),shareR:rangeOf(shares),
+      gap:medianOf(gaps),gapR:rangeOf(gaps)};});
+  recs.sort((x,y)=>((Math.abs(y.imp)||0)-(Math.abs(x.imp)||0))||(x.r.index-y.r.index));
+  const maxI=Math.max(1e-12,...recs.map(x=>Math.abs(x.imp)||0));
+  const t=H(host,"table",{});const htr=H(H(t,"thead",{}),"tr",{});
+  H(htr,"th",{class:"l"},"Feature");
+  H(htr,"th",{title:tree
+    ?"Share of the model's tree splits (all folds) made on this feature. Features the trees never split on show 0%."
+    :"The feature's share of the composite target-decoy separation; negative when it works against it."},
+    tree?"Split share":"Contribution");
+  if(!tree&&one)H(htr,"th",{title:"The fold-averaged standardized weight."},"Coefficient");
+  H(htr,"th",{title:"Targets passing the run's q threshold with this feature as the only score"+
+    (one?", and that count as a share of what the run's model passes.":", as a share of what each run's model passes.")},
+    "Targets alone");
+  H(htr,"th",{title:"Standardized target-decoy mean difference over the run's rows."},"Mean gap");
+  const rng=(td,r,f)=>{if(r&&!isNaN(r[0]))H(td,"span",{class:"rng"},f(r[0])+" .. "+f(r[1]));};
+  const tb=H(t,"tbody",{});
+  // A run's own distribution where the report carries it (up to a cap on runs), else the pooled one.
+  const ownHist=one&&one.targetHist&&one.decoyHist;
+  recs.forEach(x=>{const j=x.r.index;
+    const handler=rowClick(ownHist?Object.assign({},x.r,{targetHist:one.targetHist[j],decoyHist:one.decoyHist[j],
+      deltaMu:one.deltaMu[j],coefficient:one.coefficient?one.coefficient[j]:x.r.coefficient,
+      percent:100*one.importance[j],unexpected:false,runName:one.name}):x.r);
+    // Red: alone, the feature passes more than the model does - the safeguard's condition.
+    // Counts, not the share: a model passing nothing has no share, and any feature count beats it.
+    const beats=one?(x.alone>=0&&x.alone>one.modelPassing):(x.shareR&&x.shareR[1]>1);
+    const tr=H(tb,"tr",{class:(one&&beats?"neg ":"")+(handler?"clk":"")});
+    featureLabelCell(tr,x.r);
+    const ti=H(tr,"td",{class:"num bar"});
+    H(ti,"i",{style:"width:"+((Math.abs(x.imp)||0)/maxI*100).toFixed(1)+"%"});
+    H(ti,"span",{},pct(x.imp,1));
+    if(!one)rng(ti,x.impR,v=>pct(v,1));
+    if(!tree&&one)H(tr,"td",{class:"num"},fmt(x.coef,4));
+    const ta=H(tr,"td",{class:"num"});
+    if(one)H(ta,"span",{},x.alone<0?"–":fmt(x.alone,0)+" ("+pct(x.share,0)+")");
+    else{H(ta,"span",{},pct(x.share,0));rng(ta,x.shareR,v=>pct(v,0));}
+    const tg=H(tr,"td",{class:"num"});
+    H(tg,"span",{},fmt(x.gap,3));
+    if(!one)rng(tg,x.gapR,v=>fmt(v,3));
+    if(handler)tr.onclick=()=>handler(tr);
+  });
+  const q=pct(runs[0].passingFdr,0);
+  if(one){
+    H(host,"p",{class:"note",html:"Run "+(MODEL_RUN+1)+" of "+runs.length+": the model passes <b>"+fmt(one.modelPassing,0)+
+      "</b> targets at run q &le; "+q+(one.fallbackFeature
+        ?". Its best single feature, <b>"+esc(one.fallbackFeature)+"</b>, passes more, so the run was scored with that feature in place of the model."
+        :", and the run was scored with it.")});
+  }else{
+    const mp=runs.map(x=>x.modelPassing),r=rangeOf(mp),nf=runFallbackCount(runs);
+    H(host,"p",{class:"note",html:runs.length+" runs, each with its own model. The models pass a median of <b>"+
+      fmt(medianOf(mp),0)+"</b> targets at run q &le; "+q+" (range "+fmt(r[0],0)+" .. "+fmt(r[1],0)+"). "+
+      (nf?"<b>"+nf+"</b> run"+(nf===1?" was":"s were")+" scored with a best single feature in place of the model."
+         :"Every run was scored with its model.")});
+  }
+}
+
 // ---------- training-set columns (#4550 / #4467) ----------
 // The columns right of Contribution are measured on the final training set, not the scored
 // population the contribution decomposes; each heading's tooltip says what it is.
@@ -1019,19 +1163,26 @@ function renderModelTab(b){
     return;
   }
   na.style.display="none";wrap.style.display="";
-  document.getElementById("modelDesc").innerHTML=b.treeModel?TREE_MODEL_DESC:LINEAR_MODEL_DESC;
-  const trainDesc=document.getElementById("modelTrainDesc");if(trainDesc)trainDesc.style.display=b.trainingSet?"":"none";
   const rows=b.features||[];const host=document.getElementById("modelTable");host.innerHTML="";
+  const perRun=!!(b.runs&&rows.length);
+  const pick=document.getElementById("modelRunPick");
+  pick.style.display=perRun?"":"none";
+  if(perRun){if(MODEL_RUN>=b.runs.length)MODEL_RUN=-1;buildModelRunPicker(b);}
+  document.getElementById("modelDesc").innerHTML=perRun?runModelsDesc(!!b.runs[0].isTreeEnsemble)
+    :(b.treeModel?TREE_MODEL_DESC:(rows.length?LINEAR_MODEL_DESC:""));
+  const trainDesc=document.getElementById("modelTrainDesc");if(trainDesc)trainDesc.style.display=b.trainingSet?"":"none";
   const rowClick=r=>(HAS_FEATHIST&&r.targetHist)?(tr=>selectFeature(r,tr)):null;
   const training=!!b.trainingSet;
-  if(b.treeModel){
+  if(perRun){
+    buildRunModelTable(host,b,rowClick);
+  }else if(b.treeModel){
     buildTreeFeatureTable(host,rows,rowClick,training);
     H(host,"p",{class:"note"},"Contribution table unavailable for gradient-boosted trees: a tree ensemble has no "+
       "coefficients to decompose. The model was trained on this run; the per-feature distributions are shown.");
   }else{
     buildFeatureTable(host,rows,{onRowClick:rowClick,training:training});
     if(b.modelDegenerate)H(host,"p",{class:"note"},"Composite separation is degenerate; percentages unavailable.");
-    if(!rows.length)H(host,"p",{class:"note"},"Model table unavailable \u2014 the first-pass model or a run's first-pass FDR file is missing or from another analysis.");
+    if(!rows.length)H(host,"p",{class:"note"},"Model table unavailable \u2014 a run's first-pass model file is missing, from another analysis, or was written before it carried the model's summary. Scoring the runs again rebuilds it.");
   }
 
   // Collapse/expand: best-fit height so the score plot below stays visible; toggle
@@ -1072,7 +1223,10 @@ function selectFeature(r,tr){
   document.getElementById("scoreHdr").childNodes[0].nodeValue="Feature score distribution: "+r.label+" ";
   document.getElementById("scoreDesc").innerHTML=
     "Standardized "+esc(r.label)+" value for target vs decoy precursors (the space the model scores in), "+
-    "the Osprey analog of Skyline's mProphet \"Feature Scores\" view. "+(B().treeModel
+    "the Osprey analog of Skyline's mProphet \"Feature Scores\" view. "+
+    (r.runName?"Run <b>"+esc(r.runName)+"</b>, standardized by its own model. "
+      :B().runs?"Pooled over every run, each run's values standardized by its own model"+
+        (MODEL_RUN>=0?" (this report has too many runs to carry each run's own distribution)":"")+". ":"")+(B().treeModel
       ? "Target-decoy mean gap "+fmt(r.deltaMu,4)+"."
       : "Coefficient "+fmt(r.coefficient,4)+
         " &middot; contribution "+pct(r.percent/100,1)+(r.unexpected?" &middot; <b style='color:var(--bad)'>unexpected direction</b>":"")+".");
@@ -1170,14 +1324,17 @@ function featureHist(hostId,legId,r){
 // feature rows. Absent when the model on disk predates the analysis, and for a pass-2 model.
 const TRAINING_NA="Training-set analysis n/a &mdash; the first-pass model this report read was written by a build that "+
   "did not record its training sets. Re-running the first-pass FDR with this build adds it.";
+const TRAINING_NA_RUNS="Training-set analysis n/a &mdash; each run trains its own first-pass model, and the analysis "+
+  "(fold ROC curves, permutation importance, feature correlation) is not run for them: it costs minutes a run.";
 const PASS2_NA_TRAINING="Pass-2 training-set analysis n/a &mdash; the 2nd pass trained no model of its own. "+
   "Switch to <b>Pass 1</b> for the model's training set.";
+function trainingNa(b){return b.pass!==1?PASS2_NA_TRAINING:(b.runs?TRAINING_NA_RUNS:TRAINING_NA);}
 function renderTrainingCards(b){drawRoc(b);drawCorr(b);}
 function drawRoc(b){
   const T=b.hasStructural?b.trainingSet:null;
   const kp=document.getElementById("rocKpis");kp.innerHTML="";
   const note=document.getElementById("rocNote");note.innerHTML="";
-  if(!T){naChart("rocChart","rocLegend",b.pass===1?TRAINING_NA:PASS2_NA_TRAINING);return;}
+  if(!T){naChart("rocChart","rocLegend",trainingNa(b));return;}
   const fpr=T.rocFpr,n=fpr.length,lx=v=>Math.log10(v);
   kpi(kp,"training subset targets",fmt(T.subsetTargets,0));
   kpi(kp,"training subset decoys",fmt(T.subsetDecoys,0));
@@ -1231,7 +1388,7 @@ function drawCorr(b){
   const host=document.getElementById("corrGroups");host.innerHTML="";
   const note=document.getElementById("corrNote");note.innerHTML="";
   const thr=document.getElementById("corrThreshold");
-  if(!T||!T.correlation){thr.textContent="(a threshold)";naChart("corrChart",null,b.pass===1?TRAINING_NA:PASS2_NA_TRAINING);return;}
+  if(!T||!T.correlation){thr.textContent="(a threshold)";naChart("corrChart",null,trainingNa(b));return;}
   thr.textContent=fmt(T.correlationThreshold,2);
   const byIndex={};(b.features||[]).forEach(r=>byIndex[r.index]=r);
   const groups=T.groups||[];
@@ -1497,8 +1654,9 @@ function renderFdrTab(b){
 // the library carries entrapment on target proteins (the protein-aware audit design).
 const PLACEMENT_SERIES=[{k:"combined",name:"combined FDP (all entrapment)",color:COL.target,key:"combined"},
                         {k:"onTargets",name:"on target proteins",color:COL.ptarget,key:"combinedOnTargetProteins"},
-                        {k:"own",name:"on entrapment proteins",color:COL.pdecoy,key:"combinedOnEntrapmentProteins"}];
-const placementOff={combined:false,onTargets:false,own:false};
+                        {k:"own",name:"on entrapment proteins",color:COL.pdecoy,key:"combinedOnEntrapmentProteins"},
+                        {k:"weighted",name:"coverage-weighted",color:COL.accent,key:"coverageWeighted"}];
+const placementOff={combined:false,onTargets:false,own:false,weighted:false};
 function expectedText(n,e){
   const half=1.96*Math.sqrt(Math.max(e,0));
   return fmt(n,0)+" (expected "+fmt(e,1)+" &plusmn; "+fmt(half,1)+")";
@@ -1519,15 +1677,22 @@ function drawPlacementCard(b){
   const kpE=H(kp,"div",{class:"kpi"});
   H(kpE,"div",{class:"v",html:expectedText(f.nEntrapmentAccepted[i1],f.expectedEntrapment[i1])});
   H(kpE,"div",{class:"k"},"entrapment @1% q, all");
-  kpi(kp,"on target proteins @1% q",fmt(f.nEntrapmentOnTargetProteins[i1],0)+" / FDP "+pct(f.combinedOnTargetProteins[i1],2),cls(f.combinedOnTargetProteins[i1],0.01));
-  kpi(kp,"on entrapment proteins @1% q",fmt(f.nEntrapmentOnEntrapmentProteins[i1],0)+" / FDP "+pct(f.combinedOnEntrapmentProteins[i1],2),cls(f.combinedOnEntrapmentProteins[i1],0.01));
+  kpi(kp,"on entrapment proteins @1% q (lower reading)",fmt(f.nEntrapmentOnEntrapmentProteins[i1],0)+" / FDP "+pct(f.combinedOnEntrapmentProteins[i1],2),cls(f.combinedOnEntrapmentProteins[i1],0.01));
+  kpi(kp,"on target proteins @1% q (upper reading)",fmt(f.nEntrapmentOnTargetProteins[i1],0)+" / FDP "+pct(f.combinedOnTargetProteins[i1],2),cls(f.combinedOnTargetProteins[i1],0.01));
+  if(f.coverageWeighted)
+    kpi(kp,"coverage-weighted FDP @1% q",pct(f.coverageWeighted[i1],2),cls(f.coverageWeighted[i1],0.01));
   const ratio=(f.combinedOnEntrapmentProteins[i1]>0)?f.combinedOnTargetProteins[i1]/f.combinedOnEntrapmentProteins[i1]:NaN;
   kpi(kp,"target-protein / own-protein FDP @1% q",isNaN(ratio)?"-":fmt(ratio,2)+"x",isNaN(ratio)?"":(ratio<=1.25?"good":ratio<=2?"warn":"bad"));
+  const over=f.combinedOnTargetProteins[i1]>0.01*1.15;
   document.getElementById("placementNote").innerHTML=
+    (over?"<b>The target-protein half reads above 1% at q 1%.</b> ":"")+
     "Library ratios: on target proteins r = "+fmt(f.ratioOnTargetProteins,3)+", on entrapment proteins r = "+fmt(f.ratioOnEntrapmentProteins,3)+
     " (total r = "+fmt(f.entrapmentRatio,3)+"). "+
-    "Inside detected proteins the entrapment shares the protein with every absent target peptide, so the target-protein half is read as a lower bound there; "+
-    "the two halves diverging is the signal, not either value alone (<a href='https://github.com/ProteoWizard/pwiz/blob/master/pwiz_tools/Osprey/docs/protein-shuffled-entrapment.md' target='_blank' rel='noopener'>the audit design</a>).";
+    "The target-protein half treats every one of its hits as standing for a false target, though a false target on a protein can only be one of the precursors not truly there, so it reads high; "+
+    "the own-protein half cannot see what protein evidence adds, so it reads low. "+
+    (f.coverageWeighted?"The coverage-weighted estimate counts a protein's precursors reported at q 1% as present; that undercounts the ones truly present, so its correction is if anything too small. "+
+      "Mean weight of the accepted target-protein hits at q 1%: "+(f.nEntrapmentOnTargetProteins[i1]>0?fmt(f.coverageWeightOnTargetProteins[i1]/f.nEntrapmentOnTargetProteins[i1],2):"-")+". ":"")+
+    "(<a href='https://github.com/ProteoWizard/pwiz/blob/master/pwiz_tools/Osprey/docs/protein-shuffled-entrapment.md' target='_blank' rel='noopener'>the audit design</a>)";
   legend(document.getElementById("placementLegend"),PLACEMENT_SERIES.filter(se=>f[se.key]).map(se=>({name:se.name,color:se.color,toggle:o=>{placementOff[se.k]=o;drawPlacementCard(B());}})));
 }
 
@@ -1563,11 +1728,19 @@ function drawProteinEntrapmentCard(b){
 // when the pass carries no entrapment views (a plain target+decoy run, or a pass whose
 // reported pool has no entrapment). Its scope card also hides when neither card has an
 // entrapment view AND there is a yield curve -- the scope selector still drives yield.
+const FDP_NONE_NO_ENTRAPMENT="No calibration plot: this search's library has no entrapment peptides, so there is "+
+  "no measured false-discovery proportion to plot against Osprey's q-value. Search with a library that carries "+
+  "entrapment (with <code>--decoy-pairing-manifest</code> for the paired estimate) to get the plot FDRBench "+
+  "would draw. The yield curve below does not need entrapment.";
+const FDP_NONE_THIS_PASS="No calibration plot for this pass and scope: its reported results carry no entrapment view.";
 function drawFdpCard(b){
   const card=document.getElementById("fdpCard");
   const views=b.fdpViews||[];
   const f=views.find(v=>v.scope===fdrScopeKey())||null;
   const scopeCard=document.getElementById("fdrScopeCard");
+  const noneCard=document.getElementById("fdpNoneCard");
+  if(noneCard){noneCard.style.display=f?"none":"";
+    if(!f)document.getElementById("fdpNoneText").innerHTML=D.hasEntrapment?FDP_NONE_THIS_PASS:FDP_NONE_NO_ENTRAPMENT;}
   if(!f){card.style.display="none";
     // With no entrapment the exp/run scope no longer changes the FDP card, but it
     // still switches the yield curve, so keep the selector card visible. Clear the

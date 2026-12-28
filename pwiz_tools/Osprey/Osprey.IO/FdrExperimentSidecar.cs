@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -152,40 +153,8 @@ namespace pwiz.Osprey.IO
         /// </summary>
         public static bool IsCurrentFormat(string path, FdrScoresSidecar.Pass expectedPass)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(path))
-                    return false;
-                var info = new FileInfo(path);
-                if (!info.Exists || info.Length < HeaderLength)
-                    return false;
-                var header = new byte[HeaderLength];
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (!ReadFully(fs, header, HeaderLength))
-                        return false;
-                }
-                if (!HeaderOk(header, expectedPass))
-                    return false;
-                return BinarySidecarStamp.TryComputeExpectedLength(header, RecordLength, out _, out long expectedLen) &&
-                       info.Length == expectedLen;
-            }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return false;
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-            catch (NotSupportedException)
-            {
-                return false;
-            }
+            var header = BinarySidecarStamp.TryReadHeader(path, RecordLength);
+            return header != null && HeaderOk(header, expectedPass);
         }
 
         /// <summary>

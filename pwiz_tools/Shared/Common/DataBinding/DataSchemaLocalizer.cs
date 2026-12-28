@@ -44,7 +44,7 @@ namespace pwiz.Common.DataBinding
         public CultureInfo Language { get; private set; }
         public IList<ResourceManager> ColumnCaptionResourceManagers { get; private set; }
 
-        public string LookupColumnCaption(ColumnCaption caption)
+        public virtual string LookupColumnCaption(ColumnCaption caption)
         {
             foreach (var columnCaptionResourceManager in ColumnCaptionResourceManagers)
             {

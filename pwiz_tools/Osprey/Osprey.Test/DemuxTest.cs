@@ -126,8 +126,9 @@ namespace pwiz.Osprey.Test
                 string fileName = Path.GetFileName(source);
                 Assert.AreNotEqual(plainCache, demuxCache);
 
-                // Demux off: searched as acquired, from the .spectra.bin, with a warning.
-                var offConfig = new OspreyConfig { DemuxMode = DemuxMode.off, NThreads = 2 };
+                // Demux off: searched as acquired, from the .spectra.bin a run that writes its
+                // spectra caches leaves, with a warning.
+                var offConfig = new OspreyConfig { DemuxMode = DemuxMode.off, NThreads = 2, SpectraCache = true };
                 var offLog = new TestLog();
                 var off = offLog.Context(offConfig);
                 var index = ScoringTaskShared.EnsureSpectraCache(source, false, out _, off);

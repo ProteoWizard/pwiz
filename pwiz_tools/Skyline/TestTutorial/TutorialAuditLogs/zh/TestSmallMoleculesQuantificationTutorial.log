@@ -7,7 +7,6 @@ Extra Info: 2 个离子对已添加
 DrugX,Drug,light,283.04,1,129.96,1,26,16,2.7
 DrugX,Drug,heavy,286.04,1,133.00,1,26,16,2.7
 
-
 Undo Redo : 离子对设置 已更改
 Summary   : 设置 > 离子对设置 已更改
 All Info  :
@@ -244,7 +243,6 @@ QC_Mid_03	质量控制	346
 SPQC_01	未知	
 SPQC_02	未知	
 SPQC_03	未知	
-
 
 报告名称 = "重复测定"
 

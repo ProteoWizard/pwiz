@@ -23,7 +23,7 @@ using System.Linq;
 using System.Text;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Controls.GroupComparison;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Graphs
 {

@@ -275,7 +275,7 @@ precursors of a protein.</td><td class="ColumnType">Double</td></tr>
 the decoy m/z</td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">Auto Select Transitions</td><td class="ColumnDescription">If true, then Skyline will automatically add or remove transitions from the precursor depending on the Transition Settings Filter, spectral library, etc.</td><td class="ColumnType">Boolean</td></tr>
 <tr><td class="ColumnCaption">Target Qualitative Ion Ratio</td><td class="ColumnDescription">The average of the Qualitative Ion Ratio values across all of the external standard replicates that have not been excluded from calibration.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Exemplary Peak</td><td class="ColumnDescription">Best-scoring peak either from one of the Replicates in the document or one of the explicit peak boundaries from a library</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">Exemplary Peak</td><td class="ColumnDescription">Best-scoring peak either from one of the Replicates in the document or one of the explicit peak boundaries from a library</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Exemplary Retention Time</td><td class="ColumnDescription">Normalized retention time of the apex of the best-scoring peak</td><td class="ColumnType">Double</td></tr>
@@ -629,7 +629,7 @@ OptStep if declustering potential optimization is being performed</td><td class=
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Original Peak</td><td class="ColumnDescription">Peak boundaries chosen by Skyline during chromatogram extraction</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">Original Peak</td><td class="ColumnDescription">Peak boundaries chosen by Skyline during chromatogram extraction</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Original Retention Time</td><td class="ColumnDescription">Retention time of the apex of the peak chosen by Skyline during the initial chromatogram extraction</td><td class="ColumnType">Double</td></tr>
@@ -639,7 +639,7 @@ OptStep if declustering potential optimization is being performed</td><td class=
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Reintegrated Peak</td><td class="ColumnDescription">Peak boundaries of the peak chosen when reintegrating with a trained peak scoring model</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">Reintegrated Peak</td><td class="ColumnDescription">Peak boundaries of the peak chosen when reintegrating with a trained peak scoring model</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Reintegrated Retention Time</td><td class="ColumnDescription">Retention time of the apex of the peak chosen when reintegrating with a trained peak scoring model</td><td class="ColumnType">Double</td></tr>
@@ -668,7 +668,7 @@ using the Results Grid.</td><td class="ColumnType">String</td></tr>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Normalized Area</td><td class="ColumnDescription">Value obtained by normalizing the peptide/molecule intensity according to either
 the explicit &quot;Normalization Method&quot; for the peptide/molecule 
-or the normalization method specified on Settings &gt; Peptide Settings &gt; Quantification</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+or the normalization method specified on Settings &gt; Peptide Settings &gt; Quantification</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Normalized Area Raw</td><td class="ColumnDescription">Value obtained by normalizing the peptide/molecule intensity according to either
@@ -685,7 +685,7 @@ Unavailable when missing data impacts comparisons between replicates.</td><td cl
 </td></tr>
 <tr><td class="ColumnCaption">Calculated Concentration</td><td class="ColumnDescription">The concentration of the analyte calculated using either:
 1. The calibration curve (if the Peptide Settings &gt; Quantification has a Regression Fit specified)
-2. The ratio to internal standard (or surrogate) and multiplying by the Internal Standard Concentration</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+2. The ratio to internal standard (or surrogate) and multiplying by the Internal Standard Concentration</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Calculated Concentration Raw</td><td class="ColumnDescription">Calculated concentration value available even when missing data impacts comparisons between replicates</td><td class="ColumnType">Double</td></tr>
@@ -756,7 +756,7 @@ using the Results Grid.</td><td class="ColumnType">String</td></tr>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Precursor Normalized Area</td><td class="ColumnDescription">Normalized area of the Precursor Result.
 Equal to Total Area of the Precursor Result normalized according to the Normalization Method of the Peptide.
-If Peptide Normalization Method is &quot;None&quot; or ratio to a label, then Precursor Normalized Area will be equal to the Total Area of the Precursor.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+If Peptide Normalization Method is &quot;None&quot; or ratio to a label, then Precursor Normalized Area will be equal to the Total Area of the Precursor.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Precursor Normalized Area Raw</td><td class="ColumnDescription">Normalized area of the Precursor Result.
@@ -771,7 +771,7 @@ Unavailable when missing data impacts comparisons between replicates.</td><td cl
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Precursor Calculated Concentration</td><td class="ColumnDescription">The concentration of the Precursor Result calculated using the isotopolog response curve.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">Precursor Calculated Concentration</td><td class="ColumnDescription">The concentration of the Precursor Result calculated using the isotopolog response curve.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Precursor Calculated Concentration Raw</td><td class="ColumnDescription">The concentration of the Precursor Result calculated using the isotopolog response curve.

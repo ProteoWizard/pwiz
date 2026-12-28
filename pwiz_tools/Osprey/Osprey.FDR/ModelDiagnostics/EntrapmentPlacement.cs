@@ -28,7 +28,10 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
     /// (the protein-aware audit, where an entrapment peptide can collect the protein evidence a
     /// false target would). The FDP views split their entrapment counts by this, so a
     /// protein-aware step that boosts targets on detected proteins shows as the two halves
-    /// diverging; each half is scaled by its own entrapment-to-target ratio.
+    /// diverging. Each half is read against the whole list, with the other half left in it
+    /// and in the pool the half stands for. For the half on target proteins the host protein
+    /// of each target and each such entrapment precursor is kept too, so a hit can be
+    /// weighted by how much of its host the search did not report.
     /// </summary>
     public sealed class EntrapmentPlacement
     {
@@ -52,5 +55,33 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
         {
             return OnTargetProteinBaseIds.Contains(baseId);
         }
+
+        /// <summary>
+        /// Host protein index by library base-id, for the targets and for the entrapment placed
+        /// on target proteins. A precursor listing several proteins is held by the first. Empty
+        /// unless the library carries entrapment on target proteins.
+        /// </summary>
+        public Dictionary<uint, int> HostProteinByBaseId { get; } = new Dictionary<uint, int>();
+
+        /// <summary>
+        /// Library target precursors per host protein, indexed as <see cref="HostProteinByBaseId"/>'s
+        /// values. Null when no host proteins were recorded.
+        /// </summary>
+        public int[] TargetPrecursorsByProtein { get; set; }
+
+        /// <summary>True when host proteins were recorded, so the coverage-weighted estimate can be made.</summary>
+        public bool HasHostProteins
+        {
+            get { return TargetPrecursorsByProtein != null && TargetPrecursorsByProtein.Length > 0; }
+        }
+
+        /// <summary>The host protein index of <paramref name="baseId"/>, or <see cref="NO_HOST_PROTEIN"/>.</summary>
+        public int HostProteinOf(uint baseId)
+        {
+            return HostProteinByBaseId.TryGetValue(baseId, out int protein) ? protein : NO_HOST_PROTEIN;
+        }
+
+        /// <summary>The host protein index of a precursor that has none recorded.</summary>
+        public const int NO_HOST_PROTEIN = -1;
     }
 }

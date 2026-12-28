@@ -468,25 +468,11 @@ namespace pwiz.Osprey.Scoring
 
             var mods = decoy.Modifications;
             if (mods.Count > 0)
-            {
-                var internedMods = new Modification[mods.Count];
-                for (int i = 0; i < mods.Count; i++)
-                {
-                    var m = mods[i];
-                    m.Name = interner.Intern(m.Name);
-                    internedMods[i] = m;
-                }
-                decoy.Modifications = internedMods;
-            }
+                decoy.Modifications = interner.InternModifications(mods);
 
             var pids = decoy.ProteinIds;
             if (pids.Count > 0)
-            {
-                var internedPids = new string[pids.Count];
-                for (int i = 0; i < pids.Count; i++)
-                    internedPids[i] = interner.Intern(pids[i]);
-                decoy.ProteinIds = internedPids;
-            }
+                decoy.ProteinIds = interner.InternListToArray(pids);
 
             var genes = decoy.GeneNames;
             if (genes.Count > 0)

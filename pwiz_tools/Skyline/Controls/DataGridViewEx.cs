@@ -22,8 +22,8 @@ using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls
 {
@@ -104,7 +104,15 @@ namespace pwiz.Skyline.Controls
 
         public string GetCopyText()
         {
-            return string.Join(TextUtil.SEPARATOR_TSV_STR, Columns.OfType<DataGridViewColumn>().Where(col => col.Visible).Select(col => col.HeaderText))
+            return GetCopyText(col => col.HeaderText);
+        }
+
+        /// <summary>
+        /// Returns the grid as tab separated text, with a header line from the given function.
+        /// </summary>
+        public string GetCopyText(Func<DataGridViewColumn, string> getHeaderText)
+        {
+            return string.Join(TextUtil.SEPARATOR_TSV_STR, Columns.OfType<DataGridViewColumn>().Where(col => col.Visible).Select(getHeaderText))
                 + Environment.NewLine + TextUtil.LineSeparate(Rows 
                        .OfType<DataGridViewRow>().Select(row =>
                            string.Join(TextUtil.SEPARATOR_TSV_STR,
@@ -129,7 +137,7 @@ namespace pwiz.Skyline.Controls
             }
             catch (Exception exception)
             {
-                ExceptionUtil.HandleProcessKeyException(this, exception, e.KeyData);
+                ExceptionUtilUI.HandleProcessKeyException(this, exception, e.KeyData);
                 return true;
             }
         }

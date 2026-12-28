@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on HuggingFace transformers 4.47.0 models/bert/modeling_bert.py
  *   (https://github.com/huggingface/transformers), Apache-2.0, as configured by
@@ -23,6 +24,7 @@
  */
 
 using System;
+using TorchSharp;
 using TorchSharp.Modules;
 using TorchSharp.Utils;
 using static TorchSharp.torch;
@@ -149,7 +151,8 @@ namespace pwiz.CarafeSharp.Models.Modules
             var query = SplitHeads(_query.call(hidden), batch, length);
             var key = SplitHeads(_key.call(hidden), batch, length);
             var value = SplitHeads(_value.call(hidden), batch, length);
-            var scores = query.matmul(key.transpose(-1, -2)) / _scale;
+            using Scalar scale = _scale;
+            var scores = query.matmul(key.transpose(-1, -2)) / scale;
             var probs = _dropout.call(nn.functional.softmax(scores, -1));
             var context = probs.matmul(value).permute(0, 2, 1, 3).contiguous();
             return context.view(batch, length, _numHeads * _headSize);
@@ -187,7 +190,10 @@ namespace pwiz.CarafeSharp.Models.Modules
 
         public override Tensor forward(Tensor hidden, Tensor residual)
         {
-            return _layerNorm.call(_dropout.call(_dense.call(hidden)) + residual);
+            // Tensor + creates a temporary Scalar for alpha. TorchSharp passes only its handle to
+            // libtorch, so keep it alive through the native call (dotnet/TorchSharp#1583).
+            using Scalar alpha = 1;
+            return _layerNorm.call(_dropout.call(_dense.call(hidden)).add(residual, alpha));
         }
     }
 

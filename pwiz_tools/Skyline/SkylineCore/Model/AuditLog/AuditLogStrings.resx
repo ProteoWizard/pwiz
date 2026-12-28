@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuditLogForm_AuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Undo Redo</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Summary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_All_Info" xml:space="preserve">
+    <value>All Info</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Clear_log" xml:space="preserve">
+    <value>Clear log</value>
+  </data>
+  <data name="AuditLogForm__clearLogButton_Click_Clear_audit_log" xml:space="preserve">
+    <value>Clear audit log</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="TabSeparator" xml:space="preserve">
+    <value> -- </value>
+    <comment>Used in audit log to separate UI tabs</comment>
+  </data>
+  <data name="PropertySeparator" xml:space="preserve">
+    <value> &gt; </value>
+    <comment>Used in audit log to separate properties</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Enable_audit_logging" xml:space="preserve">
+    <value>Enable audit logging</value>
+  </data>
+  <data name="AuditLogRow_Reason_Changed_audit_log_reason" xml:space="preserve">
+    <value>Changed audit log reason</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Undo Redo</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Summary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_All_Info" xml:space="preserve">
+    <value>All Info</value>
+  </data>
+  <data name="LogMessage_LocalizeValue_True" xml:space="preserve">
+    <value>True</value>
+  </data>
+  <data name="LogMessage_LocalizeValue_False" xml:space="preserve">
+    <value>False</value>
+  </data>
+  <data name="removed_protein" xml:space="preserve">
+    <value>Removed protein {0}</value>
+  </data>
+  <data name="removed_peptide_from_protein" xml:space="preserve">
+    <value>Removed peptide {0} from protein {1}</value>
+  </data>
+  <data name="removed_transition_from_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Removed transition {0} from transition group {1} from peptide {2} from protein {3}</value>
+  </data>
+  <data name="removed_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Removed transition group {0} from peptide {1} from protein {2}</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SkylineWindow_SetStandardType__0__peptides" xml:space="preserve">
+    <value>{0} peptides</value>
+  </data>
+  <data name="SkylineWindow_EditNote__0__targets" xml:space="preserve">
+    <value>{0} targets</value>
+  </data>
+  <data name="ExplicitMod_AuditLogText__0__at_index__1_" xml:space="preserve">
+    <value>{0} at index {1}</value>
+  </data>
+  <data name="False" xml:space="preserve">
+    <value>False</value>
+  </data>
+  <data name="True" xml:space="preserve">
+    <value>True</value>
+  </data>
+  <data name="UnrecognizedChargeStates" xml:space="preserve">
+    <value>Unrecognized charge states</value>
+  </data>
+  <data name="UnrecognizedFiles" xml:space="preserve">
+    <value>Unrecognized files</value>
+  </data>
+  <data name="UnrecognizedPeptides" xml:space="preserve">
+    <value>Unrecognized peptides</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="added_empty_peptide_group" xml:space="preserve">
+    <value>Added empty peptide group {0} in the Targets window</value>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__The_document_was_still_successfully_modified" xml:space="preserve">
+    <value>An error occured while creating a log entry. The document was still successfully modified</value>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__Action___0___was_still_successfull" xml:space="preserve">
+    <value>An error occured while creating a log entry. Action "{0}" was still successfull</value>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Audit_Log" xml:space="preserve">
+    <value>Audit Log</value>
+  </data>
+  <data name="LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_" xml:space="preserve">
+    <value>{0} residue {1} at position {2}</value>
+  </data>
+  <data name="SkylineWindow_AskForLogEntry_The_audit_log_does_not_match_the_current_document__Would_you_like_to_add_a_log_entry_describing_the_changes_made_to_the_document_" xml:space="preserve">
+    <value>The audit log does not match the current document. Would you like to add a log entry describing the changes made to the document?</value>
+  </data>
+  <data name="AuditLogList_Validate_Audit_log_is_corrupted__Audit_log_entry_time_stamps_and_indices_should_be_decreasing" xml:space="preserve">
+    <value>Audit log is corrupted. Audit log entry time stamps and indices should be in order. Entry number {0} timestamp {1:G} occurs before entry number {2} timestamp {3:G}.</value>
+  </data>
+  <data name="AuditLogForm_EnableAuditLogging_This_will_clear_the_audit_log_and_delete_it_permanently_once_the_document_gets_saved__Do_you_want_to_proceed_" xml:space="preserve">
+    <value>This will clear the audit log and delete it permanently once the document gets saved. Do you want to proceed?</value>
+  </data>
+  <data name="AuditLogList_ReadFromFile_The_following_audit_log_entries_were_modified" xml:space="preserve">
+    <value>The following audit log entries were modified:
+
+</value>
+  </data>
+  <data name="AuditLogList_ReadFromFile_An_exception_occured_while_reading_the_audit_log" xml:space="preserve">
+    <value>An exception occured while reading the audit log.
+
+Deleting, renaming or moving the audit log file will prevent this error from occuring. You can also send the audit log to the Skyline team to have them attempt to manually fix the file.
+
+For reference, the audit log is located here: "{0}"</value>
+  </data>
+  <data name="AuditLogException_Error_when_loading_document_audit_log__0" xml:space="preserve">
+    <value>Error when loading document's audit log: {0}.</value>
+  </data>
+  <data name="SkylineWindow_ChangeQuantitative_0_transitions" xml:space="preserve">
+    <value>{0} transitions</value>
+  </data>
+  <data name="CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_" xml:space="preserve">
+    <value>Panorama had already recorded this save.</value>
+  </data>
+  <data name="CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__" xml:space="preserve">
+    <value>The audit log was recorded on Panorama: {0}</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_The_results_file_of_this_document_does_not_match_the_one_recorded_on_Panorama_on__0__by__1___It_was_changed_after_the_document_was_last_saved_by_Skyline_" xml:space="preserve">
+    <value>The results file of this document does not match the one recorded on Panorama on {0} by {1}. It was changed after the document was last saved by Skyline.</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_" xml:space="preserve">
+    <value>This document does not contain the latest state of its audit log recorded on Panorama on {0} by {1}. It may be an older copy, or its audit log may have been changed.</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_" xml:space="preserve">
+    <value>This document does not match the state recorded on Panorama on {0} by {1}. It was changed after it was last saved by Skyline.</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_" xml:space="preserve">
+    <value>This document has changed since it was signed on Panorama: {0}</value>
+  </data>
+  <data name="AuditLogSignatureStatus_ToString_Changed_since_signed___0_" xml:space="preserve">
+    <value>Changed since signed: {0}</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Approved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Authored" xml:space="preserve">
+    <value>Authored</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Reviewed" xml:space="preserve">
+    <value>Reviewed</value>
+  </data>
+  <data name="RecordedSignature_ToString__0__by__1__on__2_" xml:space="preserve">
+    <value>{0} by {1} on {2}</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_" xml:space="preserve">
+    <value>This document's audit log could not be checked against the state recorded on Panorama.</value>
+  </data>
+  <data name="SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_" xml:space="preserve">
+    <value>Skyline will send it again the next time this document is saved.</value>
+  </data>
+  <data name="AuditLogPanoramaClient_GetRecordedState_The_audit_log_recorded_on_Panorama_could_not_be_read_" xml:space="preserve">
+    <value>The audit log recorded on Panorama could not be read.</value>
+  </data>
+  <data name="AuditLogPanoramaClient_Record_The_audit_log_could_not_be_recorded_on_Panorama_" xml:space="preserve">
+    <value>The audit log could not be recorded on Panorama.</value>
+  </data>
+  <data name="AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_" xml:space="preserve">
+    <value>This document's audit log is recorded on Panorama. Stop recording it on Panorama before turning off audit logging.</value>
+  </data>
+  <data name="AuditLogForm_RecordOnPanorama_The_audit_log_cannot_be_recorded_in_the_Panorama_folder__0__" xml:space="preserve">
+    <value>The audit log cannot be recorded in the Panorama folder {0}.</value>
+  </data>
+  <data name="AuditLogForm_RecordOnPanorama_There_are_no_Panorama_servers_in_your_settings_" xml:space="preserve">
+    <value>There are no Panorama servers in your settings.</value>
+  </data>
+  <data name="AuditLogForm_StopRecordingOnPanorama_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_" xml:space="preserve">
+    <value>Saves of this document will no longer be recorded in the Panorama folder {0}. The folder keeps what it has already recorded. Do you want to stop recording?</value>
+  </data>
+  <data name="AuditLogForm_UpdateRecordOnPanoramaButton_Record_on_Panorama___" xml:space="preserve">
+    <value>Record on Panorama...</value>
+  </data>
+  <data name="AuditLogForm_UpdateRecordOnPanoramaButton_Stop_Recording_on_Panorama___" xml:space="preserve">
+    <value>Stop Recording on Panorama...</value>
+  </data>
+</root>

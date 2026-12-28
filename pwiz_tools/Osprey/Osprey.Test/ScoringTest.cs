@@ -2095,6 +2095,36 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(familyScored.Features[f]),
                         string.Format(@"family {0}, feature {1} ({2})", family, f, OspreyFeatureCalculators.Get(f).Name));
                 }
+
+                // A row laid out for what is recorded (the core features and the family's first)
+                // holds exactly those, each with the value it has in a row holding every feature:
+                // the family's other features are neither held nor calculated.
+                var recorded = PinFeatureMask.RecordedFeatures(f => f != first, false);
+                int[] slots = PinFeatureMask.VectorSlots(recorded);
+                var compact = ScoreCorrToleranceWindow(entry, spectra, tight, corrConfig, computed, slots);
+                Assert.AreEqual(PinFeatureMask.CORE_FEATURE_COUNT + 1, compact.Features.Length);
+                for (int f = 0; f < OspreyFeatureCalculators.FeatureCount; f++)
+                {
+                    Assert.AreEqual(recorded[f] ? Math.Min(f, PinFeatureMask.CORE_FEATURE_COUNT) : -1, slots[f]);
+                    if (!recorded[f])
+                        continue;
+                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(corrScored.Features[f]),
+                        BitConverter.DoubleToInt64Bits(compact.Features[slots[f]]),
+                        string.Format(@"family {0}, recorded feature {1} ({2})", family, f, OspreyFeatureCalculators.Get(f).Name));
+                }
+            }
+
+            // A selection reads a row of its own length, has no layout for a row with no
+            // features, and refuses any other length - a row holding every feature included,
+            // unless the search records every feature.
+            var selection = PinFeatureMask.Hram;
+            Assert.IsNull(selection.SlotsOf(null));
+            Assert.AreEqual(selection.VectorLength, selection.SlotsOf(new double[selection.VectorLength]).Count(s => s >= 0));
+            Assert.ThrowsException<ArgumentException>(() => selection.SlotsOf(new double[1]));
+            if (selection.VectorLength != OspreyFeatureCalculators.FeatureCount)
+            {
+                Assert.ThrowsException<ArgumentException>(() =>
+                    selection.SlotsOf(new double[OspreyFeatureCalculators.FeatureCount]));
             }
         }
 
@@ -2150,12 +2180,12 @@ namespace pwiz.Osprey.Test
         }
 
         private static FdrEntry ScoreCorrToleranceWindow(LibraryEntry entry, List<Spectrum> spectra,
-            OspreyConfig config, OspreyConfig corrConfig, bool[] recordedFeatures = null)
+            OspreyConfig config, OspreyConfig corrConfig, bool[] recordedFeatures = null, int[] featureSlots = null)
         {
             var context = new ScoringContext(config, @"synthetic") { CorrelationConfig = corrConfig };
             var scorer = context.Resolution.CreateScorer();
             context.EnsureXcorrScratchPool(scorer.BinConfig.NBins);
-            return new CoelutionScorer(null, recordedFeatures).ScoreWindow(new IsolationWindow(500.0, 2.0, 2.0),
+            return new CoelutionScorer(null, recordedFeatures, true, featureSlots).ScoreWindow(new IsolationWindow(500.0, 2.0, 2.0),
                 new List<LibraryEntry> { entry }, new List<Spectrum>(spectra), new List<MS1Spectrum>(),
                 null, MzCalibrationResult.Uncalibrated(), 0.3, 0.2, scorer, context).Single();
         }

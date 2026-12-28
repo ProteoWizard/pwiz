@@ -59,14 +59,14 @@ namespace pwiz.Common.DataBinding.Clustering
 
         public class SeriesGroup
         {
-            public SeriesGroup(IEnumerable<object> pivotKeys, IEnumerable<IColumnCaption> pivotCaptions, IEnumerable<Series> series)
+            public SeriesGroup(IEnumerable<object> pivotKeys, IEnumerable<ILocalizableText> pivotCaptions, IEnumerable<Series> series)
             {
                 PivotKeys = ImmutableList.ValueOf(pivotKeys);
                 PivotCaptions = ImmutableList.ValueOf(pivotCaptions);
                 SeriesList = ImmutableList.ValueOf(series);
             }
             public ImmutableList<object> PivotKeys { get; }
-            public ImmutableList<IColumnCaption> PivotCaptions { get; }
+            public ImmutableList<ILocalizableText> PivotCaptions { get; }
             public ImmutableList<Series> SeriesList { get; private set; }
             public SeriesGroup ReorderPivotKeys(IList<int> newOrder)
             {
@@ -83,7 +83,7 @@ namespace pwiz.Common.DataBinding.Clustering
 
         public class Series
         {
-            public Series(ItemProperties itemProperties, object seriesId, IColumnCaption seriesCaption, IEnumerable<int> propertyIndexes, Type propertyType)
+            public Series(ItemProperties itemProperties, object seriesId, ILocalizableText seriesCaption, IEnumerable<int> propertyIndexes, Type propertyType)
             {
                 ItemProperties = itemProperties;
                 SeriesId = seriesId;
@@ -94,7 +94,7 @@ namespace pwiz.Common.DataBinding.Clustering
 
             internal ItemProperties ItemProperties { get; }
             public object SeriesId { get; }
-            public IColumnCaption SeriesCaption { get; }
+            public ILocalizableText SeriesCaption { get; }
             public ImmutableList<int> PropertyIndexes { get; }
 
             public IList<DataPropertyDescriptor> PropertyDescriptors
@@ -125,7 +125,7 @@ namespace pwiz.Common.DataBinding.Clustering
                 .Select(i => Tuple.Create(i, ItemProperties[i].PivotedColumnId))
                 .Where(tuple => null != tuple.Item2)
                 .ToLookup(tuple => Tuple.Create(tuple.Item2.SeriesId, ItemProperties[tuple.Item1].PropertyType));
-            var seriesList = new List<Tuple<Series, ImmutableList<object>, ImmutableList<IColumnCaption>>>();
+            var seriesList = new List<Tuple<Series, ImmutableList<object>, ImmutableList<ILocalizableText>>>();
             foreach (var seriesTuples in propertiesBySeriesId)
             {
                 if (seriesTuples.Count() <= 1)
