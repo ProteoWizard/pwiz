@@ -677,5 +677,14 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("UnrecognizedPeptides", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Recording the saved document on Panorama. If you cancel, Skyline will send it the next time this document is saved.
+        /// </summary>
+        public static string SkylineWindow_WaitForSavesOnPanorama_Recording_the_saved_document_on_Panorama__If_you_cancel__Skyline_will_send_it_the_next_time_this_document_is_saved_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_WaitForSavesOnPanorama_Recording_the_saved_document_on_Panorama__If_you_cancel__Skyline_will_send_it_the_next_time_this_document_is_saved_", resourceCulture);
+            }
+        }
     }
 }

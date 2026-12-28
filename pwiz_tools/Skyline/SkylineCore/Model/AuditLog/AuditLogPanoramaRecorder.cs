@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using pwiz.CommonMsData;
 using pwiz.PanoramaClient;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -36,7 +37,7 @@ namespace pwiz.Skyline.Model.AuditLog
     {
         /// <summary>The document is the state the folder recorded last.</summary>
         verified,
-        /// <summary>The document continues the recorded state with entries the folder has not received yet.</summary>
+        /// <summary>The document continues the recorded state with entries, or imported results, the folder has not received yet.</summary>
         newer_than_recorded,
         /// <summary>The folder has recorded nothing for this document yet.</summary>
         not_recorded,
@@ -88,29 +89,70 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// Sends a save to the folder the document is bound to, with the hash of its results file. Call it after the
-        /// save has finished writing the results file, off the UI thread, since that file can be large. Throws when
-        /// the save cannot be recorded.
+        /// Sends a save to the folder the document is bound to, with the hash of its results file. Call it off the UI
+        /// thread, since that file can be large. Throws when the save cannot be recorded.
         /// </summary>
-        public RecordedAuditLogState RecordSave(SrmDocument document, string documentPath, AuditLogAnchorRequest request)
+        /// <param name="document">The document that was saved</param>
+        /// <param name="resultsFile">From <see cref="OpenResultsFile"/>, called right after the save</param>
+        /// <param name="request">From <see cref="CreateSaveRequest"/>, called right after the save</param>
+        public RecordedAuditLogState RecordSave(SrmDocument document, Stream resultsFile, AuditLogAnchorRequest request)
         {
-            request.SkydHash = HashResultsFile(documentPath);
+            request.SkydHash = HashStream(resultsFile);
             return GetClient(document.Settings.DataSettings.AuditLogSettings.PanoramaUri).Record(request);
         }
 
         /// <summary>
-        /// Returns the SHA-256 hash of the document's results file (.skyd), or null when it has none. Shares the file
-        /// fully, so hashing never stops Skyline from replacing it.
+        /// Opens the document's results file (.skyd), or returns null when it has none. Shares the file fully, so
+        /// Skyline can still replace it, and the stream goes on reading the file as it was when it was opened.
         /// </summary>
-        public static string HashResultsFile(string documentPath)
+        public static Stream OpenResultsFile(string documentPath)
         {
             var resultsPath = ChromatogramCache.FinalPathForName(documentPath, null);
             if (!File.Exists(resultsPath))
                 return null;
-            using var stream = new FileStream(resultsPath, FileMode.Open, FileAccess.Read,
+            return new FileStream(resultsPath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, 0x10000, FileOptions.SequentialScan);
+        }
+
+        /// <summary>
+        /// Returns the SHA-256 hash of the document's results file (.skyd), or null when it has none.
+        /// </summary>
+        public static string HashResultsFile(string documentPath)
+        {
+            using var stream = OpenResultsFile(documentPath);
+            return HashStream(stream);
+        }
+
+        private static string HashStream(Stream stream)
+        {
+            if (stream == null)
+                return null;
             using var sha256 = SHA256.Create();
             return Convert.ToBase64String(sha256.ComputeHash(stream));
+        }
+
+        /// <summary>
+        /// Whether the results file has files or import times that the saved document does not, because Skyline
+        /// finished importing them and the document was not saved. Skyline adds an audit log entry for them when it
+        /// loads the results.
+        /// </summary>
+        private static bool HasUnsavedImports(SrmDocument document, string documentPath)
+        {
+            try
+            {
+                using var stream = OpenResultsFile(documentPath);
+                if (stream == null)
+                    return false;
+                var savedFiles = new HashSet<(MsDataFileUri, DateTime?)>(
+                    (document.MeasuredResults?.MSDataFileInfos ?? Array.Empty<ChromFileInfo>())
+                    .Select(file => (file.FilePath, file.ImportTime)));
+                return ChromatogramCache.GetCachedFiles(stream)
+                    .Any(file => file.ImportTime.HasValue && !savedFiles.Contains((file.FilePath, file.ImportTime)));
+            }
+            catch (Exception)
+            {
+                return false; // Skyline did not write a results file which it cannot read
+            }
         }
 
         /// <summary>
@@ -150,7 +192,11 @@ namespace pwiz.Skyline.Model.AuditLog
             if (entries.Any(entry => entry.Hash == null) || !Equals(document.DocumentHash, recorded.DocumentHash))
                 return AuditLogRecordStatus.document_changed;
             if (recorded.SkydHash != null && !Equals(HashResultsFile(documentPath), recorded.SkydHash))
-                return AuditLogRecordStatus.results_changed;
+            {
+                return HasUnsavedImports(document, documentPath)
+                    ? AuditLogRecordStatus.newer_than_recorded
+                    : AuditLogRecordStatus.results_changed;
+            }
             return AuditLogRecordStatus.verified;
         }
 

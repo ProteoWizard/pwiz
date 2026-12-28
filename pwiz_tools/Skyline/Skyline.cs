@@ -978,6 +978,27 @@ namespace pwiz.Skyline
             return docReplaced;
         }
 
+        /// <summary>
+        /// Returns a document from the undo buffer with what undoing must not change: the document's identity, which
+        /// Save As changes, and its Panorama folder, which only Document Settings can remove, after asking.
+        /// </summary>
+        private static SrmDocument KeepRecordedIdentity(SrmDocument docUndo, SrmDocument docCurrent)
+        {
+            var currentSettings = docCurrent.Settings.DataSettings;
+            var dataSettings = docUndo.Settings.DataSettings;
+            if (!string.IsNullOrEmpty(currentSettings.DocumentGuid) && !Equals(currentSettings.DocumentGuid, dataSettings.DocumentGuid))
+                dataSettings = dataSettings.ChangeDocumentGuid(currentSettings.DocumentGuid);
+            var panoramaUri = currentSettings.AuditLogSettings?.PanoramaUri;
+            if (panoramaUri != null && dataSettings.AuditLogSettings?.PanoramaUri == null)
+            {
+                dataSettings = dataSettings.ChangeAuditLogSettings(
+                    dataSettings.AuditLogSettings?.ChangePanoramaUri(panoramaUri) ?? currentSettings.AuditLogSettings);
+            }
+            return ReferenceEquals(dataSettings, docUndo.Settings.DataSettings)
+                ? docUndo
+                : docUndo.ChangeSettingsNoDiff(docUndo.Settings.ChangeDataSettings(dataSettings));
+        }
+
         #region Implementation of IUndoable
 
         public IUndoState GetUndoState()
@@ -1038,7 +1059,7 @@ namespace pwiz.Skyline
                 var gridStates = DataboundGridForm.GetUndoStates();
 
                 // Restore document state
-                SrmDocument docReplaced = _window.RestoreDocument(_document);
+                SrmDocument docReplaced = _window.RestoreDocument(KeepRecordedIdentity(_document, _window.DocumentUI));
 
                 // Restore previous tree selection
                 _window.SequenceTree.SelectedPath = _treeSelection;
@@ -1121,6 +1142,7 @@ namespace pwiz.Skyline
                 e.Cancel = true;
                 return;
             }
+            WaitForSavesOnPanorama();
 
             if (!Program.NoSaveSettings)
             {
@@ -1217,6 +1239,9 @@ namespace pwiz.Skyline
 
             if (!ProgramContext.FunctionalTest)
             {
+                // Killing the process skips the ProcessExit event which would do this
+                AuditLogFile.DeleteUnsavedCopies();
+
                 // HACK: Kill the process to avoid "invalid string binding" errors from
                 // native instrument vendor DLLs during shutdown. This means nothing after
                 // Application.Run() in Program.Main() will ever execute.

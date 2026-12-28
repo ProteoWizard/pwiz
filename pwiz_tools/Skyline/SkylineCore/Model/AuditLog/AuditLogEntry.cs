@@ -1682,7 +1682,7 @@ namespace pwiz.Skyline.Model.AuditLog
                     encodedBytes.Add(enc.GetBytes(Reason));
                 _allInfoNoUndoRedo.ForEach(l => encodedBytes.Add(l.GetBytesForHash(enc, formatVersion)));
                 if (formatVersion.HasFiles)
-                    encodedBytes.AddRange(_files.SelectMany(file => file.GetBytesForHash(enc)));
+                    encodedBytes.AddRange(_files.Select(file => file.GetBytesForHash(enc)));
                 encodedBytes.Add(enc.GetBytes(SkylineVersion));
                 encodedBytes.Add(GetTimeStampBytesForHash());
                 encodedBytes.Add(enc.GetBytes(TimeZoneOffset.TotalHours.ToString(CultureInfo.InvariantCulture)));

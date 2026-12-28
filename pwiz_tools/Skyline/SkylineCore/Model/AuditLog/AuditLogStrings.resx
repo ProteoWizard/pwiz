@@ -302,6 +302,9 @@ For reference, the audit log is located here: "{0}"</value>
   <data name="SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_" xml:space="preserve">
     <value>Skyline will send it again the next time this document is saved.</value>
   </data>
+  <data name="SkylineWindow_WaitForSavesOnPanorama_Recording_the_saved_document_on_Panorama__If_you_cancel__Skyline_will_send_it_the_next_time_this_document_is_saved_" xml:space="preserve">
+    <value>Recording the saved document on Panorama. If you cancel, Skyline will send it the next time this document is saved.</value>
+  </data>
   <data name="AuditLogPanoramaClient_GetRecordedState_The_audit_log_recorded_on_Panorama_could_not_be_read_" xml:space="preserve">
     <value>The audit log recorded on Panorama could not be read.</value>
   </data>

@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -469,10 +470,30 @@ namespace pwiz.Skyline
         /// </summary>
         private void CheckRecordedAuditLog(SrmDocument document, string documentPath)
         {
+            // What was known applied to the audit log of the document that was open before, even if it was the same file
+            _recordedAuditLogGuid = null;
+            _recordedAuditLogState = null;
+            _recordedAuditLogEntries = null;
             if (!AuditLogPanoramaRecorder.IsBound(document))
                 return;
 
             var recorder = AuditLogRecorderFactory();
+
+            void ShowMessage(string text, Exception exception)
+            {
+                RunUIActionAsync(() =>
+                {
+                    // The user may have opened another document since
+                    if (!Equals(documentPath, DocumentFilePath) ||
+                        !Equals(document.Settings.DataSettings.DocumentGuid, DocumentUI.Settings.DataSettings.DocumentGuid))
+                        return;
+                    if (exception == null)
+                        MessageDlg.Show(this, text);
+                    else
+                        MessageDlg.ShowWithException(this, text, exception);
+                });
+            }
+
             ActionUtil.RunAsync(() =>
             {
                 RecordedAuditLogState recorded;
@@ -484,9 +505,9 @@ namespace pwiz.Skyline
                 {
                     if (ExceptionUtil.IsProgrammingDefect(e))
                         throw;
-                    RunUIActionAsync(() => MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                    ShowMessage(TextUtil.LineSeparate(
                         AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
-                        e.Message), e));
+                        e.Message), e);
                     return;
                 }
 
@@ -498,9 +519,9 @@ namespace pwiz.Skyline
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    RunUIActionAsync(() => MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                    ShowMessage(TextUtil.LineSeparate(
                         AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
-                        e.Message), e));
+                        e.Message), e);
                     return;
                 }
                 var signatureStatus = AuditLogSignatureStatus.FromRecordedState(recorded, status == AuditLogRecordStatus.verified);
@@ -513,7 +534,7 @@ namespace pwiz.Skyline
                         if (signatureStatus != null && signatureStatus.ChangedSinceSigned)
                         {
                             var signedMessage = string.Format(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_, signatureStatus.SignaturesText);
-                            RunUIActionAsync(() => MessageDlg.Show(this, signedMessage));
+                            ShowMessage(signedMessage, null);
                         }
                         break;
                     case AuditLogRecordStatus.older_or_changed:
@@ -529,7 +550,7 @@ namespace pwiz.Skyline
                 if (message != null)
                 {
                     message = string.Format(message, recorded.ServerTimeUtc.ToLocalTime(), recorded.ServerUserDisplayName ?? recorded.ServerUser);
-                    RunUIActionAsync(() => MessageDlg.Show(this, message));
+                    ShowMessage(message, null);
                 }
             }, @"Check audit log on Panorama");
         }
@@ -1416,28 +1437,59 @@ namespace pwiz.Skyline
 
             var recorder = AuditLogRecorderFactory();
             AuditLogAnchorRequest request;
+            Stream resultsFile;
             try
             {
                 request = AuditLogPanoramaRecorder.CreateSaveRequest(document, fileName);
+                resultsFile = AuditLogPanoramaRecorder.OpenResultsFile(fileName);
             }
             catch (Exception e)
             {
                 ShowRecordSaveFailure(e);
                 return;
             }
-            ActionUtil.RunAsync(() =>
+            _panoramaSaves.Enqueue(() =>
             {
                 try
                 {
-                    var recorded = recorder.RecordSave(document, fileName, request);
-                    RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid,
-                        recorded, document.AuditLog.AuditLogEntries));
+                    using (resultsFile)
+                    {
+                        var recorded = recorder.RecordSave(document, resultsFile, request);
+                        RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid,
+                            recorded, document.AuditLog.AuditLogEntries));
+                    }
                 }
                 catch (Exception e)
                 {
-                    RunUIActionAsync(() => ShowRecordSaveFailure(e));
+                    _recordSaveFailures.Enqueue(e);
+                    RunUIActionAsync(ShowRecordSaveFailures);
                 }
-            }, @"Record audit log on Panorama");
+            });
+        }
+
+        private readonly AuditLogSaveQueue _panoramaSaves = new AuditLogSaveQueue();
+        private readonly ConcurrentQueue<Exception> _recordSaveFailures = new ConcurrentQueue<Exception>();
+
+        /// <summary>
+        /// Waits until every save has been sent to Panorama, because closing Skyline ends its process. The user can
+        /// cancel, and then the next save of the document sends what is missing.
+        /// </summary>
+        public void WaitForSavesOnPanorama()
+        {
+            if (!_panoramaSaves.IsEmpty)
+            {
+                using var longWaitDlg = new LongWaitDlg(this);
+                longWaitDlg.Text = ProgramContext.Name;
+                longWaitDlg.Message = AuditLogStrings.SkylineWindow_WaitForSavesOnPanorama_Recording_the_saved_document_on_Panorama__If_you_cancel__Skyline_will_send_it_the_next_time_this_document_is_saved_;
+                longWaitDlg.PerformWork(this, 800, broker => _panoramaSaves.Wait(broker.CancellationToken));
+            }
+            ShowRecordSaveFailures();
+        }
+
+        private void ShowRecordSaveFailures()
+        {
+            while (_recordSaveFailures.TryDequeue(out var failure))
+                ShowRecordSaveFailure(failure);
         }
 
         // The latest state recorded on Panorama for the document with _recordedAuditLogGuid, and the audit log the
@@ -1472,6 +1524,9 @@ namespace pwiz.Skyline
         /// <param name="recordedEntries">The audit log of the document when it is exactly the recorded state, or null</param>
         private void SetRecordedAuditLogState(string documentGuid, RecordedAuditLogState recorded, AuditLogEntry recordedEntries)
         {
+            // An answer about a document which is no longer open
+            if (!Equals(documentGuid, DocumentUI.Settings.DataSettings.DocumentGuid))
+                return;
             // A slower answer about an earlier save
             if (Equals(documentGuid, _recordedAuditLogGuid) && recorded != null && recorded.AnchorId < _recordedAuditLogState?.AnchorId)
                 return;
@@ -1491,12 +1546,18 @@ namespace pwiz.Skyline
             if (!AuditLogPanoramaRecorder.IsBound(document))
                 return;
             var recorder = AuditLogRecorderFactory();
+            var documentPath = DocumentFilePath;
+            // When the check on opening failed, nothing has said yet whether the document is the recorded state
+            bool needCheck = !Equals(document.Settings.DataSettings.DocumentGuid, _recordedAuditLogGuid);
             ActionUtil.RunAsync(() =>
             {
                 RecordedAuditLogState recorded;
+                bool isRecordedState;
                 try
                 {
                     recorded = recorder.GetRecordedState(document);
+                    isRecordedState = needCheck && AuditLogRecordStatus.verified ==
+                        AuditLogPanoramaRecorder.CheckDocument(document, documentPath, recorded);
                 }
                 catch (Exception e)
                 {
@@ -1510,7 +1571,8 @@ namespace pwiz.Skyline
                     // The document is still the recorded state only if nothing new was recorded since
                     bool sameState = recorded != null && Equals(documentGuid, _recordedAuditLogGuid) &&
                                      recorded.AnchorId == _recordedAuditLogState?.AnchorId;
-                    SetRecordedAuditLogState(documentGuid, recorded, sameState ? _recordedAuditLogEntries : null);
+                    SetRecordedAuditLogState(documentGuid, recorded, sameState ? _recordedAuditLogEntries :
+                        isRecordedState ? document.AuditLog.AuditLogEntries : null);
                 });
             }, @"Read audit log signatures on Panorama");
         }

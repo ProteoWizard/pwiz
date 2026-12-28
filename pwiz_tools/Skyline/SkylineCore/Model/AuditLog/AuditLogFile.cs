@@ -46,6 +46,10 @@ namespace pwiz.Skyline.Model.AuditLog
         public const string FOLDER_NAME = "AuditLogFiles";
         private const string NEUTRAL_SUFFIX = @"_";
         private const int HASH_PREFIX_LENGTH = 16;
+        /// <summary>
+        /// Leaves room for a full hash and a suffix within the 255 characters that a file name can have.
+        /// </summary>
+        private const int MAX_NAME_LENGTH = 100;
         private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
         /// <summary>
@@ -315,15 +319,27 @@ namespace pwiz.Skyline.Model.AuditLog
             }
         }
 
-        public IEnumerable<byte[]> GetBytesForHash(Encoding encoding)
+        /// <summary>
+        /// The name and value of each attribute, with a null character after each one. XML cannot hold that
+        /// character, so moving text from one attribute to another always changes the hash.
+        /// </summary>
+        public byte[] GetBytesForHash(Encoding encoding)
         {
-            yield return encoding.GetBytes(FilePath);
+            var text = new StringBuilder();
+            foreach (var (attribute, value) in GetAttributes())
+                text.Append(attribute).Append('\0').Append(value).Append('\0');
+            return encoding.GetBytes(text.ToString());
+        }
+
+        private IEnumerable<(ATTR, string)> GetAttributes()
+        {
+            yield return (ATTR.path, FilePath);
             if (StoredName != null)
-                yield return encoding.GetBytes(StoredName);
+                yield return (ATTR.stored_name, StoredName);
             if (Size.HasValue)
-                yield return encoding.GetBytes(Size.Value.ToString(CultureInfo.InvariantCulture));
+                yield return (ATTR.size, Size.Value.ToString(CultureInfo.InvariantCulture));
             if (Sha256 != null)
-                yield return Convert.FromBase64String(Sha256);
+                yield return (ATTR.sha256, Sha256);
         }
 
         private enum ATTR
@@ -349,13 +365,8 @@ namespace pwiz.Skyline.Model.AuditLog
         public void Write(XmlWriter writer)
         {
             writer.WriteStartElement(XML_ROOT);
-            writer.WriteAttributeString(ATTR.path, FilePath);
-            if (StoredName != null)
-                writer.WriteAttributeString(ATTR.stored_name, StoredName);
-            if (Size.HasValue)
-                writer.WriteAttributeString(ATTR.size, Size.Value.ToString(CultureInfo.InvariantCulture));
-            if (Sha256 != null)
-                writer.WriteAttributeString(ATTR.sha256, Sha256);
+            foreach (var (attribute, value) in GetAttributes())
+                writer.WriteAttributeString(attribute, value);
             writer.WriteEndElement();
         }
 
@@ -393,8 +404,18 @@ namespace pwiz.Skyline.Model.AuditLog
 
         private static string GetStoredName(string path, byte[] hash)
         {
-            var name = Convert.ToHexString(hash).Substring(0, HASH_PREFIX_LENGTH).ToLowerInvariant() + '-' +
-                       Path.GetFileName(path);
+            var fileName = Path.GetFileName(path);
+            if (fileName.Length > MAX_NAME_LENGTH)
+            {
+                var extension = Path.GetExtension(fileName);
+                if (extension.Length > MAX_NAME_LENGTH / 2)
+                    extension = string.Empty;
+                int length = MAX_NAME_LENGTH - extension.Length;
+                if (char.IsHighSurrogate(fileName[length - 1]))
+                    length--;
+                fileName = fileName.Substring(0, length) + extension;
+            }
+            var name = Convert.ToHexString(hash).Substring(0, HASH_PREFIX_LENGTH).ToLowerInvariant() + '-' + fileName;
             return DOCUMENT_EXTENSIONS.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)
                 ? name + NEUTRAL_SUFFIX
                 : name;

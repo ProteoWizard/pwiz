@@ -408,7 +408,7 @@ namespace pwiz.Skyline.Model.Results
                         (docCurrent.FormatVersion.CompareTo(DocumentFormat.VERSION_3_53) >= 0 &&
                         resultsLoad.CacheVersion.HasValue &&
                         resultsPrevious != null && resultsPrevious.IsDeserialized &&
-                        !HasUnloggedResults(docCurrent)))
+                        !HasUnloggedResults(docCurrent, resultsLoad)))
                     {
                         // Skip settings change for deserialized document when it first becomes connected with its cache
                         results = results.UpdateCaches(documentPath, resultsLoad);
@@ -493,12 +493,21 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>
         /// Whether an audited document was saved during an import that finished afterwards, so that the chromatograms
-        /// are there, but the document has neither their peaks nor the audit log entry about them.
+        /// are there, but the document has neither their peaks nor the audit log entry about them. Remote files
+        /// imported before Skyline kept import times have none in either place, and are not new.
         /// </summary>
-        private static bool HasUnloggedResults(SrmDocument document)
+        private static bool HasUnloggedResults(SrmDocument document, MeasuredResults resultsLoad)
         {
-            return document.Settings.DataSettings.AuditLogging &&
-                   document.MeasuredResults.MSDataFileInfos.Any(file => !file.HasBeenImported);
+            if (!document.Settings.DataSettings.AuditLogging)
+                return false;
+            var newFiles = document.MeasuredResults.MSDataFileInfos.Where(file => !file.HasBeenImported).ToList();
+            if (newFiles.Any(file => !(file.FilePath is RemoteUrl)))
+                return true;
+            if (newFiles.Count == 0)
+                return false;
+            var filesWithImportTime = resultsLoad.CachedFileInfos.Where(file => file.ImportTime.HasValue)
+                .Select(file => file.FilePath).ToHashSet();
+            return newFiles.Any(file => filesWithImportTime.Contains(file.FilePath));
         }
 
         /// <summary>

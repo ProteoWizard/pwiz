@@ -25,8 +25,10 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Xml;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
@@ -80,6 +82,7 @@ namespace pwiz.SkylineTestFunctional
             VerifyPeakBoundaries();
             VerifySharedFolder();
             VerifyCommandLine();
+            VerifyStoredNameAndHash();
             VerifySizeLimit();
             VerifyResultsFiles();
         }
@@ -249,6 +252,34 @@ namespace pwiz.SkylineTestFunctional
             RunCommand("--in=" + TestFilesDirs[1].GetTestPath("Chrom05.sky"),
                 "--import-peak-boundaries=" + boundariesPath, "--out=" + boundariesDocumentPath);
             VerifySavedFile(boundariesDocumentPath, boundariesPath, File.ReadAllBytes(boundariesPath));
+        }
+
+        /// <summary>
+        /// Verifies that a file name of the greatest length can be remembered, and that text cannot move between the
+        /// attributes of a file without changing the hash of the audit log entry.
+        /// </summary>
+        private void VerifyStoredNameAndHash()
+        {
+            var longFilePath = TestFilesDirs[1].GetTestPath(new string('n', 251) + ".tsv");
+            File.Copy(BoundariesPath, longFilePath);
+            RunUI(() => SkylineWindow.OpenFile(TestFilesDirs[1].GetTestPath("CommandLineBoundaries.sky")));
+            WaitForDocumentLoaded();
+            var file = AuditLogFile.Create(SkylineWindow.Document, longFilePath, CancellationToken.None);
+            Assert.AreEqual(".tsv", Path.GetExtension(file.StoredName));
+            var documentPath = TestFilesDirs[1].GetTestPath(@"LongName\LongName.sky");
+            Directory.CreateDirectory(Path.GetDirectoryName(documentPath)!);
+            file.SaveCopy(documentPath);
+            CollectionAssert.AreEqual(File.ReadAllBytes(longFilePath), File.ReadAllBytes(file.FindCopy(documentPath)));
+
+            CollectionAssert.AreNotEqual(GetFileBytesForHash("<file path='run1' size='234' />"),
+                GetFileBytesForHash("<file path='run12' size='34' />"));
+        }
+
+        private static byte[] GetFileBytesForHash(string xml)
+        {
+            using var reader = XmlReader.Create(new StringReader(xml));
+            reader.MoveToContent();
+            return AuditLogFile.Read(reader).GetBytesForHash(Encoding.UTF8);
         }
 
         private void VerifySizeLimit()
@@ -436,8 +467,15 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.OpenFile(documentPath));
             WaitForDocumentLoaded();
             RunUI(() => SkylineWindow.SaveDocument(midImportPath));
+            RunUI(() => SkylineWindow.OpenFile(midImportPath));
+            WaitForDocumentLoaded();
+            var docSaved = SkylineWindow.Document;
+            var savedState = GetRecordedState(docSaved, midImportPath);
+            Assert.AreEqual(AuditLogRecordStatus.verified, AuditLogPanoramaRecorder.CheckDocument(docSaved, midImportPath, savedState));
             var entryCount = CountFinishedImporting(SkylineWindow.Document.AuditLog);
             ImportResultsFile(dataFilePath);
+            // An import which is not saved changes the results file, but nobody changed it outside Skyline
+            Assert.AreEqual(AuditLogRecordStatus.newer_than_recorded, AuditLogPanoramaRecorder.CheckDocument(docSaved, midImportPath, savedState));
             Assert.AreEqual(entryCount + 1, CountFinishedImporting(SkylineWindow.Document.AuditLog));
             // The document as it was before the import finished, beside the chromatograms from after it did
             var docFinished = SkylineWindow.Document;
@@ -460,6 +498,22 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.OpenFile(midImportPath));
             WaitForDocumentLoaded();
             Assert.AreEqual(entryCount + 1, CountFinishedImporting(SkylineWindow.Document.AuditLog));
+        }
+
+        /// <summary>
+        /// Returns what Panorama would say if the document was recorded as it is now.
+        /// </summary>
+        private static RecordedAuditLogState GetRecordedState(SrmDocument document, string documentPath)
+        {
+            var anchor = new JObject
+            {
+                ["anchorId"] = 1,
+                ["headEntryHash"] = document.AuditLog.AuditLogEntries.Hash.HashString,
+                ["documentHash"] = document.DocumentHash,
+                ["skydHash"] = AuditLogPanoramaRecorder.HashResultsFile(documentPath),
+                ["serverTime"] = "2026-12-28T00:00:00Z"
+            };
+            return RecordedAuditLogState.FromJson(anchor, anchor);
         }
 
         /// <summary>

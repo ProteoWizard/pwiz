@@ -2256,7 +2256,8 @@ namespace pwiz.Skyline.Model
             }
 
             var result = ChangeDocumentHash(expectedSkylineDocumentHash).ChangeAuditLog(auditLog);
-            if (needNewGuid)
+            // A document recorded on Panorama keeps its identity, so that its folder can show that it was changed
+            if (needNewGuid && !AuditLogPanoramaRecorder.IsBound(result))
             {
                 result = result.ChangeDocumentGuid();
             }

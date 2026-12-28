@@ -26,11 +26,13 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Web;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -86,11 +88,14 @@ namespace pwiz.SkylineTestFunctional
             VerifySignaturesAreShown(docPath);
             VerifyLatestDocumentMatchesRecord(docPath);
             VerifyUnreachableServerIsReported(docPath);
+            VerifyPendingSavesAreSentInOrder(docPath);
             VerifyOlderCopyIsReported(olderCopyPath);
             VerifyChangedDocumentIsReported(docPath);
+            VerifyMissingAuditLogIsReported(docPath);
             VerifyResetSettingsKeepRecording();
             VerifyRecordingStopsAndResumes(SkylineWindow.DocumentFilePath);
             VerifyOlderFormatCopyIsNotRecorded();
+            VerifyUndoKeepsRecording(docPath);
         }
 
         private void VerifyOlderFormatCopyIsNotRecorded()
@@ -373,6 +378,93 @@ namespace pwiz.SkylineTestFunctional
             OpenDocumentNoWait(Path.GetFileName(docPath));
             VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_);
             _server.Unreachable = false;
+
+            // Once the server answers, the unchanged document is still the signed state
+            RunUI(() => Assert.IsNull(SkylineWindow.AuditLogSignatureStatus));
+            VerifySignatureStatusShown(status => Assert.IsFalse(status.ChangedSinceSigned));
+        }
+
+        /// <summary>
+        /// Verifies that saves made while Panorama is slow are recorded in order, each with the results file it left,
+        /// and that closing Skyline waits for them.
+        /// </summary>
+        private void VerifyPendingSavesAreSentInOrder(string docPath)
+        {
+            int anchorCount = _server.AnchorCount;
+            var firstSkydHash = AuditLogPanoramaRecorder.HashResultsFile(docPath);
+            string secondSkydHash;
+            _server.AcceptSaves.Reset();
+            try
+            {
+                ChangeMaxPeptideLength();
+                RunUI(() => SkylineWindow.SaveDocument());
+                RunUI(() => SkylineWindow.ModifyDocument("Remove replicate", doc => doc.ChangeMeasuredResults(
+                    doc.MeasuredResults.ChangeChromatograms(doc.MeasuredResults.Chromatograms.Skip(1).ToArray())),
+                    docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType)));
+                WaitForDocumentLoaded();
+                RunUI(() => SkylineWindow.SaveDocument());
+                secondSkydHash = AuditLogPanoramaRecorder.HashResultsFile(docPath);
+                Assert.AreNotEqual(firstSkydHash, secondSkydHash);
+
+                var longWaitDlg = ShowDialog<LongWaitDlg>(SkylineWindow.WaitForSavesOnPanorama);
+                Assert.AreEqual(anchorCount, _server.AnchorCount);
+                _server.AcceptSaves.Set();
+                WaitForClosedForm(longWaitDlg);
+            }
+            finally
+            {
+                _server.AcceptSaves.Set(); // Closing Skyline waits for the saves
+            }
+            CollectionAssert.AreEqual(new[] { firstSkydHash, secondSkydHash }, _server.GetSkydHashes(anchorCount));
+        }
+
+        private static void ChangeMaxPeptideLength()
+        {
+            RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
+                filter => filter.ChangeMaxPeptideLength(filter.MaxPeptideLength + 1)), true));
+        }
+
+        private void VerifyUndoKeepsRecording(string docPath)
+        {
+            // Undoing a change made before Save As does not give the copy the identity of the original
+            OpenDocumentNoWait(Path.GetFileName(docPath));
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_);
+            var originalGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
+            ChangeMaxPeptideLength();
+            var maxPeptideLength = SkylineWindow.Document.Settings.PeptideSettings.Filter.MaxPeptideLength;
+            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument(TestFilesDir.GetTestPath("Rat_plasma_save_as.sky")));
+            var copyGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
+            Assert.AreNotEqual(originalGuid, copyGuid);
+            RunUI(SkylineWindow.Undo);
+            Assert.AreEqual(maxPeptideLength - 1, SkylineWindow.Document.Settings.PeptideSettings.Filter.MaxPeptideLength);
+            Assert.AreEqual(copyGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+
+            // Undoing past the start of recording does not stop it
+            var documentSettingsDlg = ShowAuditLogSettings();
+            RunUI(() => documentSettingsDlg.VerifyWithPanorama = false);
+            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(documentSettingsDlg.OkDialog);
+            OkDialog(confirmDlg, confirmDlg.BtnYesClick);
+            WaitForClosedForm(documentSettingsDlg);
+            PickFolderAndRecord(ShowAuditLogSettings());
+            var auditLogSettings = SkylineWindow.Document.Settings.DataSettings.AuditLogSettings;
+            RunUI(SkylineWindow.Undo);
+            Assert.AreEqual(auditLogSettings, SkylineWindow.Document.Settings.DataSettings.AuditLogSettings);
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(SkylineWindow.WaitForSavesOnPanorama);
+        }
+
+        private void VerifyMissingAuditLogIsReported(string docPath)
+        {
+            var copyPath = CopyDocument(docPath, "Rat_plasma_no_log.sky");
+            File.Delete(SrmDocument.GetAuditLogPath(copyPath));
+            var documentGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
+            OpenDocumentNoWait(Path.GetFileName(copyPath));
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_);
+            Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+            OpenDocumentNoWait(Path.GetFileName(docPath));
+            var alert = WaitForOpenForm<AlertDlg>();
+            OkDialog(alert, alert.ClickNo);
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_);
         }
 
         private void VerifyOlderCopyIsReported(string olderCopyPath)
@@ -447,6 +539,11 @@ namespace pwiz.SkylineTestFunctional
                 get { lock (_lock) { return _anchors.LastOrDefault(); } }
             }
 
+            public string[] GetSkydHashes(int firstAnchor)
+            {
+                lock (_lock) { return _anchors.Skip(firstAnchor).Select(anchor => anchor.Value<string>("skydHash")).ToArray(); }
+            }
+
             /// <summary>
             /// The recording changes Skyline marked on the entries recorded so far, in the order they were recorded.
             /// </summary>
@@ -455,8 +552,14 @@ namespace pwiz.SkylineTestFunctional
                 get { lock (_lock) { return _recordingChanges.ToList(); } }
             }
 
+            /// <summary>
+            /// Saves are not answered until this is set.
+            /// </summary>
+            public ManualResetEventSlim AcceptSaves { get; } = new ManualResetEventSlim(true);
+
             public JObject Post(Uri uri, string postData, string messageOnError)
             {
+                AcceptSaves.Wait();
                 lock (_lock)
                 {
                     var request = JObject.Parse(postData);
@@ -467,7 +570,9 @@ namespace pwiz.SkylineTestFunctional
                         .Where(entry => !_entryHashes.Contains(entry.Value<string>("entryHash")))
                         .Select(entry => entry.Value<string>("recording")).Where(change => change != null));
                     entries.ForEach(hash => _entryHashes.Add(hash));
-                    var latest = _anchors.LastOrDefault();
+                    var documentGuid = request.Value<string>("documentGUID");
+                    Assert.IsNotNull(documentGuid);
+                    var latest = GetLatest(documentGuid);
                     bool alreadyRecorded = !hasNewEntries && latest != null &&
                                            Equals(latest.Value<string>("headEntryHash"), entries.Last()) &&
                                            Equals(latest.Value<string>("documentHash"), request.Value<string>("documentHash"));
@@ -476,6 +581,7 @@ namespace pwiz.SkylineTestFunctional
                         latest = new JObject
                         {
                             ["anchorId"] = _anchors.Count + 1,
+                            ["documentGUID"] = documentGuid,
                             ["headEntryHash"] = entries.Last(),
                             ["documentHash"] = request.Value<string>("documentHash"),
                             ["skydHash"] = request.Value<string>("skydHash"),
@@ -524,10 +630,15 @@ namespace pwiz.SkylineTestFunctional
                     return new JObject
                     {
                         ["success"] = true,
-                        ["anchor"] = _anchors.LastOrDefault() ?? (JToken)JValue.CreateNull(),
+                        ["anchor"] = GetLatest(HttpUtility.ParseQueryString(uri.Query)["documentGUID"]) ?? (JToken)JValue.CreateNull(),
                         ["signatures"] = new JArray(_signatures)
                     };
                 }
+            }
+
+            private JObject GetLatest(string documentGuid)
+            {
+                return _anchors.LastOrDefault(anchor => anchor.Value<string>("documentGUID") == documentGuid);
             }
 
             public void SetProgressMonitor(IProgressMonitor progressMonitor, IProgressStatus progressStatus)
