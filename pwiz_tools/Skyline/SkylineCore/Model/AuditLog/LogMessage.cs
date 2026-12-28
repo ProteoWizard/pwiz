@@ -33,9 +33,16 @@ using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
-    // Each type has a corresponding string in AuditLogMessages.resx
+    /// <summary>
+    /// The types of messages that released versions of Skyline up to 26.1 know, whose text is the
+    /// string with the same name in AuditLogMessages.resx. They are in the order of the versions
+    /// that they were added in, which <see cref="ReleasedFormatConverter"/> depends on.
+    /// <para>Do not add to these. A new message is only a string in AuditLogMessages.resx, and is
+    /// given by its name, as in nameof(AuditLogMessages.ran_command_line).</para>
+    /// </summary>
     public enum MessageType
     {
+        // 4.2
         none,
 
         test_only,
@@ -73,8 +80,6 @@ namespace pwiz.Skyline.Model.AuditLog
         added_spectral_library,
         applied_peak_all,
         applied_peak_subsequent,
-        associated_peptides_with_proteins,
-        associated_peptides_with_protein_groups,
         canceled_import,
         changed_peak_bounds,
         changed_peak_bounds_of,
@@ -82,7 +87,6 @@ namespace pwiz.Skyline.Model.AuditLog
         changed_peak_end_all,
         changed_peak_start,
         changed_peak_start_all,
-        changed_quantitative,
         cleared_cell_in_document_grid,
         cleared_document_grid,
         cleared_document_grid_single,
@@ -109,7 +113,6 @@ namespace pwiz.Skyline.Model.AuditLog
         imported_spectral_library_intensities,
         imported_transition_list,
         imported_transition_list_from_file,
-        imputed_boundaries,
         inserted_data,
         inserted_peptide,
         inserted_peptides,
@@ -135,7 +138,6 @@ namespace pwiz.Skyline.Model.AuditLog
         picked_child,
         picked_children,
         picked_peak,
-        ran_command_line,
         refined_targets,
         reintegrated_peaks,
         removed_all_libraries,
@@ -148,11 +150,9 @@ namespace pwiz.Skyline.Model.AuditLog
         removed_empty_peptides,
         removed_empty_protein,
         removed_empty_proteins,
-        removed_library,
         removed_library_run,
         removed_missing_results,
         removed_peak_from,
-        removed_peaks,
         removed_peptide_above_cutoff,
         removed_peptides_above_cutoff,
         removed_repeated_peptide,
@@ -182,10 +182,31 @@ namespace pwiz.Skyline.Model.AuditLog
         undocumented_change,
         modified_outside_of_skyline,
         start_log_existing_doc,
+
+        // 19.1
+        removed_peaks,
+
+        // 20.1
+        changed_quantitative,
+
+        // 20.2
         edited_ion_mobility_library,
+
+        // 21.1
         permuted_isotope_label_simple,
         permuted_isotope_label_complete,
+
+        // 22.2
+        // associated_peptides_with_proteins is in earlier versions too, but there its text has a number of proteins
+        associated_peptides_with_proteins,
+        associated_peptides_with_protein_groups,
+
+        // 23.1
         added_spectrum_filter,
+
+        // 26.1
+        imputed_boundaries,
+        removed_library,
         files_tree_node_renamed,
         files_tree_node_drag_and_drop,
         files_tree_nodes_drag_and_drop,
@@ -199,9 +220,8 @@ namespace pwiz.Skyline.Model.AuditLog
         files_tree_rt_calculator_update,
         files_tree_optimization_library_update,
         files_tree_ion_mobility_library_update,
-        files_tree_spectral_library_update,
-        reordered_elements
-    } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
+        files_tree_spectral_library_update
+    }
 
     /// <summary>
     /// Container for type and parameters of message. The names
@@ -210,32 +230,44 @@ namespace pwiz.Skyline.Model.AuditLog
     public class MessageInfo : Immutable
     {
         public MessageInfo(MessageType type, SrmDocument.DOCUMENT_TYPE docType, params object[] names)
+            : this(type.ToString(), docType, names)
         {
+        }
+
+        /// <summary>
+        /// A message whose text is the string with the given name in AuditLogMessages.resx.
+        /// </summary>
+        public MessageInfo(string typeName, SrmDocument.DOCUMENT_TYPE docType, params object[] names)
+        {
+            var type = Enum.TryParse(typeName, out MessageType parsedType) && parsedType.ToString() == typeName ? parsedType : MessageType.none;
             Type = type;
-            TypeName = type.ToString();
+            TypeName = typeName;
             DocumentType = ModeUIInvariantMessageTypes.Contains(type) ? SrmDocument.DOCUMENT_TYPE.none : docType; // Ignore doc type if message should never be given peptide->molecule treatment
             Names = ImmutableList.ValueOf(names.Select(AuditLogFormat.ToLogText));
         }
 
         public LogMessage ToMessage(LogLevel logLevel)
         {
-            return new LogMessage(logLevel, Type, DocumentType, false, Names.Select(s => (object) s).ToArray());
+            return new LogMessage(logLevel, this, false);
         }
 
 
         /// <summary>
-        /// The type of the message, or <see cref="MessageType.none"/> for a type this version
-        /// does not know, written by a later version.
+        /// The type of the message, or <see cref="MessageType.none"/> if its name is not one of the
+        /// types.
         /// </summary>
         public MessageType Type { get; private set; }
         /// <summary>
-        /// The name of the type as written in the document, kept so that a type this version does
-        /// not know is written back unchanged.
+        /// The name of the text of the message in AuditLogMessages.resx.
         /// </summary>
         public string TypeName { get; private set; }
+        /// <summary>
+        /// Whether this version has text for the message, which it may not if the message was
+        /// written by another version.
+        /// </summary>
         public bool IsKnownType
         {
-            get { return TypeName == Type.ToString(); }
+            get { return AuditLogMessages.ResourceManager.GetString(TypeName, CultureInfo.InvariantCulture) != null; }
         }
         public SrmDocument.DOCUMENT_TYPE DocumentType { get; private set; } // Determines whether human readable form gets the "peptide"->"molecule" translation treatment - not part of hash
         public IList<string> Names { get; private set; }
@@ -282,12 +314,7 @@ namespace pwiz.Skyline.Model.AuditLog
             while (reader.IsStartElement(EL.name))
                 names.Add(reader.ReadElementString());
 
-            if (!Enum.TryParse(typeName, out MessageType type) || type.ToString() != typeName)
-                type = MessageType.none;
-            var messageInfo = new MessageInfo(type, SrmDocument.DOCUMENT_TYPE.none, names.ToArray()); // Caller needs to go back in and set document type along with level
-            return Equals(messageInfo.TypeName, typeName)
-                ? messageInfo
-                : ChangeProp(ImClone(messageInfo), im => im.TypeName = typeName);
+            return new MessageInfo(typeName, SrmDocument.DOCUMENT_TYPE.none, names.ToArray()); // Caller needs to go back in and set document type along with level
         }
 
         public void WriteXml(XmlWriter writer)
@@ -303,14 +330,13 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public static MessageInfo FromAuditLogMessage(AuditLogMessage message)
         {
-            if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) &&
-                Enum.TryParse(message.Template.ResourceName, out MessageType type))
+            if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) && message.Template.ResourceName != null)
             {
                 var placeholderTypes = MessageTemplate.ExtractArgumentTypes(
                     AuditLogMessages.ResourceManager.GetString(message.Template.ResourceName, CultureInfo.InvariantCulture), out _);
                 var names = message.Arguments.Select((argument, i) => (object) AuditLogMessage.ArgumentToLogText(argument,
                     i < placeholderTypes.Count ? placeholderTypes[i] : ArgumentType.STRING));
-                return new MessageInfo(type, SrmDocument.DOCUMENT_TYPE.none, names.ToArray());
+                return new MessageInfo(message.Template.ResourceName, SrmDocument.DOCUMENT_TYPE.none, names.ToArray());
             }
             return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, AuditLogMessage.ToLogText(message));
         }
@@ -457,7 +483,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<ILocalizableText>());
 
             var arguments = Names.Select(AuditLogMessage.FromLogText).ToArray();
-            if (AuditLogMessages.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
+            if (!MessageInfo.IsKnownType)
             {
                 // If the string could not be found, list the names in brackets and separated by commas
                 var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => ArgumentType.FromArgument(argument).Placeholder(i))) + @"]";

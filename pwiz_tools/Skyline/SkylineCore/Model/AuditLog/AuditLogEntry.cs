@@ -979,6 +979,15 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
+        /// Creates a simple entry only containing one message in each category, whose text is the
+        /// string with the given name in AuditLogMessages.resx
+        /// </summary>
+        public static AuditLogEntry CreateSimpleEntry(string typeName, SrmDocument.DOCUMENT_TYPE docType, params object[] args)
+        {
+            return CreateSingleMessageEntry(new MessageInfo(typeName, docType, args));
+        }
+
+        /// <summary>
         /// Creates a simple entry only containing one message in each category with the given type and names
         /// extra info
         /// </summary>
@@ -1760,7 +1769,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         protected virtual AuditLogEntry CreateBaseEntry()
         {
-            return MessageInfo.Type == MessageType.none
+            return !MessageInfo.IsKnownType
                 ? AuditLogEntry.CreateEmptyEntry().ChangeAllInfo(new DetailLogMessage[0])
                 : AuditLogEntry.CreateSingleMessageEntry(MessageInfo);
         }
