@@ -4129,6 +4129,98 @@ namespace pwiz.Skyline
             ShowPublishDlg(null);
         }
 
+        /// <summary>
+        /// Helps the user register or set up a server if the settings have no Panorama server with a user account.
+        /// Returns false if there still is none.
+        /// </summary>
+        public bool EnsurePanoramaServerWithAccount(Form owner, string noServersMessage)
+        {
+            var servers = Settings.Default.ServerList;
+            if (servers.Count == 0)
+            {
+                DialogResult buttonPress = MultiButtonMsgDlg.Show(
+                    owner,
+                    TextUtil.LineSeparate(
+                        noServersMessage,
+                        Resources.SkylineWindow_ShowPublishDlg_Press_Register_to_register_for_a_project_on_PanoramaWeb_,
+                        SkylineResources.SkylineWindow_ShowPublishDlg_Press_Continue_to_use_the_server_of_your_choice_),
+                    SkylineResources.SkylineWindow_ShowPublishDlg_Register, SkylineResources.SkylineWindow_ShowPublishDlg_Continue,
+                    true);
+                if (buttonPress == DialogResult.Cancel)
+                    return false;
+
+                object tag = null;
+                if (buttonPress == DialogResult.Yes)
+                {
+                    // person intends to register                   
+                    WebHelpers.OpenLink(owner, @"https://panoramaweb.org/signup.url"); 
+                    tag = true;
+                }
+
+                var serverPanoramaWeb = new Server(PanoramaUtil.PANORAMA_WEB, string.Empty, string.Empty);
+                var newServer = servers.EditItem(owner, serverPanoramaWeb, null, tag);
+                if (newServer == null)
+                    return false;
+
+                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
+            }
+            if (!servers.Any(server => server.HasUserAccount())) // None of the servers have a user account
+            {
+                DialogResult buttonPress = MultiButtonMsgDlg.Show(
+                    owner,
+                    TextUtil.LineSeparate(
+                        Resources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_with_a_user_account__To_upload_documents_to_a_server_a_user_account_is_required_,
+                        string.Empty,
+                        SkylineResources.SkylineWindow_ShowPublishDlg_Press__Edit_existing__to_add_user_account_information_for_an_existing_server_,
+                        SkylineResources.SkylineWindow_OpenFromPanorama_Press__Add__to_add_a_new_server_),
+                    SkylineResources.SkylineWindow_ShowPublishDlg_Edit_existing, SkylineResources.SkylineWindow_Add,
+                    true);
+                if (buttonPress == DialogResult.Cancel)
+                    return false;
+
+                if (buttonPress == DialogResult.Yes)
+                {
+                    // User intends to edit an existing server
+                    if (servers.Count == 1)
+                    {
+                        var anonymousServer = servers[0];
+                        var editedServer = servers.AddCredentials(owner, anonymousServer, servers);
+                        if (editedServer == null)
+                            return false;
+
+                        if (!editedServer.HasUserAccount())
+                        {
+                            var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
+                            alertDlg.ShowAndDispose(owner);
+                            return false;
+                        }
+                        Settings.Default.ServerList = servers = servers.ChangeItemAt(0, editedServer); // Replace with edited server
+                    }
+                    else
+                    {
+                        ShowToolOptionsUI(owner, ToolOptionsUI.TABS.Panorama);
+                        return false;
+                    }
+                }
+                else
+                {
+                    // User wants to add a new server
+                    var newServer = servers.AddServerWithAccount(owner, servers);
+                    if (newServer == null)
+                        return false;
+
+                    if (!newServer.HasUserAccount())
+                    {
+                        var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
+                        alertDlg.ShowAndDispose(owner);
+                        return false;
+                    }
+                    Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
+                }
+            }
+            return true;
+        }
+
         public void ShowPublishDlg(IPanoramaPublishClient publishClient)
         {
             var document = DocumentUI;
@@ -4168,89 +4260,9 @@ namespace pwiz.Skyline
                 SaveDocument();
             }
 
+            if (!EnsurePanoramaServerWithAccount(this, SkylineResources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to))
+                return;
             var servers = Settings.Default.ServerList;
-            if (servers.Count == 0)
-            {
-                DialogResult buttonPress = MultiButtonMsgDlg.Show(
-                    this,
-                    TextUtil.LineSeparate(
-                        SkylineResources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to,
-                        Resources.SkylineWindow_ShowPublishDlg_Press_Register_to_register_for_a_project_on_PanoramaWeb_,
-                        SkylineResources.SkylineWindow_ShowPublishDlg_Press_Continue_to_use_the_server_of_your_choice_),
-                    SkylineResources.SkylineWindow_ShowPublishDlg_Register, SkylineResources.SkylineWindow_ShowPublishDlg_Continue,
-                    true);
-                if (buttonPress == DialogResult.Cancel)
-                    return;
-
-                object tag = null;
-                if (buttonPress == DialogResult.Yes)
-                {
-                    // person intends to register                   
-                    WebHelpers.OpenLink(this, @"https://panoramaweb.org/signup.url"); 
-                    tag = true;
-                }
-
-                var serverPanoramaWeb = new Server(PanoramaUtil.PANORAMA_WEB, string.Empty, string.Empty);
-                var newServer = servers.EditItem(this, serverPanoramaWeb, null, tag);
-                if (newServer == null)
-                    return;
-
-                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
-            }
-            if (!servers.Any(server => server.HasUserAccount())) // None of the servers have a user account
-            {
-                DialogResult buttonPress = MultiButtonMsgDlg.Show(
-                    this,
-                    TextUtil.LineSeparate(
-                        Resources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_with_a_user_account__To_upload_documents_to_a_server_a_user_account_is_required_,
-                        string.Empty,
-                        SkylineResources.SkylineWindow_ShowPublishDlg_Press__Edit_existing__to_add_user_account_information_for_an_existing_server_,
-                        SkylineResources.SkylineWindow_OpenFromPanorama_Press__Add__to_add_a_new_server_),
-                    SkylineResources.SkylineWindow_ShowPublishDlg_Edit_existing, SkylineResources.SkylineWindow_Add,
-                    true);
-                if (buttonPress == DialogResult.Cancel)
-                    return;
-
-                if (buttonPress == DialogResult.Yes)
-                {
-                    // User intends to edit an existing server
-                    if (servers.Count == 1)
-                    {
-                        var anonymousServer = servers[0];
-                        var editedServer = servers.AddCredentials(this, anonymousServer, servers);
-                        if (editedServer == null)
-                            return;
-
-                        if (!editedServer.HasUserAccount())
-                        {
-                            var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
-                            alertDlg.ShowAndDispose(this);
-                            return;
-                        }
-                        Settings.Default.ServerList = servers = servers.ChangeItemAt(0, editedServer); // Replace with edited server
-                    }
-                    else
-                    {
-                        ShowToolOptionsUI(ToolOptionsUI.TABS.Panorama);
-                        return;
-                    }
-                }
-                else
-                {
-                    // User wants to add a new server
-                    var newServer = servers.AddServerWithAccount(this, servers);
-                    if (newServer == null)
-                        return;
-
-                    if (!newServer.HasUserAccount())
-                    {
-                        var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
-                        alertDlg.ShowAndDispose(this);
-                        return;
-                    }
-                    Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
-                }
-            }
 
             // if the document has a saved uri prompt user for action, check servers, and permissions, then publish
             // if something fails in the attempt to publish to the saved uri will bring up the usual PublishDocumentDlgBase

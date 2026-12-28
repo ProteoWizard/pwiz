@@ -203,6 +203,9 @@
   <data name="UnrecognizedPeptides" xml:space="preserve">
     <value>Unrecognized peptides</value>
   </data>
+  <data name="DataSettings_AuditLogMaxFileMegabytes_No_limit" xml:space="preserve">
+    <value>No limit</value>
+  </data>
   <data name="Empty" xml:space="preserve">
     <value>Empty</value>
   </data>
@@ -293,22 +296,19 @@ For reference, the audit log is located here: "{0}"</value>
   <data name="AuditLogPanoramaClient_Record_The_audit_log_could_not_be_recorded_on_Panorama_" xml:space="preserve">
     <value>The audit log could not be recorded on Panorama.</value>
   </data>
-  <data name="AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_" xml:space="preserve">
-    <value>This document's audit log is recorded on Panorama. Stop recording it on Panorama before turning off audit logging.</value>
+  <data name="AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Turn_off_Panorama_verification_in_Document_Settings_before_turning_off_audit_logging_" xml:space="preserve">
+    <value>This document's audit log is recorded on Panorama. Turn off Panorama verification in Document Settings before turning off audit logging.</value>
   </data>
-  <data name="AuditLogForm_RecordOnPanorama_The_audit_log_cannot_be_recorded_in_the_Panorama_folder__0__" xml:space="preserve">
+  <data name="DocumentSettingsDlg_BrowsePanoramaFolder_The_audit_log_cannot_be_recorded_in_the_Panorama_folder__0__" xml:space="preserve">
     <value>The audit log cannot be recorded in the Panorama folder {0}.</value>
   </data>
-  <data name="AuditLogForm_RecordOnPanorama_There_are_no_Panorama_servers_in_your_settings_" xml:space="preserve">
+  <data name="DocumentSettingsDlg_BrowsePanoramaFolder_There_are_no_Panorama_servers_in_your_settings_" xml:space="preserve">
     <value>There are no Panorama servers in your settings.</value>
   </data>
-  <data name="AuditLogForm_StopRecordingOnPanorama_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_" xml:space="preserve">
+  <data name="DocumentSettingsDlg_ValidateAuditLogSettings_Choose_a_Panorama_folder_to_verify_the_audit_log_with_" xml:space="preserve">
+    <value>Choose a Panorama folder to verify the audit log with.</value>
+  </data>
+  <data name="DocumentSettingsDlg_ConfirmStopRecording_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_" xml:space="preserve">
     <value>Saves of this document will no longer be recorded in the Panorama folder {0}. The folder keeps what it has already recorded. Do you want to stop recording?</value>
-  </data>
-  <data name="AuditLogForm_UpdateRecordOnPanoramaButton_Record_on_Panorama___" xml:space="preserve">
-    <value>Record on Panorama...</value>
-  </data>
-  <data name="AuditLogForm_UpdateRecordOnPanoramaButton_Stop_Recording_on_Panorama___" xml:space="preserve">
-    <value>Stop Recording on Panorama...</value>
   </data>
 </root>

@@ -2536,10 +2536,27 @@ namespace pwiz.Skyline
                             doc = MetadataExtractor.ApplyRules(doc, null, out _);
                             return doc;
                         },
-                        AuditLogEntry.SettingsLogFunction);
+                        DocumentSettingsLogFunction);
                     StoreNewSettings(DocumentUI.Settings);
                 }
             }
+        }
+
+        /// <summary>
+        /// Starting or stopping recording on Panorama is what the entry says, even if other settings changed too,
+        /// because the Panorama folder learns from the entry where recording started and stopped.
+        /// </summary>
+        private static AuditLogEntry DocumentSettingsLogFunction(SrmDocumentPair docPair)
+        {
+            var entry = AuditLogEntry.SettingsLogFunction(docPair);
+            var oldUri = docPair.OldDoc.Settings.DataSettings.AuditLogPanoramaUri;
+            var newUri = docPair.NewDoc.Settings.DataSettings.AuditLogPanoramaUri;
+            if (Equals(oldUri, newUri))
+                return entry;
+            var recordingChange = newUri != null
+                ? new MessageInfo(nameof(AuditLogMessages.started_recording_on_panorama), docPair.NewDocumentType, newUri.ToString())
+                : new MessageInfo(nameof(AuditLogMessages.stopped_recording_on_panorama), docPair.NewDocumentType, oldUri.ToString());
+            return entry.ChangeUndoRedo(recordingChange).ChangeSummary(recordingChange);
         }
 
         private void integrateAllMenuItem_Click(object sender, EventArgs e)

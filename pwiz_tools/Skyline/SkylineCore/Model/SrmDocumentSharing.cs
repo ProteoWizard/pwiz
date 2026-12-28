@@ -24,6 +24,7 @@ using System.Text;
 using Ionic.Zip;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.BlibData;
 using pwiz.Skyline.Model.Results;
@@ -494,6 +495,13 @@ namespace pwiz.Skyline.Model
             if (File.Exists(auditLogPath))
             {
                 zip.AddFile(auditLogPath);
+                var folder = AuditLogFile.GetFolder(docFilePath);
+                foreach (var path in Document.AuditLog.Files.Where(file => file.StoredName != null)
+                             .Select(file => Path.Combine(folder, file.StoredName)))
+                {
+                    if (File.Exists(path))
+                        zip.AddFile(path, Path.GetFileName(folder));
+                }
             }
         }
 
@@ -654,10 +662,12 @@ namespace pwiz.Skyline.Model
 
             public int CountEntries { get { return _zip.Entries.Count; } }
 
-            public void AddFile(string path)
+            /// <param name="path">The file or folder to add</param>
+            /// <param name="folderInZip">The folder in the zip file, or an empty string for the top level</param>
+            public void AddFile(string path, string folderInZip = "")
             {
                 string existingPath;
-                string fileName = Path.GetFileName(path) ?? string.Empty;
+                string fileName = Path.Combine(folderInZip, Path.GetFileName(path) ?? string.Empty);
                 if (_dictNameToPath.TryGetValue(fileName, out existingPath))
                 {
                     if (path != existingPath)
@@ -672,11 +682,11 @@ namespace pwiz.Skyline.Model
                 _dictNameToPath.Add(fileName, path);
                 if (Directory.Exists(path)) // Some mass spec data "files" are really directories
                 {
-                    _zip.AddDirectory(path, Path.GetFileName(path));
+                    _zip.AddDirectory(path, fileName);
                 }
                 else
                 {
-                    _zip.AddFile(path, string.Empty);
+                    _zip.AddFile(path, folderInZip);
                 }
             }
 

@@ -310,8 +310,9 @@ namespace pwiz.Skyline.Model
             bool removeMissing = false, bool changePeaks = true)
         {
             var originalDocument = Document;
+            var auditLogFile = AuditLogFile.Create(originalDocument, inputFile, CancellationToken.None);
             var modifiedDocument =
-                new ModifiedDocument(Import(inputFile, progressMonitor, lineCount, removeMissing, changePeaks));
+                new ModifiedDocument(Import(auditLogFile?.FindCopy() ?? inputFile, progressMonitor, lineCount, removeMissing, changePeaks));
             if (ReferenceEquals(modifiedDocument.Document, originalDocument))
             {
                 return null;
@@ -327,7 +328,8 @@ namespace pwiz.Skyline.Model
             var auditLogEntry = AuditLogEntry.CreateSimpleEntry(MessageType.imported_peak_boundaries,
                     docPair.OldDocumentType,
                     Path.GetFileName(inputFile))
-                .AppendAllInfo(allInfo);
+                .AppendAllInfo(allInfo)
+                .AddFiles(auditLogFile);
             return modifiedDocument.ChangeAuditLogEntry(auditLogEntry);
         }
 

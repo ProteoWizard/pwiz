@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Xml;
 using System.Xml.Schema;
@@ -46,12 +47,17 @@ namespace pwiz.Skyline.Model.DocSettings
         private ImmutableList<GroupComparisonDef> _groupComparisonDefs;
         private bool _auditLogging;
 
+        public const int DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES = 100;
+        private const int NO_LIMIT = -1; // In XML
+
         public DataSettings(IEnumerable<AnnotationDef> annotationDefs)
         {
             _annotationDefs = MakeReadOnly(annotationDefs);
             _groupComparisonDefs = MakeReadOnly(new GroupComparisonDef[0]);
             ViewSpecList = ViewSpecList.EMPTY;
             AuditLogging = true;
+            AuditLogRememberFiles = true;
+            AuditLogMaxFileMegabytes = DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES;
             Lists = ImmutableList<ListData>.EMPTY;
             MetadataRuleSets = ImmutableList<MetadataRuleSet>.EMPTY;
             RelativeAbundanceFormatting = RelativeAbundanceFormatting.DEFAULT;
@@ -90,6 +96,39 @@ namespace pwiz.Skyline.Model.DocSettings
         /// </summary>
         [Track]
         public Uri AuditLogPanoramaUri { get; private set; }
+
+        /// <summary>
+        /// True if the audit log keeps the contents of files that are used to change the document
+        /// (<see cref="AuditLog.AuditLogFile"/>). It always has their path, size and hash.
+        /// </summary>
+        [Track]
+        public bool AuditLogRememberFiles { get; private set; }
+
+        public DataSettings ChangeAuditLogRememberFiles(bool rememberFiles)
+        {
+            return ChangeProp(ImClone(this), im => im.AuditLogRememberFiles = rememberFiles);
+        }
+
+        /// <summary>
+        /// The size of the largest file whose contents are kept, or null if there is no limit.
+        /// </summary>
+        [Track(logValueProperty: nameof(AuditLogMaxFileMegabytesLogText))]
+        public int? AuditLogMaxFileMegabytes { get; private set; }
+
+        public string AuditLogMaxFileMegabytesLogText
+        {
+            get
+            {
+                return AuditLogMaxFileMegabytes?.ToString(CultureInfo.InvariantCulture) ??
+                       AuditLogTokens.FromLocalizedText(AuditLogStrings.ResourceManager,
+                           AuditLogStrings.DataSettings_AuditLogMaxFileMegabytes_No_limit);
+            }
+        }
+
+        public DataSettings ChangeAuditLogMaxFileMegabytes(int? megabytes)
+        {
+            return ChangeProp(ImClone(this), im => im.AuditLogMaxFileMegabytes = megabytes);
+        }
 
         [TrackChildren]
         public ImmutableList<MetadataRuleSet> MetadataRuleSets
@@ -262,6 +301,9 @@ namespace pwiz.Skyline.Model.DocSettings
             if (!string.IsNullOrEmpty(docGuid))
                 DocumentGuid = docGuid;
             AuditLogging = reader.GetBoolAttribute(Attr.audit_logging);
+            AuditLogRememberFiles = reader.GetBoolAttribute(Attr.audit_log_remember_files, true);
+            var maxFileMegabytes = reader.GetIntAttribute(Attr.audit_log_max_file_mb, DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES);
+            AuditLogMaxFileMegabytes = maxFileMegabytes < 0 ? null : maxFileMegabytes;
 
             var allElements = new List<IXmlSerializable>();
             // Consume tag
@@ -287,7 +329,9 @@ namespace pwiz.Skyline.Model.DocSettings
             panorama_publish_uri,
             document_guid,
             audit_logging,
-            audit_log_panorama_uri
+            audit_log_panorama_uri,
+            audit_log_remember_files,
+            audit_log_max_file_mb
         }
 
         public void WriteXml(XmlWriter writer)
@@ -300,6 +344,8 @@ namespace pwiz.Skyline.Model.DocSettings
             writer.WriteAttribute(Attr.audit_logging, _auditLogging);
             if (AuditLogPanoramaUri != null)
                 writer.WriteAttributeIfString(Attr.audit_log_panorama_uri, AuditLogPanoramaUri.ToString());
+            writer.WriteAttribute(Attr.audit_log_remember_files, AuditLogRememberFiles, true);
+            writer.WriteAttribute(Attr.audit_log_max_file_mb, AuditLogMaxFileMegabytes ?? NO_LIMIT, DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES);
             var elements = AnnotationDefs.Cast<IXmlSerializable>()
                 .Concat(GroupComparisonDefs)
                 .Concat(Lists)
@@ -341,6 +387,8 @@ namespace pwiz.Skyline.Model.DocSettings
                    && Equals(PanoramaPublishUri, other.PanoramaPublishUri)
                    && Equals(AuditLogPanoramaUri, other.AuditLogPanoramaUri)
                    && Equals(AuditLogging, other.AuditLogging)
+                   && Equals(AuditLogRememberFiles, other.AuditLogRememberFiles)
+                   && Equals(AuditLogMaxFileMegabytes, other.AuditLogMaxFileMegabytes)
                    && Equals(DocumentGuid, other.DocumentGuid)
                    && Equals(Lists, other.Lists)
                    && Equals(MetadataRuleSets, other.MetadataRuleSets)
@@ -365,6 +413,8 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = result * 397 ^ (PanoramaPublishUri == null ? 0 : PanoramaPublishUri.GetHashCode());
                 result = result * 397 ^ (AuditLogPanoramaUri == null ? 0 : AuditLogPanoramaUri.GetHashCode());
                 result = result * 397 ^ AuditLogging.GetHashCode();
+                result = result * 397 ^ AuditLogRememberFiles.GetHashCode();
+                result = result * 397 ^ AuditLogMaxFileMegabytes.GetHashCode();
                 result = result * 397 ^ (DocumentGuid == null ? 0 : DocumentGuid.GetHashCode());
                 result = result * 397 ^ Lists.GetHashCode();
                 result = result * 397 ^ MetadataRuleSets.GetHashCode();

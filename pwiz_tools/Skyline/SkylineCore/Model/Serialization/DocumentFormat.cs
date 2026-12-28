@@ -128,8 +128,9 @@ namespace pwiz.Skyline.Model.Serialization
         public static readonly DocumentFormat VERSION_26_12 = new DocumentFormat(26.12); // Audit log messages as English text with arguments in place, SHA-256 audit log hashes
         public static readonly DocumentFormat AUDIT_LOG_MESSAGE_TEXT = VERSION_26_12;
         public static readonly DocumentFormat SHA256_LOG_HASH = VERSION_26_12;
-        public static readonly DocumentFormat VERSION_26_13 = new DocumentFormat(26.13); // Audit log recorded on Panorama (21 CFR Part 11)
+        public static readonly DocumentFormat VERSION_26_13 = new DocumentFormat(26.13); // Audit log recorded on Panorama (21 CFR Part 11), files used by audit log entries
         public static readonly DocumentFormat AUDIT_LOG_PANORAMA = VERSION_26_13;
+        public static readonly DocumentFormat AUDIT_LOG_FILES = VERSION_26_13;
         public static readonly DocumentFormat CURRENT = VERSION_26_13;
 
         private readonly double _versionNumber;

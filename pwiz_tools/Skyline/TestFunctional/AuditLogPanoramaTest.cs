@@ -37,6 +37,8 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.SettingsUI;
+using pwiz.Skyline.ToolsUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -54,7 +56,6 @@ namespace pwiz.SkylineTestFunctional
         private const string NOT_PART11_MESSAGE = "This folder is not set up for 21 CFR Part 11 audit logs";
         private const string SIGNER_NAME = "Test Signer";
         private FakeAuditLogServer _server;
-        private AuditLogForm _auditLogForm;
         private int _recordedStateUpdates;
 
         [TestMethod]
@@ -66,6 +67,7 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
+            VerifyBrowseWithoutServers();
             _server = new FakeAuditLogServer();
             RunUI(() => SkylineWindow.AuditLogRecorderFactory = () =>
                 new AuditLogPanoramaRecorder(new[] { new PanoramaServer(new Uri(SERVER_URI), "user", "password") })
@@ -79,7 +81,7 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument("Rat_plasma.sky");
             var docPath = SkylineWindow.DocumentFilePath;
 
-            VerifyRecordingStartsInAuditLogWindow();
+            VerifyRecordingStartsInDocumentSettings();
             VerifySavesAreRecorded(docPath, out var olderCopyPath);
             VerifySignaturesAreShown(docPath);
             VerifyLatestDocumentMatchesRecord(docPath);
@@ -113,32 +115,60 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(requestCount, _server.RequestCount);
         }
 
-        private void VerifyRecordingStartsInAuditLogWindow()
+        private void VerifyBrowseWithoutServers()
         {
-            RunUI(SkylineWindow.ShowAuditLog);
-            _auditLogForm = WaitForOpenForm<AuditLogForm>();
-            RunUI(() => _auditLogForm.FolderPickerFactory = servers => new PanoramaDirectoryPicker(servers.Single(), FolderJson()));
+            Assert.AreEqual(0, Settings.Default.ServerList.Count);
+            var documentSettingsDlg = ShowDialog<DocumentSettingsDlg>(() =>
+                SkylineWindow.DisplayDocumentSettingsDialogPage(DocumentSettingsDlg.TABS.audit_log));
+            var noServersDlg = ShowDialog<MultiButtonMsgDlg>(documentSettingsDlg.BrowsePanoramaFolder);
+            AssertEx.Contains(noServersDlg.Message, AuditLogStrings.DocumentSettingsDlg_BrowsePanoramaFolder_There_are_no_Panorama_servers_in_your_settings_);
+            // The second button lets the user enter a server
+            var editServerDlg = ShowDialog<EditServerDlg>(noServersDlg.ClickNo);
+            OkDialog(editServerDlg, editServerDlg.CancelButton.PerformClick);
+            RunUI(() => Assert.IsNull(documentSettingsDlg.AuditLogPanoramaUri));
+            OkDialog(documentSettingsDlg, documentSettingsDlg.CancelButton.PerformClick);
+        }
+
+        private void VerifyRecordingStartsInDocumentSettings()
+        {
+            var documentSettingsDlg = ShowAuditLogSettings();
+
+            // Verifying needs a folder
+            RunUI(() => documentSettingsDlg.VerifyWithPanorama = true);
+            var chooseFolderDlg = ShowDialog<MessageDlg>(documentSettingsDlg.OkDialog);
+            AssertEx.AreEqual(AuditLogStrings.DocumentSettingsDlg_ValidateAuditLogSettings_Choose_a_Panorama_folder_to_verify_the_audit_log_with_,
+                chooseFolderDlg.Message);
+            OkDialog(chooseFolderDlg, chooseFolderDlg.OkDialog);
 
             // The server refuses a folder that is not set up for 21 CFR Part 11
-            PickFolder(OTHER_FOLDER);
+            PickFolder(documentSettingsDlg, OTHER_FOLDER);
             var messageDlg = WaitForOpenForm<MessageDlg>();
             AssertEx.Contains(messageDlg.Message, NOT_PART11_MESSAGE);
             OkDialog(messageDlg, messageDlg.OkDialog);
-            Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
+            RunUI(() => Assert.IsNull(documentSettingsDlg.AuditLogPanoramaUri));
 
-            var docBeforeBinding = SkylineWindow.Document;
-            PickFolder(PART11_FOLDER);
-            WaitForDocumentChange(docBeforeBinding);
+            PickFolderAndRecord(documentSettingsDlg);
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
             Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogPanoramaUri);
             Assert.IsTrue(dataSettings.AuditLogging);
             AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             // Turning audit logging off would end the record, so it must wait until recording stops
-            var stopFirstDlg = ShowDialog<MessageDlg>(() => _auditLogForm.EnableAuditLogging(false));
-            AssertEx.AreEqual(AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_,
+            RunUI(SkylineWindow.ShowAuditLog);
+            var auditLogForm = WaitForOpenForm<AuditLogForm>();
+            VerifyStopRecordingFirst(() => auditLogForm.EnableAuditLogging(false));
+            documentSettingsDlg = ShowAuditLogSettings();
+            VerifyStopRecordingFirst(() => documentSettingsDlg.EnableAuditLogging = false);
+            RunUI(() => Assert.IsTrue(documentSettingsDlg.EnableAuditLogging));
+            OkDialog(documentSettingsDlg, documentSettingsDlg.CancelButton.PerformClick);
+            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+        }
+
+        private void VerifyStopRecordingFirst(Action disableAuditLogging)
+        {
+            var stopFirstDlg = ShowDialog<MessageDlg>(disableAuditLogging);
+            AssertEx.AreEqual(AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Turn_off_Panorama_verification_in_Document_Settings_before_turning_off_audit_logging_,
                 stopFirstDlg.Message);
             OkDialog(stopFirstDlg, stopFirstDlg.OkDialog);
-            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
         }
 
         private static void AssertNewestEntryType(string expected)
@@ -146,9 +176,33 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(expected, SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.MessageInfo.TypeName);
         }
 
-        private void PickFolder(string folderName)
+        /// <summary>
+        /// Shows the Audit Log tab, and if the document is recorded, waits until Skyline has read the signatures.
+        /// </summary>
+        private DocumentSettingsDlg ShowAuditLogSettings()
         {
-            var picker = ShowDialog<PanoramaDirectoryPicker>(_auditLogForm.RecordOnPanorama);
+            int updates = Volatile.Read(ref _recordedStateUpdates);
+            var documentSettingsDlg = ShowDialog<DocumentSettingsDlg>(() =>
+                SkylineWindow.DisplayDocumentSettingsDialogPage(DocumentSettingsDlg.TABS.audit_log));
+            if (AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document))
+                WaitForCondition(() => Volatile.Read(ref _recordedStateUpdates) > updates);
+            RunUI(() => documentSettingsDlg.FolderPickerFactory = servers => new PanoramaDirectoryPicker(servers.Single(), FolderJson()));
+            return documentSettingsDlg;
+        }
+
+        private void PickFolderAndRecord(DocumentSettingsDlg documentSettingsDlg)
+        {
+            RunUI(() => documentSettingsDlg.VerifyWithPanorama = true);
+            PickFolder(documentSettingsDlg, PART11_FOLDER);
+            WaitForConditionUI(() => documentSettingsDlg.AuditLogPanoramaUri != null);
+            // Nothing changes until the user clicks OK
+            Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
+            OkDialog(documentSettingsDlg, documentSettingsDlg.OkDialog);
+        }
+
+        private void PickFolder(DocumentSettingsDlg documentSettingsDlg, string folderName)
+        {
+            var picker = ShowDialog<PanoramaDirectoryPicker>(documentSettingsDlg.BrowsePanoramaFolder);
             RunUI(() =>
             {
                 Assert.IsTrue(picker.FolderBrowser.SelectNode(folderName));
@@ -181,13 +235,12 @@ namespace pwiz.SkylineTestFunctional
 
         private void VerifyRecordingStopsAndResumes(string docPath)
         {
-            // Opening documents may have replaced the Audit Log window
-            RunUI(SkylineWindow.ShowAuditLog);
-            _auditLogForm = WaitForOpenForm<AuditLogForm>();
-            RunUI(() => _auditLogForm.FolderPickerFactory = servers => new PanoramaDirectoryPicker(servers.Single(), FolderJson()));
+            var documentSettingsDlg = ShowAuditLogSettings();
             int entryCount = SkylineWindow.Document.AuditLog.AuditLogEntries.Count;
-            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(_auditLogForm.StopRecordingOnPanorama);
+            RunUI(() => documentSettingsDlg.VerifyWithPanorama = false);
+            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(documentSettingsDlg.OkDialog);
             OkDialog(confirmDlg, confirmDlg.BtnYesClick);
+            WaitForClosedForm(documentSettingsDlg);
             Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
 
             // Stopping is itself an audit log entry, and later saves are not sent
@@ -199,9 +252,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Recording again continues the same record, and the folder learns where the gap is
             var documentGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
-            var docBeforeBinding = SkylineWindow.Document;
-            PickFolder(PART11_FOLDER);
-            WaitForDocumentChange(docBeforeBinding);
+            PickFolderAndRecord(ShowAuditLogSettings());
             Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
             AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             int anchorCount = _server.AnchorCount;
@@ -231,25 +282,16 @@ namespace pwiz.SkylineTestFunctional
         {
             // A signature made on Panorama shows once Skyline reads the signatures again
             _server.SignLatest("Approved");
-            RunAndWaitForRecordedState(SkylineWindow.RefreshAuditLogSignatureStatus);
-            RunUI(() =>
+            VerifySignatureStatusShown(status =>
             {
-                var status = SkylineWindow.AuditLogSignatureStatus;
                 Assert.IsFalse(status.ChangedSinceSigned);
                 Assert.AreEqual("Approved", status.Signatures.Single().Meaning);
-                Assert.AreEqual(status.ToString(), _auditLogForm.SignatureStatusText);
-                AssertEx.Contains(_auditLogForm.SignatureStatusText, SIGNER_NAME);
             });
 
             // Any change leaves the signed state, before it is even saved
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
                 filter => filter.ChangeMaxPeptideLength(filter.MaxPeptideLength + 1)), true));
-            RunUI(() =>
-            {
-                var status = SkylineWindow.AuditLogSignatureStatus;
-                Assert.IsTrue(status.ChangedSinceSigned);
-                Assert.AreEqual(status.ToString(), _auditLogForm.SignatureStatusText);
-            });
+            VerifySignatureStatusShown(status => Assert.IsTrue(status.ChangedSinceSigned));
             SaveAndWaitForRecord(docPath, 3);
             RunUI(() => Assert.IsTrue(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
 
@@ -266,6 +308,19 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsFalse(status.ChangedSinceSigned);
                 Assert.AreEqual("Reviewed", status.Signatures.Single().Meaning);
             });
+        }
+
+        private void VerifySignatureStatusShown(Action<AuditLogSignatureStatus> verifyStatus)
+        {
+            var documentSettingsDlg = ShowAuditLogSettings();
+            RunUI(() =>
+            {
+                var status = SkylineWindow.AuditLogSignatureStatus;
+                verifyStatus(status);
+                Assert.AreEqual(status.ToString(), documentSettingsDlg.SignatureStatusText);
+                AssertEx.Contains(documentSettingsDlg.SignatureStatusText, SIGNER_NAME);
+            });
+            OkDialog(documentSettingsDlg, documentSettingsDlg.CancelButton.PerformClick);
         }
 
         /// <summary>

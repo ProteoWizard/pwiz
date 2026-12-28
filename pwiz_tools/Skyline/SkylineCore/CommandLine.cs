@@ -2563,7 +2563,8 @@ namespace pwiz.Skyline
                     commandArgs.AssociateProteinsMinPeptidesPerProtein.GetValueOrDefault(),
                     progressMonitor);
                 Settings.Default.LastProteinAssociationFastaFilepath = fastaPath;
-                ModifyDocument(doc => proteinAssociation.CreateDocTree(doc, progressMonitor), AuditLogEntry.SettingsLogFunction);
+                ModifyDocument(doc => proteinAssociation.CreateDocTree(doc, progressMonitor),
+                    new AssociateProteinsSettings(proteinAssociation, fastaPath, null).EntryCreator.Create);
                 
             }, Resources.CommandLine_AssociateProteins_Failed_to_associate_proteins);
         }

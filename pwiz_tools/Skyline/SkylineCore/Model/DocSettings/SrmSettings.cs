@@ -568,7 +568,9 @@ namespace pwiz.Skyline.Model.DocSettings
                 return this;
             return ChangeDataSettings(DataSettings.ChangeAuditLogging(true)
                 .ChangeDocumentGuid(documentDataSettings.DocumentGuid)
-                .ChangeAuditLogPanoramaUri(documentDataSettings.AuditLogPanoramaUri));
+                .ChangeAuditLogPanoramaUri(documentDataSettings.AuditLogPanoramaUri)
+                .ChangeAuditLogRememberFiles(documentDataSettings.AuditLogRememberFiles)
+                .ChangeAuditLogMaxFileMegabytes(documentDataSettings.AuditLogMaxFileMegabytes));
         }
 
         public SrmSettings ChangeDocumentLibraryPath(string newPath)
@@ -2261,6 +2263,12 @@ namespace pwiz.Skyline.Model.DocSettings
                 // A copy in an older format is no longer the record: its audit log is rehashed with SHA-1, so it
                 // cannot match what the Panorama folder recorded, and the Skyline versions that read it cannot record
                 result = result.ChangeDataSettings(result.DataSettings.ChangeAuditLogPanoramaUri(null));
+            }
+
+            if (documentFormat < DocumentFormat.AUDIT_LOG_FILES)
+            {
+                result = result.ChangeDataSettings(result.DataSettings.ChangeAuditLogRememberFiles(true)
+                    .ChangeAuditLogMaxFileMegabytes(DataSettings.DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES));
             }
 
             return result;

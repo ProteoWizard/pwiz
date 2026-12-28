@@ -2238,6 +2238,8 @@ namespace pwiz.Skyline.Model
                 if (AuditLogList.ReadFromFile(auditLogPath, out var auditLogList))
                 {
                     auditLog = auditLogList;
+                    foreach (var file in auditLog.Files)
+                        file.AddFolder(documentPath);
                     expectedSkylineDocumentHash = documentFileHashes.Matching(auditLogList.DocumentHash);
 
                     if (expectedSkylineDocumentHash != auditLogList.DocumentHash.HashString)
@@ -2313,6 +2315,11 @@ namespace pwiz.Skyline.Model
             {
                 var auditLog = AuditLog.RecomputeEnExtraInfos()
                     .RecalculateHashValues(skylineVersion.SrmDocumentVersion, hash);
+                if (AuditLogFormatVersion.FromDocumentFormat(skylineVersion.SrmDocumentVersion).HasFiles)
+                {
+                    foreach (var file in auditLog.Files)
+                        file.SaveCopy(displayName);
+                }
                 auditLog.WriteToFile(auditLogPath, hash, skylineVersion.SrmDocumentVersion);
             }
             else if (File.Exists(auditLogPath))

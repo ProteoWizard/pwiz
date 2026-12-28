@@ -33,6 +33,7 @@ namespace pwiz.Skyline.Model.AuditLog
     {
         private const string SCHEMA_RESOURCE_NAMES = @"4.21";
         private const string SCHEMA_MESSAGE_TEXT = @"26.12";
+        private const string SCHEMA_FILES = @"26.13";
 
         public static readonly AuditLogFormatVersion V4_2 = new AuditLogFormatVersion(
             DocumentFormat.VERSION_4_2, SCHEMA_RESOURCE_NAMES, MessageType.start_log_existing_doc);
@@ -63,12 +64,15 @@ namespace pwiz.Skyline.Model.AuditLog
         // and hashes are SHA-256
         public static readonly AuditLogFormatVersion V26_12 = new AuditLogFormatVersion(
             DocumentFormat.AUDIT_LOG_MESSAGE_TEXT, SCHEMA_MESSAGE_TEXT, null);
+        // Entries list the files that the change read
+        public static readonly AuditLogFormatVersion V26_13 = new AuditLogFormatVersion(
+            DocumentFormat.AUDIT_LOG_FILES, SCHEMA_FILES, null);
 
-        public static readonly AuditLogFormatVersion CURRENT = V26_12;
+        public static readonly AuditLogFormatVersion CURRENT = V26_13;
 
         private static readonly AuditLogFormatVersion[] ALL =
         {
-            V4_2, V19_1, V20_1, V20_2, V20_21, V21_1, V21_2, V22_2, V23_1, V24_1, V25_1, V26_1, V26_12
+            V4_2, V19_1, V20_1, V20_2, V20_21, V21_1, V21_2, V22_2, V23_1, V24_1, V25_1, V26_1, V26_12, V26_13
         };
 
         private readonly MessageType? _lastMessageType;
@@ -113,6 +117,14 @@ namespace pwiz.Skyline.Model.AuditLog
         public bool HasSequentialHash
         {
             get { return CompareTo(V20_21) >= 0; }
+        }
+
+        /// <summary>
+        /// Whether entries can have an <see cref="AuditLogFile"/> for each file that the change read.
+        /// </summary>
+        public bool HasFiles
+        {
+            get { return CompareTo(V26_13) >= 0; }
         }
 
         /// <summary>

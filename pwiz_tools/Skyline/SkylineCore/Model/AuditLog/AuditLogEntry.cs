@@ -126,6 +126,14 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public DocumentFormat? FormatVersion { get; private set; }
 
+        /// <summary>
+        /// The files that the changes in the audit log read.
+        /// </summary>
+        public IEnumerable<AuditLogFile> Files
+        {
+            get { return AuditLogEntries.Enumerate().SelectMany(entry => entry.Files); }
+        }
+
         private static byte[] CalculateRootHash(IEnumerable<Hash> hashes, DocumentFormat documentFormat)
         {
             // Calculate root hash
@@ -706,6 +714,15 @@ namespace pwiz.Skyline.Model.AuditLog
                 ?.EscapeNonPrintableChars();
         }
 
+        private ImmutableList<AuditLogFile> _files = ImmutableList<AuditLogFile>.EMPTY;
+        /// <summary>
+        /// The files that the change read.
+        /// </summary>
+        public IList<AuditLogFile> Files
+        {
+            get { return _files; }
+        }
+
         public LogMessage UndoRedo { get; private set; }
         public LogMessage Summary { get; private set; }
 
@@ -863,6 +880,15 @@ namespace pwiz.Skyline.Model.AuditLog
                 im._extraInfoText = null;
                 im.ExtraInfo = extraInfo;
             });
+        }
+
+        /// <summary>
+        /// Adds files that the change read, ignoring nulls.
+        /// </summary>
+        public AuditLogEntry AddFiles(params AuditLogFile[] files)
+        {
+            return ChangeProp(ImClone(this),
+                im => im._files = ImmutableList.ValueOf(_files.Concat(files.Where(file => file != null))));
         }
 
         #endregion
@@ -1260,7 +1286,7 @@ namespace pwiz.Skyline.Model.AuditLog
                     ? other.ExtraInfo
                     : TextUtil.LineSeparate(ExtraInfo, other.ExtraInfo));
             }
-            return entry;
+            return entry.AddFiles(other._files.ToArray());
         }
 
         /// <summary>
@@ -1477,6 +1503,12 @@ namespace pwiz.Skyline.Model.AuditLog
                 writer.WriteElementString(EL.en_extra_info, EnExtraInfo);
             }
 
+            if (formatVersion.HasFiles)
+            {
+                foreach (var file in _files)
+                    file.Write(writer);
+            }
+
             if (Hash != null)
                 writer.WriteElementString(EL.hash, Hash);
         }
@@ -1563,6 +1595,11 @@ namespace pwiz.Skyline.Model.AuditLog
                 ? reader.ReadElementString(EL.en_extra_info.ToString())
                 : null;
 
+            var files = new List<AuditLogFile>();
+            while (reader.IsStartElement(AuditLogFile.XML_ROOT))
+                files.Add(AuditLogFile.Read(reader));
+            _files = ImmutableList.ValueOf(files);
+
             Hash = reader.IsStartElement(EL.hash)
                 ? Hash.FromBase64(reader.ReadElementString(EL.hash.ToString()))
                 : null;
@@ -1644,6 +1681,8 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (!string.IsNullOrEmpty(Reason))
                     encodedBytes.Add(enc.GetBytes(Reason));
                 _allInfoNoUndoRedo.ForEach(l => encodedBytes.Add(l.GetBytesForHash(enc, formatVersion)));
+                if (formatVersion.HasFiles)
+                    encodedBytes.AddRange(_files.SelectMany(file => file.GetBytesForHash(enc)));
                 encodedBytes.Add(enc.GetBytes(SkylineVersion));
                 encodedBytes.Add(GetTimeStampBytesForHash());
                 encodedBytes.Add(enc.GetBytes(TimeZoneOffset.TotalHours.ToString(CultureInfo.InvariantCulture)));
