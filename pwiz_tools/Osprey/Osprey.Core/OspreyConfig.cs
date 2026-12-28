@@ -759,7 +759,9 @@ namespace pwiz.Osprey.Core
         /// per access; it reads this config's hash-affecting fields at call
         /// time, preserving the historical behavior of the former instance
         /// methods. The hash recipes live on <see cref="SearchIdentity"/>
-        /// and MUST stay byte-identical with Rust.
+        /// and MUST stay byte-identical with Rust for the settings Rust has. Generated decoys
+        /// default to <see cref="DecoyMethod.Swap"/>, which Rust lacks, so a comparison with
+        /// Rust passes <c>--decoy-method reverse</c>.
         /// </summary>
         public SearchIdentity Identity => new SearchIdentity(this);
     }
