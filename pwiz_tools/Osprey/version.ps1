@@ -26,7 +26,9 @@ function Get-OspreyVersion {
 
     $OSPREY_YEAR = 26
     $OSPREY_ORDINAL = 1
-    $OSPREY_BRANCH = 1
+    # 2 as Skyline-daily is on its .NET 10 line (SkylineVersion.targets), so that the two
+    # products released together carry one version line
+    $OSPREY_BRANCH = 2
 
     $gitDate = & git -C $RepoPath log -1 --format=%cs HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $gitDate -match '^\d{4}-\d{2}-\d{2}$') {

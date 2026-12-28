@@ -208,11 +208,12 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.IsNull(TryWaitForOpenForm<MessageDlg>(200));
             AssertEx.IsNull(TryWaitForOpenForm<UpgradeDlg>(200));
 
-            // The manifest cannot be downloaded
+            // No manifest in the folder: nothing has been released, and the message says where it looked
             using (var helper = HttpClientTestHelper.SimulateHttp404())
             {
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
-                AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
+                AssertEx.AreEqual(string.Format(MessageResources.PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_,
+                    _checker.ProductName, _checker.InstallUrl), errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, helper.GetExpectedMessage(_checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {

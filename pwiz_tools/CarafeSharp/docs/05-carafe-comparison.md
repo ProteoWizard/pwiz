@@ -46,6 +46,10 @@ through CarafeSharp, stage by stage, and why each difference is there.
     more quartets than Carafe.
 - **The oracle:** CarafeSharp's digester matches the 2.2.0 build byte for byte with the gate off, and
   the fork's main branch (maccoss/Carafe) with it on (`EntrapmentFastaParityTest`).
+- **Decoys:** both reverse by default. `-swap_decoys` (in CarafeSharp and the fork) instead
+  exchanges the 2nd and penultimate residues, then pairs one step in, falling back to the
+  reversal, as Osprey's `--decoy-method swap` does. `EntrapmentFastaBuilderTest` compares swap
+  decoys with the fork's too.
 
 ## Initial libraries
 

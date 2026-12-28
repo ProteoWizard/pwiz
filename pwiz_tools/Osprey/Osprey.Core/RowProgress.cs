@@ -28,7 +28,7 @@ namespace pwiz.Osprey.Core
     /// Counts rows toward one <see cref="ProgressReporter"/> step from inside the reads that
     /// produce them, for a step whose unit of work - one file on a lane - runs far longer than
     /// the reporter's heartbeat. A reporter can only print when something calls
-    /// <see cref="ProgressReporter.Report"/>, so a step that reports once per finished file is
+    /// <see cref="ProgressReporter.Report(long)"/>, so a step that reports once per finished file is
     /// silent for as long as a file takes: on 82 SEA-AD files on 7 lanes that was 30-136 s
     /// at a time, in all three of first-pass FDR's per-file steps.
     ///

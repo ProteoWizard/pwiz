@@ -131,8 +131,7 @@ DisableProgramGroupPage=yes
 UsePreviousPrivileges=no
 UninstallDisplayName={#ProductName}
 UninstallDisplayIcon={app}\{#MyAppExe}
-; Shown for per-machine installs only (see ShouldSkipPage).
-LicenseFile=SkylineLicense.rtf
+; No license page: the license is agreed to on the web page that offers the download.
 SetupIconFile=..\..\Skyline.ico
 #ifdef SignSetup
 ; build.ps1 -SignKeyAlias defines the "skylinesign" tool on the ISCC command
@@ -206,6 +205,10 @@ Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#MyAppExe}"; WorkingDir:
 Type: filesandordirs; Name: "{app}\Tools"
 Type: files; Name: "{app}\user.config"
 Type: files; Name: "{app}\user.config.tmp"
+; The record the command line keeps of the newest version it has seen (see
+; CommandLineUpdateNotice), and a temporary file a run may have left beside it.
+Type: files; Name: "{app}\*.update-check.json"
+Type: files; Name: "{app}\*.update-check.json.*.tmp"
 
 [Registry]
 ; Where this product is installed, for SkylineRunner / SkylineBatch / the MCP
@@ -362,14 +365,12 @@ begin
   end;
 end;
 
-{ The license and directory pages are per-machine-only, keeping the per-user
-  install as quick as the ClickOnce one was. A per-machine install over an
+{ The directory page is per-machine-only, keeping the per-user install as
+  quick as the ClickOnce one was. A per-machine install over an
   existing one is upgraded where it is (what DisableDirPage=auto would do). }
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   case PageID of
-    wpLicense:
-      Result := not IsAdminInstallMode;
     wpSelectDir:
       Result := (not IsAdminInstallMode) or (WizardForm.PrevAppDir <> '');
   else

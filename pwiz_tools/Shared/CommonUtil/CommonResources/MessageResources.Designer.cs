@@ -462,6 +462,213 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The notice of a newer version is off..
+        /// </summary>
+        public static string CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The notice of a newer version is on..
+        /// </summary>
+        public static string CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is the latest version..
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: {0}.
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerRelease_Error___0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerRelease_Error___0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to check for a newer version of {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading {0}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Downloading__0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Downloading__0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to download {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__Failed_to_download__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__Failed_to_download__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: The downloaded installer {0} is not signed by the publisher of this program and was not run..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Windows asks for administrator rights to install it, because this copy of {0} was installed for all users..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installing {0} {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Installing__0___1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Installing__0___1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is available..
+        /// </summary>
+        public static string CommandLineUpdate_WriteAvailable__0___1__is_available_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteAvailable__0___1__is_available_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to To upgrade from {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to To turn off this notice: {0}.
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Updates are available only for an installed copy. This copy was not installed by an installer..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: {0} cannot be upgraded while it is running: {1}. Run this command again when it has finished..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to start the installer {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: The downloaded installer {0} is not the file that was published and was not run..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: This copy of {0} is a version-specific installation, which cannot be updated to a newer version in place. To install {1} beside it, download {2}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: This copy of {0} was not installed by its installer and cannot upgrade itself. Download {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is already installed in {2}.
+        /// </summary>
+        public static string CommandLineUpdate_Update__0___1__is_already_installed_in__2_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update__0___1__is_already_installed_in__2_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: {0} must be the only argument on the command line. Also found: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: {0} cannot be used in a file of batch commands..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Newer versions are checked for and installed from the command line only by the command-line program..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The update information at {0} could not be read..
         /// </summary>
         public static string PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {
@@ -470,6 +677,15 @@ namespace pwiz.Common.CommonResources {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to No release of {0} has been published at {1}.
+        /// </summary>
+        public static string PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_ {
+            get {
+                return ResourceManager.GetString("PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to The {0} step could not reload its results from the intermediate files (exit code {1})..
         /// </summary>

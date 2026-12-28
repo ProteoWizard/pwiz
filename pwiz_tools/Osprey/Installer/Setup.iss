@@ -94,7 +94,7 @@ RestartIfNeededByRun=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "addtopath";  Description: "Add Osprey to the PATH (so ""osprey"" works in any command prompt)"; \
+Name: "addtopath";  Description: "Add Osprey to the PATH, in place of any other installed Osprey (so ""osprey"" works in any command prompt)"; \
     GroupDescription: "Command line:"
 Name: "startmenu";  Description: "Add &Start Menu shortcuts (Osprey command prompt, documentation)"; \
     GroupDescription: "Start Menu shortcuts:"
@@ -130,10 +130,34 @@ Root: HKA; Subkey: "Software\University of Washington\Osprey"; \
 #include "..\..\..\scripts\installer\common\EnvPath.iss"
 
 [Code]
+{ Takes every other installed Osprey, standard or version-specific, off the PATH this
+  install edits, so that the one being added is the "osprey" a command prompt finds:
+  EnvAddPath adds to the end, where an older entry would otherwise stay in front. Only
+  the installs registered where this one is (per-user or per-machine) are found, and
+  only that PATH is edited; a per-machine entry stays ahead of any per-user one. }
+procedure RemoveOtherInstallsFromPath();
+var
+  UninstallKey, Dir: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  if not RegGetSubkeyNames(HKA, UninstallKey, Names) then
+    Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if (Pos(Uppercase('{#AppBaseId}'), Uppercase(Names[I])) = 1) and
+       RegQueryStringValue(HKA, UninstallKey + '\' + Names[I], 'Inno Setup: App Path', Dir) and
+       (Dir <> '') then
+      EnvRemovePath(Dir);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
+  begin
+    RemoveOtherInstallsFromPath();
     EnvAddPath(ExpandConstant('{app}'));
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

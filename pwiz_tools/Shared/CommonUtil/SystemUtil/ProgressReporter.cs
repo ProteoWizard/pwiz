@@ -43,7 +43,7 @@ namespace pwiz.Common.SystemUtil
     /// not in finer-grained progress).
     ///
     /// Writes to the process-wide <see cref="CommandOutput.Out"/> seam. Thread-safe: callers in
-    /// parallel loops may call <see cref="Report"/> concurrently. Run a step through
+    /// parallel loops may call <see cref="Report(long)"/> concurrently. Run a step through
     /// <see cref="Run(string, long, Action{ProgressReporter}, string, double, double, double)"/>
     /// (or <see cref="Run{T}"/> when it produces a value): the wrapper prints the
     /// heading, runs the body, and closes with <see cref="Complete"/> only when the body returns,
@@ -73,7 +73,7 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// Idle threshold for the frozen-percent heartbeat. When a determinate phase
         /// progresses slower than 1% per this many seconds, the integer percent does not
-        /// advance, so the advance-gated <see cref="Report"/> would print nothing for as
+        /// advance, so the advance-gated <see cref="Report(long)"/> would print nothing for as
         /// long as it takes to cross the next whole percent - the console looks hung
         /// exactly when progress is slowest and a watching user most needs reassurance
         /// (an 82-file Osprey Stage-6 rescore went ~1 h silent this way). After this long with
@@ -214,6 +214,7 @@ namespace pwiz.Common.SystemUtil
         private readonly IProgressSink _sink;
         private int _lastPercent = -1;
         private double _lastReportSeconds;
+        private string _lastDetail;
         private bool _completed;
 
         /// <summary>
@@ -271,8 +272,25 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public void Report(long current)
         {
+            Report(current, null);
+        }
+
+        /// <summary>
+        /// As <see cref="Report(long)"/>, with a <paramref name="detail"/> written after the
+        /// percent ("38% - Downloaded 47.6 MB of 125.4 MB"), and after the closing 100%.
+        ///
+        /// <para>Generally NOT desirable, and a caller must state its reason in a comment. This
+        /// class exists to replace status messages written at guessed intervals ("Processing
+        /// spectra (10,000 of 245,364)") with a percent on a timer; a total worth stating usually
+        /// belongs in the heading ("Reading 245,364 spectra..."). The detail is for the rare
+        /// step that must read as it does in another program: an update's download, which
+        /// SkylineCmd reports with the size downloaded on each line.</para>
+        /// </summary>
+        public void Report(long current, string detail)
+        {
             lock (_lock)
             {
+                _lastDetail = detail;
                 int percent = _total > 0 ? (int)(100L * current / _total) : 100;
                 if (_sink != null)
                 {
@@ -291,8 +309,15 @@ namespace pwiz.Common.SystemUtil
                 // The first percent waits one interval (_lastReportSeconds starts at 0).
                 if (percent > _lastPercent && now - _lastReportSeconds >= _intervalSeconds)
                 {
-                    CommandOutput.Out.WriteLine(@"{0}  {1}%", _indent, percent);
+                    WritePercent(percent, detail);
                     _lastPercent = percent;
+                    _lastReportSeconds = now;
+                }
+                else if (percent < 100 && detail != null && now - _lastReportSeconds >= _heartbeatSeconds)
+                {
+                    // Slow-phase heartbeat of a step with a detail: the detail is what moves
+                    // while the integer percent is frozen
+                    WritePercent(percent, detail);
                     _lastReportSeconds = now;
                 }
                 else if (percent < 100 && now - _lastReportSeconds >= _heartbeatSeconds)
@@ -354,9 +379,17 @@ namespace pwiz.Common.SystemUtil
                 // whether that step also gets a 100%.
                 if (_lastPercent < 100 && _stopwatch.Elapsed.TotalSeconds >= _minPercentSeconds)
                 {
-                    CommandOutput.Out.WriteLine(@"{0}  100%", _indent);
+                    WritePercent(100, _lastDetail);
                 }
             }
+        }
+
+        private void WritePercent(int percent, string detail)
+        {
+            if (detail == null)
+                CommandOutput.Out.WriteLine(@"{0}  {1}%", _indent, percent);
+            else
+                CommandOutput.Out.WriteLine(@"{0}  {1}% - {2}", _indent, percent, detail);
         }
 
         /// <summary>
@@ -385,10 +418,19 @@ namespace pwiz.Common.SystemUtil
                 _progress = progress;
             }
 
-            /// <summary>As <see cref="ProgressReporter.Report"/>.</summary>
+            /// <summary>As <see cref="ProgressReporter.Report(long)"/>.</summary>
             public void Report(long current)
             {
                 _progress.Report(current);
+            }
+
+            /// <summary>
+            /// As <see cref="ProgressReporter.Report(long, string)"/>, which is generally not
+            /// desirable: a caller states its reason in a comment.
+            /// </summary>
+            public void Report(long current, string detail)
+            {
+                _progress.Report(current, detail);
             }
 
             /// <summary>

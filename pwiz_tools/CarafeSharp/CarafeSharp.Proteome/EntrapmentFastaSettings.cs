@@ -119,6 +119,13 @@ namespace pwiz.CarafeSharp.Proteome
         public bool SimilarityGate { get; set; } = true;
 
         /// <summary>
+        /// Make decoys by exchanging two residues (<see cref="EntrapmentSequences.GenerateSwapDecoy"/>),
+        /// Osprey's <c>--decoy-method swap</c>, rather than by the reversal (<c>-swap_decoys</c>).
+        /// Off by default while the swap is tested more widely.
+        /// </summary>
+        public bool SwapDecoys { get; set; }
+
+        /// <summary>
         /// Refuse to write a manifest that fails <see cref="EntrapmentPairingValidator"/>
         /// (Carafe's <c>-ignore_pairing_errors</c> turns this off, downgrading it to a warning).
         /// </summary>

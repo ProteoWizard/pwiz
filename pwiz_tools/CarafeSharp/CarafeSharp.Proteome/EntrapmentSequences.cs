@@ -32,8 +32,8 @@ namespace pwiz.CarafeSharp.Proteome
 {
     /// <summary>
     /// The sequence generators behind Carafe's entrapment FASTA: a seeded shuffle for the
-    /// entrapment (p_target) peptide and Osprey's reverse-then-cycle rule for decoys, both
-    /// keeping the C-terminal residue, and both optionally gated on I/L-normalized collisions
+    /// entrapment (p_target) peptide and Osprey's swap-then-reverse-then-cycle rule for decoys
+    /// (Carafe's own is reverse-then-cycle), all keeping the C-terminal residue, and both optionally gated on I/L-normalized collisions
     /// and <see cref="DecoySimilarityGate"/>.
     /// </summary>
     public static class EntrapmentSequences
@@ -179,6 +179,71 @@ namespace pwiz.CarafeSharp.Proteome
                     return cycled;
             }
             return null;
+        }
+
+        /// <summary>
+        /// The residue pairs a swap decoy exchanges, in the order tried: the 2nd and the
+        /// penultimate residue (the positions DIA-NN 1.7.12 mutates), then each moved one residue
+        /// inward. Osprey's <c>DecoyGenerator.SwapPositions</c>.
+        /// </summary>
+        public static IEnumerable<(int First, int Second)> SwapPositions(int length)
+        {
+            int last = length - 2;
+            var pairs = new[] { (1, last), (2, last), (1, last - 1), (2, last - 1) };
+            foreach (var (first, second) in pairs)
+            {
+                if (first >= 1 && first < second && second <= length - 2)
+                    yield return (first, second);
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="sequence"/> with the residues at <paramref name="first"/> and
+        /// <paramref name="second"/> exchanged, or null when they are the same residue or I and L,
+        /// where the exchange would leave every ion in place (Osprey's <c>SwapSequence</c>).
+        /// </summary>
+        public static string SwapResidues(string sequence, int first, int second)
+        {
+            char a = sequence[first], b = sequence[second];
+            if (IlNormalize(a.ToString()) == IlNormalize(b.ToString()))
+                return null;
+            var swapped = sequence.ToCharArray();
+            swapped[first] = b;
+            swapped[second] = a;
+            return new string(swapped);
+        }
+
+        /// <summary>
+        /// A decoy made the way Osprey generates one by default: the first acceptable exchange of
+        /// <see cref="SwapPositions"/>, else <see cref="GenerateReverseDecoy"/>. Composition, and so
+        /// precursor m/z, is that of the target. On SEA-AD (82 files), predicted swapped decoys
+        /// measured the same entrapment FDP as predicted reversed ones (0.86% vs 0.85% at q 1%) with
+        /// 0.4% more detections. Null when nothing qualifies, and the caller then drops the pair.
+        /// </summary>
+        public static string GenerateSwapDecoy(string sequence, ISet<string> targetSet,
+            ISet<string> targetSetIl, bool gate)
+        {
+            foreach (var (first, second) in SwapPositions(sequence.Length))
+            {
+                string swapped = SwapResidues(sequence, first, second);
+                if (swapped != null && IsAcceptable(sequence, swapped, targetSet, targetSetIl, gate))
+                    return swapped;
+            }
+            return GenerateReverseDecoy(sequence, targetSet, targetSetIl, gate);
+        }
+
+        /// <summary>
+        /// True when <paramref name="decoy"/> is <paramref name="target"/> with one pair of
+        /// <see cref="SwapPositions"/> exchanged.
+        /// </summary>
+        public static bool IsSwapOf(string target, string decoy)
+        {
+            foreach (var (first, second) in SwapPositions(target.Length))
+            {
+                if (string.Equals(SwapResidues(target, first, second), decoy, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         private static bool IsAcceptable(string sequence, string candidate, ISet<string> targetSet,

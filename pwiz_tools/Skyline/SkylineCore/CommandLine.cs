@@ -257,7 +257,7 @@ namespace pwiz.Skyline
         {
             _importedResults = false;
 
-            var commandArgs = new CommandArgs(_out, _doc != null);
+            var commandArgs = new CommandArgs(_out, _doc != null) { IsBatchLine = _runningBatchLine };
 
             if (!commandArgs.ParseArgs(args))
             {
@@ -4270,6 +4270,8 @@ namespace pwiz.Skyline
         }
 
         // A function for running each line of a text file like a SkylineRunner command
+        private bool _runningBatchLine;
+
         public int RunBatchCommands(string path)
         {
             if (!File.Exists(path))
@@ -4291,7 +4293,16 @@ namespace pwiz.Skyline
 
             foreach (var line in lines.Where(line => !string.IsNullOrWhiteSpace(line)))
             {
-                int exitCode = Run(ParseArgs(line));
+                int exitCode;
+                _runningBatchLine = true;
+                try
+                {
+                    exitCode = Run(ParseArgs(line));
+                }
+                finally
+                {
+                    _runningBatchLine = false;
+                }
                 if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
                     return exitCode;
             }
@@ -5319,6 +5330,10 @@ namespace pwiz.Skyline
             CancellationToken = new CancellationToken();
 
             UpdateProgress(status);
+            // The update above is too soon after the start to be written, and so is not kept.
+            // The first one that is written is progress from this status: with nothing to
+            // compare it to, it was written without its percent.
+            _currentProgress ??= status;
         }
 
         bool IProgressMonitor.IsCanceled => _broker?.IsCanceled ?? false;

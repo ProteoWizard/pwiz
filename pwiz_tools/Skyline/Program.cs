@@ -935,10 +935,11 @@ namespace pwiz.Skyline
         {
             get
             {
-                // Dynamically assign the image based on the release type
-                return Install.Type == Install.InstallType.daily
-                    ? ImageResources.SkylineImg
-                    : ImageResources.Skyline_Release;
+                // Only a release shows the release image. A developer build, which is what
+                // an installer made for testing carries, is no more a release than a daily one.
+                return Install.Type == Install.InstallType.release
+                    ? ImageResources.Skyline_Release
+                    : ImageResources.SkylineImg;
             }
         }
 

@@ -54,7 +54,8 @@
     replaces or renames a published file, and never moves a Git tag.
 
     The manifest <Product>.json is one file for every reader: the update check of installed
-    copies (which reads only "version"), the install page and the command-line update. The
+    copies (which read "version", and from the list the commit and file names of the current
+    release; older copies read only "version"), the install page and the command-line update. The
     release composes it from the published one, so it lists every release still published:
 
       { "format": 1, "product": "Osprey", "version": "<the current release>",

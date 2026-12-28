@@ -499,6 +499,8 @@ namespace pwiz.CarafeSharp.Test
                     Assert.IsTrue(named.Add(target.Id), target.Sequence);
                     if (decoy.Method == @"reverse")
                         Assert.AreEqual(EntrapmentSequences.ReversePreservingCterm(target.Sequence), decoy.Sequence);
+                    else if (decoy.Method == @"swap")
+                        Assert.IsTrue(EntrapmentSequences.IsSwapOf(target.Sequence, decoy.Sequence), decoy.Sequence);
                 }
                 Assert.AreEqual(rows.Count(r => r.Decoy == 0), named.Count);
                 Assert.IsTrue(rows.Where(r => r.Decoy == 0).All(r => r.Target == null));

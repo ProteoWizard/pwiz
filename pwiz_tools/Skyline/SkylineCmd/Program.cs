@@ -58,7 +58,8 @@ namespace pwiz.SkylineCmd
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int Run(string[] args)
         {
-            return CommandLineProgram.Run(args, Console.Out);
+            // The notice of a newer version is for a person, so only when the error stream is a terminal
+            return CommandLineProgram.Run(args, Console.Out, Console.IsErrorRedirected ? null : Console.Error);
         }
 
         private static void AddBufferWidth(List<string> argsList)

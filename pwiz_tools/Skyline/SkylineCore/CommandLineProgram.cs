@@ -35,15 +35,26 @@ namespace pwiz.Skyline
     {
         /// <summary>
         /// Runs the commands in <paramref name="args"/>, writing their output to
-        /// <paramref name="textWriter"/>, and returns the exit code.
+        /// <paramref name="textWriter"/>, and returns the exit code. A person at a terminal is
+        /// also told, on <paramref name="noticeWriter"/>, of a newer version to install; it is
+        /// null for a script or a job, which then neither sees the notice nor has the server
+        /// asked on its behalf.
         /// </summary>
-        public static int Run(string[] args, TextWriter textWriter)
+        public static int Run(string[] args, TextWriter textWriter, TextWriter noticeWriter = null)
         {
             // Before anything can load a shell extension that brings its own older msvcp140.
             AppLocalCrt.Pin();
             InitializeProcess();
-            using var commandLine = new CommandLine(new CommandStatusWriter(textWriter));
-            return commandLine.Run(args);
+            CommandLineUpdateNotice.IsCommandLineProgram = true;
+            var updateNotice = noticeWriter == null ? null : CommandLineUpdateNotice.Installed;
+            updateNotice?.RefreshInBackground();
+            int exitCode;
+            using (var commandLine = new CommandLine(new CommandStatusWriter(textWriter)))
+            {
+                exitCode = commandLine.Run(args);
+            }
+            updateNotice?.WriteNotice(noticeWriter);
+            return exitCode;
         }
 
         /// <summary>

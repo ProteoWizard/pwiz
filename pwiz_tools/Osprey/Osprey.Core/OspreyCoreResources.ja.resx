@@ -105,10 +105,6 @@
     <value>逆シークエンス</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence" xml:space="preserve">
-    <value>シャッフルシークエンス</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="FdrLevelExtension_LOCALIZED_VALUES_peptide" xml:space="preserve">
     <value>ペプチド</value>
     <comment>Needs Review:New resource</comment>
