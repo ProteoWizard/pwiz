@@ -233,8 +233,8 @@ namespace pwiz.Skyline.Controls.AuditLog
         private void ChangeAuditLogPanoramaUri(Uri folderUri, string documentGuid)
         {
             var recordingChange = folderUri != null
-                ? new MessageInfo(MessageType.started_recording_on_panorama, _skylineWindow.DocumentUI.DocumentType, folderUri.ToString())
-                : new MessageInfo(MessageType.stopped_recording_on_panorama, _skylineWindow.DocumentUI.DocumentType,
+                ? new MessageInfo(nameof(AuditLogMessages.started_recording_on_panorama), _skylineWindow.DocumentUI.DocumentType, folderUri.ToString())
+                : new MessageInfo(nameof(AuditLogMessages.stopped_recording_on_panorama), _skylineWindow.DocumentUI.DocumentType,
                     _skylineWindow.DocumentUI.Settings.DataSettings.AuditLogPanoramaUri?.ToString());
             _skylineWindow.ModifyDocument(string.Empty,
                 doc =>

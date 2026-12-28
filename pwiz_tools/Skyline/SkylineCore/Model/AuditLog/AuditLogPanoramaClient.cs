@@ -118,11 +118,11 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         private static string GetRecordingChange(AuditLogEntry entry)
         {
-            switch (entry.UndoRedo?.Type)
+            switch (entry.UndoRedo?.MessageInfo.TypeName)
             {
-                case MessageType.started_recording_on_panorama:
+                case nameof(AuditLogMessages.started_recording_on_panorama):
                     return @"started";
-                case MessageType.stopped_recording_on_panorama:
+                case nameof(AuditLogMessages.stopped_recording_on_panorama):
                     return @"stopped";
                 default:
                     return null;

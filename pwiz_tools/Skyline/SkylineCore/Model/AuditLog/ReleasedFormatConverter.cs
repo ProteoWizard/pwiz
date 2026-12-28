@@ -48,19 +48,19 @@ namespace pwiz.Skyline.Model.AuditLog
             Tuple.Create(EnumNames.ResourceManager, ParseStringType.enum_fn)
         };
 
-        private readonly DocumentFormat _documentFormat;
+        private readonly AuditLogFormatVersion _formatVersion;
         private readonly AuditLogLocalizer _englishLocalizer;
 
-        public ReleasedFormatConverter(DocumentFormat documentFormat, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE documentType)
+        public ReleasedFormatConverter(AuditLogFormatVersion formatVersion, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE documentType)
         {
-            _documentFormat = documentFormat;
+            _formatVersion = formatVersion;
             _englishLocalizer = new AuditLogLocalizer(CultureInfo.InvariantCulture, logLevel, documentType);
         }
 
         public MessageInfo GetMessageInfo(AuditLogMessage message)
         {
-            if (HasResource(message.Template) && Enum.TryParse(message.Template.ResourceName, out MessageType type) &&
-                ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager))
+            if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) &&
+                Enum.TryParse(message.Template.ResourceName, out MessageType type) && _formatVersion.SupportsMessageType(type))
             {
                 return new MessageInfo(type, _englishLocalizer.DocumentType,
                     message.Arguments.Select(argument => (object) GetLogText(argument)).ToArray());
@@ -132,7 +132,7 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             return template.ResourceManager != null && template.ResourceName != null &&
                    RELEASED_RESOURCES.Value.TryGetValue(Tuple.Create(GetResourceSetName(template.ResourceManager), template.ResourceName), out var firstFormat) &&
-                   firstFormat <= _documentFormat;
+                   firstFormat <= _formatVersion.DocumentFormat;
         }
 
         private static string GetResourceSetName(ResourceManager resourceManager)

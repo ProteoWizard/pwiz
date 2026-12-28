@@ -18,18 +18,21 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Util
 {
     /// <summary>
     /// The Skyline versions a document can be shared as for a Panorama server, from the .skyd
-    /// version the server reports it supports.
+    /// and audit log versions the server reports it supports.
     /// </summary>
     public class PanoramaShareVersions
     {
@@ -40,32 +43,38 @@ namespace pwiz.Skyline.Model.Util
 
         public IPanoramaClient PanoramaClient { get; }
 
+        /// <summary>
+        /// Changes the version in the share type if it is later than the server supports. A share
+        /// type without a version is changed too, unless the server supports the current version,
+        /// because the document may be saved in the current version.
+        /// </summary>
         public ShareType DecideShareTypeVersion(SrmDocument document, ShareType shareType)
         {
-            var cacheVersion = GetDocumentCacheVersion(document);
-
-            if (!cacheVersion.HasValue)
-            {
-                // The document may not have any chromatogram data.
-                return shareType;
-            }
-
-            var supportedSkylineVersion = GetSupportedVersionForCacheFormat(cacheVersion);
-            CacheFormatVersion supportedVersion = supportedSkylineVersion.CacheFormatVersion;
-            if (supportedVersion >= cacheVersion.Value)
-            {
-                return shareType;
-            }
-            
-            return shareType.ChangeSkylineVersion(supportedSkylineVersion);
+            var supportedVersion = GetSupportedVersion(document);
+            return (shareType.SkylineVersion ?? SkylineVersion.CURRENT).CompareTo(supportedVersion) <= 0
+                ? shareType
+                : shareType.ChangeSkylineVersion(supportedVersion);
         }
 
-        public SkylineVersion GetSupportedVersionForCacheFormat(CacheFormatVersion? cacheVersion)
+        /// <summary>
+        /// The latest version of Skyline that the document can be shared as.
+        /// </summary>
+        public SkylineVersion GetSupportedVersion(SrmDocument document)
         {
-            var supportedSkydVersion = GetSupportedSkydVersion();
-            if (cacheVersion == null || supportedSkydVersion >= CacheFormat.GetVersionRequired(cacheVersion.Value))
+            var cacheVersion = GetDocumentCacheVersion(document);
+            var hasAuditLog = document.Settings.DataSettings.AuditLogging;
+            var latestVersion = SkylineVersion.SupportedForSharing().First();
+            if (cacheVersion == null && !hasAuditLog)
             {
-                // Either the document does not have any chromatograms or the server supports the document's cache version. 
+                return latestVersion;
+            }
+
+            var serverVersionsJson = PanoramaClient.SupportedVersionsJson();
+            var supportedSkydVersion = GetSupportedSkydVersion(serverVersionsJson);
+            var supportedAuditLogVersion = GetSupportedAuditLogVersion(serverVersionsJson);
+            var isSkydSupported = cacheVersion == null || supportedSkydVersion >= CacheFormat.GetVersionRequired(cacheVersion.Value);
+            if (isSkydSupported && (!hasAuditLog || latestVersion.AuditLogFormatVersion.CompareTo(supportedAuditLogVersion) <= 0))
+            {
                 // Since the cache version does not change when the document is shared, it can be shared as the latest Skyline
                 // version even if the cache version associated with that version is higher than what the server supports. 
                 // Example scenario:
@@ -73,31 +82,30 @@ namespace pwiz.Skyline.Model.Util
                 // with cache version 15. In this case the document can be shared as the current Skyline version even though
                 // the cache version associated with the current version is higher than what the server supports. When the document
                 // is shared the cache format of the document will remain at 14. Only the document format (.sky XML) will change.
-                return SkylineVersion.SupportedForSharing().First();
+                return latestVersion;
             }
-            // The server does not support the document's cache version.
-            // Find the highest Skyline version consistent with the cache version supported by the server.
+            // Find the highest Skyline version whose cache and audit log formats are both supported by the server.
             foreach (var skylineVersion in SkylineVersion.SupportedForSharing())
             {
-                if (supportedSkydVersion >= CacheFormat.GetVersionRequired(skylineVersion.CacheFormatVersion))
+                if ((cacheVersion == null || supportedSkydVersion >= CacheFormat.GetVersionRequired(skylineVersion.CacheFormatVersion)) &&
+                    (!hasAuditLog || skylineVersion.AuditLogFormatVersion.CompareTo(supportedAuditLogVersion) <= 0))
                 {
                     return skylineVersion;
                 }
             }
             throw new PanoramaServerException(string.Format(
-                Resources.PublishDocumentDlg_ServerSupportsSkydVersion_, (int)cacheVersion.Value));
+                Resources.PublishDocumentDlg_ServerSupportsSkydVersion_, (int?)cacheVersion));
         }
 
-        public static CacheFormatVersion? GetDocumentCacheVersion(SrmDocument document)
+        private static CacheFormatVersion? GetDocumentCacheVersion(SrmDocument document)
         {
             var settings = document.Settings;
             Assume.IsTrue(document.IsLoaded);
             return settings.HasResults ? settings.MeasuredResults.CacheVersion : null;
         }
 
-        private CacheFormatVersion GetSupportedSkydVersion()
+        private static CacheFormatVersion GetSupportedSkydVersion(JObject serverVersionsJson)
         {
-            var serverVersionsJson = PanoramaClient.SupportedVersionsJson();
             if (serverVersionsJson == null)
             {
                 // There was an error getting the server-supported skyd version for some reason.
@@ -117,6 +125,22 @@ namespace pwiz.Skyline.Model.Util
             }
 
             return CacheFormatVersion.CURRENT;
+        }
+
+        /// <summary>
+        /// The latest audit log format that the server can read, which it gives as the
+        /// "format_version" of the audit log file. A server that does not say reads
+        /// <see cref="AuditLogFormatVersion.V26_1"/>.
+        /// </summary>
+        private static AuditLogFormatVersion GetSupportedAuditLogVersion(JObject serverVersionsJson)
+        {
+            if (serverVersionsJson != null && serverVersionsJson.TryGetValue(@"audit_log_version", out var serverAuditLogVersion) &&
+                double.TryParse(serverAuditLogVersion.Value<string>(), NumberStyles.Float, CultureInfo.InvariantCulture, out var version))
+            {
+                return AuditLogFormatVersion.FromDocumentFormat(new DocumentFormat(version));
+            }
+
+            return AuditLogFormatVersion.V26_1;
         }
     }
 }

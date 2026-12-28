@@ -215,8 +215,7 @@ namespace pwiz.SkylineTest
                 headEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(i), SrmDocument.DOCUMENT_TYPE.proteomic, @"old" + i)
                     .ChangeParent(headEntry);
             }
-            // Format 26.12 has the message text of the current format, but SHA-1 hashes
-            var olderFormat = new AuditLogList(headEntry).RecalculateHashValues(DocumentFormat.VERSION_26_12, null);
+            var olderFormat = new AuditLogList(headEntry).RecalculateHashValues(DocumentFormat.VERSION_26_11, null);
             VerifyHashAlgorithm(olderFormat, false);
 
             // Saved in the current format, everything is hashed with SHA-256
@@ -229,7 +228,6 @@ namespace pwiz.SkylineTest
             CollectionAssert.AreEqual(GetEntryHashes(upgraded), GetEntryHashes(upgraded.RecalculateHashValues(DocumentFormat.CURRENT, null)));
 
             // Saved in an older format, everything is SHA-1 again so older Skyline can verify it
-            VerifyHashAlgorithm(upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_12, null), false);
             VerifyHashAlgorithm(upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_11, null), false);
         }
 

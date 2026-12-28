@@ -898,7 +898,7 @@ namespace pwiz.Skyline.ToolsUI
                                 return newDocument;
                             },
                             pair => AuditLogEntry.CreateSingleMessageEntry(
-                                new MessageInfo(MessageType.reordered_elements, newDocument.DocumentType)));
+                                new MessageInfo(nameof(AuditLogMessages.reordered_elements), newDocument.DocumentType)));
                     }
                 }
             });
@@ -1406,7 +1406,7 @@ namespace pwiz.Skyline.ToolsUI
                         LlmInstruction.Format(@"Select {0} items", listType),
                         doc => doc.ChangeSettings(selector.SetSelectedItems(doc.Settings, itemNames)),
                         docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
+                            nameof(AuditLogMessages.ran_command_line),
                             docPair.NewDocumentType,
                             string.Join(@", ", itemNames)));
                 }
@@ -2265,7 +2265,7 @@ namespace pwiz.Skyline.ToolsUI
                         ToolsUIResources.ToolService_RunCommand_Run_command,
                         doc => docAfter,
                         docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
+                            nameof(AuditLogMessages.ran_command_line),
                             docPair.NewDocumentType, args));
                     Program.MainWindow.Document.Settings.UpdateLists(Program.MainWindow.DocumentFilePath);
                 }
@@ -2395,7 +2395,7 @@ namespace pwiz.Skyline.ToolsUI
                             ToolsUIResources.ToolService_RunCommand_Run_command,
                             d => doc,
                             docPair => AuditLogEntry.CreateSimpleEntry(
-                                MessageType.ran_command_line,
+                                nameof(AuditLogMessages.ran_command_line),
                                 docPair.NewDocumentType, string.Empty));
                     }
                     // Use no-arg SaveDocument when path is null (--save without --in),

@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -321,7 +322,7 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Message types whose English template has a placeholder naming a type that is not an
+        /// Messages whose English template has a placeholder naming a type that is not an
         /// argument type, e.g. "{0:integer}" instead of "{0:int}", or whose localized template
         /// names an argument type, which only the English template gives. Also English templates
         /// whose placeholders are not numbered in the order they appear, which the text of a
@@ -331,28 +332,29 @@ namespace pwiz.SkylineTestFunctional
         {
             var result = new List<string>();
             var localizedCultures = new[] { CultureInfo.GetCultureInfo(@"ja"), CultureInfo.GetCultureInfo(@"zh-Hans") };
-            foreach (var enumVal in Enum.GetValues(typeof(MessageType)).Cast<MessageType>().Skip(1)) // Skip "none"
+            var messages = AuditLogMessages.ResourceManager.GetResourceSet(CultureInfo.InvariantCulture, true, false);
+            Assert.IsNotNull(messages);
+            foreach (DictionaryEntry entry in messages)
             {
-                var template = AuditLogMessages.ResourceManager.GetString(enumVal.ToString(), CultureInfo.InvariantCulture);
-                if (template == null)
-                    continue;
+                var name = (string) entry.Key;
+                var template = (string) entry.Value;
                 var unknownTypes = MessageTemplate.GetPlaceholderTypeNames(template)
                     .Where(typeName => !ArgumentType.IsKnownTypeName(typeName)).ToList();
                 if (unknownTypes.Any())
-                    result.Add(string.Format("{0}: {1}", enumVal, string.Join(", ", unknownTypes)));
+                    result.Add(string.Format("{0}: {1}", name, string.Join(", ", unknownTypes)));
                 var argumentIndexes = new MessageTemplate(template, null).GetParts()
                     .Where(part => part.Text == null).Select(part => part.ArgumentIndex).ToList();
                 if (!argumentIndexes.SequenceEqual(Enumerable.Range(0, argumentIndexes.Count)))
-                    result.Add(string.Format("{0}: placeholders out of order", enumVal));
+                    result.Add(string.Format("{0}: placeholders out of order", name));
                 foreach (var culture in localizedCultures)
                 {
-                    var localized = AuditLogMessages.ResourceManager.GetString(enumVal.ToString(), culture);
+                    var localized = AuditLogMessages.ResourceManager.GetString(name, culture);
                     if (localized == null || Equals(localized, template))
                         continue;
                     var localizedTypes = MessageTemplate.GetPlaceholderTypeNames(localized)
                         .Where(ArgumentType.IsKnownTypeName).ToList();
                     if (localizedTypes.Any())
-                        result.Add(string.Format("{0} ({1}): {2}", enumVal, culture.Name, string.Join(", ", localizedTypes)));
+                        result.Add(string.Format("{0} ({1}): {2}", name, culture.Name, string.Join(", ", localizedTypes)));
                 }
             }
             return result;

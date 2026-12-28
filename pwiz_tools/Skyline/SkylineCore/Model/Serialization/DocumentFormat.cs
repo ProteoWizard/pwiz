@@ -125,10 +125,10 @@ namespace pwiz.Skyline.Model.Serialization
         public static readonly DocumentFormat ELECTRON_IONIZATION = VERSION_25_11; // Adds Electron Ionization support
         public static readonly DocumentFormat VERSION_26_1 = new DocumentFormat(26.1); // Release format
         public static readonly DocumentFormat VERSION_26_11 = new DocumentFormat(26.11); // M-1 precursor isotope
-        public static readonly DocumentFormat VERSION_26_12 = new DocumentFormat(26.12); // Audit log messages as English text with arguments in place
+        public static readonly DocumentFormat VERSION_26_12 = new DocumentFormat(26.12); // Audit log messages as English text with arguments in place, SHA-256 audit log hashes
         public static readonly DocumentFormat AUDIT_LOG_MESSAGE_TEXT = VERSION_26_12;
-        public static readonly DocumentFormat VERSION_26_13 = new DocumentFormat(26.13); // Audit log recorded on Panorama (21 CFR Part 11), SHA-256 audit log hashes
-        public static readonly DocumentFormat SHA256_LOG_HASH = VERSION_26_13;
+        public static readonly DocumentFormat SHA256_LOG_HASH = VERSION_26_12;
+        public static readonly DocumentFormat VERSION_26_13 = new DocumentFormat(26.13); // Audit log recorded on Panorama (21 CFR Part 11)
         public static readonly DocumentFormat AUDIT_LOG_PANORAMA = VERSION_26_13;
         public static readonly DocumentFormat CURRENT = VERSION_26_13;
 

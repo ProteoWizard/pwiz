@@ -132,7 +132,7 @@ namespace pwiz.SkylineTestFunctional
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
             Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogPanoramaUri);
             Assert.IsTrue(dataSettings.AuditLogging);
-            AssertNewestEntryType(MessageType.started_recording_on_panorama);
+            AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             // Turning audit logging off would end the record, so it must wait until recording stops
             var stopFirstDlg = ShowDialog<MessageDlg>(() => _auditLogForm.EnableAuditLogging(false));
             AssertEx.AreEqual(AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_,
@@ -141,9 +141,9 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
         }
 
-        private static void AssertNewestEntryType(MessageType expected)
+        private static void AssertNewestEntryType(string expected)
         {
-            Assert.AreEqual(expected, SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.Type);
+            Assert.AreEqual(expected, SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.MessageInfo.TypeName);
         }
 
         private void PickFolder(string folderName)
@@ -192,7 +192,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Stopping is itself an audit log entry, and later saves are not sent
             Assert.AreEqual(entryCount + 1, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
-            AssertNewestEntryType(MessageType.stopped_recording_on_panorama);
+            AssertNewestEntryType(nameof(AuditLogMessages.stopped_recording_on_panorama));
             int requestCount = _server.RequestCount;
             RunUI(() => SkylineWindow.SaveDocument());
             Assert.AreEqual(requestCount, _server.RequestCount);
@@ -203,7 +203,7 @@ namespace pwiz.SkylineTestFunctional
             PickFolder(PART11_FOLDER);
             WaitForDocumentChange(docBeforeBinding);
             Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
-            AssertNewestEntryType(MessageType.started_recording_on_panorama);
+            AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             int anchorCount = _server.AnchorCount;
             SaveAndWaitForRecord(docPath, anchorCount + 1);
             CollectionAssert.AreEqual(new[] { "started", "stopped", "started" }, _server.RecordingChanges.ToArray());
