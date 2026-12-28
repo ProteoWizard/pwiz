@@ -40,6 +40,13 @@ public class SkylineCall
     // A call which nobody has asked about for this long is discarded, and disconnected if it is still going on
     private static readonly TimeSpan DISCARD_AFTER = TimeSpan.FromHours(1);
 
+    // Older Skylines cannot do anything else until this call disconnects. They do not have the tools for jobs either.
+    private const string SINGLE_CLIENT_MESSAGE =
+        "This call did not finish in time and was abandoned, and its result is not available. Skyline can accept new " +
+        "commands. It is STILL DOING the work it started (a document load, an import, a report export) -- nothing was " +
+        "undone or cancelled. For work running behind a progress dialog, call skyline_get_open_forms to find the " +
+        "dialog and skyline_dismiss_with_cancel_button on it to stop it. Otherwise wait and retry.";
+
     private static readonly object _lock = new object();
     // The calls which have been given an id. They stay here after they finish, until they are discarded.
     private static readonly List<SkylineCall> _slowCalls = new List<SkylineCall>();
@@ -49,13 +56,14 @@ public class SkylineCall
     private readonly DateTime _startTime = DateTime.UtcNow;
     private readonly CancellationTokenSource _cancellation = new CancellationTokenSource();
     private readonly Task<object> _task;
+    private volatile SkylineConnection _connection;
     private int _id;
     private DateTime _lastWaitTime = DateTime.UtcNow;
 
-    private SkylineCall(string toolName, Func<CancellationToken, object> action)
+    private SkylineCall(string toolName, Func<SkylineCall, object> action)
     {
         _toolName = toolName;
-        _task = Task.Factory.StartNew(() => action(_cancellation.Token), CancellationToken.None,
+        _task = Task.Factory.StartNew(() => action(this), CancellationToken.None,
             TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
@@ -66,15 +74,23 @@ public class SkylineCall
     /// <param name="toolName">The tool which is making the call</param>
     /// <param name="clientCancellation">Cancelled when the MCP client gives up on the tool. Nobody has been told the
     /// call's id, so this disconnects from Skyline.</param>
-    /// <param name="action">Makes the call, and disconnects from Skyline when its token is cancelled. It has to return
-    /// its errors instead of throwing them.</param>
-    public static object Run(string toolName, CancellationToken clientCancellation, Func<CancellationToken, object> action)
+    /// <param name="action">Connects to Skyline, passes the connection to <see cref="SetConnection"/> and makes the
+    /// call. It has to return its errors instead of throwing them.</param>
+    public static object Run(string toolName, CancellationToken clientCancellation, Func<SkylineCall, object> action)
     {
         var call = new SkylineCall(toolName, action);
         using (clientCancellation.Register(call._cancellation.Cancel))
         {
             if (call._task.Wait(GetWaitMillis()))
                 return call._task.Result;
+        }
+        if (call._connection?.IsSingleClient() == true)
+        {
+            // It may have finished while this was finding out
+            if (call._task.IsCompleted)
+                return call._task.Result;
+            call._cancellation.Cancel();
+            return SINGLE_CLIENT_MESSAGE;
         }
         lock (_lock)
         {
@@ -83,6 +99,15 @@ public class SkylineCall
             _slowCalls.Add(call);
         }
         return call.GetUnfinishedMessage();
+    }
+
+    /// <summary>
+    /// Sets the connection which the call uses, and which is disconnected if the call is cancelled.
+    /// </summary>
+    public void SetConnection(SkylineConnection connection)
+    {
+        connection.CancellationToken = _cancellation.Token;
+        _connection = connection;
     }
 
     /// <summary>

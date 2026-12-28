@@ -25,7 +25,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using SkylineTool;
@@ -1713,16 +1712,16 @@ public static class SkylineTools
     /// </summary>
     private static string Invoke(Func<SkylineConnection, string> action)
     {
-        return (string) RunCall(cancellationToken => ConnectAndInvoke(action, cancellationToken));
+        return (string) RunCall(call => ConnectAndInvoke(action, call));
     }
 
-    private static object RunCall(Func<CancellationToken, object> action)
+    private static object RunCall(Func<SkylineCall, object> action)
     {
         var request = ToolRequest.Current;
         return SkylineCall.Run(request.ToolName, request.CancellationToken, action);
     }
 
-    private static string ConnectAndInvoke(Func<SkylineConnection, string> action, CancellationToken cancellationToken)
+    private static string ConnectAndInvoke(Func<SkylineConnection, string> action, SkylineCall call)
     {
         SkylineConnection connection = null;
         try
@@ -1734,7 +1733,7 @@ public static class SkylineTools
 
             using (connection)
             {
-                connection.CancellationToken = cancellationToken;
+                call.SetConnection(connection);
                 string result = action(connection);
                 return AppendDiagnosticLog(connection, result);
             }
@@ -1846,7 +1845,7 @@ public static class SkylineTools
     /// </summary>
     private static CallToolResult InvokeContent(Func<SkylineConnection, CallToolResult> action)
     {
-        return ToCallToolResult(RunCall(cancellationToken => ConnectAndInvokeContent(action, cancellationToken)));
+        return ToCallToolResult(RunCall(call => ConnectAndInvokeContent(action, call)));
     }
 
     // A call which returned a string, or which has not finished, has only text
@@ -1858,8 +1857,7 @@ public static class SkylineTools
         };
     }
 
-    private static CallToolResult ConnectAndInvokeContent(Func<SkylineConnection, CallToolResult> action,
-        CancellationToken cancellationToken)
+    private static CallToolResult ConnectAndInvokeContent(Func<SkylineConnection, CallToolResult> action, SkylineCall call)
     {
         SkylineConnection connection = null;
         try
@@ -1871,7 +1869,7 @@ public static class SkylineTools
 
             using (connection)
             {
-                connection.CancellationToken = cancellationToken;
+                call.SetConnection(connection);
                 var result = action(connection);
                 AppendDiagnosticLog(connection, result);
                 return result;

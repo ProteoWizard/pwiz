@@ -36,7 +36,10 @@ namespace SkylineMcpServer;
 /// </summary>
 public partial class SkylineConnection : IJsonToolService, IDisposable
 {
+    private const int SINGLE_CLIENT_TEST_MILLIS = 2000;
+
     private readonly SkylineJsonToolClient _client;
+    private readonly string _pipeName;
 
     /// <summary>
     /// Identity string from the connected Skyline instance (e.g.,
@@ -62,9 +65,10 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     /// </summary>
     public string LastLog { get; private set; }
 
-    private SkylineConnection(SkylineJsonToolClient client)
+    private SkylineConnection(SkylineJsonToolClient client, string pipeName)
     {
         _client = client;
+        _pipeName = pipeName;
         _client.LoggingEnabled = LoggingEnabled;
     }
 
@@ -171,6 +175,29 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     {
         get => _client.CancellationToken;
         set => _client.CancellationToken = value;
+    }
+
+    /// <summary>
+    /// Returns whether this connection keeps every other client out, which it does in a Skyline from before
+    /// JsonRpcDispatcher. Remove this once those no longer have to be supported (planned for Skyline 27.1).
+    /// </summary>
+    public bool IsSingleClient()
+    {
+        try
+        {
+            using (SkylineJsonToolClient.Connect(_pipeName, SINGLE_CLIENT_TEST_MILLIS))
+            {
+                return false;
+            }
+        }
+        catch (TimeoutException)
+        {
+            return true;
+        }
+        catch (IOException)
+        {
+            return false; // Skyline has exited, which ends the call too
+        }
     }
 
     /// <summary>
@@ -301,7 +328,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
         try
         {
             var client = SkylineJsonToolClient.Connect(info.PipeName);
-            return (new SkylineConnection(client) { SkylineVersion = info.SkylineVersion }, null);
+            return (new SkylineConnection(client, info.PipeName) { SkylineVersion = info.SkylineVersion }, null);
         }
         catch (TimeoutException)
         {
