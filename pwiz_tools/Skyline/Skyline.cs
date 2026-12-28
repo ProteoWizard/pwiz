@@ -2549,8 +2549,8 @@ namespace pwiz.Skyline
         private static AuditLogEntry DocumentSettingsLogFunction(SrmDocumentPair docPair)
         {
             var entry = AuditLogEntry.SettingsLogFunction(docPair);
-            var oldUri = docPair.OldDoc.Settings.DataSettings.AuditLogPanoramaUri;
-            var newUri = docPair.NewDoc.Settings.DataSettings.AuditLogPanoramaUri;
+            var oldUri = docPair.OldDoc.Settings.DataSettings.AuditLogSettings?.PanoramaUri;
+            var newUri = docPair.NewDoc.Settings.DataSettings.AuditLogSettings?.PanoramaUri;
             if (Equals(oldUri, newUri))
                 return entry;
             var recordingChange = newUri != null

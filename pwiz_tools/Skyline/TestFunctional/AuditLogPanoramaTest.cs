@@ -109,7 +109,7 @@ namespace pwiz.SkylineTestFunctional
             WaitForDocumentLoaded();
             var document = SkylineWindow.Document;
             Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(document));
-            Assert.IsFalse(File.ReadAllText(SkylineWindow.DocumentFilePath).Contains("audit_log_panorama_uri"));
+            Assert.IsFalse(File.ReadAllText(SkylineWindow.DocumentFilePath).Contains("<audit_log_settings"));
             Assert.IsFalse(AuditLogHashAlgorithm.IsSha256(document.AuditLog.RootHash));
             Assert.IsTrue(document.AuditLog.AuditLogEntries.Enumerate().All(entry => !AuditLogHashAlgorithm.IsSha256(entry.Hash)));
             Assert.AreEqual(requestCount, _server.RequestCount);
@@ -149,7 +149,7 @@ namespace pwiz.SkylineTestFunctional
 
             PickFolderAndRecord(documentSettingsDlg);
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
-            Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogPanoramaUri);
+            Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogSettings.PanoramaUri);
             Assert.IsTrue(dataSettings.AuditLogging);
             AssertNewestEntryType(nameof(AuditLogMessages.started_recording_on_panorama));
             // Turning audit logging off would end the record, so it must wait until recording stops
@@ -226,7 +226,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(SkylineWindow.ResetDefaultSettings);
             WaitForDocumentLoaded();
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
-            Assert.AreEqual(boundSettings.AuditLogPanoramaUri, dataSettings.AuditLogPanoramaUri);
+            Assert.AreEqual(boundSettings.AuditLogSettings, dataSettings.AuditLogSettings);
             Assert.AreEqual(boundSettings.DocumentGuid, dataSettings.DocumentGuid);
             Assert.IsTrue(dataSettings.AuditLogging);
             // The log continues from what the folder holds
@@ -269,7 +269,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
                 filter => filter.ChangeExcludeNTermAAs(3)), true));
             // The stored defaults for new documents never bind them to the folder
-            Assert.IsNull(Settings.Default.SrmSettingsList[0].DataSettings.AuditLogPanoramaUri);
+            Assert.IsNull(Settings.Default.SrmSettingsList[0].DataSettings.AuditLogSettings?.PanoramaUri);
             SaveAndWaitForRecord(docPath, 2);
 
             // Saving again without changes is recognized as the save the server already holds

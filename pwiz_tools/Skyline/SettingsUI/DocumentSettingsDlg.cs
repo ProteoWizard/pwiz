@@ -85,11 +85,12 @@ namespace pwiz.Skyline.SettingsUI
             _metadataRuleSetsListBoxDriver = new SettingsListBoxDriver<MetadataRuleSet>(checkedListBoxRuleSets, Settings.Default.MetadataRuleSets);
             _metadataRuleSetsListBoxDriver.LoadList(dataSettings.MetadataRuleSets);
             _originalSettings = dataSettings;
-            _auditLogMaxFileMegabytes = dataSettings.AuditLogMaxFileMegabytes;
+            var auditLogSettings = dataSettings.AuditLogSettings ?? AuditLogSettings.DEFAULT;
+            _auditLogMaxFileMegabytes = auditLogSettings.MaxFileMegabytes;
             textMaxFileMegabytes.Text = _auditLogMaxFileMegabytes?.ToString(LocalizationHelper.CurrentCulture) ?? string.Empty;
-            _panoramaFolderUri = dataSettings.AuditLogPanoramaUri;
+            _panoramaFolderUri = auditLogSettings.PanoramaUri;
             cbVerifyWithPanorama.Checked = _panoramaFolderUri != null;
-            cbRememberFiles.Checked = dataSettings.AuditLogRememberFiles;
+            cbRememberFiles.Checked = auditLogSettings.RememberFiles;
             cbEnableAuditLogging.Checked = dataSettings.AuditLogging;
             UpdateAuditLogControls();
             UpdateSignatureStatus();
@@ -117,20 +118,19 @@ namespace pwiz.Skyline.SettingsUI
                 .Select(viewName=>viewName.Name));
             var viewSpecs = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id)
                 .Filter(view => selectedViews.Contains(view.Name));
-            if (dataSettings.AuditLogging != EnableAuditLogging)
-            {
-                dataSettings = dataSettings.ChangeAuditLogging(EnableAuditLogging);
-                if (EnableAuditLogging)
-                    dataSettings = dataSettings.ChangeDocumentGuid(_newDocumentGuid);
-            }
+            if (EnableAuditLogging && !dataSettings.AuditLogging)
+                dataSettings = dataSettings.ChangeDocumentGuid(_newDocumentGuid);
+            var auditLogSettings = EnableAuditLogging
+                ? AuditLogSettings.DEFAULT.ChangePanoramaUri(AuditLogPanoramaUri)
+                    .ChangeRememberFiles(RememberFiles)
+                    .ChangeMaxFileMegabytes(_auditLogMaxFileMegabytes)
+                : null;
             return dataSettings.ChangeAnnotationDefs(_annotationsListBoxDriver.Chosen)
                 .ChangeGroupComparisonDefs(_groupComparisonsListBoxDriver.Chosen)
                 .ChangeViewSpecList(viewSpecs)
                 .ChangeListDefs(_listsListBoxDriver.Chosen)
                 .ChangeExtractedMetadata(_metadataRuleSetsListBoxDriver.Chosen)
-                .ChangeAuditLogRememberFiles(RememberFiles)
-                .ChangeAuditLogMaxFileMegabytes(_auditLogMaxFileMegabytes)
-                .ChangeAuditLogPanoramaUri(AuditLogPanoramaUri);
+                .ChangeAuditLogSettings(auditLogSettings);
         }
 
         private void btnAddAnnotation_Click(object sender, System.EventArgs e)
@@ -449,9 +449,9 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         private bool ConfirmStopRecording()
         {
-            return _originalSettings.AuditLogPanoramaUri == null || AuditLogPanoramaUri != null ||
+            return _originalSettings.AuditLogSettings?.PanoramaUri == null || AuditLogPanoramaUri != null ||
                    MultiButtonMsgDlg.Show(this,
-                       string.Format(AuditLogStrings.DocumentSettingsDlg_ConfirmStopRecording_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_, _originalSettings.AuditLogPanoramaUri),
+                       string.Format(AuditLogStrings.DocumentSettingsDlg_ConfirmStopRecording_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_, _originalSettings.AuditLogSettings.PanoramaUri),
                        MessageBoxButtons.YesNo) == DialogResult.Yes;
         }
 

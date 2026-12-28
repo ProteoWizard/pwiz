@@ -19,7 +19,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Xml;
 using System.Xml.Schema;
@@ -45,19 +44,14 @@ namespace pwiz.Skyline.Model.DocSettings
         public static DataSettings DEFAULT = new DataSettings(new AnnotationDef[0]);
         private ImmutableList<AnnotationDef> _annotationDefs;
         private ImmutableList<GroupComparisonDef> _groupComparisonDefs;
-        private bool _auditLogging;
-
-        public const int DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES = 100;
-        private const int NO_LIMIT = -1; // In XML
+        private AuditLogSettings _auditLogSettings;
 
         public DataSettings(IEnumerable<AnnotationDef> annotationDefs)
         {
             _annotationDefs = MakeReadOnly(annotationDefs);
             _groupComparisonDefs = MakeReadOnly(new GroupComparisonDef[0]);
             ViewSpecList = ViewSpecList.EMPTY;
-            AuditLogging = true;
-            AuditLogRememberFiles = true;
-            AuditLogMaxFileMegabytes = DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES;
+            _auditLogSettings = AuditLogSettings.DEFAULT;
             Lists = ImmutableList<ListData>.EMPTY;
             MetadataRuleSets = ImmutableList<MetadataRuleSet>.EMPTY;
             RelativeAbundanceFormatting = RelativeAbundanceFormatting.DEFAULT;
@@ -88,47 +82,6 @@ namespace pwiz.Skyline.Model.DocSettings
 
         [Track]
         public Uri PanoramaPublishUri { get; private set; }
-
-        /// <summary>
-        /// Panorama folder that records this document's audit log for 21 CFR Part 11: each save sends the hashes of
-        /// the audit log entries there, and opening the document checks it against what the folder recorded.
-        /// Null when the document is not bound to a folder.
-        /// </summary>
-        [Track]
-        public Uri AuditLogPanoramaUri { get; private set; }
-
-        /// <summary>
-        /// True if the audit log keeps the contents of files that are used to change the document
-        /// (<see cref="AuditLog.AuditLogFile"/>). It always has their path, size and hash.
-        /// </summary>
-        [Track]
-        public bool AuditLogRememberFiles { get; private set; }
-
-        public DataSettings ChangeAuditLogRememberFiles(bool rememberFiles)
-        {
-            return ChangeProp(ImClone(this), im => im.AuditLogRememberFiles = rememberFiles);
-        }
-
-        /// <summary>
-        /// The size of the largest file whose contents are kept, or null if there is no limit.
-        /// </summary>
-        [Track(logValueProperty: nameof(AuditLogMaxFileMegabytesLogText))]
-        public int? AuditLogMaxFileMegabytes { get; private set; }
-
-        public string AuditLogMaxFileMegabytesLogText
-        {
-            get
-            {
-                return AuditLogMaxFileMegabytes?.ToString(CultureInfo.InvariantCulture) ??
-                       AuditLogTokens.FromLocalizedText(AuditLogStrings.ResourceManager,
-                           AuditLogStrings.DataSettings_AuditLogMaxFileMegabytes_No_limit);
-            }
-        }
-
-        public DataSettings ChangeAuditLogMaxFileMegabytes(int? megabytes)
-        {
-            return ChangeProp(ImClone(this), im => im.AuditLogMaxFileMegabytes = megabytes);
-        }
 
         [TrackChildren]
         public ImmutableList<MetadataRuleSet> MetadataRuleSets
@@ -164,9 +117,22 @@ namespace pwiz.Skyline.Model.DocSettings
         [Track]
         public bool AuditLogging
         {
-            get { return (ProgramContext.FunctionalTest && !AuditLogList.IgnoreTestChecks) || _auditLogging; }
+            get { return AuditLogSettings != null; }
+        }
 
-            private set { _auditLogging = value; }
+        /// <summary>
+        /// Null if the document does not have audit logging. Functional tests always have it, so that they
+        /// verify the log entries of everything they do.
+        /// </summary>
+        [TrackChildren]
+        public AuditLogSettings AuditLogSettings
+        {
+            get
+            {
+                return _auditLogSettings ?? (ProgramContext.FunctionalTest && !AuditLogList.IgnoreTestChecks
+                    ? AuditLogSettings.DEFAULT
+                    : null);
+            }
         }
 
         /// <summary>
@@ -174,7 +140,7 @@ namespace pwiz.Skyline.Model.DocSettings
         /// </summary>
         public bool IsAuditLoggingEnabled
         {
-            get { return _auditLogging; }
+            get { return _auditLogSettings != null; }
         }
 
         public string DocumentGuid { get; private set; }
@@ -202,16 +168,17 @@ namespace pwiz.Skyline.Model.DocSettings
             return ChangeProp(ImClone(this), im => im.PanoramaPublishUri = newUri);
         }
 
-        public DataSettings ChangeAuditLogPanoramaUri(Uri newUri)
-        {
-            if (newUri != null && !newUri.IsWellFormedOriginalString())
-                throw new ArgumentException(string.Format(DocSettingsResources.DataSettings_ChangePanoramaPublishUri_The_URI__0__is_not_well_formed_, newUri));
-            return ChangeProp(ImClone(this), im => im.AuditLogPanoramaUri = newUri);
-        }
-
         public DataSettings ChangeAuditLogging(bool enabled)
         {
-            return ChangeProp(ImClone(this), im => im.AuditLogging = enabled);
+            return ChangeProp(ImClone(this),
+                im => im._auditLogSettings = enabled ? AuditLogSettings ?? AuditLogSettings.DEFAULT : null);
+        }
+
+        public DataSettings ChangeAuditLogSettings(AuditLogSettings auditLogSettings)
+        {
+            if (Equals(auditLogSettings, AuditLogSettings))
+                return this;
+            return ChangeProp(ImClone(this), im => im._auditLogSettings = auditLogSettings);
         }
 
         public DataSettings ChangeDocumentGuid()
@@ -294,16 +261,10 @@ namespace pwiz.Skyline.Model.DocSettings
             string uri = reader.GetAttribute(Attr.panorama_publish_uri);
             if (!string.IsNullOrEmpty(uri))
                 PanoramaPublishUri = new Uri(uri);
-            string auditLogUri = reader.GetAttribute(Attr.audit_log_panorama_uri);
-            if (!string.IsNullOrEmpty(auditLogUri))
-                AuditLogPanoramaUri = new Uri(auditLogUri);
             string docGuid = reader.GetAttribute(Attr.document_guid);
             if (!string.IsNullOrEmpty(docGuid))
                 DocumentGuid = docGuid;
-            AuditLogging = reader.GetBoolAttribute(Attr.audit_logging);
-            AuditLogRememberFiles = reader.GetBoolAttribute(Attr.audit_log_remember_files, true);
-            var maxFileMegabytes = reader.GetIntAttribute(Attr.audit_log_max_file_mb, DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES);
-            AuditLogMaxFileMegabytes = maxFileMegabytes < 0 ? null : maxFileMegabytes;
+            var auditLogging = reader.GetBoolAttribute(Attr.audit_logging);
 
             var allElements = new List<IXmlSerializable>();
             // Consume tag
@@ -322,16 +283,15 @@ namespace pwiz.Skyline.Model.DocSettings
             MetadataRuleSets = ImmutableList.ValueOf(allElements.OfType<MetadataRuleSet>());
             RelativeAbundanceFormatting = allElements.OfType<RelativeAbundanceFormatting>()
                 .FirstOrDefault() ?? RelativeAbundanceFormatting.DEFAULT;
+            if (auditLogging)
+                _auditLogSettings = allElements.OfType<AuditLogSettings>().FirstOrDefault() ?? AuditLogSettings.DEFAULT;
         }
 
         private enum Attr
         {
             panorama_publish_uri,
             document_guid,
-            audit_logging,
-            audit_log_panorama_uri,
-            audit_log_remember_files,
-            audit_log_max_file_mb
+            audit_logging
         }
 
         public void WriteXml(XmlWriter writer)
@@ -341,11 +301,7 @@ namespace pwiz.Skyline.Model.DocSettings
 //            Assume.IsFalse(string.IsNullOrEmpty(DocumentGuid)); // Should have a document GUID by this point
             if(!string.IsNullOrEmpty(DocumentGuid))
                 writer.WriteAttributeString(Attr.document_guid, DocumentGuid);
-            writer.WriteAttribute(Attr.audit_logging, _auditLogging);
-            if (AuditLogPanoramaUri != null)
-                writer.WriteAttributeIfString(Attr.audit_log_panorama_uri, AuditLogPanoramaUri.ToString());
-            writer.WriteAttribute(Attr.audit_log_remember_files, AuditLogRememberFiles, true);
-            writer.WriteAttribute(Attr.audit_log_max_file_mb, AuditLogMaxFileMegabytes ?? NO_LIMIT, DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES);
+            writer.WriteAttribute(Attr.audit_logging, IsAuditLoggingEnabled);
             var elements = AnnotationDefs.Cast<IXmlSerializable>()
                 .Concat(GroupComparisonDefs)
                 .Concat(Lists)
@@ -359,6 +315,11 @@ namespace pwiz.Skyline.Model.DocSettings
             {
                 elements = elements.Append(RelativeAbundanceFormatting);
             }
+
+            if (_auditLogSettings != null && !Equals(_auditLogSettings, AuditLogSettings.DEFAULT))
+            {
+                elements = elements.Append(_auditLogSettings);
+            }
             writer.WriteElements(elements, GetElementHelpers());
         }
 
@@ -371,7 +332,8 @@ namespace pwiz.Skyline.Model.DocSettings
                 new XmlElementHelperSuper<ViewSpecList, IXmlSerializable>(),
                 new XmlElementHelperSuper<ListData, IXmlSerializable>(),
                 new XmlElementHelperSuper<MetadataRuleSet, IXmlSerializable>(),
-                new XmlElementHelperSuper<RelativeAbundanceFormatting, IXmlSerializable>()
+                new XmlElementHelperSuper<RelativeAbundanceFormatting, IXmlSerializable>(),
+                new XmlElementHelperSuper<AuditLogSettings, IXmlSerializable>()
             };
         }
         #endregion
@@ -385,10 +347,7 @@ namespace pwiz.Skyline.Model.DocSettings
                    && Equals(other._groupComparisonDefs, _groupComparisonDefs)
                    && Equals(ViewSpecList, other.ViewSpecList)
                    && Equals(PanoramaPublishUri, other.PanoramaPublishUri)
-                   && Equals(AuditLogPanoramaUri, other.AuditLogPanoramaUri)
-                   && Equals(AuditLogging, other.AuditLogging)
-                   && Equals(AuditLogRememberFiles, other.AuditLogRememberFiles)
-                   && Equals(AuditLogMaxFileMegabytes, other.AuditLogMaxFileMegabytes)
+                   && Equals(AuditLogSettings, other.AuditLogSettings)
                    && Equals(DocumentGuid, other.DocumentGuid)
                    && Equals(Lists, other.Lists)
                    && Equals(MetadataRuleSets, other.MetadataRuleSets)
@@ -411,10 +370,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = result * 397 ^ _groupComparisonDefs.GetHashCode();
                 result = result * 397 ^ ViewSpecList.GetHashCode();
                 result = result * 397 ^ (PanoramaPublishUri == null ? 0 : PanoramaPublishUri.GetHashCode());
-                result = result * 397 ^ (AuditLogPanoramaUri == null ? 0 : AuditLogPanoramaUri.GetHashCode());
-                result = result * 397 ^ AuditLogging.GetHashCode();
-                result = result * 397 ^ AuditLogRememberFiles.GetHashCode();
-                result = result * 397 ^ AuditLogMaxFileMegabytes.GetHashCode();
+                result = result * 397 ^ (AuditLogSettings == null ? 0 : AuditLogSettings.GetHashCode());
                 result = result * 397 ^ (DocumentGuid == null ? 0 : DocumentGuid.GetHashCode());
                 result = result * 397 ^ Lists.GetHashCode();
                 result = result * 397 ^ MetadataRuleSets.GetHashCode();

@@ -4762,7 +4762,7 @@ namespace pwiz.Skyline
                 var recorder = new AuditLogPanoramaRecorder(Settings.Default.ServerList);
                 var state = recorder.RecordSave(doc, outFile, AuditLogPanoramaRecorder.CreateSaveRequest(doc, outFile));
                 outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__,
-                    doc.Settings.DataSettings.AuditLogPanoramaUri);
+                    doc.Settings.DataSettings.AuditLogSettings.PanoramaUri);
                 if (state.AlreadyRecorded)
                     outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_);
             }

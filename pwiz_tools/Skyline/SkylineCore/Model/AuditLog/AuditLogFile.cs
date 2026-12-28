@@ -35,12 +35,13 @@ namespace pwiz.Skyline.Model.AuditLog
     /// <summary>
     /// A file that a change to the document read, such as a FASTA file. Skyline keeps a copy of it in
     /// a folder beside the document, unless the document's settings say not to, and the audit log entry has
-    /// the hash of its contents.
+    /// the hash of its contents. All of the documents in a directory share the folder, so nothing in it can
+    /// be deleted or replaced just because one document does not need it.
     /// </summary>
     public class AuditLogFile
     {
         public const string XML_ROOT = "file";
-        private const string FOLDER_SUFFIX = @"_files";
+        public const string FOLDER_NAME = "AuditLogFiles";
         private const string NEUTRAL_SUFFIX = @"_";
         private const int HASH_PREFIX_LENGTH = 16;
         private const long BYTES_PER_MEGABYTE = 1024 * 1024;
@@ -75,6 +76,11 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         private ImmutableList<string> _folders;
+        /// <summary>
+        /// The copy whose contents were last found to have the right hash, so that saving again does not
+        /// read it again unless it has changed.
+        /// </summary>
+        private (string Path, long Length, DateTime LastWriteTimeUtc) _verifiedCopy;
 
         private AuditLogFile(string path, string storedName, long size, string sha256, params string[] folders)
         {
@@ -92,12 +98,12 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public static AuditLogFile Create(SrmDocument document, string path, CancellationToken cancellationToken)
         {
-            var dataSettings = document.Settings.DataSettings;
-            if (!dataSettings.AuditLogging)
+            var auditLogSettings = document.Settings.DataSettings.AuditLogSettings;
+            if (auditLogSettings == null)
                 return null;
 
             using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            if (!dataSettings.AuditLogRememberFiles || source.Length > dataSettings.AuditLogMaxFileMegabytes * BYTES_PER_MEGABYTE)
+            if (!auditLogSettings.RememberFiles || source.Length > auditLogSettings.MaxFileMegabytes * BYTES_PER_MEGABYTE)
             {
                 var hashOnly = CopyAndHash(source, Stream.Null, cancellationToken, out var hashedSize);
                 return new AuditLogFile(path, null, hashedSize, Convert.ToBase64String(hashOnly));
@@ -125,11 +131,12 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// The folder beside a document that holds the files its audit log refers to.
+        /// The folder beside a document that holds the files its audit log refers to. Its name does not depend
+        /// on the document's, so that renaming the document does not separate it from its files.
         /// </summary>
         public static string GetFolder(string documentPath)
         {
-            return SrmDocument.GetAuditLogPath(documentPath) + FOLDER_SUFFIX;
+            return Path.Combine(Path.GetDirectoryName(documentPath) ?? string.Empty, FOLDER_NAME);
         }
 
         /// <summary>
@@ -146,29 +153,84 @@ namespace pwiz.Skyline.Model.AuditLog
         public string Sha256 { get; }
 
         /// <summary>
-        /// The path to a copy of the file, or null if there is none.
+        /// The path to a copy of the file which still has the contents that the hash is of, or null if there is none.
         /// </summary>
         public string FindCopy()
         {
-            if (StoredName == null)
-                return null;
-            return _folders.Select(folder => Path.Combine(folder, StoredName)).FirstOrDefault(File.Exists);
+            return _folders.Select(FindCopyInFolder).FirstOrDefault(path => path != null);
         }
 
         /// <summary>
-        /// Makes sure that the folder beside a document has a copy of the file. A copy which has been
-        /// lost does not prevent the document from being saved.
+        /// The path to the copy that is beside a document, or null if there is none.
+        /// </summary>
+        public string FindCopy(string documentPath)
+        {
+            return FindCopyInFolder(GetFolder(documentPath));
+        }
+
+        private string FindCopyInFolder(string folder)
+        {
+            return GetPossiblePaths(folder).FirstOrDefault(IsCopy);
+        }
+
+        /// <summary>
+        /// The places in a folder where the copy can be. The second is for when a file with other contents
+        /// has the stored name, which cannot change because the hash of the audit log entry covers it.
+        /// </summary>
+        private IEnumerable<string> GetPossiblePaths(string folder)
+        {
+            if (StoredName == null)
+                yield break;
+            yield return Path.Combine(folder, StoredName);
+            yield return Path.Combine(folder,
+                Convert.ToHexString(Convert.FromBase64String(Sha256)).ToLowerInvariant() + StoredName.Substring(Math.Min(HASH_PREFIX_LENGTH, StoredName.Length)));
+        }
+
+        private bool IsCopy(string path)
+        {
+            var fileInfo = new FileInfo(path);
+            if (!fileInfo.Exists || fileInfo.Length != Size)
+                return false;
+            var candidate = (path, fileInfo.Length, fileInfo.LastWriteTimeUtc);
+            lock (this)
+            {
+                if (_verifiedCopy == candidate)
+                    return true;
+            }
+
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (Convert.ToBase64String(CopyAndHash(stream, Stream.Null, CancellationToken.None, out _)) != Sha256)
+                    return false;
+            }
+            catch (Exception)
+            {
+                // A copy which cannot be read is no better than one which is missing
+                return false;
+            }
+
+            lock (this)
+            {
+                _verifiedCopy = candidate;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Makes sure that the folder beside a document has a copy of the file, without replacing anything
+        /// that is already there. A copy which has been lost does not prevent the document from being saved.
         /// </summary>
         public void SaveCopy(string documentPath)
         {
             if (StoredName == null)
                 return;
-            var folder = GetFolder(documentPath);
-            var target = Path.Combine(folder, StoredName);
-            if (!File.Exists(target))
+            if (FindCopy(documentPath) == null)
             {
+                var folder = GetFolder(documentPath);
                 var source = FindCopy();
-                if (source == null)
+                var target = GetPossiblePaths(folder).FirstOrDefault(path => !File.Exists(path));
+                if (source == null || target == null)
                     return;
                 Directory.CreateDirectory(folder);
                 using var fileSaver = new FileSaver(target);

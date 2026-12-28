@@ -28,6 +28,7 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.SettingsUI;
 using pwiz.SkylineTestUtil;
 
@@ -65,6 +66,7 @@ namespace pwiz.SkylineTestFunctional
         {
             VerifyAssociateProteins();
             VerifyPeakBoundaries();
+            VerifySharedFolder();
             VerifyCommandLine();
             VerifySizeLimit();
         }
@@ -97,8 +99,7 @@ namespace pwiz.SkylineTestFunctional
             var copyPath = TestFilesDirs[0].GetTestPath("Copy.sky");
             RunUI(() => SkylineWindow.SaveDocument(copyPath));
             VerifySavedFile(copyPath, FastaPath, fastaBytes);
-            var storedEntry = Path.GetFileName(AuditLogFile.GetFolder(copyPath)) + "/" +
-                              SkylineWindow.Document.AuditLog.Files.Single().StoredName;
+            var storedEntry = GetZipEntryName(SkylineWindow.Document.AuditLog.Files.Single().StoredName);
             foreach (var complete in new[] { true, false })
             {
                 var zipPath = TestFilesDirs[0].GetTestPath("Shared" + complete + ".sky.zip");
@@ -129,6 +130,99 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.NewDocument());
         }
 
+        /// <summary>
+        /// Verifies that documents in the same directory use the same folder, but only share their own files,
+        /// and that a file in the folder with the wrong contents is neither used nor replaced.
+        /// </summary>
+        private void VerifySharedFolder()
+        {
+            var firstPath = TestFilesDirs[1].GetTestPath("Chrom05.sky");
+            var firstStoredName = ReadNewestFile(firstPath).StoredName;
+            var boundariesBytes = File.ReadAllBytes(BoundariesPath);
+
+            // A second document uses the copy that is already there
+            RunUI(() => SkylineWindow.OpenFile(firstPath));
+            WaitForDocumentLoaded();
+            var secondPath = TestFilesDirs[1].GetTestPath("Second.sky");
+            RunUI(() => SkylineWindow.SaveDocument(secondPath));
+            Assert.AreEqual(AuditLogFile.GetFolder(firstPath), AuditLogFile.GetFolder(secondPath));
+            CollectionAssert.AreEqual(new[] { firstStoredName }, GetStoredNames(secondPath));
+
+            // A file that only the second document used is not shared with the first
+            var secondBoundariesPath = TestFilesDirs[1].GetTestPath("PeakBoundaryUS.csv");
+            RunUI(() => SkylineWindow.ImportPeakBoundariesFile(secondBoundariesPath));
+            RunUI(() => SkylineWindow.SaveDocument());
+            VerifySavedFile(secondPath, secondBoundariesPath, File.ReadAllBytes(secondBoundariesPath));
+            var secondStoredName = ReadNewestFile(secondPath).StoredName;
+            CollectionAssert.AreEquivalent(new[] { firstStoredName, secondStoredName }, GetStoredNames(secondPath));
+            CollectionAssert.AreEquivalent(new[] { firstStoredName, secondStoredName }, ShareAndGetStoredNames("SharedSecond.sky.zip"));
+            RunUI(() => SkylineWindow.OpenFile(firstPath));
+            WaitForDocumentLoaded();
+            CollectionAssert.AreEqual(new[] { firstStoredName }, ShareAndGetStoredNames("SharedFirst.sky.zip"));
+
+            // A renamed document still finds its file
+            RunUI(() => SkylineWindow.NewDocument());
+            var renamedPath = TestFilesDirs[1].GetTestPath("Renamed.sky");
+            File.Move(secondPath, renamedPath);
+            File.Move(SrmDocument.GetAuditLogPath(secondPath), SrmDocument.GetAuditLogPath(renamedPath));
+            var chromatogramsPath = ChromatogramCache.FinalPathForName(secondPath, null);
+            if (File.Exists(chromatogramsPath))
+                File.Move(chromatogramsPath, ChromatogramCache.FinalPathForName(renamedPath, null));
+            RunUI(() => SkylineWindow.OpenFile(renamedPath));
+            WaitForDocumentLoaded();
+            Assert.IsTrue(SkylineWindow.Document.AuditLog.Files.All(file => file.FindCopy() != null));
+
+            // The same length, so that only the hash shows that the contents are different
+            var damagedPath = Path.Combine(AuditLogFile.GetFolder(firstPath), firstStoredName);
+            var damagedBytes = boundariesBytes.ToArray();
+            damagedBytes[0]++;
+            var otherFolderPath = TestFilesDirs[1].GetTestPath(@"Other\Other.sky");
+            Directory.CreateDirectory(Path.GetDirectoryName(otherFolderPath)!);
+            Directory.CreateDirectory(AuditLogFile.GetFolder(otherFolderPath));
+            var otherDamagedPath = Path.Combine(AuditLogFile.GetFolder(otherFolderPath), firstStoredName);
+            File.WriteAllBytes(otherDamagedPath, damagedBytes);
+            RunUI(() => SkylineWindow.SaveDocument(otherFolderPath));
+            CollectionAssert.AreEqual(damagedBytes, File.ReadAllBytes(otherDamagedPath));
+            var otherCopyPath = SkylineWindow.Document.AuditLog.Files
+                .Single(file => file.StoredName == firstStoredName).FindCopy(otherFolderPath);
+            Assert.AreNotEqual(otherDamagedPath, otherCopyPath);
+            CollectionAssert.AreEqual(boundariesBytes, File.ReadAllBytes(otherCopyPath));
+            CollectionAssert.AreEquivalent(new[] { Path.GetFileName(otherCopyPath), secondStoredName },
+                ShareAndGetStoredNames("SharedOther.sky.zip"));
+            // Saving again adds nothing
+            RunUI(() => SkylineWindow.SaveDocument());
+            Assert.AreEqual(3, GetStoredNames(otherFolderPath).Length);
+
+            // A lost copy does not prevent saving
+            RunUI(() => SkylineWindow.OpenFile(firstPath));
+            WaitForDocumentLoaded();
+            File.WriteAllBytes(damagedPath, damagedBytes);
+            Assert.IsNull(SkylineWindow.Document.AuditLog.Files.Single().FindCopy());
+            RunUI(() => SkylineWindow.SaveDocument());
+            CollectionAssert.AreEqual(damagedBytes, File.ReadAllBytes(damagedPath));
+            File.WriteAllBytes(damagedPath, boundariesBytes);
+            RunUI(() => SkylineWindow.NewDocument());
+        }
+
+        private string[] ShareAndGetStoredNames(string zipName)
+        {
+            var zipPath = TestFilesDirs[1].GetTestPath(zipName);
+            RunUI(() => SkylineWindow.ShareDocument(zipPath, new ShareType(true, null)));
+            var folderPrefix = GetZipEntryName(string.Empty);
+            return GetZipEntries(zipPath).Where(name => name.StartsWith(folderPrefix) && name != folderPrefix)
+                .Select(name => name.Substring(folderPrefix.Length)).ToArray();
+        }
+
+        private static string[] GetStoredNames(string documentPath)
+        {
+            return Directory.GetFiles(AuditLogFile.GetFolder(documentPath)).Select(Path.GetFileName).ToArray();
+        }
+
+        private static string GetZipEntryName(string storedName)
+        {
+            return AuditLogFile.FOLDER_NAME + "/" + storedName;
+        }
+
         private void VerifyCommandLine()
         {
             var fastaDocumentPath = TestFilesDirs[0].GetTestPath("CommandLineFasta.sky");
@@ -148,7 +242,7 @@ namespace pwiz.SkylineTestFunctional
         {
             RunUI(() => SkylineWindow.OpenFile(TestFilesDirs[1].GetTestPath("CommandLineBoundaries.sky")));
             WaitForDocumentLoaded();
-            Assert.AreEqual(DataSettings.DEFAULT_AUDIT_LOG_MAX_FILE_MEGABYTES, GetMaxMegabytes());
+            Assert.AreEqual(AuditLogSettings.DEFAULT_MAX_FILE_MEGABYTES, GetMaxMegabytes());
             // A file over the limit has a hash but no copy
             SetMaxMegabytes(0);
             var documentPath = TestFilesDirs[1].GetTestPath("Limit.sky");
@@ -160,8 +254,7 @@ namespace pwiz.SkylineTestFunctional
             var file = ReadNewestFile(documentPath);
             Assert.IsNull(file.StoredName);
             Assert.AreEqual(Convert.ToBase64String(SHA256.HashData(File.ReadAllBytes(largeFilePath))), file.Sha256);
-            Assert.IsFalse(Directory.GetFiles(AuditLogFile.GetFolder(documentPath))
-                .Any(path => path.EndsWith(Path.GetFileName(largeFilePath))));
+            Assert.IsFalse(GetStoredNames(documentPath).Any(name => name.EndsWith(Path.GetFileName(largeFilePath))));
 
             // The limit is in the document
             RunUI(() => SkylineWindow.NewDocument());
@@ -202,12 +295,15 @@ namespace pwiz.SkylineTestFunctional
                 dlg.RememberFiles = rememberFiles;
                 dlg.OkDialog();
             });
-            Assert.AreEqual(rememberFiles, SkylineWindow.Document.Settings.DataSettings.AuditLogRememberFiles);
+            Assert.AreEqual(rememberFiles, SkylineWindow.Document.Settings.DataSettings.AuditLogSettings.RememberFiles);
+            var logText = SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.ToString();
+            StringAssert.Contains(logText, PropertyNames.DataSettings_AuditLogSettings);
+            StringAssert.Contains(logText, PropertyNames.AuditLogSettings_RememberFiles);
         }
 
         private static int? GetMaxMegabytes()
         {
-            return SkylineWindow.Document.Settings.DataSettings.AuditLogMaxFileMegabytes;
+            return SkylineWindow.Document.Settings.DataSettings.AuditLogSettings.MaxFileMegabytes;
         }
 
         private static void SetMaxMegabytes(int? maxMegabytes)

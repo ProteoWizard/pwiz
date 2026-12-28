@@ -682,29 +682,38 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Audit log.
+        /// </summary>
+        public static string DataSettings_AuditLogSettings {
+            get {
+                return ResourceManager.GetString("DataSettings_AuditLogSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Maximum size of imported files to remember (MB).
         /// </summary>
-        public static string DataSettings_AuditLogMaxFileMegabytes {
+        public static string AuditLogSettings_MaxFileMegabytes {
             get {
-                return ResourceManager.GetString("DataSettings_AuditLogMaxFileMegabytes", resourceCulture);
+                return ResourceManager.GetString("AuditLogSettings_MaxFileMegabytes", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Audit log Panorama folder.
+        ///   Looks up a localized string similar to Panorama folder.
         /// </summary>
-        public static string DataSettings_AuditLogPanoramaUri {
+        public static string AuditLogSettings_PanoramaUri {
             get {
-                return ResourceManager.GetString("DataSettings_AuditLogPanoramaUri", resourceCulture);
+                return ResourceManager.GetString("AuditLogSettings_PanoramaUri", resourceCulture);
             }
         }
 
         /// <summary>
         ///   Looks up a localized string similar to Remember contents of imported files.
         /// </summary>
-        public static string DataSettings_AuditLogRememberFiles {
+        public static string AuditLogSettings_RememberFiles {
             get {
-                return ResourceManager.GetString("DataSettings_AuditLogRememberFiles", resourceCulture);
+                return ResourceManager.GetString("AuditLogSettings_RememberFiles", resourceCulture);
             }
         }
         

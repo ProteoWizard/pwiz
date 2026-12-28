@@ -1472,14 +1472,17 @@
   <data name="DataSettings_AuditLogging" xml:space="preserve">
     <value>Audit logging</value>
   </data>
-  <data name="DataSettings_AuditLogMaxFileMegabytes" xml:space="preserve">
+  <data name="DataSettings_AuditLogSettings" xml:space="preserve">
+    <value>Audit log</value>
+  </data>
+  <data name="AuditLogSettings_MaxFileMegabytes" xml:space="preserve">
     <value>Maximum size of imported files to remember (MB)</value>
   </data>
-  <data name="DataSettings_AuditLogRememberFiles" xml:space="preserve">
+  <data name="AuditLogSettings_RememberFiles" xml:space="preserve">
     <value>Remember contents of imported files</value>
   </data>
-  <data name="DataSettings_AuditLogPanoramaUri" xml:space="preserve">
-    <value>Audit log Panorama folder</value>
+  <data name="AuditLogSettings_PanoramaUri" xml:space="preserve">
+    <value>Panorama folder</value>
   </data>
   <data name="ListData_Rows" xml:space="preserve">
     <value>Rows</value>

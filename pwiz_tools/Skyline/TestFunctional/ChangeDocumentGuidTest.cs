@@ -22,6 +22,7 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.SettingsUI;
 using pwiz.SkylineTestUtil;
 
@@ -139,6 +140,8 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(confirmDlg, confirmDlg.ClickYes);
             WaitForClosedForm(documentSettingsDlg);
             Assert.IsFalse(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+            Assert.IsNull(SkylineWindow.Document.Settings.DataSettings.AuditLogSettings);
+            AssertEx.Serializable(SkylineWindow.Document);
             Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
 
             documentSettingsDlg = ShowAuditLogSettings();
@@ -149,6 +152,7 @@ namespace pwiz.SkylineTestFunctional
             });
             OkDialog(documentSettingsDlg, documentSettingsDlg.OkDialog);
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+            Assert.AreEqual(AuditLogSettings.DEFAULT, SkylineWindow.Document.Settings.DataSettings.AuditLogSettings);
             Assert.AreNotEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
         }
 

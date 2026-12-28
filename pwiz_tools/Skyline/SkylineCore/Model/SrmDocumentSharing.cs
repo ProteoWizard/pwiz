@@ -495,12 +495,11 @@ namespace pwiz.Skyline.Model
             if (File.Exists(auditLogPath))
             {
                 zip.AddFile(auditLogPath);
-                var folder = AuditLogFile.GetFolder(docFilePath);
-                foreach (var path in Document.AuditLog.Files.Where(file => file.StoredName != null)
-                             .Select(file => Path.Combine(folder, file.StoredName)))
+                // Other documents may have files in the same folder
+                foreach (var path in Document.AuditLog.Files.Select(file => file.FindCopy(docFilePath))
+                             .Where(path => path != null).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    if (File.Exists(path))
-                        zip.AddFile(path, Path.GetFileName(folder));
+                    zip.AddFile(path, AuditLogFile.FOLDER_NAME);
                 }
             }
         }

@@ -203,7 +203,7 @@
   <data name="UnrecognizedPeptides" xml:space="preserve">
     <value>Unrecognized peptides</value>
   </data>
-  <data name="DataSettings_AuditLogMaxFileMegabytes_No_limit" xml:space="preserve">
+  <data name="AuditLogSettings_MaxFileMegabytes_No_limit" xml:space="preserve">
     <value>No limit</value>
   </data>
   <data name="Empty" xml:space="preserve">

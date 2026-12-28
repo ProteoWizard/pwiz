@@ -49,7 +49,7 @@ namespace pwiz.Skyline.Model.AuditLog
     }
 
     /// <summary>
-    /// Records saves of documents bound to a Panorama folder (<see cref="DocSettings.DataSettings.AuditLogPanoramaUri"/>).
+    /// Records saves of documents bound to a Panorama folder (<see cref="DocSettings.AuditLogSettings.PanoramaUri"/>).
     /// Keeps no state of its own: each save sends the whole audit log chain written to disk, and the folder records
     /// whatever it does not already hold, so a save made while the server could not be reached is caught up by the
     /// next one.
@@ -73,7 +73,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public static bool IsBound(SrmDocument document)
         {
-            return document.Settings.DataSettings.AuditLogPanoramaUri != null;
+            return document.Settings.DataSettings.AuditLogSettings?.PanoramaUri != null;
         }
 
         /// <summary>
@@ -95,7 +95,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public RecordedAuditLogState RecordSave(SrmDocument document, string documentPath, AuditLogAnchorRequest request)
         {
             request.SkydHash = HashResultsFile(documentPath);
-            return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri).Record(request);
+            return GetClient(document.Settings.DataSettings.AuditLogSettings.PanoramaUri).Record(request);
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public RecordedAuditLogState GetRecordedState(SrmDocument document)
         {
-            return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri)
+            return GetClient(document.Settings.DataSettings.AuditLogSettings.PanoramaUri)
                 .GetRecordedState(document.Settings.DataSettings.DocumentGuid);
         }
 
