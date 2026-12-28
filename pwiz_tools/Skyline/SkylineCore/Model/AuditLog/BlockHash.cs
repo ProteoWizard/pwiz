@@ -110,7 +110,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
     /// <summary>
     /// Audit log hash algorithms. Format <see cref="DocumentFormat.SHA256_LOG_HASH"/> and later hash the document,
-    /// the root and new entries with SHA-256; earlier formats use SHA-1, which no longer resists collisions.
+    /// the root and all entries with SHA-256; earlier formats use SHA-1, which no longer resists collisions.
     /// </summary>
     public static class AuditLogHashAlgorithm
     {
@@ -122,8 +122,7 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// True when a stored hash was made with SHA-256. Entries keep the algorithm they were first saved with, so
-        /// hashes already recorded elsewhere (Panorama) stay valid.
+        /// True when a stored hash was made with SHA-256.
         /// </summary>
         public static bool IsSha256(Hash hash)
         {

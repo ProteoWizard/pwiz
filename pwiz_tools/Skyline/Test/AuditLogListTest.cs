@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -214,38 +215,34 @@ namespace pwiz.SkylineTest
                 headEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(i), SrmDocument.DOCUMENT_TYPE.proteomic, @"old" + i)
                     .ChangeParent(headEntry);
             }
-            var olderFormat = new AuditLogList(headEntry).RecalculateHashValues(DocumentFormat.VERSION_26_11, null);
-            var olderHashes = olderFormat.AuditLogEntries.Enumerate().Select(entry => entry.Hash).ToList();
-            Assert.IsTrue(olderHashes.All(hash => !AuditLogHashAlgorithm.IsSha256(hash)));
-            Assert.IsFalse(AuditLogHashAlgorithm.IsSha256(olderFormat.RootHash));
+            // Format 26.12 has the message text of the current format, but SHA-1 hashes
+            var olderFormat = new AuditLogList(headEntry).RecalculateHashValues(DocumentFormat.VERSION_26_12, null);
+            VerifyHashAlgorithm(olderFormat, false);
 
-            // Saved in the current format, saved entries are still hashed with SHA-1, but of the message text, and a
-            // new entry gets SHA-256
+            // Saved in the current format, everything is hashed with SHA-256
             var newEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(3), SrmDocument.DOCUMENT_TYPE.proteomic, @"new")
                 .ChangeParent(olderFormat.AuditLogEntries);
             var upgraded = new AuditLogList(newEntry).RecalculateHashValues(DocumentFormat.CURRENT, null);
-            var upgradedEntries = upgraded.AuditLogEntries.Enumerate().ToList();
-            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgradedEntries[0].Hash));
-            var upgradedHashes = upgradedEntries.Skip(1).Select(entry => entry.Hash).ToList();
-            Assert.IsTrue(upgradedHashes.All(hash => !AuditLogHashAlgorithm.IsSha256(hash)));
-            CollectionAssert.AreNotEqual(olderHashes, upgradedHashes);
-            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgraded.RootHash));
-            upgraded.VerifyHashValues();
-            // Saving again in the current format changes no hash, since Panorama may hold them
-            CollectionAssert.AreEqual(upgradedEntries.Select(entry => entry.Hash).ToList(),
-                upgraded.RecalculateHashValues(DocumentFormat.CURRENT, null).AuditLogEntries.Enumerate().Select(entry => entry.Hash).ToList());
+            VerifyHashAlgorithm(upgraded, true);
 
-            // An entry after a SHA-256 entry is always SHA-256, even if its stored hash claims SHA-1
-            var newerEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(4), SrmDocument.DOCUMENT_TYPE.proteomic, @"newer")
-                .ChangeParent(upgraded.AuditLogEntries);
-            var weakHash = newerEntry.GetAuditLogHash(DocumentFormat.CURRENT, upgradedEntries[0].Hash, false);
-            var rehashed = new AuditLogList(newerEntry.ChangeHash(weakHash)).RecalculateHashValues(DocumentFormat.CURRENT, null);
-            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(rehashed.AuditLogEntries.Hash));
+            // Saving again in the current format changes no hash, since Panorama may hold them
+            CollectionAssert.AreEqual(GetEntryHashes(upgraded), GetEntryHashes(upgraded.RecalculateHashValues(DocumentFormat.CURRENT, null)));
 
             // Saved in an older format, everything is SHA-1 again so older Skyline can verify it
-            var downgraded = upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_11, null);
-            Assert.IsTrue(downgraded.AuditLogEntries.Enumerate().All(entry => !AuditLogHashAlgorithm.IsSha256(entry.Hash)));
-            downgraded.VerifyHashValues();
+            VerifyHashAlgorithm(upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_12, null), false);
+            VerifyHashAlgorithm(upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_11, null), false);
+        }
+
+        private static List<Hash> GetEntryHashes(AuditLogList auditLog)
+        {
+            return auditLog.AuditLogEntries.Enumerate().Select(entry => entry.Hash).ToList();
+        }
+
+        private static void VerifyHashAlgorithm(AuditLogList auditLog, bool sha256)
+        {
+            Assert.AreEqual(sha256, AuditLogHashAlgorithm.IsSha256(auditLog.RootHash));
+            Assert.IsTrue(GetEntryHashes(auditLog).All(hash => sha256 == AuditLogHashAlgorithm.IsSha256(hash)));
+            auditLog.VerifyHashValues();
         }
 
         [TestMethod]

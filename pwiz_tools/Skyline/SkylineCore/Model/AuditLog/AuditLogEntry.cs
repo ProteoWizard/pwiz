@@ -206,11 +206,9 @@ namespace pwiz.Skyline.Model.AuditLog
             var hashes = new List<Hash>();
             Hash parentHash = null;
             AuditLogEntry parentEntry = AuditLogEntry.ROOT;
-            bool parentSha256 = false;
             foreach (var auditLogEntry in AuditLogEntries.Enumerate().Reverse())
             {
-                parentSha256 = UsesSha256(auditLogEntry, parentSha256, documentFormat);
-                Hash hash = auditLogEntry.GetAuditLogHash(documentFormat, parentHash, parentSha256);
+                Hash hash = auditLogEntry.GetAuditLogHash(documentFormat, parentHash);
                 parentEntry = auditLogEntry.ChangeParent(parentEntry).ChangeHash(hash);
                 hashes.Add(hash);
                 parentHash = hash;
@@ -225,20 +223,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 im.RootHash = rootHash;
                 im.AuditLogEntries = parentEntry;
             });
-        }
-
-        /// <summary>
-        /// An entry already saved keeps the algorithm it was hashed with, though not its hash when it was saved in a
-        /// format before <see cref="DocumentFormat.AUDIT_LOG_MESSAGE_TEXT"/>, which hashed other text.
-        /// New entries use the format's algorithm. A format older than SHA-256 rehashes everything with SHA-1, so the
-        /// Skyline versions that read it can verify it. Once an entry uses SHA-256 every later one does, so an entry
-        /// cannot be replaced by a weaker SHA-1 one.
-        /// </summary>
-        private static bool UsesSha256(AuditLogEntry entry, bool parentSha256, DocumentFormat documentFormat)
-        {
-            if (!AuditLogHashAlgorithm.UsesSha256(documentFormat))
-                return false;
-            return parentSha256 || entry.Hash == null || AuditLogHashAlgorithm.IsSha256(entry.Hash);
         }
 
         public void Validate()
@@ -1630,12 +1614,12 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im._enExtraInfo = ComputeEnExtraInfo());
         }
 
-        public byte[] GetAuditLogHash(DocumentFormat docFormat, Hash parentHash, bool sha256)
+        public byte[] GetAuditLogHash(DocumentFormat docFormat, Hash parentHash)
         {
             if (User == null || UndoRedo == null || Summary == null || _allInfoNoUndoRedo == null)
                 return null;
 
-            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(sha256))
+            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(AuditLogHashAlgorithm.UsesSha256(docFormat)))
             {
                 var enc = Encoding.UTF8;
                 var encodedBytes = new List<byte[]>(7+_allInfoNoUndoRedo.Count());
