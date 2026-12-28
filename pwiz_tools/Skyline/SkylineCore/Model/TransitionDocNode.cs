@@ -310,7 +310,7 @@ namespace pwiz.Skyline.Model
             string ionName = Transition.IsPrecursor()
                 ? labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.IonTypeExtension_LOCALIZED_VALUES_precursor))
                 : Transition.IonType.GetLocalizedString() + Transition.Ordinal;
-            return HasLoss ? string.Format(@"{0} -{1}", ionName, labelFormat.Number(Math.Round(Losses.Mass, 1))) : ionName;
+            return HasLoss ? string.Format(@"{0} -{1}", ionName, labelFormat.Number(Losses.Mass, @"0.#")) : ionName;
         }
 
         public TransitionLibInfo LibInfo { get; private set; }

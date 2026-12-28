@@ -334,19 +334,19 @@
     <value>Removed all peaks from {0:msg} in replicate "{1}"</value>
   </data>
   <data name="picked_peak" xml:space="preserve">
-    <value>Picked peak {0:msg} in "{1}" at {2:double}</value>
+    <value>Picked peak {0:msg} in "{1}" at {2:double:0.0}</value>
   </data>
   <data name="changed_peak_end" xml:space="preserve">
-    <value>Changed end time of peak {0:msg} in "{1}" from {2:double} to {3:double}</value>
+    <value>Changed end time of peak {0:msg} in "{1}" from {2:double:0.00} to {3:double:0.00}</value>
   </data>
   <data name="changed_peak_end_all" xml:space="preserve">
-    <value>Changed end time of all peaks of {0:msg} in "{1}" from {2:double} to {3:double}</value>
+    <value>Changed end time of all peaks of {0:msg} in "{1}" from {2:double:0.00} to {3:double:0.00}</value>
   </data>
   <data name="changed_peak_start" xml:space="preserve">
-    <value>Changed start time of peak {0:msg} in "{1}" to from {2:double} to {3:double}</value>
+    <value>Changed start time of peak {0:msg} in "{1}" to from {2:double:0.00} to {3:double:0.00}</value>
   </data>
   <data name="changed_peak_start_all" xml:space="preserve">
-    <value>Changed start time of all peaks of {0:msg} in "{1}" from {2:double} to {3:double}</value>
+    <value>Changed start time of all peaks of {0:msg} in "{1}" from {2:double:0.00} to {3:double:0.00}</value>
   </data>
   <data name="changed_peak_bounds" xml:space="preserve">
     <value>Changed peak bounds</value>

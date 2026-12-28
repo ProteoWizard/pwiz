@@ -63,12 +63,23 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
-        /// Log text for a number, written with a .NET format string such as "F04", or the
-        /// shortest round-trip text for a null format.
+        /// Log text for a number written in the invariant culture, displayed with a .NET format
+        /// string such as "F04". The log text holds the number as it is given. The format cannot
+        /// have colons, braces or backslashes.
+        /// </summary>
+        public static string Number(string invariantText, string format)
+        {
+            return Message(@"{" + invariantText + @":double:" + format + @"}");
+        }
+
+        /// <summary>
+        /// Log text that holds all of the digits of a number, displayed with a .NET format string
+        /// such as "F04", or with all of its digits for a null format.
         /// </summary>
         public static string Number(double value, string format = null)
         {
-            return Number(value.ToString(format, CultureInfo.InvariantCulture));
+            var invariantText = value.ToString(CultureInfo.InvariantCulture);
+            return format == null ? Number(invariantText) : Number(invariantText, format);
         }
 
         /// <summary>

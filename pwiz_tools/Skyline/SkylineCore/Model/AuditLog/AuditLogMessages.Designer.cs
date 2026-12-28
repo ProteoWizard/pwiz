@@ -313,7 +313,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed end time of peak {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed end time of peak {0:msg} in &quot;{1}&quot; from {2:double:0.00} to {3:double:0.00}.
         /// </summary>
         public static string changed_peak_end {
             get {
@@ -322,7 +322,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed end time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed end time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double:0.00} to {3:double:0.00}.
         /// </summary>
         public static string changed_peak_end_all {
             get {
@@ -331,7 +331,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed start time of peak {0:msg} in &quot;{1}&quot; to from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed start time of peak {0:msg} in &quot;{1}&quot; to from {2:double:0.00} to {3:double:0.00}.
         /// </summary>
         public static string changed_peak_start {
             get {
@@ -340,7 +340,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changed start time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double} to {3:double}.
+        ///   Looks up a localized string similar to Changed start time of all peaks of {0:msg} in &quot;{1}&quot; from {2:double:0.00} to {3:double:0.00}.
         /// </summary>
         public static string changed_peak_start_all {
             get {
@@ -1060,7 +1060,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Picked peak {0:msg} in &quot;{1}&quot; at {2:double}.
+        ///   Looks up a localized string similar to Picked peak {0:msg} in &quot;{1}&quot; at {2:double:0.0}.
         /// </summary>
         public static string picked_peak {
             get {

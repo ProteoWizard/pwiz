@@ -33,8 +33,9 @@ namespace pwiz.Skyline.Model.AuditLog
     /// template are numbered in the order they appear in the English text, so that this says the
     /// template is "Removed {0:int} empty peptides" and its argument is 12.
     /// <para>What is in braces is a value, a colon and its type. The type follows the last colon,
-    /// so a value may hold colons. A string has no type unless it holds a colon, as in
-    /// "{a:b:string}". A nested message is written the same way inside its braces, as in
+    /// so a value may hold colons. A number may have a format after its type, as in
+    /// "{1.723:double:0.00}", which is how it is shown. A string has no type unless it holds a
+    /// colon, as in "{a:b:string}". A nested message is written the same way inside its braces, as in
     /// "{Peptide Settings:msg}", and a list as its items, each in braces, as in
     /// "{{a}{b}:list}". Anywhere, a backslash or a brace that is only text has a backslash before
     /// it, and a control character, which XML cannot hold, is "\x" and four hex digits.</para>
@@ -96,7 +97,14 @@ namespace pwiz.Skyline.Model.AuditLog
                     type = null;
             }
             if (type != null)
+            {
                 result.Append(TYPE_SEPARATOR).Append(type.Name);
+                if (type.Format != null)
+                {
+                    result.Append(TYPE_SEPARATOR);
+                    AppendEscaped(result, type.Format);
+                }
+            }
             result.Append('}');
         }
 
@@ -210,7 +218,10 @@ namespace pwiz.Skyline.Model.AuditLog
             /// The text since the last argument.
             /// </summary>
             private readonly StringBuilder _text = new StringBuilder();
-            private int _typeSeparator = -1;
+            /// <summary>
+            /// The positions of the colons in the text since the last argument that were not escaped.
+            /// </summary>
+            private readonly List<int> _typeSeparators = new List<int>();
 
             public void AppendChar(char c)
             {
@@ -219,7 +230,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
             public void AppendTypeSeparator()
             {
-                _typeSeparator = _text.Length;
+                _typeSeparators.Add(_text.Length);
                 _text.Append(TYPE_SEPARATOR);
             }
 
@@ -234,7 +245,7 @@ namespace pwiz.Skyline.Model.AuditLog
             {
                 _template.Append(AuditLogMessage.EscapeTemplateText(_text.ToString()));
                 _text.Clear();
-                _typeSeparator = -1;
+                _typeSeparators.Clear();
             }
 
             public AuditLogMessage ToMessage()
@@ -245,19 +256,37 @@ namespace pwiz.Skyline.Model.AuditLog
 
             public Argument ToArgument()
             {
-                var type = ArgumentType.STRING;
-                if (_typeSeparator >= 0)
-                {
-                    // A type of a later version shows as the text of its value
-                    type = ArgumentType.FromName(_text.ToString(_typeSeparator + 1, _text.Length - _typeSeparator - 1)) ??
-                           ArgumentType.STRING;
-                    _text.Length = _typeSeparator;
-                }
+                var type = RemoveType();
                 if (type == ArgumentType.LIST)
                     return new Argument(type, new LocalizableList(_arguments.Select(argument => argument.Value)));
                 if (type == ArgumentType.MESSAGE || _arguments.Count > 0)
                     return new Argument(ArgumentType.MESSAGE, ToMessage());
                 return new Argument(type, type.ParseArgument(_text.ToString()));
+            }
+
+            /// <summary>
+            /// Removes the type, and any format, from the end of the text.
+            /// </summary>
+            private ArgumentType RemoveType()
+            {
+                if (_typeSeparators.Count == 0)
+                    return ArgumentType.STRING;
+                var separator = _typeSeparators[_typeSeparators.Count - 1];
+                var lastPart = _text.ToString(separator + 1, _text.Length - separator - 1);
+                var type = ArgumentType.FromName(lastPart);
+                if (type == null && _typeSeparators.Count > 1)
+                {
+                    var formatSeparator = separator;
+                    var typeSeparator = _typeSeparators[_typeSeparators.Count - 2];
+                    if (_text.ToString(typeSeparator + 1, formatSeparator - typeSeparator - 1) == ArgumentType.DOUBLE.Name)
+                    {
+                        type = ArgumentType.FormattedDouble(lastPart);
+                        separator = typeSeparator;
+                    }
+                }
+                _text.Length = separator;
+                // A type of a later version shows as the text of its value
+                return type ?? ArgumentType.STRING;
             }
         }
     }

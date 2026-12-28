@@ -28,22 +28,14 @@ namespace pwiz.Skyline.Model.AuditLog
                     return AuditLogParseHelper.GetParseString(ParseStringType.primitive, objStr);
                 else if (type == typeof(float) || type == typeof(double))
                 {
-                    string decimalText;
-                    if (decimalPlaces.HasValue)
-                    {
-                        string format = @"0." + new string('#', decimalPlaces.Value);
-                        string replacementText = string.Format(@"{{0:{0}}}", format);
-                        decimalText = string.Format(CultureInfo.InvariantCulture, replacementText, obj);
-                    }
-                    else
-                    {
-                        // Round-trip ("R"): on net8 emulate .NET Framework's "R" (see RoundTripFormat) so
-                        // audit logs match the historical, net472-generated expected logs. On net472
-                        // FormatOrNull returns null and this falls back to the identical string the code has
-                        // always produced.
-                        decimalText = RoundTripFormat.FormatOrNull(obj, @"R", CultureInfo.InvariantCulture)
+                    // Round-trip ("R"): on net8 emulate .NET Framework's "R" (see RoundTripFormat) so
+                    // audit logs match the historical, net472-generated expected logs. On net472
+                    // FormatOrNull returns null and this falls back to the identical string the code has
+                    // always produced.
+                    var decimalText = RoundTripFormat.FormatOrNull(obj, @"R", CultureInfo.InvariantCulture)
                                       ?? string.Format(CultureInfo.InvariantCulture, @"{0:R}", obj);
-                    }
+                    if (decimalPlaces.HasValue)
+                        return LogMessage.Quote(AuditLogFormat.Number(decimalText, @"0." + new string('#', decimalPlaces.Value)));
 
                     return AuditLogParseHelper.GetParseString(ParseStringType.primitive, decimalText);
                 }

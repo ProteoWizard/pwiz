@@ -37,13 +37,15 @@ namespace pwiz.Skyline.Model.AuditLog
     /// "{0:int}". A placeholder that names no type is a string. The type says how to read an
     /// argument from its text in an audit log. The names are written into audit logs and cannot
     /// be changed.
+    /// <para>A <see cref="DOUBLE"/> may have a .NET format string, as in "{0:double:0.00}", which
+    /// says how the number is shown. Its text in an audit log is always the whole number.</para>
     /// </summary>
     public class ArgumentType
     {
         public static readonly ArgumentType STRING = new ArgumentType(@"string", text => new ConstantText(text));
         public static readonly ArgumentType INT = new ArgumentType(@"int", ParseInt);
         public static readonly ArgumentType COLUMN_CAPTION = new ArgumentType(@"column_caption", text => new ColumnCaption(text));
-        public static readonly ArgumentType DOUBLE = new ArgumentType(@"double", GetNumberText);
+        public static readonly ArgumentType DOUBLE = new ArgumentType(@"double", (text, localizer) => GetNumberText(text, null, localizer));
         public static readonly ArgumentType BOOL = new ArgumentType(@"bool", GetBoolText);
         public static readonly ArgumentType PATH = new ArgumentType(@"path", GetPathText);
         public static readonly ArgumentType SPECTRUM_FILTER =
@@ -77,6 +79,25 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         public string Name { get; }
+
+        /// <summary>
+        /// How a number is shown, or null to show all of its digits.
+        /// </summary>
+        public string Format { get; private init; }
+
+        /// <summary>
+        /// The type of a number that is shown with a .NET format string. The format cannot have a
+        /// colon, which separates it from the name of the type.
+        /// </summary>
+        public static ArgumentType FormattedDouble(string format)
+        {
+            return new ArgumentType(DOUBLE.Name, (text, localizer) => GetNumberText(text, format, localizer)) { Format = format };
+        }
+
+        public bool IsDouble
+        {
+            get { return Name == DOUBLE.Name; }
+        }
 
         /// <summary>
         /// The type with a name, or null if there is no such type.
@@ -135,18 +156,43 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// The text of a placeholder for an argument of this type, e.g. "{1:int}".
+        /// An argument given for a placeholder of this type. Text is read as the type, and a
+        /// number that has no format is shown with the format of the placeholder.
+        /// </summary>
+        public ILocalizableText ConvertArgument(ILocalizableText argument)
+        {
+            if (argument is ConstantText constantText)
+                return ParseArgument(constantText.Value);
+            return Format != null && FromArgument(argument).Equals(DOUBLE) ? ParseArgument(GetInvariantText(argument)) : argument;
+        }
+
+        /// <summary>
+        /// The text of a placeholder for an argument of this type, e.g. "{1:int}" or
+        /// "{1:double:0.00}".
         /// </summary>
         public string Placeholder(int index)
         {
             return this == STRING
                 ? string.Format(CultureInfo.InvariantCulture, @"{{{0}}}", index)
-                : string.Format(CultureInfo.InvariantCulture, @"{{{0}:{1}}}", index, Name);
+                : string.Format(CultureInfo.InvariantCulture, @"{{{0}:{1}}}", index, this);
         }
 
+        /// <summary>
+        /// The name of the type and any format, as they are written in a placeholder.
+        /// </summary>
         public override string ToString()
         {
-            return Name;
+            return Format == null ? Name : Name + @":" + Format;
+        }
+
+        public override bool Equals(object obj)
+        {
+            return obj is ArgumentType other && Name == other.Name && Format == other.Format;
+        }
+
+        public override int GetHashCode()
+        {
+            return ToString().GetHashCode();
         }
 
         private static ILocalizableText ParseInt(string text)
@@ -159,16 +205,16 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// A number is shown with the same digits in the format of the language, so that trailing
-        /// zeros are kept.
+        /// A number without a format string is shown with the same digits in the number format of
+        /// the language, so that trailing zeros are kept.
         /// </summary>
-        private static string GetNumberText(string text, DataSchemaLocalizer localizer)
+        private static string GetNumberText(string text, string format, DataSchemaLocalizer localizer)
         {
-            var localized = AuditLogTokens.LocalizeNumberText(text, localizer.FormatProvider);
+            var localized = format == null ? AuditLogTokens.LocalizeNumberText(text, localizer.FormatProvider) : null;
             if (localized != null)
                 return localized;
-            return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
-                ? number.ToString(localizer.FormatProvider)
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                ? number.ToString(format, localizer.FormatProvider)
                 : text;
         }
 

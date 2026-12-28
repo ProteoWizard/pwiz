@@ -471,19 +471,6 @@ namespace pwiz.Skyline.Model.AuditLog
             return ToString(CultureInfo.CurrentUICulture);
         }
 
-        public static string RoundDecimal<T>(T? d, int decimalPlaces = 1) where T : struct, IFormattable
-        {
-            if (!d.HasValue)
-                return MISSING;
-
-            return RoundDecimal(d.Value, decimalPlaces);
-        }
-
-        public static string RoundDecimal<T>(T d, int decimalPlaces = 1) where T : IFormattable
-        {
-            return AuditLogFormat.Number(d.ToString(@"0." + new string('0', decimalPlaces), CultureInfo.InvariantCulture));
-        }
-
         public class ExpansionToken
         {
             public ExpansionToken(int startIndex, int length, int parseIndex, string parseInput)

@@ -31,8 +31,9 @@ namespace pwiz.Skyline.Model.AuditLog
     /// <summary>
     /// The English text of a message with the type of each of its arguments. A placeholder is
     /// "{0}" for a string, or names the type of its argument, as in "{0:int}", or "{0:msg}"
-    /// for a nested message, followed by any format, as in "{0:double:0.##}". The localized
-    /// text is the resource with the same name as the English text, and has no types.
+    /// for a nested message. A number may have a format after its type, as in "{0:double:0.00}".
+    /// The localized text is the resource with the same name as the English text, and has no types
+    /// or formats of numbers.
     /// </summary>
     public class MessageTemplate
     {
@@ -132,8 +133,9 @@ namespace pwiz.Skyline.Model.AuditLog
         /// <summary>
         /// Returns the type of each argument, by index, a string for a placeholder that names no
         /// type, and gives the template for <see cref="string.Format(string, object[])"/>: each placeholder
-        /// without its type, e.g. "{0}" for "{0:int}" and "{0:0.##}" for "{0:double:0.##}". A
-        /// placeholder whose second part is not a type, such as "{0:G}", is kept as it is.
+        /// without its type and the format of a number, which is part of the type, e.g. "{0}" for
+        /// "{0:int}" and for "{0:double:0.00}". A placeholder whose second part is not a type, such
+        /// as "{0:G}", is kept as it is.
         /// </summary>
         public static IList<ArgumentType> ExtractArgumentTypes(string annotatedTemplate,
             out string invariantTemplate)
@@ -212,8 +214,9 @@ namespace pwiz.Skyline.Model.AuditLog
 
         /// <summary>
         /// Reads a placeholder (without its braces): the argument index, then the type of the
-        /// argument if the part after the first colon is a type, then any format after that.
-        /// The type is a string if the placeholder names none.
+        /// argument if the part after the first colon is a type, with any format of a number after
+        /// that. The type is a string if the placeholder names none, and what follows the index is
+        /// then the format.
         /// </summary>
         private static bool TryParsePlaceholder(string placeholder, out int index, out ArgumentType type, out string format)
         {
@@ -234,9 +237,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 format = rest;
                 return true;
             }
-            type = namedType;
-            if (typeEnd >= 0)
-                format = rest.Substring(typeEnd + 1);
+            type = namedType.IsDouble && typeEnd >= 0 ? ArgumentType.FormattedDouble(rest.Substring(typeEnd + 1)) : namedType;
             return true;
         }
 

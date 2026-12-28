@@ -63,8 +63,8 @@ namespace pwiz.Skyline.Model.AuditLog
 
         /// <summary>
         /// A message whose template is a resource string. Text given for a placeholder that names
-        /// a type is read as that type. The English text of the key itself is the template if
-        /// there is no such resource.
+        /// a type is read as that type, and a number is shown with any format the placeholder has.
+        /// The English text of the key itself is the template if there is no such resource.
         /// </summary>
         public static AuditLogMessage FromResource(ResourceManager resourceManager, string key, params ILocalizableText[] arguments)
         {
@@ -72,8 +72,7 @@ namespace pwiz.Skyline.Model.AuditLog
             var template = text == null
                 ? new MessageTemplate(key, null)
                 : new MessageTemplate(text, resourceManager) { ResourceName = key };
-            return new AuditLogMessage(template, arguments.Select((argument, i) =>
-                argument is ConstantText constantText ? template.GetArgumentType(i).ParseArgument(constantText.Value) : argument));
+            return new AuditLogMessage(template, arguments.Select((argument, i) => template.GetArgumentType(i).ConvertArgument(argument)));
         }
 
         /// <summary>
@@ -202,7 +201,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public static string ArgumentToLogText(ILocalizableText argument, ArgumentType placeholderType)
         {
-            if (ArgumentType.FromArgument(argument) == placeholderType && placeholderType != ArgumentType.MESSAGE &&
+            if (ArgumentType.FromArgument(argument).Equals(placeholderType) && placeholderType != ArgumentType.MESSAGE &&
                 placeholderType != ArgumentType.LIST)
             {
                 var invariantText = ArgumentType.GetInvariantText(argument);

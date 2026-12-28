@@ -63,7 +63,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 var sb = new StringBuilder();
                 sb.Append(Mod.AAs);
                 sb.Append('[');
-                sb.Append(labelFormat.Number(Math.Round(modMass, 1)));
+                sb.Append(labelFormat.Number(modMass, @"0.#"));
                 sb.Append(']');
                 if (ModificationType.HasValue)
                 {

@@ -209,7 +209,7 @@ namespace pwiz.Skyline.Model
                 return Value.ToString();
             }
 
-            public string AuditLogText => $@"{Name} = {(Value is double d ? AuditLogFormat.Number(d, @"G") : Value.ToString())}";
+            public string AuditLogText => $@"{Name} = {(Value is double d ? AuditLogFormat.Number(d) : Value.ToString())}";
             public bool IsName => false;
         }
 

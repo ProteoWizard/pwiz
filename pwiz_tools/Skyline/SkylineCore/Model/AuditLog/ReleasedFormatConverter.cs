@@ -89,9 +89,9 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (message.Arguments.Count == 1)
                 {
                     var type = ArgumentType.FromArgument(message.Arguments[0]);
-                    if ((type == ArgumentType.INT || type == ArgumentType.DOUBLE) &&
+                    if ((type == ArgumentType.INT || type.IsDouble) &&
                         message.Template.InvariantTemplate == LogMessage.Quote(ArgumentType.STRING.Placeholder(0)))
-                        return GetToken(ParseStringType.primitive, message.Arguments[0]);
+                        return GetToken(ParseStringType.primitive, new ConstantText(message.Arguments[0].GetText(_englishLocalizer)));
                 }
                 return null;
             }
