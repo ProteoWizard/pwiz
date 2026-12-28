@@ -21,6 +21,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
@@ -433,10 +434,10 @@ namespace pwiz.SkylineTestFunctional
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
                     KeyboardToolTipTableCheck.FailTests = true;
-                    var message = FillGridAndCheck(false, out var capacity);
-                    Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported", capacity));
+                    var message = FillGridAndCheck(false, out var capacity, out var logged);
+                    Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported. {1}", capacity, logged));
                     Assert.IsTrue(KeyboardToolTipTableCheck.GetSize().Capacity <= maxCapacity, "Table was not cleared");
-                    message = FillGridAndCheck(true, out _);
+                    message = FillGridAndCheck(true, out _, out _);
                     Assert.IsNull(message, message);
                 }
                 finally
@@ -447,7 +448,11 @@ namespace pwiz.SkylineTestFunctional
             });
         }
 
-        private static string FillGridAndCheck(bool singleReset, out int capacity)
+        /// <summary>
+        /// Fills a throwaway bound grid and runs the check on it. What the check logs comes back in
+        /// logged, so that a check disabled by changed WinForms internals says why in the failure.
+        /// </summary>
+        private static string FillGridAndCheck(bool singleReset, out int capacity, out string logged)
         {
             const int rowCount = 1000;
             using (var form = new Form())
@@ -467,7 +472,11 @@ namespace pwiz.SkylineTestFunctional
                     items.ResetBindings();
                 }
                 capacity = KeyboardToolTipTableCheck.GetSize().Capacity;
-                return KeyboardToolTipTableCheck.CheckAfterTest(@"FillGridAndCheck", (format, args) => { });
+                var log = new StringBuilder();
+                var message = KeyboardToolTipTableCheck.CheckAfterTest(@"FillGridAndCheck",
+                    (format, args) => log.AppendFormat(format, args));
+                logged = log.ToString();
+                return message;
             }
         }
 
