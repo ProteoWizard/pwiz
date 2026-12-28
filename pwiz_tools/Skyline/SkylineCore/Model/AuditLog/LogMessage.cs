@@ -464,7 +464,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public virtual byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
-            return encoding.GetBytes(formatVersion.HasMessageText ? MessageText : EnExpanded);
+            return encoding.GetBytes(formatVersion.NormalizeLineEndings(formatVersion.HasMessageText ? MessageText : EnExpanded));
         }
 
         public string ToString(CultureInfo cultureUI)
@@ -686,19 +686,19 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             if (formatVersion.HasMessageText)
             {
-                writer.WriteElementString(EL.text, MessageText);
-                WriteReason(writer);
+                writer.WriteElementString(EL.text, formatVersion.NormalizeLineEndings(MessageText));
+                WriteReason(writer, formatVersion);
                 return;
             }
 
             new ReleasedFormatConverter(formatVersion, Level, DocumentType).GetMessageInfo(ToAuditLogMessage()).WriteXml(writer);
-            WriteReason(writer);
+            WriteReason(writer, formatVersion);
 
             // Write text, even if it does not contain expansion tokens
             writer.WriteElementString(EL.en_expanded, EnExpanded);
         }
 
-        protected virtual void WriteReason(XmlWriter writer)
+        protected virtual void WriteReason(XmlWriter writer, AuditLogFormatVersion formatVersion)
         {
         }
 
@@ -759,7 +759,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public override byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
-            return base.GetBytesForHash(encoding, formatVersion).Concat(encoding.GetBytes(Reason)).ToArray();
+            return base.GetBytesForHash(encoding, formatVersion).Concat(encoding.GetBytes(formatVersion.NormalizeLineEndings(Reason))).ToArray();
         }
 
         protected bool Equals(DetailLogMessage other)
@@ -800,10 +800,10 @@ namespace pwiz.Skyline.Model.AuditLog
             return reader.Deserialize(new DetailLogMessage());
         }
 
-        protected override void WriteReason(XmlWriter writer)
+        protected override void WriteReason(XmlWriter writer, AuditLogFormatVersion formatVersion)
         {
             if (!string.IsNullOrEmpty(Reason))
-                writer.WriteElementString(EL2.reason, Reason);
+                writer.WriteElementString(EL2.reason, formatVersion.NormalizeLineEndings(Reason));
         }
 
         public override void ReadXml(XmlReader reader)

@@ -40,7 +40,8 @@ namespace pwiz.Skyline.Controls.AuditLog
                 Width += widthChange;
 
             messageTextBox.Text = text;
-            extraInfoTextBox.Text = extraInfo;
+            // A text box only starts a new line at a carriage return and line feed
+            extraInfoTextBox.Text = extraInfo?.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
         }
 
         public void OkDialog()

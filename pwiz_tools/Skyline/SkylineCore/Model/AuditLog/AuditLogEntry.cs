@@ -1446,7 +1446,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 writer.WriteAttribute(ATTR.count_type, CountEntryType);
 
             if (!string.IsNullOrEmpty(Reason))
-                writer.WriteElementString(EL.reason, Reason);
+                writer.WriteElementString(EL.reason, formatVersion.NormalizeLineEndings(Reason));
 
             var writeMessageText = formatVersion.HasMessageText;
             var releasedExtraInfo = writeMessageText || string.IsNullOrEmpty(ExtraInfo)
@@ -1457,7 +1457,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (writeMessageText)
                 {
                     writer.WriteStartElement(EL.extra_info);
-                    writer.WriteElementString(EL.text, ExtraInfoText);
+                    writer.WriteElementString(EL.text, formatVersion.NormalizeLineEndings(ExtraInfoText));
                     writer.WriteEndElement();
                 }
                 else
@@ -1636,13 +1636,13 @@ namespace pwiz.Skyline.Model.AuditLog
                 encodedBytes.Add(enc.GetBytes(User));
                 if (DocumentType != SrmDocument.DOCUMENT_TYPE.none && DocumentType != SrmDocument.DOCUMENT_TYPE.proteomic)
                     encodedBytes.Add(BitConverter.GetBytes((char)DocumentType));
-                var extraInfo = formatVersion.HasMessageText ? ExtraInfoText : EnExtraInfo;
+                var extraInfo = formatVersion.NormalizeLineEndings(formatVersion.HasMessageText ? ExtraInfoText : EnExtraInfo);
                 if (!string.IsNullOrEmpty(extraInfo))
                     encodedBytes.Add(enc.GetBytes(extraInfo));
                 encodedBytes.Add(UndoRedo.GetBytesForHash(enc, formatVersion));
                 encodedBytes.Add(Summary.GetBytesForHash(enc, formatVersion));
                 if (!string.IsNullOrEmpty(Reason))
-                    encodedBytes.Add(enc.GetBytes(Reason));
+                    encodedBytes.Add(enc.GetBytes(formatVersion.NormalizeLineEndings(Reason)));
                 _allInfoNoUndoRedo.ForEach(l => encodedBytes.Add(l.GetBytesForHash(enc, formatVersion)));
                 encodedBytes.Add(enc.GetBytes(SkylineVersion));
                 encodedBytes.Add(GetTimeStampBytesForHash());
