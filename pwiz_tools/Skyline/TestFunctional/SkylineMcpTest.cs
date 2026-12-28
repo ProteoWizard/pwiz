@@ -102,7 +102,6 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             RunDlg<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg, dlg =>
             {
                 dlg.InstallZipTool(zipPath);
-                // The dialog selects the last item installed, the hidden sandbox one
                 AssertEx.AreEqual(expectedToolName, dlg.ToolList.First().Title);
                 dlg.OkDialog();
             });
