@@ -446,14 +446,14 @@ namespace pwiz.Skyline.Controls.Databinding
         /// <summary>
         /// Audit log text for the name of the view a grid shows, or null if it shows none.
         /// </summary>
-        public static string GetViewNameLogText(BindingListSource bindingListSource)
+        public static ILocalizableText GetViewNameLogText(BindingListSource bindingListSource)
         {
             var viewInfo = bindingListSource?.ViewInfo;
             if (viewInfo == null)
                 return null;
             return bindingListSource.ViewContext is SkylineViewContext viewContext
                 ? viewContext.GetViewNameLogText(viewInfo)
-                : viewInfo.Name;
+                : new ConstantText(viewInfo.Name);
         }
 
         /// <summary>
@@ -461,7 +461,7 @@ namespace pwiz.Skyline.Controls.Databinding
         /// Skyline gave it in the current language: a built-in view, or a report Skyline added to
         /// the main reports. Any other name is logged as it is.
         /// </summary>
-        public virtual string GetViewNameLogText(ViewInfo viewInfo)
+        public virtual ILocalizableText GetViewNameLogText(ViewInfo viewInfo)
         {
             var viewGroupId = viewInfo.ViewGroup.Id;
             if (Equals(viewGroupId, ViewGroup.BUILT_IN.Id))
@@ -469,12 +469,12 @@ namespace pwiz.Skyline.Controls.Databinding
             if (Equals(viewGroupId, PersistedViews.MainGroup.Id) &&
                 PersistedViews.GetLocalizedReportNames().Values.Any(viewName => Equals(viewName, viewGroupId.ViewName(viewInfo.Name))))
             {
-                return AuditLogTokens.FromLocalizedText(viewInfo.Name, Resources.ResourceManager, ModelResources.ResourceManager);
+                return AuditLogTextUtil.FromLocalizedText(viewInfo.Name, Resources.ResourceManager, ModelResources.ResourceManager);
             }
-            return viewInfo.Name;
+            return new ConstantText(viewInfo.Name);
         }
 
-        private static string GetBuiltInViewNameLogText(string viewName)
+        private static ILocalizableText GetBuiltInViewNameLogText(string viewName)
         {
             var builtInNames = new[]
             {
@@ -491,7 +491,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 if (Equals(viewName, builtInName.Key.GetString(builtInName.Value)))
                     return AuditLogFormat.Format(builtInName.Key, builtInName.Value);
             }
-            return viewName;
+            return new ConstantText(viewName);
         }
 
         private static RowSourceInfo MakeRowSource<T>(SkylineDataSchema dataSchema, string name, Func<IRowSource> rowProvider) where T : SkylineObject

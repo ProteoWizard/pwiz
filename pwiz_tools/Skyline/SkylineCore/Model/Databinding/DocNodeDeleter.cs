@@ -67,7 +67,7 @@ namespace pwiz.Skyline.Model.Databinding
             window.ModifyDocument(description,
                 doc => DeleteNodes(doc, identityPaths, out deletedNodePaths),
                 docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair,
-                    deletedNodePaths.Select(i => AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(i)).ToString()), deletedNodePaths.Count));
+                    deletedNodePaths.Select(i => AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(i))), deletedNodePaths.Count));
         }
 
         private static SrmDocument DeleteNodes(SrmDocument document, HashSet<IdentityPath> identityPathsToDelete, out List<IdentityPath> deletedPaths)

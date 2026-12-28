@@ -65,7 +65,7 @@ namespace pwiz.Skyline.Model
         /// Audit log text naming a method given in the current language, so that the log reads
         /// correctly in any language.
         /// </summary>
-        public static string GetAuditLogText(string method)
+        public static ILocalizableText GetAuditLogText(string method)
         {
             if (Equals(method, SHUFFLE_SEQUENCE))
                 return AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.DecoyGeneration_SHUFFLE_SEQUENCE_Shuffle_Sequence));
@@ -73,7 +73,7 @@ namespace pwiz.Skyline.Model
                 return AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.DecoyGeneration_REVERSE_SEQUENCE_Reverse_Sequence));
             if (Equals(method, ADD_RANDOM))
                 return AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.DecoyGeneration_ADD_RANDOM_Random_Mass_Shift));
-            return method;
+            return method == null ? null : new ConstantText(method);
         }
     }
 
@@ -1373,7 +1373,7 @@ namespace pwiz.Skyline.Model
             var docPair = SrmDocumentPair.Create(originalDocument, modifiedDocument.Document, SrmDocument.DOCUMENT_TYPE.none);
             modifiedDocument = modifiedDocument.ChangeAuditLogEntry(AuditLogEntry.CreateDeleteNodesEntry(docPair,
                 deletedMoleculeGroups.Select(
-                    moleculeGroup => AuditLogEntry.GetNodeName(originalDocument, moleculeGroup).ToString()), null));
+                    moleculeGroup => AuditLogEntry.GetNodeName(originalDocument, moleculeGroup)), null));
             return modifiedDocument;
         }
 

@@ -217,7 +217,7 @@ namespace pwiz.Skyline.Menus
                         doc = (SrmDocument)doc.RemoveAll(removeParams.ParentPath, removeParams.RemoveIds);
                 }
                 return doc;
-            }, docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair, removedNodes.Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node).ToString()), removedNodes.Count));
+            }, docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair, removedNodes.Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node)), removedNodes.Count));
         }
 
         private class RemoveParams
@@ -926,7 +926,7 @@ namespace pwiz.Skyline.Menus
             AuditLogEntry auditLogEntry;
             if (changedPaths.Count == 1)
             {
-                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, document.DocumentType, changedPaths[0].ToString());
+                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, document.DocumentType, changedPaths[0]);
             }
             else
             {

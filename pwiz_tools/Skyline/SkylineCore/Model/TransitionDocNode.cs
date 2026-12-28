@@ -22,8 +22,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Crosslinking;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
@@ -239,78 +241,69 @@ namespace pwiz.Skyline.Model
         /// </summary>
         public static string GetLabel(TransitionDocNode nodeTran, string resultsText)
         {
-            return GetLabel(nodeTran, resultsText, LabelFormat.DISPLAY);
+            return nodeTran.AuditLogText.GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer()) + resultsText;
         }
 
-        public static string GetLabel(TransitionDocNode nodeTran, string resultsText, LabelFormat labelFormat)
+        private static ILocalizableText GetLabelText(TransitionDocNode nodeTran)
         {
             Transition tran = nodeTran.Transition;
-            string labelPrefix;
+            ILocalizableText labelPrefix;
             const string labelPrefixSpacer = " - ";
             if (nodeTran.ComplexFragmentIon.IsCrosslinked)
             {
-                labelPrefix = nodeTran.ComplexFragmentIon.GetTargetsTreeLabel() + labelPrefixSpacer;
+                labelPrefix = new ConstantText(nodeTran.ComplexFragmentIon.GetTargetsTreeLabel() + labelPrefixSpacer);
             }
             else if (tran.IsPrecursor())
             {
-                labelPrefix = nodeTran.GetFragmentIonLabel(labelFormat) + Transition.GetMassIndexText(tran.MassIndex) + labelPrefixSpacer;
+                labelPrefix = ConcatenatedText.Concat(nodeTran.GetFragmentIonLabel(), Transition.GetMassIndexText(tran.MassIndex), labelPrefixSpacer);
             }
             else if (tran.IsCustom())
             {
                 if (!string.IsNullOrEmpty(tran.CustomIon.Name))
-                    labelPrefix = tran.CustomIon.Name + labelPrefixSpacer;
+                    labelPrefix = new ConstantText(tran.CustomIon.Name + labelPrefixSpacer);
                 else if (tran.CustomIon.HasChemicalFormula)
-                    labelPrefix = tran.CustomIon.Formula + labelPrefixSpacer; // Show formula (e.g. C12H5 or maybe C12H5[-1.2/1.21]
+                    labelPrefix = new ConstantText(tran.CustomIon.Formula + labelPrefixSpacer); // Show formula (e.g. C12H5 or maybe C12H5[-1.2/1.21]
                 else
-                    labelPrefix = string.Empty; // Just show the mass
+                    labelPrefix = ConstantText.EMPTY; // Just show the mass
             }
             else
             {
-                labelPrefix = labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel__0__1__),
-                    tran.AA.ToString(), nodeTran.GetFragmentIonLabel(labelFormat)) + labelPrefixSpacer;
+                labelPrefix = ConcatenatedText.Concat(AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel__0__1__),
+                    tran.AA.ToString(), nodeTran.GetFragmentIonLabel()), labelPrefixSpacer);
             }
 
             if (!nodeTran.HasLibInfo && !nodeTran.HasDistInfo)
             {
-                return string.Format(@"{0}{1}{2}{3}",
-                                     labelPrefix,
-                                     GetMzLabel(nodeTran, labelFormat),
-                                     Transition.GetChargeIndicator(tran.Adduct, labelFormat),
-                                     resultsText);
+                return ConcatenatedText.Concat(labelPrefix, GetMzLabel(nodeTran), Transition.GetChargeText(tran.Adduct));
             }
 
-            string rank = nodeTran.HasDistInfo
-                              ? labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel_irank__0__),
+            var rank = nodeTran.HasDistInfo
+                              ? AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel_irank__0__),
                                   nodeTran.IsotopeDistInfo.Rank.ToString(CultureInfo.InvariantCulture))
-                              : labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel_rank__0__),
+                              : AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.TransitionDocNode_GetLabel_rank__0__),
                                   nodeTran.LibInfo.Rank.ToString(CultureInfo.InvariantCulture));
 
-            return string.Format(@"{0}{1}{2} ({3}){4}",
-                                 labelPrefix,
-                                 GetMzLabel(nodeTran, labelFormat),
-                                 Transition.GetChargeIndicator(tran.Adduct, labelFormat),
-                                 rank,
-                                 resultsText);
+            return ConcatenatedText.Concat(labelPrefix, GetMzLabel(nodeTran), Transition.GetChargeText(tran.Adduct), @" (", rank, @")");
         }
 
-        private static string GetMzLabel(TransitionDocNode nodeTran, LabelFormat labelFormat)
+        private static ILocalizableText GetMzLabel(TransitionDocNode nodeTran)
         {
             int? massShift = nodeTran.Transition.DecoyMassShift;
             double shift = SequenceMassCalc.GetPeptideInterval(massShift);
-            return labelFormat.Number(nodeTran.Mz - shift, @"F04") + Transition.GetDecoyText(massShift);
+            return ConcatenatedText.Concat(new NumberText(nodeTran.Mz - shift, @"F04"), Transition.GetDecoyText(massShift));
         }
 
         /// <summary>
-        /// The fragment ion name as <see cref="FragmentIonName"/> shows it, written in a label format.
+        /// The fragment ion name as <see cref="FragmentIonName"/> shows it, independent of language.
         /// </summary>
-        private string GetFragmentIonLabel(LabelFormat labelFormat)
+        private ILocalizableText GetFragmentIonLabel()
         {
             if (ComplexFragmentIon.IsCrosslinked || (Transition.IsCustom() && !Transition.IsPrecursor()))
-                return FragmentIonName;
-            string ionName = Transition.IsPrecursor()
-                ? labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.IonTypeExtension_LOCALIZED_VALUES_precursor))
-                : Transition.IonType.GetLocalizedString() + Transition.Ordinal;
-            return HasLoss ? string.Format(@"{0} -{1}", ionName, labelFormat.Number(Losses.Mass, @"0.#")) : ionName;
+                return new ConstantText(FragmentIonName);
+            var ionName = Transition.IsPrecursor()
+                ? AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.IonTypeExtension_LOCALIZED_VALUES_precursor))
+                : new ConstantText(Transition.IonType.GetLocalizedString() + Transition.Ordinal);
+            return HasLoss ? ConcatenatedText.Concat(ionName, @" -", new NumberText(Losses.Mass, @"0.#")) : ionName;
         }
 
         public TransitionLibInfo LibInfo { get; private set; }
@@ -1254,9 +1247,9 @@ namespace pwiz.Skyline.Model
             }
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
-            get { return GetLabel(this, string.Empty, LabelFormat.AUDIT_LOG); }
+            get { return GetLabelText(this); }
         }
 
         public TransitionDocNode ChangeTransitionGroup(TransitionGroup newTransitionGroup)

@@ -110,27 +110,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public int MinIonCount { get; private set; }
             [Track]
             public int IonCount { get; private set; }
-            [Track(logValueProperty: nameof(IonRangeFromLogText))]
+            [Track]
+            [LogValue(nameof(IonRangeFromLogText))]
             public string IonRangeFrom { get; private set; }
-            public string IonRangeFromLogText
+            public ILocalizableText IonRangeFromLogText
             {
-                get { return TransitionFilter.GetAllStartFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeFrom))?.AuditLogText ?? IonRangeFrom; }
+                get { return TransitionFilter.GetAllStartFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeFrom))?.AuditLogText ?? new ConstantText(IonRangeFrom); }
             }
-            [Track(logValueProperty: nameof(IonRangeToLogText))]
+            [Track]
+            [LogValue(nameof(IonRangeToLogText))]
             public string IonRangeTo { get; private set; }
-            public string IonRangeToLogText
+            public ILocalizableText IonRangeToLogText
             {
-                get { return TransitionFilter.GetAllEndFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeTo))?.AuditLogText ?? IonRangeTo; }
+                get { return TransitionFilter.GetAllEndFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeTo))?.AuditLogText ?? new ConstantText(IonRangeTo); }
             }
             [Track]
             public double MinIonMz { get; private set; }
             [Track]
             public double MaxIonMz { get; private set; }
             public SpectrumClassFilter SpectrumClassFilter { get; private set; }
-            [Track(defaultValues: typeof(DefaultValuesStringNullOrEmpty))]
-            public string SpectrumFilter
+            [Track(defaultValues: typeof(DefaultValuesNull))]
+            public ILocalizableText SpectrumFilter
             {
-                get { return SpectrumClassFilter.AuditLogText; }
+                get { return SpectrumClassFilter.IsEmpty ? null : SpectrumClassFilter.AuditLogText; }
             }
         }
 

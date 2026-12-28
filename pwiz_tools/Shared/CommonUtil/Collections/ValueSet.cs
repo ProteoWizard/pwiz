@@ -20,6 +20,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.Common.Collections
@@ -71,7 +72,7 @@ namespace pwiz.Common.Collections
         }
 
         // ReSharper disable LocalizableElement
-        public string AuditLogText { get { return string.Format("\"{0}\"", ToString()); } }
+        public ILocalizableText AuditLogText { get { return new ConstantText(string.Format("\"{0}\"", ToString())); } }
         // ReSharper restore LocalizableElement
         public bool IsName { get { return false; } }
 

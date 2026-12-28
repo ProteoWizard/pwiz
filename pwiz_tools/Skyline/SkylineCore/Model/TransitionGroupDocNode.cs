@@ -17,9 +17,11 @@
  * limitations under the License.
  */
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Crosslinking;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
@@ -606,21 +608,20 @@ namespace pwiz.Skyline.Model
         /// </summary>
         public static string GetLabel(TransitionGroup tranGroup, double precursorMz, string resultsText)
         {
-            return GetLabel(tranGroup, precursorMz, resultsText, LabelFormat.DISPLAY);
+            return GetLabelText(tranGroup, precursorMz).GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer()) + resultsText;
         }
 
-        public static string GetLabel(TransitionGroup tranGroup, double precursorMz, string resultsText, LabelFormat labelFormat)
+        private static ILocalizableText GetLabelText(TransitionGroup tranGroup, double precursorMz)
         {
-            return string.Format(@"{0}{1}{2}{3}", GetMzLabel(tranGroup, precursorMz, labelFormat),
-                                 Transition.GetChargeIndicator(tranGroup.PrecursorAdduct, labelFormat),
-                                 tranGroup.LabelTypeText, resultsText);
+            return ConcatenatedText.Concat(GetMzLabel(tranGroup, precursorMz),
+                Transition.GetChargeText(tranGroup.PrecursorAdduct), tranGroup.LabelTypeText);
         }
 
-        private static string GetMzLabel(TransitionGroup tranGroup, double precursorMz, LabelFormat labelFormat)
+        private static ILocalizableText GetMzLabel(TransitionGroup tranGroup, double precursorMz)
         {
             int? massShift = tranGroup.DecoyMassShift;
             double shift = SequenceMassCalc.GetPeptideInterval(massShift);
-            return labelFormat.Number(precursorMz - shift, @"F04") + Transition.GetDecoyText(massShift);
+            return ConcatenatedText.Concat(new NumberText(precursorMz - shift, @"F04"), Transition.GetDecoyText(massShift));
         }
 
         /// <summary>
@@ -3459,9 +3460,9 @@ namespace pwiz.Skyline.Model
             }
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
-            get { return GetLabel(TransitionGroup, PrecursorMz, string.Empty, LabelFormat.AUDIT_LOG); }
+            get { return GetLabelText(TransitionGroup, PrecursorMz); }
         }
 
         public bool SameScoredPeaks(TransitionGroupDocNode other)

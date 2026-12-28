@@ -242,7 +242,20 @@ namespace pwiz.Skyline.Model.AuditLog
             Type = type;
             TypeName = typeName;
             DocumentType = ModeUIInvariantMessageTypes.Contains(type) ? SrmDocument.DOCUMENT_TYPE.none : docType; // Ignore doc type if message should never be given peptide->molecule treatment
-            Names = ImmutableList.ValueOf(names.Select(AuditLogFormat.ToLogText));
+            Names = ImmutableList.ValueOf(names.Select(ToText));
+        }
+
+        private static ILocalizableText ToText(object name)
+        {
+            switch (name)
+            {
+                case PropertyName propertyName:
+                    return propertyName.ToLocalizableText();
+                case AuditLogPath path:
+                    return path.AuditLogText;
+                default:
+                    return AuditLogFormat.ToText(name);
+            }
         }
 
         public LogMessage ToMessage(LogLevel logLevel)
@@ -269,7 +282,7 @@ namespace pwiz.Skyline.Model.AuditLog
             get { return AuditLogMessages.ResourceManager.GetString(TypeName, CultureInfo.InvariantCulture) != null; }
         }
         public SrmDocument.DOCUMENT_TYPE DocumentType { get; private set; } // Determines whether human readable form gets the "peptide"->"molecule" translation treatment - not part of hash
-        public IList<string> Names { get; private set; }
+        public IList<ILocalizableText> Names { get; private set; }
 
         public XmlSchema GetSchema()
         {
@@ -311,15 +324,21 @@ namespace pwiz.Skyline.Model.AuditLog
             var typeName = reader.ReadElementString();
             var names = new List<object>();
             while (reader.IsStartElement(EL.name))
-                names.Add(reader.ReadElementString());
+                names.Add(AuditLogMessage.FromLogText(reader.ReadElementString()));
 
             return new MessageInfo(typeName, SrmDocument.DOCUMENT_TYPE.none, names.ToArray()); // Caller needs to go back in and set document type along with level
         }
 
-        public void WriteXml(XmlWriter writer)
+        /// <summary>
+        /// Writes a message as released versions up to 26.1 read it.
+        /// </summary>
+        /// <param name="writer">Writes the elements of the message</param>
+        /// <param name="type">The type of the message</param>
+        /// <param name="names">Text with tokens, such as "{0:Settings}" for a property name</param>
+        public static void WriteXml(XmlWriter writer, MessageType type, IEnumerable<string> names)
         {
-            writer.WriteElementString(EL.type, TypeName);
-            foreach (var name in Names)
+            writer.WriteElementString(EL.type, type.ToString());
+            foreach (var name in names)
                 writer.WriteElementString(EL.name, name);
         }
 
@@ -331,13 +350,9 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) && message.Template.ResourceName != null)
             {
-                var placeholderTypes = MessageTemplate.ExtractArgumentTypes(
-                    AuditLogMessages.ResourceManager.GetString(message.Template.ResourceName, CultureInfo.InvariantCulture), out _);
-                var names = message.Arguments.Select((argument, i) => (object) AuditLogMessage.ArgumentToLogText(argument,
-                    i < placeholderTypes.Count ? placeholderTypes[i] : ArgumentType.STRING));
-                return new MessageInfo(message.Template.ResourceName, SrmDocument.DOCUMENT_TYPE.none, names.ToArray());
+                return new MessageInfo(message.Template.ResourceName, SrmDocument.DOCUMENT_TYPE.none, message.Arguments.Cast<object>().ToArray());
             }
-            return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, AuditLogMessage.ToLogText(message));
+            return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, message);
         }
 
         public MessageInfo ChangeDocumentType(SrmDocument.DOCUMENT_TYPE documentType)
@@ -380,13 +395,12 @@ namespace pwiz.Skyline.Model.AuditLog
     public class LogMessage : Immutable, IXmlSerializable
     {
         public const string XML_ROOT = "message";
-        public static string MISSING = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"Missing");
-        public static string EMPTY = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"Empty");
-        public static string NONE = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"None");
+        public static readonly ILocalizableText MISSING = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.Missing));
+        public static readonly ILocalizableText EMPTY = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.Empty));
+        public static readonly ILocalizableText NONE = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.None));
 
         private const int MIN_EXPR_LEN = 3; // i + : + x...
         private const int EXTRA_SPACE = 2; // { + }
-        private const int MAX_PARSE_INDEX_DIGITS = 2;
 
         public LogMessage(LogLevel level, MessageInfo info, bool expanded)
         {
@@ -401,7 +415,7 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         public MessageInfo MessageInfo { get; protected set; }
-        public IList<string> Names { get { return MessageInfo.Names; } }
+        public IList<ILocalizableText> Names { get { return MessageInfo.Names; } }
         public MessageType Type { get { return MessageInfo.Type; } }
         public SrmDocument.DOCUMENT_TYPE DocumentType { get { return MessageInfo.DocumentType; } }
         public LogLevel Level { get; private set; }
@@ -462,6 +476,13 @@ namespace pwiz.Skyline.Model.AuditLog
             return q + s + q;
         }
 
+        public static ILocalizableText Quote(ILocalizableText text)
+        {
+            if (text == null || text is ConstantText constantText && constantText.Value == null)
+                return null;
+            return ConcatenatedText.Concat(@"""", text, @"""");
+        }
+
         public virtual byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
             return encoding.GetBytes(formatVersion.NormalizeLineEndings(formatVersion.HasMessageText ? MessageText : EnExpanded));
@@ -481,7 +502,7 @@ namespace pwiz.Skyline.Model.AuditLog
             if (!MessageInfo.IsKnownType && _enExpanded != null)
                 return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<ILocalizableText>());
 
-            var arguments = Names.Select(AuditLogMessage.FromLogText).ToArray();
+            var arguments = Names.Select(AuditLogMessage.Normalize).ToArray();
             if (!MessageInfo.IsKnownType)
             {
                 // If the string could not be found, list the names in brackets and separated by commas
@@ -519,15 +540,6 @@ namespace pwiz.Skyline.Model.AuditLog
                     switch (str[i])
                     {
                         case '{':
-                            var escapedToken = GetEscapedToken(str, i);
-                            if (escapedToken != null)
-                            {
-                                yield return escapedToken;
-                                i += escapedToken.Length - 1;
-                                expr.Clear();
-                                inExpr = false;
-                                break;
-                            }
                             inExpr = true;
                             // There is no such thing as nested tokens. If there are other curly braces, we simply ignore
                             // what came before this opening curly brace
@@ -538,13 +550,10 @@ namespace pwiz.Skyline.Model.AuditLog
                             if (expr.Length >= MIN_EXPR_LEN)
                             {
                                 var expression = expr.ToString();
-                                var indexLength = GetParseIndexLength(expression, 0);
-                                if (indexLength > 0)
-                                {
-                                    yield return new ExpansionToken(i - expression.Length - 1, expression.Length + EXTRA_SPACE,
-                                        int.Parse(expression.Substring(0, indexLength), CultureInfo.InvariantCulture),
-                                        expression.Substring(indexLength + 1));
-                                }
+                                // TODO: replace with meaningful constants. Consider allowing n-digit parse indices
+                                if (expression[1] == ':' && int.TryParse(expression[0].ToString(), out var index))
+                                    yield return new ExpansionToken(i - expression.Length - 1, expression.Length + EXTRA_SPACE, index,
+                                        expression.Substring(2));
                             }
 
                             expr.Clear();
@@ -561,42 +570,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
             }
 
-            /// <summary>
-            /// Returns the token starting at <paramref name="start"/> if it is one whose input is
-            /// escaped by <see cref="AuditLogFormat"/>, so that it may contain nested tokens and
-            /// braces, and ends at the first unescaped closing brace. Otherwise null.
-            /// </summary>
-            private static ExpansionToken GetEscapedToken(string str, int start)
-            {
-                var indexLength = GetParseIndexLength(str, start + 1);
-                if (indexLength == 0)
-                    return null;
-                var parseIndex = int.Parse(str.Substring(start + 1, indexLength), CultureInfo.InvariantCulture);
-                if (!AuditLogFormat.IsEscapedParseIndex(parseIndex))
-                    return null;
-                var inputStart = start + indexLength + 2;
-                for (var i = inputStart; i < str.Length; i++)
-                {
-                    if (str[i] == AuditLogFormat.ESCAPE)
-                        i++;
-                    else if (str[i] == '}')
-                        return new ExpansionToken(start, i - start + 1, parseIndex, str.Substring(inputStart, i - inputStart));
-                }
-                return null;
-            }
-
-            /// <summary>
-            /// The number of digits in the parse index at <paramref name="start"/>, which a colon
-            /// must follow, or 0 if there is no parse index there.
-            /// </summary>
-            private static int GetParseIndexLength(string str, int start)
-            {
-                var end = start;
-                while (end < str.Length && end - start < MAX_PARSE_INDEX_DIGITS && str[end] >= '0' && str[end] <= '9')
-                    end++;
-                return end > start && end < str.Length && str[end] == ':' ? end - start : 0;
-            }
-
             public int StartIndex { get; private set; }
             public int Length { get; private set; }
             public int ParseIndex { get; private set; }
@@ -608,30 +581,9 @@ namespace pwiz.Skyline.Model.AuditLog
             }
         }
 
-        /// <summary>
-        /// Replaces all unlocalized strings (e.g {0:PropertyName}) with their
-        /// corresponding localized string
-        /// </summary>
-        /// <param name="str">string to localize</param>
-        /// <param name="logLevel">Log level used when parsing log level dependent values such as Paths</param>
-        /// <param name="cultureUI">CultureInfo to be used when looking up resources and parsing numbers</param>
-        /// <param name="docType">may need to swap "peptide" for "molecule" depending on UI mode at time of event</param>
-        /// <returns>localized string</returns>
-        public static string ParseLogString(string str, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            if (str == null)
-                return null;
-            return AuditLogMessage.FromLogText(str).GetText(new AuditLogLocalizer(cultureUI, logLevel, docType));
-        }
-
-        public static string ParseLogString(string str, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            return ParseLogString(str, logLevel, CultureInfo.CurrentUICulture, docType);
-        }
-
         protected bool Equals(LogMessage other)
         {
-            // The same message has different names once it has been read from a file
+            // The names of the same message may be made of different kinds of text once it has been read from a file
             return MessageText == other.MessageText && DocumentType == other.DocumentType && Level == other.Level &&
                    Expanded == other.Expanded;
         }
@@ -691,7 +643,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 return;
             }
 
-            new ReleasedFormatConverter(formatVersion, Level, DocumentType).GetMessageInfo(ToAuditLogMessage()).WriteXml(writer);
+            new ReleasedFormatConverter(formatVersion, Level, DocumentType).WriteMessage(writer, ToAuditLogMessage());
             WriteReason(writer, formatVersion);
 
             // Write text, even if it does not contain expansion tokens

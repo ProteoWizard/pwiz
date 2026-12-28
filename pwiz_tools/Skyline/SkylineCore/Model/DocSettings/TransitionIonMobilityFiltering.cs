@@ -27,6 +27,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Model.Lib;
@@ -811,13 +812,14 @@ namespace pwiz.Skyline.Model.DocSettings
                 : EMPTY;
         }
 
-        [Track(logValueProperty: nameof(UnitsLogText))]
+        [Track]
+        [LogValue(nameof(UnitsLogText))]
         public string Units
         {
             get { return IonMobilityFilter.IonMobilityUnitsL10NString(IonMobility.Units); }
         }
 
-        public string UnitsLogText
+        public ILocalizableText UnitsLogText
         {
             get { return IonMobilityFilter.IonMobilityUnitsLogText(IonMobility.Units); }
         }
@@ -1131,7 +1133,7 @@ namespace pwiz.Skyline.Model.DocSettings
         /// <summary>
         /// The text of <see cref="IonMobilityUnitsL10NString"/> for an audit log, independent of language.
         /// </summary>
-        public static string IonMobilityUnitsLogText(eIonMobilityUnits units)
+        public static ILocalizableText IonMobilityUnitsLogText(eIonMobilityUnits units)
         {
             switch (units)
             {

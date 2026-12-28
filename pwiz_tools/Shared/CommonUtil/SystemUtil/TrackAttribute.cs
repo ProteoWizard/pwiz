@@ -24,6 +24,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 
 namespace pwiz.Common.SystemUtil
 {
@@ -194,7 +195,7 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// String representation or Name of the object.
         /// </summary>
-        string AuditLogText { get; }
+        ILocalizableText AuditLogText { get; }
         /// <summary>
         /// Returns true if the audit log text is the name of this object.
         /// That is, the audit log text provides no information about the current state and properties of this object.
@@ -246,15 +247,14 @@ namespace pwiz.Common.SystemUtil
             get { return _getLabel(); }
         }
 
-        public virtual string AuditLogText
+        public virtual ILocalizableText AuditLogText
         {
             get
             {
                 if (!RequiresAuditLogLocalization)
-                    return Label;
+                    return new ConstantText(Label);
 
-                return AuditLogParseHelper.GetParseString(ParseStringType.enum_fn,
-                    GetType().Name + '_' + InvariantName);
+                return new EnumNameText(GetType().Name, InvariantName);
             }
         }
 
@@ -298,12 +298,7 @@ namespace pwiz.Common.SystemUtil
         primitive,
         path,
         column_caption,
-        enum_fn,
-        number,
-        format,
-        list,
-        value,
-        message
+        enum_fn
     }
 
     public class AuditLogParseHelper
@@ -351,17 +346,6 @@ namespace pwiz.Common.SystemUtil
                 return null;
 
             return (DefaultValues) Activator.CreateInstance(defaultValuesType);
-        }
-    }
-
-    public class DefaultValuesStringNullOrEmpty : DefaultValues
-    {
-        public override bool IsDefault(object obj, object parentObject)
-        {
-            var str = obj as string;
-            if (obj != null && str == null)
-                return false;
-            return string.IsNullOrEmpty(str);
         }
     }
 
@@ -457,13 +441,6 @@ namespace pwiz.Common.SystemUtil
         /// Number of decimal places to round the value to. Defaults to -1 for no rounding.
         /// </summary>
         public int DecimalPlaces { get; protected set; }
-        /// <summary>
-        /// Name of a property of the same object whose value the audit log records in place of this
-        /// property's value, for a property whose value is text in the current language, such as
-        /// the display name of a choice. The other property returns <see cref="AuditLogFormat"/>
-        /// text, so the log reads correctly in any language, while this property names it.
-        /// </summary>
-        public string LogValueProperty { get; protected set; }
     }
 
     /// <summary>
@@ -489,6 +466,23 @@ namespace pwiz.Common.SystemUtil
     /// <summary>
     /// Use this attribute on properties where you do not want to recurse into the sub-properties.
     /// </summary>
+    /// <summary>
+    /// Names the property of the same object whose value the audit log records in place of the value
+    /// of the property with this attribute. It is for a property whose value is text in the current
+    /// language, such as the display name of a choice. The other property gives the same text as an
+    /// <see cref="ILocalizableText"/>, and the property with this attribute gives the name in the log.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Property)]
+    public class LogValueAttribute : Attribute
+    {
+        public LogValueAttribute(string propertyName)
+        {
+            PropertyName = propertyName;
+        }
+
+        public string PropertyName { get; }
+    }
+
     [AttributeUsage(AttributeTargets.Property)]
     public class TrackAttribute : TrackAttributeBase
     {
@@ -497,12 +491,8 @@ namespace pwiz.Common.SystemUtil
             bool ignoreDefaultParent = false,
             Type defaultValues = null,
             Type customLocalizer = null,
-            int decimalPlaces = -1,
-            string logValueProperty = null)
-            : base(isTab, ignoreName, ignoreDefaultParent, defaultValues, customLocalizer, decimalPlaces)
-        {
-            LogValueProperty = logValueProperty;
-        }
+            int decimalPlaces = -1)
+            : base(isTab, ignoreName, ignoreDefaultParent, defaultValues, customLocalizer, decimalPlaces) { }
     }
 
     /// <summary>

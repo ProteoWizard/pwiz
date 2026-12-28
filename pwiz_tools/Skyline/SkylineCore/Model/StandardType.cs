@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
 
@@ -57,7 +58,7 @@ namespace pwiz.Skyline.Model
             return ListStandardTypes().FirstOrDefault(standardType => standardType.Name == name);
         }
 
-        public string AuditLogText { get { return AuditLogFormat.Format(ModelResources.ResourceManager, _titleKey); } }
+        public ILocalizableText AuditLogText { get { return AuditLogFormat.Format(ModelResources.ResourceManager, _titleKey); } }
         public bool IsName { get { return true; } }
 
         public class PropertyFormatter : IPropertyFormatter

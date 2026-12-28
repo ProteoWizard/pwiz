@@ -2450,7 +2450,7 @@ namespace pwiz.Skyline
                 }
             }
             hasHeaders = importer.RowReader.Indices.Headers != null;
-            string gridValues = null;
+            ILocalizableText gridValues = null;
             // Allow the user to confirm/assign column types
             using (var columnDlg = new ImportTransitionListColumnSelectDlg(importer, docCurrent, inputs, insertPath, assayLibrary))
             {
@@ -2481,7 +2481,7 @@ namespace pwiz.Skyline
                     }
                     // Show the input lines as the user sees them, but with numbers in the format of whoever reads the log
                     lines.AddRange(rowReader.Lines.Where(l => !string.IsNullOrEmpty(l)));
-                    gridValues = AuditLogTokens.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
+                    gridValues = AuditLogTextUtil.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
                 }
             }
 
@@ -2588,9 +2588,9 @@ namespace pwiz.Skyline
                 var columnsUsed = (colSelections == null || colSelections.Count == 0)
                     ? null
                     : AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_),
-                        AuditLogFormat.List(colSelections.Select(s => $@"'{ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s)}'")));
+                        new LocalizableList(colSelections.Select(s => ConcatenatedText.Concat(@"'", ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s), @"'"))));
 
-                var extraInfo = new List<string>
+                var extraInfo = new List<ILocalizableText>
                 {
                     AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added),
                         docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount)
@@ -2613,11 +2613,11 @@ namespace pwiz.Skyline
                 {
                     msgType = assayLibrary ? MessageType.imported_assay_library : MessageType.imported_transition_list;
                     args = Array.Empty<object>();
-                    extraInfo.Add(gridValues ?? inputs.InputText);
+                    extraInfo.Add(gridValues ?? new ConstantText(inputs.InputText));
                 }
 
                 return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(msgType, docPair.NewDocumentType, args), 
-                    TextUtil.LineSeparate(extraInfo.Where(s => !string.IsNullOrEmpty(s)))).Merge(docPair, entryCreators);
+                    AuditLogTextUtil.LineSeparate(extraInfo.Where(s => !ConstantText.IsNullOrEmpty(s)))).Merge(docPair, entryCreators);
             });
 
             if (selectPath != null)
@@ -2637,11 +2637,11 @@ namespace pwiz.Skyline
         /// Audit log text for pasted delimited text, with the separator and number format
         /// detected the same way the import reads it.
         /// </summary>
-        private static string GetDelimitedLogText(string text)
+        private static ILocalizableText GetDelimitedLogText(string text)
         {
             var lines = MassListInputs.ReadLinesFromText(text);
             var inputs = new MassListInputs(lines);
-            return AuditLogTokens.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
+            return AuditLogTextUtil.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
         }
 
         public string AssayLibraryFileName

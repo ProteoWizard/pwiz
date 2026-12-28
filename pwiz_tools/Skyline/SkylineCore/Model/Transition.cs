@@ -23,7 +23,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Util;
@@ -258,11 +260,17 @@ namespace pwiz.Skyline.Model
                 : GetChargeIndicator(adduct.AdductCharge, cultureInfo);
         }
 
-        public static string GetChargeIndicator(Adduct adduct, LabelFormat labelFormat)
+        /// <summary>
+        /// The charge indicator independent of language, which matters for one with a list separator.
+        /// </summary>
+        public static ILocalizableText GetChargeText(Adduct adduct)
         {
-            return !adduct.IsProteomic && !adduct.IsChargeOnly
-                ? adduct.AsFormulaOrSignedInt()
-                : GetChargeIndicator(adduct.AdductCharge, labelFormat.ListSeparator);
+            if (!adduct.IsProteomic && !adduct.IsChargeOnly)
+                return new ConstantText(adduct.AsFormulaOrSignedInt());
+            var indicator = GetChargeIndicator(adduct.AdductCharge, string.Empty);
+            return indicator.StartsWith(@" ")
+                ? ConcatenatedText.Concat(LocalizableList.SEPARATOR, indicator)
+                : new ConstantText(indicator);
         }
 
         public static string GetChargeIndicator(int charge)

@@ -18,6 +18,7 @@
  */
 using System;
 using System.Globalization;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Util;
@@ -78,7 +79,7 @@ namespace pwiz.Skyline.Model
             return SortOrder - ((IsotopeLabelType) obj).SortOrder;
         }
 
-        public string AuditLogText { get { return LogMessage.Quote(Title); } }
+        public ILocalizableText AuditLogText { get { return LogMessage.Quote(new ConstantText(Title)); } }
         public bool IsName { get { return false; } }
 
         #region object overrides

@@ -30,19 +30,21 @@ namespace pwiz.Skyline.Model.AuditLog
     public class PropertyName : Immutable
     {
         public static readonly PropertyName ROOT = new PropertyName(null, null);
+        private static readonly ILocalizableText PROPERTY_SEPARATOR =
+            new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.PropertySeparator));
 
-        public PropertyName(string name)
+        public PropertyName(ILocalizableText name)
             : this(ROOT, name)
         {
         }
 
-        public PropertyName(PropertyName parent, string name)
+        public PropertyName(PropertyName parent, ILocalizableText name)
         {
             Parent = parent;
             Name = name;
         }
 
-        public PropertyName SubProperty(string name)
+        public PropertyName SubProperty(ILocalizableText name)
         {
             return new PropertyName(this, name);
         }
@@ -52,31 +54,21 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(propertyName), im => im.Parent = this);
         }
 
-        public override string ToString()
+        /// <summary>
+        /// The names from the outermost to this one, with separators between them.
+        /// </summary>
+        public ILocalizableText ToLocalizableText()
         {
-            return ToString(this);
+            return ReferenceEquals(Parent, ROOT)
+                ? Name ?? ConstantText.EMPTY
+                : ConcatenatedText.Concat(Parent.ToLocalizableText(), Separator, Name);
         }
 
-        protected virtual string Format()
-        {
-            return Name;
-        }
-
-        public virtual string Separator { get { return @"{2:PropertySeparator}"; } }
-
-        private static string ToString(PropertyName name)
-        {
-            var text = name.Format();
-
-            if (ReferenceEquals(name.Parent, ROOT))
-                return text;
-            else
-                return ToString(name.Parent) + name.Separator + text;   
-        }
+        protected virtual ILocalizableText Separator { get { return PROPERTY_SEPARATOR; } }
 
         public PropertyName Parent { get; private set; }
 
-        public string Name { get; private set; }
+        public ILocalizableText Name { get; private set; }
         public virtual bool IsElement { get { return false; } }
     }
 
@@ -85,12 +77,7 @@ namespace pwiz.Skyline.Model.AuditLog
     /// </summary>
     public class PropertyElementName : PropertyName
     {
-        public PropertyElementName(string name) : base(name) { }
-
-        /*protected override string Format()
-        {
-            return string.Format("\"{0}\"", Name);
-        }*/
+        public PropertyElementName(ILocalizableText name) : base(name) { }
 
         public override bool IsElement { get { return true; } }
     }
@@ -100,8 +87,11 @@ namespace pwiz.Skyline.Model.AuditLog
     /// </summary>
     public class PropertyTabName : PropertyName
     {
-        public PropertyTabName(string name) : base(name) { }
+        private static readonly ILocalizableText TAB_SEPARATOR =
+            new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.TabSeparator));
 
-        public override string Separator { get { return @"{2:TabSeparator}"; } }
+        public PropertyTabName(ILocalizableText name) : base(name) { }
+
+        protected override ILocalizableText Separator { get { return TAB_SEPARATOR; } }
     }
 }

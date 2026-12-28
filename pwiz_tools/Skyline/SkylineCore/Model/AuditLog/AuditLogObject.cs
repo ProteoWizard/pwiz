@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -29,15 +30,15 @@ namespace pwiz.Skyline.Model.AuditLog
             DocType = docType;
         }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
             get
             {
                 if (Object == null)
                     return LogMessage.MISSING;
 
-                return AuditLogToStringHelper.ToString(Object, DecimalPlaces, obj =>
-                       Reflector.ToString(Object.GetType(), null, DocType, obj, null)); // This will always return some non-null string representation
+                return AuditLogToStringHelper.ToText(Object, DecimalPlaces, obj =>
+                       Reflector.ToText(Object.GetType(), null, DocType, obj, null)); // This will always return some non-null string representation
             }
         }
 
@@ -92,14 +93,9 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string Path { get; private set; }
 
-        public override string ToString()
+        public ILocalizableText AuditLogText
         {
-            return string.Format(@"{{4:{0}}}", Path);
-        }
-
-        public string AuditLogText
-        {
-            get { return ToString(); }
+            get { return ArgumentType.PATH.ParseArgument(Path); }
         }
 
         public bool IsName

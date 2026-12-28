@@ -25,6 +25,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
 using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
@@ -63,7 +64,7 @@ namespace pwiz.SkylineTestTutorial
             var defaultNameLogText = AuditLogFormat.Format(ModelResources.ResourceManager,
                 nameof(ModelResources.SrmDocument_GetPeptideGroupId_peptides));
             return ReplaceAuditLogText(entry, fastaNamePrefix + ModelResources.SrmDocument_GetPeptideGroupId_peptides,
-                fastaNamePrefix + defaultNameLogText);
+                ConcatenatedText.Concat(fastaNamePrefix, defaultNameLogText));
         }
 
         [TestMethod]

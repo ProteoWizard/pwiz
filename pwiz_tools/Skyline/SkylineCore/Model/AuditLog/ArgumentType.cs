@@ -45,11 +45,11 @@ namespace pwiz.Skyline.Model.AuditLog
         public static readonly ArgumentType STRING = new ArgumentType(@"string", text => new ConstantText(text));
         public static readonly ArgumentType INT = new ArgumentType(@"int", ParseInt);
         public static readonly ArgumentType COLUMN_CAPTION = new ArgumentType(@"column_caption", text => new ColumnCaption(text));
-        public static readonly ArgumentType DOUBLE = new ArgumentType(@"double", (text, localizer) => GetNumberText(text, null, localizer));
+        public static readonly ArgumentType DOUBLE = new ArgumentType(@"double", text => new NumberText(text));
         public static readonly ArgumentType BOOL = new ArgumentType(@"bool", GetBoolText);
         public static readonly ArgumentType PATH = new ArgumentType(@"path", GetPathText);
         public static readonly ArgumentType SPECTRUM_FILTER =
-            new ArgumentType(SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, GetSpectrumFilterText);
+            new ArgumentType(@"spectrum_filter", GetSpectrumFilterText);
         /// <summary>
         /// A nested <see cref="AuditLogMessage"/>, which <see cref="AuditLogMessageText"/> reads.
         /// </summary>
@@ -91,7 +91,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public static ArgumentType FormattedDouble(string format)
         {
-            return new ArgumentType(DOUBLE.Name, (text, localizer) => GetNumberText(text, format, localizer)) { Format = format };
+            return new ArgumentType(DOUBLE.Name, text => new NumberText(text, format)) { Format = format };
         }
 
         public bool IsDouble
@@ -125,6 +125,8 @@ namespace pwiz.Skyline.Model.AuditLog
                     return LIST;
                 case ColumnCaption _:
                     return COLUMN_CAPTION;
+                case NumberText numberText:
+                    return numberText.Format == null ? DOUBLE : FormattedDouble(numberText.Format);
                 case TypedText typedText:
                     return typedText.ArgumentType;
                 case FormattableText formattableText when formattableText.Value is int:
@@ -143,6 +145,8 @@ namespace pwiz.Skyline.Model.AuditLog
             {
                 case ColumnCaption columnCaption:
                     return columnCaption.InvariantCaption;
+                case NumberText numberText:
+                    return numberText.InvariantText;
                 case TypedText typedText:
                     return typedText.InvariantText;
                 default:
@@ -204,20 +208,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 : new ConstantText(text);
         }
 
-        /// <summary>
-        /// A number without a format string is shown with the same digits in the number format of
-        /// the language, so that trailing zeros are kept.
-        /// </summary>
-        private static string GetNumberText(string text, string format, DataSchemaLocalizer localizer)
-        {
-            var localized = format == null ? AuditLogTokens.LocalizeNumberText(text, localizer.FormatProvider) : null;
-            if (localized != null)
-                return localized;
-            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
-                ? number.ToString(format, localizer.FormatProvider)
-                : text;
-        }
-
         private static string GetBoolText(string text, DataSchemaLocalizer localizer)
         {
             if (!bool.TryParse(text, out var b))
@@ -269,6 +259,16 @@ namespace pwiz.Skyline.Model.AuditLog
             {
                 return _getText(InvariantText, localizer);
             }
+
+            public override bool Equals(object obj)
+            {
+                return obj is TypedText other && Equals(ArgumentType, other.ArgumentType) && InvariantText == other.InvariantText;
+            }
+
+            public override int GetHashCode()
+            {
+                return InvariantText.GetHashCode();
+            }
         }
     }
 
@@ -286,7 +286,31 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string GetText(DataSchemaLocalizer localizer)
         {
-            return Items.Select(item => item.GetText(localizer)).ToDsvLine(TextUtil.GetCsvSeparator(localizer.FormatProvider));
+            var separator = TextUtil.GetCsvSeparator(localizer.FormatProvider);
+            return string.Join(separator.ToString(), Items.Select(item => item.GetText(localizer).ToDsvField(separator)));
+        }
+
+        /// <summary>
+        /// The list separator alone, as between charges in "++, +5".
+        /// </summary>
+        public static readonly LocalizableList SEPARATOR = new LocalizableList(new[] { ConstantText.EMPTY, ConstantText.EMPTY });
+
+        protected bool Equals(LocalizableList other)
+        {
+            return Equals(Items, other.Items);
+        }
+
+        public override bool Equals(object obj)
+        {
+            if (ReferenceEquals(null, obj)) return false;
+            if (ReferenceEquals(this, obj)) return true;
+            if (obj.GetType() != GetType()) return false;
+            return Equals((LocalizableList) obj);
+        }
+
+        public override int GetHashCode()
+        {
+            return Items.GetHashCode();
         }
     }
 }

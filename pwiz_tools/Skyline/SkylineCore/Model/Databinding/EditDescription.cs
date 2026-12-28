@@ -76,7 +76,7 @@ namespace pwiz.Skyline.Model.Databinding
         /// </summary>
         public static EditDescription Message(ElementRef elementRef, ResourceManager resourceManager, string key, params object[] args)
         {
-            var arguments = args.Select(arg => AuditLogMessage.FromLogText(AuditLogFormat.ToLogText(arg))).ToArray();
+            var arguments = args.Select(arg => AuditLogMessage.Normalize(AuditLogFormat.ToText(arg))).ToArray();
             return new EditDescription(null, elementRef, null)
                 { _message = AuditLogMessage.FromResource(resourceManager, key, arguments) };
         }
@@ -85,9 +85,9 @@ namespace pwiz.Skyline.Model.Databinding
         /// <summary>
         /// The column or message as it is written in an audit log.
         /// </summary>
-        public string AuditLogParseString
+        public ILocalizableText AuditLogText
         {
-            get { return AuditLogMessage.ToLogText(_message ?? ColumnCaption); }
+            get { return _message ?? ColumnCaption; }
         }
         public ElementRef ElementRef { get; private set; }
 

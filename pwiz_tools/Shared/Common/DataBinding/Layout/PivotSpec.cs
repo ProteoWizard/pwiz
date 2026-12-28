@@ -136,7 +136,7 @@ namespace pwiz.Common.DataBinding.Layout
                 }
             }
 
-            public string AuditLogText { get { return SourceColumn.Name; } }
+            public ILocalizableText AuditLogText { get { return new ConstantText(SourceColumn.Name); } }
             public bool IsName { get { return true; }}
         }
 

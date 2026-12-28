@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -311,9 +312,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public string FastaText { get; private set; }
             [Track(defaultValues: typeof(DefaultValuesNull))]
             public AuditLogPath FastaImportTargetsFile { get; private set; }
-            [Track(logValueProperty: nameof(DecoyGenerationMethodLogText))]
+            [Track]
+            [LogValue(nameof(DecoyGenerationMethodLogText))]
             public string DecoyGenerationMethod { get; private set; }
-            public string DecoyGenerationMethodLogText { get { return DecoyGeneration.GetAuditLogText(DecoyGenerationMethod); } }
+            public ILocalizableText DecoyGenerationMethodLogText { get { return DecoyGeneration.GetAuditLogText(DecoyGenerationMethod); } }
             [Track]
             public double? NumDecoys { get; private set; }
             [Track]

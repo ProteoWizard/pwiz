@@ -632,7 +632,7 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         private AuditLogEntry(DateTime timeStampUTC, string reason, SrmDocument.DOCUMENT_TYPE docType,
-            string extraInfo = null) : this()
+            ILocalizableText extraInfo = null) : this()
         {
             LogIndex = Interlocked.Increment(ref _logIndexCounter);
 
@@ -670,7 +670,19 @@ namespace pwiz.Skyline.Model.AuditLog
             };
         public string User { get; private set; }
         public string Reason { get; private set; }
-        public string ExtraInfo { get; private set; }
+        /// <summary>
+        /// More text about the change, or null if there is none.
+        /// </summary>
+        public ILocalizableText ExtraInfo { get; private set; }
+
+        /// <summary>
+        /// The extra info in a language, or null if there is none.
+        /// </summary>
+        public string GetExtraInfo(CultureInfo cultureUI)
+        {
+            return ExtraInfo == null ? null : new AuditLogLocalizer(cultureUI, LogLevel.all_info, DocumentType).GetText(ExtraInfo);
+        }
+
         private string _enExtraInfo;
         public string EnExtraInfo
         {
@@ -693,17 +705,15 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             get
             {
-                if (_extraInfoText == null && !string.IsNullOrEmpty(ExtraInfo))
-                    _extraInfoText = AuditLogMessageText.Format(AuditLogMessage.Wrap(AuditLogMessage.FromLogText(ExtraInfo)));
+                if (_extraInfoText == null && !ConstantText.IsNullOrEmpty(ExtraInfo))
+                    _extraInfoText = AuditLogMessageText.Format(AuditLogMessage.Wrap(AuditLogMessage.Normalize(ExtraInfo)));
                 return _extraInfoText;
             }
         }
 
         private string ComputeEnExtraInfo()
         {
-            return LogMessage
-                .ParseLogString(ExtraInfo, LogLevel.all_info, CultureInfo.InvariantCulture, DocumentType)
-                ?.EscapeNonPrintableChars();
+            return GetExtraInfo(CultureInfo.InvariantCulture)?.EscapeNonPrintableChars();
         }
 
         public LogMessage UndoRedo { get; private set; }
@@ -855,7 +865,7 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im._undoAction = undoAction);
         }
 
-        public AuditLogEntry ChangeExtraInfo(string extraInfo)
+        public AuditLogEntry ChangeExtraInfo(ILocalizableText extraInfo)
         {
             return ChangeProp(ImClone(this), im =>
             {
@@ -944,8 +954,8 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (e.CountEntryType == MessageType.log_cleared ||
                     e.CountEntryType == MessageType.log_unlogged_changes)
                 {
-                    undoRedoCount += int.Parse(e.UndoRedo.Names[0]) - 1;
-                    allInfoCount += int.Parse(e._allInfoNoUndoRedo.First().Names[0]) - 1;
+                    undoRedoCount += GetMessageCount(e.UndoRedo) - 1;
+                    allInfoCount += GetMessageCount(e._allInfoNoUndoRedo.First()) - 1;
                 }
 
                 allInfoCount += e._allInfoNoUndoRedo.Count();
@@ -959,6 +969,11 @@ namespace pwiz.Skyline.Model.AuditLog
             return entry.ChangeUndoRedo(msgInfoUndoRedo)
                 .ChangeSummary(msgInfoUndoRedo)
                 .ChangeAllInfo(ImmutableList.Singleton(GetLogClearedInfo(allInfoCount)));
+        }
+
+        private static int GetMessageCount(LogMessage message)
+        {
+            return int.Parse(ArgumentType.GetInvariantText(message.Names[0]), CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -1049,26 +1064,26 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         // Overload for common case
-        public static AuditLogEntry CreateCountChangeEntry(MessageType singular,
-            MessageType plural, SrmDocument.DOCUMENT_TYPE docType, ICollection<string> items)
+        public static AuditLogEntry CreateCountChangeEntry<T>(MessageType singular,
+            MessageType plural, SrmDocument.DOCUMENT_TYPE docType, ICollection<T> items)
         {
-            return CreateCountChangeEntry(singular, plural, docType, items, MessageArgs.DefaultSingular, null);
+            return CreateCountChangeEntry(singular, plural, docType, items, item => MessageArgs.DefaultSingular(item), null);
         }
 
         // Overload for common case
-        public static AuditLogEntry CreateCountChangeEntry(MessageType singular,
-            MessageType plural, SrmDocument.DOCUMENT_TYPE docType, IEnumerable<string> items, int? count)
+        public static AuditLogEntry CreateCountChangeEntry<T>(MessageType singular,
+            MessageType plural, SrmDocument.DOCUMENT_TYPE docType, IEnumerable<T> items, int? count)
         {
             if (!count.HasValue)
             {
-                var collection = items as ICollection<string> ?? items.ToArray();
-                return CreateCountChangeEntry(singular, plural, docType, collection, MessageArgs.DefaultSingular, null);
+                var collection = items as ICollection<T> ?? items.ToArray();
+                return CreateCountChangeEntry(singular, plural, docType, collection, item => MessageArgs.DefaultSingular(item), null);
             }
 
-            return CreateCountChangeEntry(singular, plural, docType, items, count, MessageArgs.DefaultSingular, null);
+            return CreateCountChangeEntry(singular, plural, docType, items, count, item => MessageArgs.DefaultSingular(item), null);
         }
 
-        public static AuditLogEntry CreateDeleteNodesEntry(SrmDocumentPair docPair, IEnumerable<string> items, int? count)
+        public static AuditLogEntry CreateDeleteNodesEntry(SrmDocumentPair docPair, IEnumerable<PropertyName> items, int? count)
         {
             var entry = CreateCountChangeEntry(MessageType.deleted_target,
                 MessageType.deleted_targets, docPair.OldDocumentType, items, count);
@@ -1096,7 +1111,16 @@ namespace pwiz.Skyline.Model.AuditLog
         /// Creates a simple entry only containing one message in each category with the given type and names and
         /// extra info
         /// </summary>
-        public static AuditLogEntry CreateSingleMessageEntry(MessageInfo info, string extraInfo = null)
+        public static AuditLogEntry CreateSingleMessageEntry(MessageInfo info, string extraInfo)
+        {
+            return CreateSingleMessageEntry(info, extraInfo == null ? null : new ConstantText(extraInfo));
+        }
+
+        /// <summary>
+        /// Creates a simple entry only containing one message in each category with the given type and names and
+        /// extra info
+        /// </summary>
+        public static AuditLogEntry CreateSingleMessageEntry(MessageInfo info, ILocalizableText extraInfo = null)
         {
             var result = new AuditLogEntry(Now, string.Empty, info.DocumentType, extraInfo)
             {
@@ -1127,7 +1151,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// <param name="docType">Used for potentially translating "peptide" to "molecule" in human readable version of log</param>
         /// <param name="extraInfo">Text that should be displayed when clicking the magnifying glass in the audit log form</param>
         /// <returns></returns>
-        public static AuditLogEntry CreateSettingsChangeEntry(DiffTree tree, SrmDocument.DOCUMENT_TYPE docType, string extraInfo = null)
+        public static AuditLogEntry CreateSettingsChangeEntry(DiffTree tree, SrmDocument.DOCUMENT_TYPE docType, ILocalizableText extraInfo = null)
         {
             if (tree?.Root == null)
                 return null;
@@ -1142,7 +1166,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 while (name.Parent.Parent != PropertyName.ROOT)
                     name = name.Parent;
 
-                if (name.Parent.Name == @"{0:Settings}")
+                if (Equals(name.Parent.Name, new ResourceText(PropertyNames.ResourceManager, nameof(PropertyNames.Settings))))
                 {
                     name = RemoveTopmostParent(nodeNamePair.Name);
                     nodeNamePair = nodeNamePair.ChangeName(name);
@@ -1254,11 +1278,11 @@ namespace pwiz.Skyline.Model.AuditLog
                 ? AppendAllInfo(other._mergeAllInfo)
                 : ChangeAllInfo(other._mergeAllInfo.ToList());
 
-            if (!string.IsNullOrEmpty(other.ExtraInfo))
+            if (!ConstantText.IsNullOrEmpty(other.ExtraInfo))
             {
-                entry = entry.ChangeExtraInfo(string.IsNullOrEmpty(ExtraInfo) || !append
+                entry = entry.ChangeExtraInfo(ConstantText.IsNullOrEmpty(ExtraInfo) || !append
                     ? other.ExtraInfo
-                    : TextUtil.LineSeparate(ExtraInfo, other.ExtraInfo));
+                    : AuditLogTextUtil.LineSeparate(new[] { ExtraInfo, other.ExtraInfo }));
             }
             return entry;
         }
@@ -1449,10 +1473,10 @@ namespace pwiz.Skyline.Model.AuditLog
                 writer.WriteElementString(EL.reason, formatVersion.NormalizeLineEndings(Reason));
 
             var writeMessageText = formatVersion.HasMessageText;
-            var releasedExtraInfo = writeMessageText || string.IsNullOrEmpty(ExtraInfo)
+            var releasedExtraInfo = writeMessageText || ConstantText.IsNullOrEmpty(ExtraInfo)
                 ? null
-                : new ReleasedFormatConverter(formatVersion, LogLevel.all_info, DocumentType).GetLogText(AuditLogMessage.FromLogText(ExtraInfo));
-            if (!string.IsNullOrEmpty(ExtraInfo))
+                : new ReleasedFormatConverter(formatVersion, LogLevel.all_info, DocumentType).GetLogText(AuditLogMessage.Normalize(ExtraInfo));
+            if (!ConstantText.IsNullOrEmpty(ExtraInfo))
             {
                 if (writeMessageText)
                 {
@@ -1493,7 +1517,7 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         private void ReadExtraInfo(XmlReader reader)
         {
-            ExtraInfo = string.Empty;
+            ExtraInfo = null;
             if (!reader.IsStartElement(EL.extra_info))
                 return;
             if (reader.IsEmptyElement)
@@ -1505,11 +1529,11 @@ namespace pwiz.Skyline.Model.AuditLog
             if (reader.IsStartElement(EL.text))
             {
                 _extraInfoText = reader.ReadElementString();
-                ExtraInfo = AuditLogMessage.ToLogText(AuditLogMessageText.Parse(_extraInfoText));
+                ExtraInfo = AuditLogMessageText.Parse(_extraInfoText).Unwrap();
             }
             else
             {
-                ExtraInfo = reader.ReadContentAsString().UnescapeNonPrintableChars();
+                ExtraInfo = AuditLogMessage.FromLogText(reader.ReadContentAsString().UnescapeNonPrintableChars());
             }
             reader.ReadEndElement();
         }
@@ -1789,9 +1813,9 @@ namespace pwiz.Skyline.Model.AuditLog
             if (diffTree.Root == null)
                 return baseEntry;
 
-            var settingsString = Reflector<T>.ToString(objectInfo.RootObjectPair, docPair.OldDocumentType, diffTree.Root,
+            var settingsText = Reflector<T>.ToText(objectInfo.RootObjectPair, docPair.OldDocumentType, diffTree.Root,
                 ToStringState.DEFAULT.ChangeFormatWhitespace(true));
-            var entry = AuditLogEntry.CreateSettingsChangeEntry(diffTree, docPair.OldDocumentType, settingsString);
+            var entry = AuditLogEntry.CreateSettingsChangeEntry(diffTree, docPair.OldDocumentType, settingsText);
             return baseEntry.Merge(entry);
         }
     }

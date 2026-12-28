@@ -718,7 +718,7 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             AuditLogEntry auditLogEntry;
             if (changedPaths.Count == 1)
             {
-                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, originalDocument.DocumentType, changedPaths[0].ToString());
+                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, originalDocument.DocumentType, changedPaths[0]);
             }
             else
             {

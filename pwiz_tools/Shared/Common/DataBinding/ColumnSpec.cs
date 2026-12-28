@@ -138,11 +138,11 @@ namespace pwiz.Common.DataBinding
         }
         // ReSharper restore LocalizableElement
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
             get
             {
-                return AuditLogParseHelper.GetParseString(ParseStringType.column_caption, PropertyPath.Name);
+                return new ColumnCaption(PropertyPath.Name ?? string.Empty);
             }
         }
 
@@ -219,9 +219,9 @@ namespace pwiz.Common.DataBinding
         }
 
         [Track]
-        public string AuditLogColumn
+        public ILocalizableText AuditLogColumn
         {
-            get { return string.Format(@"{{5:{0}}}", ColumnId.Name); }
+            get { return new ColumnCaption(ColumnId.Name ?? string.Empty); }
         }
         
         public string Column { get; private set; }

@@ -56,7 +56,7 @@ namespace pwiz.SkylineTestData
             var logMessage = new DetailLogMessage(LogLevel.all_info, MessageType.added_to,
                 SrmDocument.DOCUMENT_TYPE.proteomic,
                 string.Empty, false,
-                "{0:Settings}{2:PropertySeparator}{0:SrmSettings_DataSettings}{2:TabSeparator}{0:DataSettings_AnnotationDefs}",
+                AuditLogMessage.FromLogText("{0:Settings}{2:PropertySeparator}{0:SrmSettings_DataSettings}{2:TabSeparator}{0:DataSettings_AnnotationDefs}"),
                 "\"Peptide quality\"");
             var expectedText = logMessage.ToString();
             CommandLineTest.CheckRunCommandOutputContains(string.Format(

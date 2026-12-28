@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding.Attributes;
@@ -127,7 +128,7 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
             get
             {
                 return new AuditLogRowText(_entry.UndoRedo.ToString(),
-                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.UndoAction,
+                    _entry.GetExtraInfo(CultureInfo.CurrentUICulture), _entry.UndoAction,
                     IsMultipleUndo);
             }
         }
@@ -138,7 +139,7 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
             get
             {
                 return new AuditLogRowText(_entry.Summary.ToString(),
-                    LogMessage.ParseLogString(_entry.ExtraInfo, LogLevel.all_info, _entry.DocumentType), _entry.UndoAction,
+                    _entry.GetExtraInfo(CultureInfo.CurrentUICulture), _entry.UndoAction,
                     IsMultipleUndo);
             }
         }

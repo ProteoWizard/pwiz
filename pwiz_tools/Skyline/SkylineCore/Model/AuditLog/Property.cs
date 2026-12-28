@@ -43,11 +43,13 @@ namespace pwiz.Skyline.Model.AuditLog
 
             PropertyInfo = new PropertyInfoWrapper(propertyInfo);
             _trackAttribute = trackAttribute;
-            if (trackAttribute.LogValueProperty != null)
+            var logValueAttribute = propertyInfo.GetCustomAttribute<LogValueAttribute>();
+            if (logValueAttribute != null)
             {
-                var logValueProperty = propertyInfo.DeclaringType?.GetProperty(trackAttribute.LogValueProperty);
-                Assume.IsNotNull(logValueProperty, trackAttribute.LogValueProperty);
+                var logValueProperty = propertyInfo.DeclaringType?.GetProperty(logValueAttribute.PropertyName);
+                Assume.IsNotNull(logValueProperty, logValueAttribute.PropertyName);
                 // ReSharper disable once PossibleNullReferenceException
+                PropertyInfo.PropertyType = logValueProperty.PropertyType;
                 PropertyInfo.GetValue = logValueProperty.GetValue;
             }
         }
@@ -169,19 +171,19 @@ namespace pwiz.Skyline.Model.AuditLog
             return PropertyInfo.GetValue(obj);
         }
 
-        public string GetName(DiffNode root, DiffNode node, DiffNode parent)
+        public ILocalizableText GetName(DiffNode root, DiffNode node, DiffNode parent)
         {
             return GetName(ObjectPair.Create(root.Objects.LastOrDefault(), root.Objects.FirstOrDefault()), node, parent);
         }
 
-        public string GetName(ObjectPair<object> docPair, DiffNode node, DiffNode parent)
+        public ILocalizableText GetName(ObjectPair<object> docPair, DiffNode node, DiffNode parent)
         {
             return GetName(new ObjectInfo<object>(node.Objects.LastOrDefault(), node.Objects.FirstOrDefault(),
                 parent != null ? parent.Objects.LastOrDefault() : null, parent != null ? parent.Objects.FirstOrDefault() : null,
                 docPair.OldObject, docPair.NewObject));
         }
 
-        public string GetName(ObjectInfo<object> objectInfo)
+        public ILocalizableText GetName(ObjectInfo<object> objectInfo)
         {
             var name = PropertyName;
             if (PropertyInfo.DeclaringType != null)
@@ -196,10 +198,10 @@ namespace pwiz.Skyline.Model.AuditLog
             }
                 
 
-            return AuditLogParseHelper.GetParseString(ParseStringType.property_names, name);
+            return new ResourceText(PropertyNames.ResourceManager, name);
         }
 
-        public string GetElementName()
+        public ILocalizableText GetElementName()
         {
             var name = PropertyName;
             if (PropertyInfo.DeclaringType != null)
@@ -209,7 +211,7 @@ namespace pwiz.Skyline.Model.AuditLog
             var hasName = PropertyElementNames.ResourceManager.GetString(name) != null;
 
             if (hasName)
-                return AuditLogParseHelper.GetParseString(ParseStringType.property_element_names, name);
+                return new ResourceText(PropertyElementNames.ResourceManager, name);
 
             return null;
         }

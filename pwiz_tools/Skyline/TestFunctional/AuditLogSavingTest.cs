@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -163,7 +164,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 var entry = SkylineWindow.DocumentUI.AuditLog.AuditLogEntries;
                 Assert.AreEqual(form.Message, entry.UndoRedo.ToString());
-                Assert.AreEqual(form.ExtraInfo, entry.ExtraInfo);
+                Assert.AreEqual(form.ExtraInfo, entry.GetExtraInfo(CultureInfo.CurrentUICulture));
                 form.OkDialog();
             });
 

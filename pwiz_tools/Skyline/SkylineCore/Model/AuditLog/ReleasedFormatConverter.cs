@@ -24,6 +24,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Resources;
+using System.Xml;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Serialization;
@@ -57,15 +58,13 @@ namespace pwiz.Skyline.Model.AuditLog
             _englishLocalizer = new AuditLogLocalizer(CultureInfo.InvariantCulture, logLevel, documentType);
         }
 
-        public MessageInfo GetMessageInfo(AuditLogMessage message)
+        public void WriteMessage(XmlWriter writer, AuditLogMessage message)
         {
             if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) &&
                 Enum.TryParse(message.Template.ResourceName, out MessageType type) && _formatVersion.SupportsMessageType(type))
-            {
-                return new MessageInfo(type, _englishLocalizer.DocumentType,
-                    message.Arguments.Select(argument => (object) GetLogText(argument)).ToArray());
-            }
-            return new MessageInfo(MessageType.empty_single_arg, _englishLocalizer.DocumentType, GetLogText(message));
+                MessageInfo.WriteXml(writer, type, message.Arguments.Select(GetLogText));
+            else
+                MessageInfo.WriteXml(writer, MessageType.empty_single_arg, new[] { GetLogText(message) });
         }
 
         /// <summary>

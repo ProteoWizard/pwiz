@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
@@ -103,7 +104,7 @@ namespace pwiz.Skyline.Model
             ExplicitMods?.VerifyNoLegacyData();
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
             get
             {
@@ -111,7 +112,7 @@ namespace pwiz.Skyline.Model
                 var label = Rank.HasValue
                     ? AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.PeptideDocNodeToString__0__rank__1__), Peptide.AuditLogText, Rank.Value)
                     : Peptide.AuditLogText;
-                return (CustomMolecule != null && !CustomMolecule.ParsedMolecule.IsMassOnly) ? string.Format(@"{0} ({1})", label, CustomMolecule.ParsedMolecule) : label;
+                return (CustomMolecule != null && !CustomMolecule.ParsedMolecule.IsMassOnly) ? ConcatenatedText.Concat(label, @" (", CustomMolecule.ParsedMolecule.ToString(), @")") : label;
             }
         }
 

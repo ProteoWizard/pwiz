@@ -19,6 +19,7 @@
  */
 
 using System;
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
@@ -31,22 +32,14 @@ namespace pwiz.Skyline.Model.Util
 
     public class BatchModifyInfo : AuditLogOperationSettings<BatchModifyInfo> // TODO: this is a little lazy, consider rewriting
     {
-        private readonly Func<string> _getExtraInfo;
+        private readonly Func<ILocalizableText> _getExtraInfo;
 
         /// <param name="batchModifyAction">The kind of change</param>
         /// <param name="viewName">The name of the view the grid shows</param>
         /// <param name="viewNameLogText">The view name as it is written in the audit log</param>
         /// <param name="rowFilter">The filter on the rows the grid shows</param>
-        /// <param name="extraInfo">Extra text for the audit log</param>
-        public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, string viewNameLogText, RowFilter rowFilter, string extraInfo = null)
-            : this(batchModifyAction, viewName, viewNameLogText, rowFilter, () => extraInfo)
-        {
-        }
-
-        /// <summary>
-        /// Takes a function for the extra info, which may be known only once the operation is done.
-        /// </summary>
-        public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, string viewNameLogText, RowFilter rowFilter, Func<string> getExtraInfo)
+        /// <param name="getExtraInfo">Gives extra text for the audit log, which may be known only once the operation is done</param>
+        public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, ILocalizableText viewNameLogText, RowFilter rowFilter, Func<ILocalizableText> getExtraInfo = null)
         {
             BatchModifyAction = batchModifyAction;
             ViewName = viewName;
@@ -56,11 +49,12 @@ namespace pwiz.Skyline.Model.Util
         }
 
         public BatchModifyAction BatchModifyAction { get; private set; }
-        [Track(defaultValues: typeof(DefaultValuesNull), logValueProperty: nameof(ViewNameLogText))]
+        [Track(defaultValues: typeof(DefaultValuesNull))]
+        [LogValue(nameof(ViewNameLogText))]
         public string ViewName { get; private set; }
-        public string ViewNameLogText { get; private set; }
+        public ILocalizableText ViewNameLogText { get; private set; }
         [TrackChildren]
         public RowFilter Filter { get; private set; }
-        public string ExtraInfo { get { return _getExtraInfo(); } }
+        public ILocalizableText ExtraInfo { get { return _getExtraInfo?.Invoke(); } }
     }
 }
