@@ -516,14 +516,14 @@ namespace pwiz.Skyline.SettingsUI.Irt
                         }
                         
                         db = db.SetRedundant(IsRedundant);
+                        var dbSaved = db;
                         using (var longWaitDlg = new LongWaitDlg())
                         {
                             longWaitDlg.Text = IrtResources.EditIrtCalcDlg_OkDialog_Saving_to_database;
-                            var dbCopy = db;
-                            longWaitDlg.PerformWork(this, 800, monitor => db = dbCopy.UpdatePeptides(AllPeptides.ToArray(), monitor));
+                            longWaitDlg.PerformWork(this, 800, monitor => db = dbSaved.UpdatePeptides(AllPeptides.ToArray(), monitor));
                         }
                         if (IsRedundant)
-                            db = db.AddHistories(_gridViewLibraryDriver.GetHistoriesToAdd(db));
+                            db = db.AddHistories(_gridViewLibraryDriver.GetHistoriesToAdd(db, dbSaved));
 
                         var putDocXml = string.IsNullOrEmpty(docXml); // Add docxml to database if it didn't have any
                         if (!putDocXml)
@@ -912,7 +912,9 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     AddIrt(pep, pep.Irt);
                 }
             }
-            public Dictionary<Target, double> GetHistoriesToAdd(IrtDb db)
+            /// <param name="db">The database with the dialog's peptides saved to it</param>
+            /// <param name="dbSaved">The same database before the dialog's peptides were saved to it</param>
+            public Dictionary<Target, double> GetHistoriesToAdd(IrtDb db, IrtDb dbSaved)
             {
                 var histories = new Dictionary<Target, double>();
                 foreach (var pep in Items)
@@ -922,7 +924,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     {
                         if (_newHistories.TryGetValue(pep.ModifiedTarget, out var newIrt))
                             saveIrt = newIrt;
-                        else if (IsSavedIrt(pep))
+                        else if (IsSavedIrt(dbSaved, pep))
                             continue; // not edited, and its iRT is the median of the history already saved
                         if (Math.Abs(dbLatest - saveIrt) < IRT_TOLERANCE)
                             continue; // don't add history if iRT value hasn't changed
@@ -933,13 +935,13 @@ namespace pwiz.Skyline.SettingsUI.Irt
             }
 
             /// <summary>
-            /// True if the peptide still has the iRT the original database stored for it. In a
-            /// redundant database that is the median of its history, which need not equal its
+            /// True if the peptide still has the iRT the database stored for it before this save. In
+            /// a redundant database that is the median of its history, which need not equal its
             /// latest history entry.
             /// </summary>
-            private bool IsSavedIrt(DbIrtPeptide pep)
+            private static bool IsSavedIrt(IrtDb dbSaved, DbIrtPeptide pep)
             {
-                var savedIrt = OriginalDb?.ScoreSequence(pep.ModifiedTarget);
+                var savedIrt = dbSaved.ScoreSequence(pep.ModifiedTarget);
                 return savedIrt.HasValue && Math.Abs(savedIrt.Value - pep.Irt) < IRT_TOLERANCE;
             }
 
