@@ -82,7 +82,9 @@ namespace pwiz.SkylineTestFunctional
                 {"MzCount",45751.ToString(@"N0", CultureInfo.CurrentCulture)},
                 {"IsCentroided",FullScanPropertiesRes.False},
                 {"Polarity",FullScanPropertiesRes.Polarity_Positive},
-                {"idotp",0.84.ToString(CultureInfo.CurrentCulture)}
+                {"idotp",0.84.ToString(CultureInfo.CurrentCulture)},
+                {"ExtractionWindowTargetMz", 453.261.ToString(CultureInfo.CurrentCulture)},
+                {"ExtractionWindowWidth", 0.0755.ToString(CultureInfo.CurrentCulture)}
             };
             var expectedPropertiesProduct = new Dictionary<string, object> {
                 {"FileName","ID12692_01_UCA168_3727_040714.mzML"},
@@ -103,7 +105,9 @@ namespace pwiz.SkylineTestFunctional
                 {"MzCount",31378.ToString(@"N0", CultureInfo.CurrentCulture)},
                 {"IsCentroided",FullScanPropertiesRes.False},
                 {"Polarity",FullScanPropertiesRes.Polarity_Positive},
-                { "dotp", 0.81.ToString(CultureInfo.CurrentCulture) }
+                { "dotp", 0.81.ToString(CultureInfo.CurrentCulture) },
+                { "ExtractionWindowTargetMz", 530.3059.ToString(CultureInfo.CurrentCulture) },
+                { "ExtractionWindowWidth", 0.1061.ToString(CultureInfo.CurrentCulture) }
             };
 
             var expectedPropertiesProduct2 = new Dictionary<string, object>
@@ -135,7 +139,9 @@ namespace pwiz.SkylineTestFunctional
                 { "MzCount", 29876.ToString(@"N0", CultureInfo.CurrentCulture) },
                 { "IsCentroided", FullScanPropertiesRes.False },
                 { "Polarity", FullScanPropertiesRes.Polarity_Positive },
-                { "dotp", 0.51.ToString(CultureInfo.CurrentCulture) }
+                { "dotp", 0.51.ToString(CultureInfo.CurrentCulture) },
+                { "ExtractionWindowTargetMz", 717.4505.ToString(CultureInfo.CurrentCulture) },
+                { "ExtractionWindowWidth", 0.1435.ToString(CultureInfo.CurrentCulture) }
             };
 
             Settings.Default.TransformTypeChromatogram = TransformChrom.interpolated.ToString();

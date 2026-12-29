@@ -280,7 +280,9 @@ namespace pwiz.SkylineTestData
                     new IsolationScheme(null, new IsolationWindow[0], IsolationScheme.SpecialHandlingType.ALL_IONS))
                 .ChangePrecursorIsotopes(FullScanPrecursorIsotopes.Count, 1, null)));
             var spectrumFilter = new SpectrumFilter(doc, null, new DataFileInstrumentInfo(msDataFile),
-                null, null, null, false, null);
+                null, null, null, false, null,
+                doc.Settings.TransitionSettings.FullScan.GetPrecursorExtractionSettings(),
+                doc.Settings.TransitionSettings.FullScan.GetProductExtractionSettings());
             AssertEx.IsTrue(spectrumFilter.IsWatersMse, path);
             var ms1 = msDataFile.GetSpectrum(0);
             var ms2 = msDataFile.GetSpectrum(1);

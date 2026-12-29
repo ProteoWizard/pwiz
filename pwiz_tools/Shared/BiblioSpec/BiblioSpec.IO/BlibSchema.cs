@@ -113,6 +113,8 @@ namespace pwiz.BiblioSpec.IO
         public const string TABLE_LIB_METADATA = "LibMetadata";
         /// <summary>Optional: the decoy and entrapment design of a library that supplies its own decoys.</summary>
         public const string TABLE_DECOY_PAIRS = "DecoyPairs";
+        /// <summary>Optional: parameters that a search tool processed the data with (<see cref="BlibParameterSet"/>).</summary>
+        public const string TABLE_PARAMETER_SETS = "ParameterSets";
 
         /// <summary>
         /// Every table of the format, the optional ones included, in creation order: what a
@@ -123,6 +125,7 @@ namespace pwiz.BiblioSpec.IO
             TABLE_LIB_INFO, TABLE_REF_SPECTRA, TABLE_MODIFICATIONS, TABLE_REF_SPECTRA_PEAKS, TABLE_PROTEINS,
             TABLE_REF_SPECTRA_PROTEINS, TABLE_REF_SPECTRA_PEAK_ANNOTATIONS, TABLE_SPECTRUM_SOURCE_FILES, TABLE_SCORE_TYPES,
             TABLE_ION_MOBILITY_TYPES, TABLE_RETENTION_TIMES, TABLE_LIB_METADATA, TABLE_DECOY_PAIRS,
+            TABLE_PARAMETER_SETS,
         };
 
         // --- small-molecule columns ---------------------------------------------------------------
@@ -381,6 +384,19 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The index a reader joining a target to its decoy needs; the primary key serves the other direction.</summary>
         public const string IdxDecoyPairsTargetName = "idx_DecoyPairs_TargetRefSpectraID";
         public const string CreateIdxDecoyPairsTarget = "CREATE INDEX " + IdxDecoyPairsTargetName + " ON DecoyPairs(TargetRefSpectraID)";
+
+        /// <summary>
+        /// The columns other than the type and the parameters say what the set applies to, and are null
+        /// when it applies whatever the value. There may be more of them in a later version, and a
+        /// reader has to ignore a row with a value in a column it does not know.
+        /// </summary>
+        public const string CreateParameterSets =
+            "CREATE TABLE ParameterSets (id INTEGER PRIMARY KEY, " +
+            "SpectrumSourceId INTEGER REFERENCES SpectrumSourceFiles(id), -- null for every file\n" +
+            "RefSpectraId INTEGER REFERENCES RefSpectra(id), -- null for every precursor\n" +
+            "msLevel INTEGER, -- null for every level\n" +
+            "parameterType TEXT NOT NULL, -- what the parameters are, e.g. ExtractionParameters\n" +
+            "parameters TEXT NOT NULL -- JSON object\n)";
 
         // --- optional columns (BlibOptionalColumn) ---------------------------------------------
         // Not versioned: adding one does not change CurrentMinorVersion, and readers test for the

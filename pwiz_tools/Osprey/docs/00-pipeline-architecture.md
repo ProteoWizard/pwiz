@@ -897,7 +897,7 @@ node running that task needs a copy, whatever batch it was handed.
 | `<library-leaf>.blib` (derived library; a `.tsv` source only) | experiment cache | library load, any task | all tasks | ship it, or rebuild locally - it is the finished library in the transfer format, validated by its own `osprey.library_hash` row (P18: a `.libcache` left by the reload cache it replaced is deleted, never read) |
 | `<stem>.spectra.bin` | per-run cache | `PerFileScoring` (Stage 2) with `--spectra-cache on` only (the default, `off`, writes none), or `--task SpectraCache` (always) | `PerFileScoring`, `PerFileRescoring`, when it exists; otherwise each reads the data file | with the run, where one was written; otherwise the run's data file |
 | `<stem>.demux.spectra.bin` | per-run cache, `--demux auto` on a multiplexed run only | `PerFileScoring` (Stage 2), or `--task SpectraCache`, read demultiplexed from the source | `PerFileScoring`, `PerFileRescoring`, which search it in place of `.spectra.bin` | with the run; it alone suffices while its descriptor matches, and it can be rebuilt only from the source, so keep the source to absorb a demux settings change |
-| `<stem>.calibration.json` | per-run product | `PerFileScoring` (Stage 3) | `PerFileScoring`, `FirstPassFDR`, `PerFileRescoring` | with the run, to every leg before `SecondPassFDR` |
+| `<stem>.calibration.json` | per-run product | `PerFileScoring` (Stage 3) | `PerFileScoring`, `FirstPassFDR`, `PerFileRescoring`, `SecondPassFDR` (the extraction parameters in the `.blib`) | with the run, to every leg |
 | `<stem>.scores.parquet`, stub | per-run product: scalar columns, `fragment_coelution_sum` and the run's own calibrated `score`, `run_precursor_q`, `run_peptide_q` and (`--protein-boost best`) `protein_best`, no identity or other feature columns; footer `osprey.feature_columns=stub`; stamped with the model key. The run's only first-pass scores file: its first-pass records, read by `FdrScoresSidecar.ReadRecords` / `TryRead` / `Pass1Available` | `PerFileScoring` (Stage 4, after the run's own model is trained) | `FirstPassFDR` (the reduce, which refuses a run without it); `PerFileRescoring` | with the run |
 | `<stem>.features.parquet` (`--keep-scores-parquet`, or `--training-export`, which implies it) | per-run product: the full scores layout, every scalar and feature column, checkpointed before the model is trained; stamped with the feature key | `PerFileScoring` (Stage 4) | `PerFileScoring` itself, to re-train a run's model after a model-setting change without re-extracting (`--task FirstPass`); `PerFileRescoring`, for the unmoved rows of `<stem>.features-reconciled.parquet` when feature writing is on | only with feature writing on |
 | `<stem>.1st-pass.model.json`, per run | per-run product: the run's own model, calibration map and protein-best floor, and the feature that scores the run when the model safeguard fell back; stamped with the model key | `PerFileScoring` (Stage 4) | `PerFileRescoring`, which scores the run's moved rows with it; `FirstPassFDR` (its stamp only, the run's completeness) | with the run |
@@ -997,8 +997,9 @@ gap-fill m/z filter its per-run coverage, and `FirstPassFDR` plans the cross-run
 from its RT calibration. When loading staged scores, `FirstPassFDR` and `PerFileRescoring`
 stop if a run's file is missing or unreadable. The file must record the calibration
 outcome. An unsuccessful fit is valid. A successful fit requires the RT model.
-`SecondPassFDR` consumes the completed plan without needing the file. Mode 3 of
-`regression.ps1` withholds the file from that node.
+`SecondPassFDR` consumes the completed plan, and reads the file only for its mass calibrations:
+the `.blib` records the m/z window each run's chromatograms were extracted with
+([13-blib-output-schema](13-blib-output-schema.md)). It checks every run's file before the join.
 
 **A per-run plan is a per-run product, and nothing cross-run rides in it.** Each run's
 `<stem>.reconciliation.json` holds that run's actions, gap-fill targets and refined
@@ -1349,6 +1350,8 @@ Per run, for **every** run in the cohort:
 - `<stem>.reconciliation.json` - written by the rescore node, read here for the gap-fill
   entry ids on the Stage-7 fold. Part of the worker's answer: a run whose plan is missing or
   carries another stamp than its reconciled parquet is refused, like a missing reconciled stub
+- `<stem>.calibration.json` - the run's mass calibrations, for the extraction parameters the
+  `.blib` records. A missing or unreadable one stops the task before the join
 
 Experiment-wide:
 - `<blib-stem>.1st-pass.fdr_experiment.bin`

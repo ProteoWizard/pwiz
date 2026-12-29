@@ -882,6 +882,27 @@ namespace pwiz.Skyline.Model.Lib
             return base.TryGetRetentionTimes(key, filePath, out retentionTimes);
         }
 
+        public override BlibFileParameters GetFileParameters(MsDataFileUri filePath)
+        {
+            int iFile = FindSource(filePath);
+            if (iFile < 0)
+                return null;
+            int fileId = _librarySourceFiles[iFile].Id;
+            return _sqliteConnection.ExecuteWithReader(reader => reader.ReadFileParameters(fileId));
+        }
+
+        public override long? FindSpectrumId(LibKey key)
+        {
+            int i = FindEntry(key);
+            return i < 0 ? null : _libraryEntries[i].Id;
+        }
+
+        public override double? FindPrecursorMz(LibKey key)
+        {
+            var id = FindSpectrumId(key);
+            return id.HasValue ? _sqliteConnection.ExecuteWithReader(reader => reader.ReadSpectrum(id.Value, false))?.PrecursorMz : null;
+        }
+
         public override ExplicitPeakBounds GetExplicitPeakBounds(MsDataFileUri filePath, IEnumerable<Target> peptideSequences)
         {
             if (!_anyExplicitPeakBounds)

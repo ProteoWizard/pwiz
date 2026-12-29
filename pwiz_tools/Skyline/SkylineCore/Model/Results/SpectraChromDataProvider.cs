@@ -84,6 +84,11 @@ namespace pwiz.Skyline.Model.Results
 
         private const int MAX_FULL_GRADIENT_TRANSITIONS = 20*1000;
 
+        private ExtractionSettings _ms1Extraction;
+        private ExtractionSettings _ms2Extraction;
+        /// <summary>By chromatogram id, for the precursors that have their own extraction settings.</summary>
+        private readonly Dictionary<int, ExtractionInfo> _precursorExtractionInfos = new Dictionary<int, ExtractionInfo>();
+
         public SpectraChromDataProvider(MsDataFileImpl dataFile,
             ChromFileInfo fileInfo,
             SrmDocument document,
@@ -121,6 +126,8 @@ namespace pwiz.Skyline.Model.Results
                 }
             }
 
+            InitExtractionSettings();
+
             // Only mzXML from mzWiff requires the introduction of zero values
             // during interpolation.
             _isProcessedScans = dataFile.IsMzWiffXml;
@@ -137,7 +144,8 @@ namespace pwiz.Skyline.Model.Results
             // Create the filter responsible for chromatogram extraction
             bool firstPass = (_retentionTimePredictor != null);
             _filter = new SpectrumFilter(_document, FileInfo.FilePath, new DataFileInstrumentInfo(dataFile),
-                _chromatogramSet, _maxIonMobilityValue, _retentionTimePredictor, firstPass, _globalChromatogramExtractor);
+                _chromatogramSet, _maxIonMobilityValue, _retentionTimePredictor, firstPass, _globalChromatogramExtractor,
+                _ms1Extraction, _ms2Extraction);
 
             if (!_isSrm && (_filter.EnabledMs || _filter.EnabledMsMs))
             {
@@ -167,6 +175,47 @@ namespace pwiz.Skyline.Model.Results
 
                 throw;
             }
+        }
+
+        private void InitExtractionSettings()
+        {
+            var fullScan = _document.Settings.TransitionSettings.FullScan;
+            if (_isSrm || !fullScan.UseLibraryExtractionParameters)
+            {
+                _ms1Extraction = fullScan.GetPrecursorExtractionSettings();
+                _ms2Extraction = fullScan.GetProductExtractionSettings();
+                return;
+            }
+            var fileParameters = _document.Settings.GetLibraryFileParameters(FileInfo.FilePath, out var library);
+            if (fullScan.IsEnabledMsMs)
+            {
+                _ms2Extraction = CreateExtractionSettings(2);
+                // CONSIDER: The demultiplexers use the same windows for the whole run
+                if (HasDemultiplexing(fullScan.IsolationScheme) && _ms2Extraction.DependsOnRetentionTime)
+                    throw new UnsupportedLibraryExtractionException(FileInfo.FilePath);
+            }
+            if (fullScan.IsEnabledMs)
+            {
+                // MS1 is skipped when the library only has parameters for MS2
+                if (_ms2Extraction == null || fileParameters?.FindFirstExtractionParameters(1) != null)
+                    _ms1Extraction = CreateExtractionSettings(1);
+            }
+
+            ExtractionSettings CreateExtractionSettings(int msLevel)
+            {
+                if (true == fileParameters?.HasPrecursorExtractionParameters ||
+                    true == fileParameters?.FindExtractionParameters(msLevel)?.UsesLibraryMzs)
+                {
+                    return new LibraryPrecursorExtractionSettings(FileInfo.FilePath, library, fileParameters, msLevel);
+                }
+                return new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(msLevel), msLevel);
+            }
+        }
+
+        private static bool HasDemultiplexing(IsolationScheme isolationScheme)
+        {
+            return isolationScheme != null && isolationScheme.SpecialHandling != IsolationScheme.SpecialHandlingType.NONE &&
+                   !isolationScheme.IsAllIons;
         }
 
         private bool NeedMaxIonMobilityValue(MsDataFileImpl dataFile)
@@ -258,7 +307,27 @@ namespace pwiz.Skyline.Model.Results
                 var keys = _filter.ProductChromKeys;
                 bool runAsync = _retentionTimePredictor != null || keys.Any(k => k.OptionalMaxTime.HasValue);
                 _collectors = new Collectors(_filter.ProductChromKeys, runAsync);
+                InitPrecursorExtractionInfos();
             }
+        }
+
+        private void InitPrecursorExtractionInfos()
+        {
+            _precursorExtractionInfos.Clear();
+            foreach (var filterPair in _filter.FilterPairs)
+            {
+                var extractionInfo = ExtractionInfo.CreateForPrecursor(filterPair.Ms1Extraction, filterPair.Ms2Extraction,
+                    _ms1Extraction?.FileSettings, _ms2Extraction?.FileSettings);
+                if (extractionInfo == null)
+                    continue;
+                foreach (int productFilterId in filterPair.ProductFilterIds)
+                    _precursorExtractionInfos.Add(_collectors.ProductFilterIdToId(productFilterId), extractionInfo);
+            }
+        }
+
+        public override ExtractionInfo GetPrecursorExtractionInfo(int id)
+        {
+            return _precursorExtractionInfos.TryGetValue(id, out var extractionInfo) ? extractionInfo : null;
         }
 
         public override bool CompleteFirstPass()
@@ -272,7 +341,8 @@ namespace pwiz.Skyline.Model.Results
 
             // Start the second pass
             _filter = new SpectrumFilter(_document, FileInfo.FilePath, _filter, _chromatogramSet, _maxIonMobilityValue,
-                _retentionTimePredictor, false, _globalChromatogramExtractor);
+                _retentionTimePredictor, false, _globalChromatogramExtractor,
+                _ms1Extraction, _ms2Extraction);
             _spectra = null;
             _isSrm = false;
 
@@ -672,7 +742,11 @@ namespace pwiz.Skyline.Model.Results
 
         public override IResultFileMetadata ResultFileData
         {
-            get { return new ResultFileMetaData(_spectrumMetadatas); }
+            get
+            {
+                return new ResultFileMetaData(_spectrumMetadatas)
+                    .ChangeExtractionInfo(ExtractionInfo.Create(_ms1Extraction?.FileSettings, _ms2Extraction?.FileSettings));
+            }
         }
 
         public override void SetRequestOrder(IList<IList<int>> chromatogramRequestOrder)

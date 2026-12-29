@@ -40,12 +40,30 @@ namespace pwiz.Skyline.Model.Results
         public SignedMz PrecursorMz;
         public SignedMz ProductMz;
         public double? ExtractionWidth;
+        /// <summary>
+        /// How the chromatogram was extracted, or null if it was from a window which was
+        /// <see cref="ExtractionWidth"/> wide and centered on <see cref="ProductMz"/>.
+        /// </summary>
+        public ExtractionSettings Extraction;
         public IonMobilityFilter IonMobilityInfo;
         public Identity Id;  // ID of the associated TransitionDocNode
-        public bool MatchMz(double mz)
+
+        /// <summary>The m/z that the chromatogram was extracted for, which can be the one in a library instead of <see cref="ProductMz"/>.</summary>
+        public double TargetMz
         {
-            return mz >= ProductMz.Value - ExtractionWidth / 2 &&
-                   mz < ProductMz.Value + ExtractionWidth / 2;
+            get { return Extraction?.GetTargetMz(ProductMz.Value) ?? ProductMz.Value; }
+        }
+
+        /// <summary>The m/z values that were extracted from a spectrum at <paramref name="retentionTime"/> minutes.</summary>
+        public ExtractionRange GetExtractionRange(double retentionTime)
+        {
+            return Extraction?.GetObservedRange(ProductMz.Value, retentionTime) ?? new ExtractionRange(ProductMz.Value, ExtractionWidth ?? 0);
+        }
+
+        /// <summary>Whether a point at <paramref name="mz"/> of a spectrum at <paramref name="retentionTime"/> minutes was in the extraction window.</summary>
+        public bool IsInWindow(double mz, double retentionTime)
+        {
+            return Extraction?.IsInWindow(ProductMz.Value, mz, retentionTime) ?? GetExtractionRange(retentionTime).Contains(mz);
         }
 
         public override string ToString() // Not user facing, for debug convenience only

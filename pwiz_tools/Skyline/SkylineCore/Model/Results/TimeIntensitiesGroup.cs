@@ -288,6 +288,17 @@ namespace pwiz.Skyline.Model.Results
         {
             return ChangeProp(ImClone(this), im => im.TimeIntervals = timeIntervals);
         }
+
+        /// <summary>
+        /// How the chromatograms were extracted, or null when it was the same way as the others in the
+        /// file (<see cref="Spectra.ResultFileMetaData.ExtractionInfo"/>).
+        /// </summary>
+        public ExtractionInfo ExtractionInfo { get; private set; }
+
+        public RawTimeIntensities ChangeExtractionInfo(ExtractionInfo extractionInfo)
+        {
+            return ChangeProp(ImClone(this), im => im.ExtractionInfo = extractionInfo);
+        }
         public InterpolationParams InterpolationParams { get; private set; }
         public bool InferZeroes { get { return InterpolationParams != null && InterpolationParams.InferZeroes; } }
         public InterpolatedTimeIntensities Interpolate(IEnumerable<ChromSource> chromSources)
@@ -348,6 +359,8 @@ namespace pwiz.Skyline.Model.Results
                 chromatogramGroupData.TimeIntervals.EndTimes.AddRange(TimeIntervals.Ends);
             }
 
+            chromatogramGroupData.ExtractionInfo = ExtractionInfo?.ToProto();
+
             foreach (var times in timeLists.Skip(1))
             {
                 var timeList = new ChromatogramGroupData.Types.TimeList();
@@ -400,7 +413,10 @@ namespace pwiz.Skyline.Model.Results
                 interpolationParams = new InterpolationParams(chromatogramGroupData.InterpolatedStartTime, chromatogramGroupData.InterpolatedEndTime, chromatogramGroupData.InterpolatedNumPoints, chromatogramGroupData.InterpolatedDelta)
                     .ChangeInferZeroes(chromatogramGroupData.InferZeroes);
             }
-            var rawTimeIntensities = new RawTimeIntensities(timeIntensitiesList, interpolationParams);
+            var rawTimeIntensities = new RawTimeIntensities(timeIntensitiesList, interpolationParams)
+            {
+                ExtractionInfo = ExtractionInfo.FromProto(chromatogramGroupData.ExtractionInfo)
+            };
             if (chromatogramGroupData.TimeIntervals != null)
             {
                 var startTimes = chromatogramGroupData.TimeIntervals.StartTimes;
@@ -450,7 +466,7 @@ namespace pwiz.Skyline.Model.Results
             }
             return new RawTimeIntensities(
                 TransitionTimeIntensities.Select(timeIntensities=>timeIntensities.Truncate(newStartTime, newEndTime)),
-                interpolationParams);
+                interpolationParams) { ExtractionInfo = ExtractionInfo };
         }
 
         public override TimeIntensitiesGroup RetainTransitionIndexes(ISet<int> transitionIndexes)
@@ -460,7 +476,10 @@ namespace pwiz.Skyline.Model.Results
             {
                 return EMPTY;
             }
-            return new RawTimeIntensities(newIndexes.Select(i => TransitionTimeIntensities[i]), InterpolationParams);
+            return new RawTimeIntensities(newIndexes.Select(i => TransitionTimeIntensities[i]), InterpolationParams)
+            {
+                ExtractionInfo = ExtractionInfo
+            };
         }
 
         public override int NumInterpolatedPoints

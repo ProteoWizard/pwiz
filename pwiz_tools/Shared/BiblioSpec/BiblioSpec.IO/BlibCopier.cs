@@ -46,6 +46,7 @@ namespace pwiz.BiblioSpec.IO
         private readonly Dictionary<long, long> _fileIds = new Dictionary<long, long>();
         private readonly Dictionary<long, BlibProtein> _proteins = new Dictionary<long, BlibProtein>();
         private ILookup<long, long> _proteinIds;
+        private ILookup<long?, BlibParameterSet> _parameterSets;
         private bool _proteinsLoaded;
         private bool _sourceFilesCopied;
 
@@ -59,8 +60,9 @@ namespace pwiz.BiblioSpec.IO
         /// Copies every <c>SpectrumSourceFiles</c> row of the source, in id order, and adds the
         /// source's optional columns to the target. A file the target already has by name is
         /// reused, its cutoff set to unknown (-1) when the two disagree, as BiblioSpec records a
-        /// file whose spectra were filtered at more than one threshold. Called once, before the
-        /// spectra; <see cref="CopySpectrum(BlibSpectrumRecord,int,bool)"/> calls it if not.
+        /// file whose spectra were filtered at more than one threshold. The parameter sets for every
+        /// precursor of the files added are copied with them; a file the target already has keeps what it had.
+        /// Called once, before the spectra; <see cref="CopySpectrum(BlibSpectrumRecord,int,bool)"/> calls it if not.
         /// </summary>
         public void CopySourceFiles()
         {
@@ -90,7 +92,39 @@ namespace pwiz.BiblioSpec.IO
                     continue;
                 }
                 _fileIds[file.Id] = _target.AddSourceFile(file.FileName, file.IdFileName ?? file.FileName, cutoff, file.WorkflowType);
+                // One for every file is only for the files of its own library
+                AddParameterSets(ParameterSets()[null].Where(set => (set.SpectrumSourceId ?? file.Id) == file.Id)
+                    .OrderBy(set => set.SpectrumSourceId.HasValue ? 0 : 1)
+                    .Select(set => set with { SpectrumSourceId = _fileIds[file.Id] }));
             }
+        }
+
+        /// <summary>
+        /// Copies the parameter sets for the precursors of the source's spectra
+        /// <paramref name="sourceIds"/> to the target's spectrum <paramref name="targetId"/>, which
+        /// stands for all of them. When several spectra have a set for the same source file, the
+        /// first one's is used. Not done by <see cref="CopySpectrum(BlibSpectrumRecord,int,bool)"/>.
+        /// </summary>
+        public void CopyParameterSets(long targetId, IEnumerable<long> sourceIds)
+        {
+            AddParameterSets(sourceIds.SelectMany(sourceId => ParameterSets()[sourceId]).Select(set => set with
+            {
+                RefSpectraId = targetId,
+                SpectrumSourceId = set.SpectrumSourceId.HasValue ? TargetFileId(set.SpectrumSourceId.Value) : null
+            }));
+        }
+
+        /// <summary>Adds the first of the sets that apply to the same thing.</summary>
+        private void AddParameterSets(IEnumerable<BlibParameterSet> parameterSets)
+        {
+            foreach (var group in parameterSets.GroupBy(set => (set.ParameterType, set.SpectrumSourceId, set.MsLevel)))
+                _target.AddParameterSet(group.First());
+        }
+
+        /// <summary>The source's parameter sets by the spectrum they are for, or null.</summary>
+        private ILookup<long?, BlibParameterSet> ParameterSets()
+        {
+            return _parameterSets ??= _source.ReadParameterSets().ToLookup(set => set.RefSpectraId);
         }
 
         /// <summary>

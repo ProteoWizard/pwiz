@@ -1074,7 +1074,9 @@ namespace pwiz.SkylineTestTutorial
                 {"TotalIonCurrent", 692070},
                 {"IsCentroided",FullScanPropertiesRes.False},
                 {"Polarity",FullScanPropertiesRes.Polarity_Positive},
-                {"idotp",0.73.ToString(CultureInfo.CurrentCulture)}
+                {"idotp",0.73.ToString(CultureInfo.CurrentCulture)},
+                {"ExtractionWindowTargetMz", 732.9785.ToString(CultureInfo.CurrentCulture)},
+                {"ExtractionWindowWidth", 0.1466.ToString(CultureInfo.CurrentCulture)}
             };
             var expectedProperties = new FullScanProperties();
             expectedProperties.Deserialize(expectedPropertiesDict);

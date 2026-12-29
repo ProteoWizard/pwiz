@@ -1024,7 +1024,8 @@ namespace pwiz.Skyline.Model.Results
                     continue;
                 foreach (var spectrumProductFilter in filterPair.Ms2ProductFilters)
                 {
-                    AddTransition(deconvIndex, spectrumProductFilter.TargetMz, spectrumProductFilter.FilterWidth);                    
+                    var range = filterPair.Ms2Extraction.GetObservedRange(spectrumProductFilter.TargetMz, 0);
+                    AddTransition(deconvIndex, range.Center, range.Width);
                 }
             }
             // Populate _allTransitions and precursor->transition map

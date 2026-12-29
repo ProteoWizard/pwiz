@@ -87,6 +87,12 @@ namespace pwiz.Skyline.Model.Results
 
         public abstract bool GetChromatogram(int id, ChromatogramGroupId chromatogramGroupId, Color color, out ChromExtra extra, out TimeIntensities timeIntensities);
 
+        /// <summary>
+        /// How the chromatogram last read by <see cref="GetChromatogram"/> was extracted, or null when
+        /// it was the same way as the others in the file.
+        /// </summary>
+        public virtual ExtractionInfo GetPrecursorExtractionInfo(int id) { return null; }
+
         public abstract double? MaxRetentionTime { get; }
 
         public abstract double? MaxIntensity { get; }

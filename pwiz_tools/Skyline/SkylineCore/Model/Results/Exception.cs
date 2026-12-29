@@ -21,6 +21,7 @@ using System;
 using System.IO;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -46,6 +47,29 @@ namespace pwiz.Skyline.Model.Results
     {
         public NoFullScanFilteringException(MsDataFileUri importPath)
             : base(Resources.NoFullScanFilteringException_NoFullScanFilteringException_The_file__0__does_not_contain_SRM_MRM_chromatograms__To_extract_chromatograms_from_its_spectra__go_to_Settings___Transition_Settings___Full_Scan_and_choose_options_appropriate_to_the_acquisition_method_used_, importPath)
+        {
+        }
+    }
+
+    internal class NoLibraryExtractionException : MissingDataException
+    {
+        public NoLibraryExtractionException(MsDataFileUri importPath, int msLevel)
+            // The base class replaces {0} with the path
+            : base(string.Format(ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_, @"{0}", msLevel), importPath)
+        {
+        }
+
+        public NoLibraryExtractionException(MsDataFileUri importPath, int msLevel, LibKey precursor)
+            : base(string.Format(ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_Precursor, @"{0}", msLevel,
+                precursor.ToString().Replace(@"{", @"{{").Replace(@"}", @"}}")), importPath)
+        {
+        }
+    }
+
+    internal class UnsupportedLibraryExtractionException : MissingDataException
+    {
+        public UnsupportedLibraryExtractionException(MsDataFileUri importPath)
+            : base(ResultsResources.UnsupportedLibraryExtractionException_UnsupportedLibraryExtractionException_, importPath)
         {
         }
     }

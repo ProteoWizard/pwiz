@@ -2124,17 +2124,24 @@ function Invoke-HpcChain {
     foreach ($s in $stemList) {
         Copy-Item (Join-Path $ph1Dirs[$s] "$s.scores.parquet") (Join-Path $ph3Out "$s.scores.parquet")
     }
-    # Phase 1 is fully consumed: phase 4 reads nothing Stage 1-4 wrote.
+    # The one thing phase 4 reads from Stage 1-4 is each run's calibration, for the extraction
+    # parameters in the .blib. Kept in a directory of its own, so that phase 4 is staged from it
+    # without being offered anything else phase 1 wrote.
+    $ph1Cal = Join-Path $ChainRoot 'phase1_calibrations'
+    New-Item -ItemType Directory -Path $ph1Cal -Force | Out-Null
+    foreach ($s in $stemList) {
+        Copy-Item (Join-Path $ph1Dirs[$s] "$s.calibration.json") (Join-Path $ph1Cal "$s.calibration.json")
+    }
     Remove-Staging $ph1Root
 
-    # Phase 4: SecondPassFDR (Stage 7 + blib), from the phase-3 workers' outputs and phase 2's
-    # analysis-wide files.
+    # Phase 4: SecondPassFDR (Stage 7 + blib), from the phase-3 workers' outputs, phase 2's
+    # analysis-wide files and the runs' calibrations.
     #
     # THE PER-RUN FIRST-PASS STUBS ARE WITHHELD: phase 4 is staged from the phase-3 workers and
     # phase 2, never from phase 1, so a Stage 7 that reached for a run's first-pass records would
     # fail on a missing file rather than pass quietly. The straight leg has them sitting in its
     # own directory, so only this leg can show the default path is independent of them. The same
-    # holds for the per-run .calibration.json and model, which SecondPassFDR does not declare.
+    # holds for the per-run model, which SecondPassFDR does not declare.
     # (The copies kept for mode 3 sit in phase3_outputs, which phase 4 is not given.)
     $ph4 = Join-Path $ChainRoot 'phase4_SecondPassFDR'
     # -i again, and the RECONCILED parquet is what each run resolves to - because the TASK
@@ -2148,7 +2155,7 @@ function Invoke-HpcChain {
     # Staged copies kept: mode 3 compares the per-run reconciled stubs in this directory.
     Invoke-HpcNode -WorkDir $ph4 -CliArgs $a4 -LogName 'phase4.log' `
         -KeptLog (Join-Path $chainLogDir 'phase4.log') `
-        -SourceDirs (@($stemList | ForEach-Object { $ph3Dirs[$_] }) + $ph2) -External $external `
+        -SourceDirs (@($stemList | ForEach-Object { $ph3Dirs[$_] }) + $ph2 + $ph1Cal) -External $external `
         -Library $Library -KeepStaged -FreeBeforeRun (@($ph3Dirs.Values) + $ph2)
 
     return (Join-Path $ph4 'output.blib')

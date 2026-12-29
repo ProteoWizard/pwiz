@@ -128,6 +128,11 @@ namespace pwiz.Skyline.Model.Results
             return true;
         }
 
+        public override ExtractionInfo GetPrecursorExtractionInfo(int id)
+        {
+            return (_lastChromGroupInfo?.TimeIntensitiesGroup as RawTimeIntensities)?.ExtractionInfo;
+        }
+
         public override IResultFileMetadata ResultFileData
         {
             get { return _cache?.GetOrLoadResultFileMetadata(_fileIndex); }

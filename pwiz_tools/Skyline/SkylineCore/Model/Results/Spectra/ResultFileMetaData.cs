@@ -44,14 +44,30 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
         public SpectrumMetadatas SpectrumMetadatas { get; private set; }
 
+        /// <summary>
+        /// How the chromatograms that do not have their own <see cref="RawTimeIntensities.ExtractionInfo"/>
+        /// were extracted, or null when it was not with settings from a library.
+        /// </summary>
+        public ExtractionInfo ExtractionInfo { get; private set; }
+
+        public ResultFileMetaData ChangeExtractionInfo(ExtractionInfo extractionInfo)
+        {
+            return ChangeProp(ImClone(this), im => im.ExtractionInfo = extractionInfo);
+        }
+
         public static ResultFileMetaData FromProtoBuf(ResultFileMetaDataProto proto)
         {
-            return new ResultFileMetaData(new SpectrumMetadatas(proto));
+            return new ResultFileMetaData(new SpectrumMetadatas(proto))
+            {
+                ExtractionInfo = ExtractionInfo.FromProto(proto.ExtractionInfo)
+            };
         }
 
         public ResultFileMetaDataProto ToProtoBuf()
         {
-            return SpectrumMetadatas.ToProto();
+            var proto = SpectrumMetadatas.ToProto();
+            proto.ExtractionInfo = ExtractionInfo?.ToProto();
+            return proto;
         }
 
         public MsDataFileScanIds ToMsDataFileScanIds()

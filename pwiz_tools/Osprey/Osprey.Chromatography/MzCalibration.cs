@@ -255,6 +255,16 @@ namespace pwiz.Osprey.Chromatography
         }
 
         /// <summary>
+        /// Half the width of the window, in ppm, the precursor's MS1 peak is taken from: the calibrated
+        /// tolerance, or 10 ppm when the run has no MS1 calibration.
+        /// </summary>
+        public static double Ms1TolerancePpm(MzCalibrationResult ms1Calibration)
+        {
+            const double uncalibratedTolerancePpm = 10.0;
+            return CalibratedTolerancePpm(ms1Calibration ?? MzCalibrationResult.Uncalibrated(), uncalibratedTolerancePpm);
+        }
+
+        /// <summary>
         /// Get calibrated tolerance (unit-aware).
         /// Returns 3*SD in the appropriate unit (ppm or m/z).
         /// </summary>

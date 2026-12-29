@@ -4849,6 +4849,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use extraction settings from library.
+        /// </summary>
+        public static string TransitionFullScan_UseLibraryExtractionParameters {
+            get {
+                return ResourceManager.GetString("TransitionFullScan_UseLibraryExtractionParameters", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use high-selectivity extraction.
         /// </summary>
         public static string TransitionFullScan_UseSelectiveExtraction {

@@ -1903,7 +1903,7 @@ namespace pwiz.Skyline.Model.Results
 
     public enum ChromSource : byte { fragment, sim, ms1, unknown  }
 
-    public enum ChromExtractor : byte { summed, base_peak, qc }
+    public enum ChromExtractor : byte { summed, base_peak, qc, closest_centroid }
 
     public class ChromKey : Immutable, IComparable<ChromKey>
     {
@@ -2354,6 +2354,17 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        /// <summary>
+        /// How the chromatograms from one type of spectrum were extracted, or null if it was not with
+        /// settings from a library.
+        /// </summary>
+        public ExtractionSettings GetExtractionSettings(ChromSource source)
+        {
+            var fileInfo = _chromatogramCache?.GetResultFileMetadata(Header.FileIndex)?.ExtractionInfo;
+            var precursorInfo = (TimeIntensitiesGroup as RawTimeIntensities)?.ExtractionInfo;
+            return precursorInfo == null ? fileInfo?.GetSettings(source) : precursorInfo.GetSettings(source, fileInfo);
+        }
+
         public bool HasScore(Type scoreType)
         {
             return _scoreTypeIndices.IndexOf(scoreType) >= 0;
@@ -2735,6 +2746,16 @@ namespace pwiz.Skyline.Model.Results
             {
                 return FloatToNullableDouble(ChromTransition.ExtractionWidth);
             }
+        }
+
+        /// <summary>
+        /// How the chromatogram was extracted, or null if it was from a window which was
+        /// <see cref="ExtractionWidth"/> wide and centered on <see cref="ProductMz"/>.
+        /// </summary>
+        [Browsable(false)]
+        public ExtractionSettings ExtractionSettings
+        {
+            get { return _groupInfo.GetExtractionSettings(Source); }
         }
 
         public double? IonMobility
