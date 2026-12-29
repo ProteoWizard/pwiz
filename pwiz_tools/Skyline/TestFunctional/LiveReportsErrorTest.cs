@@ -60,6 +60,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNull(FindOpenForm<AlertDlg>());
             RunUI(() => { documentGrid.ChooseView("PeptidesError"); });
             var alertDlg = WaitForOpenForm<AlertDlg>();
+            RunUI(() => Assert.IsTrue(documentGrid.IsComplete));
             OkDialog(alertDlg, alertDlg.ClickYes);
             RunUI(()=>documentGrid.DataGridView.Sort(documentGrid.FindColumn(PropertyPath.Root), ListSortDirection.Ascending));
             alertDlg = WaitForOpenForm<AlertDlg>();
@@ -78,6 +79,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNull(FindOpenForm<AlertDlg>());
             RunUI(()=> { foldChangeGrid.DataboundGridControl.ChooseView("ErrorGroupComparisonRpt"); });
             var alertDlg = WaitForOpenForm<AlertDlg>();
+            RunUI(() => Assert.IsTrue(foldChangeGrid.IsComplete));
             OkDialog(alertDlg, alertDlg.ClickYes);
             RunUI(() => foldChangeGrid.DataboundGridControl.DataGridView.Sort(foldChangeGrid.DataboundGridControl.DataGridView.Columns[0], ListSortDirection.Ascending));
             alertDlg = WaitForOpenForm<AlertDlg>();

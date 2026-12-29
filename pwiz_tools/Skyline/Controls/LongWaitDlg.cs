@@ -33,8 +33,7 @@ namespace pwiz.Skyline.Controls
     public partial class LongWaitDlg : FormEx, ILongWaitBroker, ILongWaitForm
     {
         // ILongWaitForm: a LongWaitDlg exists only while it is driving a long-running operation, so it is
-        // always "busy" as far as the connector's no-progress watchdog is concerned. This preserves the
-        // watchdog's original behavior, which treated any open LongWaitDlg as a sign that work is advancing.
+        // always "busy".
         public bool IsBusy => true;
 
         private readonly string _cancelMessage = string.Format(@" ({0})", ControlsResources.LongWaitDlg_PerformWork_canceled);
@@ -49,6 +48,13 @@ namespace pwiz.Skyline.Controls
         private DateTime _startTime;
         private readonly CancellationTokenSource _cancellationTokenSource;
         private ManualResetEvent _completionEvent;
+
+        // The job which the work became when the user pressed "Run in Background". The work goes on reporting progress
+        // to it after this dialog has closed.
+        private volatile BackgroundJob _backgroundJob;
+
+        // The job which progress is reported to: _backgroundJob, or one which was passed to ReportToJob
+        private volatile BackgroundJob _reportedJob;
 
         // these members should only be accessed in a block which locks on _lock
         #region synchronized members
@@ -83,7 +89,11 @@ namespace pwiz.Skyline.Controls
         public string Message
         {
             get { return _message; }
-            set { _message = value; }
+            set
+            {
+                _message = value;
+                ReportJobProgress();
+            }
         }
 
         public int ProgressValue
@@ -93,8 +103,12 @@ namespace pwiz.Skyline.Controls
             {
                 Assume.IsTrue(value <= 100);
                 _progressValue = value;
+                ReportJobProgress();
             }
         }
+
+        // What the work is called once it is running in the background, or null if it cannot be sent there.
+        private string _jobDescription;
 
         public override string DetailedMessage
         {
@@ -135,9 +149,9 @@ namespace pwiz.Skyline.Controls
             ProgressValue = (int)(step * 100.0 / totalSteps);
         }
 
-        // PerformWork always runs performWork to completion before returning (even on cancel, which is
-        // cooperative), so the delegate is never stored for later. [InstantHandle] tells ReSharper this,
-        // so callers can capture and then modify local variables without an "access to modified closure" warning.
+        // performWork has finished by the time PerformWork returns, even if it was cancelled, so callers can capture and
+        // then modify local variables. [InstantHandle] keeps ReSharper from warning about an "access to modified closure".
+        // The exception is work which StartJob runs.
         public void PerformWork(Control parent, int delayMillis, [InstantHandle] Action performWork)
         {
             var indefiniteWaitBroker = new IndefiniteWaitBroker(performWork);
@@ -151,6 +165,30 @@ namespace pwiz.Skyline.Controls
             if (progressWaitBroker.IsCanceled)
                 return progressWaitBroker.Status.Cancel();
             return progressWaitBroker.Status;
+        }
+
+        /// <summary>
+        /// Runs work which the user may send to the background. The dialog has a "Run in Background" button which closes it
+        /// and makes this return while the work goes on as a job, which shows its progress in the status bar and can be
+        /// stopped from Tools > Running Jobs.
+        ///
+        /// <para>Because the work can outlive this call, it has to do everything itself that finishes the operation, such as
+        /// committing a file. It must not change the document, which the user may be editing in the meantime, or use
+        /// <see cref="ShowDialog(Func{IWin32Window,DialogResult})"/>.</para>
+        /// </summary>
+        /// <param name="parent">The window the dialog belongs to.</param>
+        /// <param name="delayMillis">How long to let the work run before showing the dialog at all.</param>
+        /// <param name="jobDescription">What the job is called in the status bar and the job list
+        /// ("Exporting report 'Peak Areas'").</param>
+        /// <param name="performWork">The work, which may still be running after this returns.</param>
+        /// <returns>False if the user canceled the work before it finished or was sent to the background.</returns>
+        public bool StartJob(Control parent, int delayMillis, string jobDescription,
+            Action<IProgressMonitor> performWork)
+        {
+            _jobDescription = jobDescription;
+            var progressWaitBroker = new ProgressWaitBroker(performWork);
+            PerformWork(parent, delayMillis, progressWaitBroker.PerformWork);
+            return _backgroundJob != null || !IsCanceled;
         }
 
         public void PerformWork(Control parent, int delayMillis, [InstantHandle] Action<ILongWaitBroker> performWork)
@@ -181,12 +219,14 @@ namespace pwiz.Skyline.Controls
 
                 progressBar.Value = Math.Max(0, _progressValue);
                 UpdateLabelMessage();
+                btnBackground.Visible = _jobDescription != null;
 
                 ShowDialog(parent);
             }
             finally
             {
-                var x = _exception;
+                // FinishBackgroundJob reports the failure of work which is in the background
+                var x = _backgroundJob == null ? _exception : null;
 
                 // Get rid of this window before leaving this function
                 Dispose();
@@ -240,9 +280,9 @@ namespace pwiz.Skyline.Controls
         {
             lock (_lock)
             {
-                if (!_finished)
+                if (!_finished && _backgroundJob == null)
                 {
-                    // If the user is trying to close this form, then treat it the 
+                    // If the user is trying to close this form, then treat it the
                     // same as if they had hit "Cancel".
                     OnClickedCancel();
                     e.Cancel = true;
@@ -286,7 +326,25 @@ namespace pwiz.Skyline.Controls
                 {
                     _completionEvent?.Set();
                 }
+
+                FinishBackgroundJob();
             }
+        }
+
+        /// <summary>
+        /// Ends the job, if the work was sent to the background, and reports the error if the work failed without being cancelled.
+        /// </summary>
+        private void FinishBackgroundJob()
+        {
+            var job = _backgroundJob;
+            if (job == null)
+                return;
+
+            if (_exception != null && !IsCanceled)
+            {
+                job.Failed(_exception);
+            }
+            job.Dispose();
         }
 
         private void FinishDialog()
@@ -326,11 +384,50 @@ namespace pwiz.Skyline.Controls
             OnClickedCancel();
         }
 
+        private void btnBackground_Click(object sender, EventArgs e)
+        {
+            RunInBackground();
+        }
+
+        /// <summary>
+        /// Turns the running work into a <see cref="BackgroundJob"/> and closes this dialog. Does nothing if the work has
+        /// finished or been cancelled, or was not started by <see cref="StartJob"/>.
+        /// </summary>
+        public void RunInBackground()
+        {
+            lock (_lock)
+            {
+                if (_finished || _backgroundJob != null || IsCanceled || _jobDescription == null)
+                    return;
+                _backgroundJob = BackgroundJobs.Start(_jobDescription);
+                // Inside the lock, because after that the work can finish and dispose the job
+                ReportToJob(_backgroundJob);
+            }
+            Close();
+        }
+
+        /// <summary>
+        /// Reports the progress of the work to <paramref name="job"/> as well, and cancels the work when the job is
+        /// cancelled. The work must not report progress after the job has been disposed.
+        /// </summary>
+        public void ReportToJob(BackgroundJob job)
+        {
+            _reportedJob = job;
+            job.CancellationToken.Register(() => _cancellationTokenSource.Cancel());
+            ReportJobProgress();
+        }
+
+        private void ReportJobProgress()
+        {
+            _reportedJob?.UpdateProgress(_message, _progressValue);
+        }
+
         private void OnClickedCancel()
         {
             if (!_cancellationTokenSource.IsCancellationRequested)
             {
                 _cancellationTokenSource.Cancel();
+                btnBackground.Enabled = false;
                 labelMessage.Text += _cancelMessage;
             }
         }

@@ -161,30 +161,36 @@ namespace pwiz.Skyline.Controls.Databinding
             }
             try
             {
-                using var fileSaver = new FileSaver(filename, true);
-                if (!fileSaver.CanSave(this))
-                {
-                    return false;
-                }
-
                 using var longWaitDlg = new LongWaitDlg();
                 longWaitDlg.Text = DatabindingResources.ExportReportDlg_ExportReport_Generating_Report;
                 IProgressStatus status = new ProgressStatus(DatabindingResources.ExportReportDlg_ExportReport_Building_report);
                 var dataSchema = GetSkylineDataSchema(true);
-                // ReSharper disable once RedundantLambdaParameterType
-                longWaitDlg.PerformWork(this, 1500, (IProgressMonitor progressMonitor) =>
+                var jobDescription = string.Format(
+                    DatabindingResources.ExportLiveReportDlg_ExportReport_Exporting_report___0__, viewName.Value.Name);
+
+                // The work below disposes this, because the export may still be running when this method returns.
+                // Nothing between here and StartJob can throw.
+                var fileSaver = new FileSaver(filename, true);
+                if (!fileSaver.CanSave(this))
                 {
-                    progressMonitor.UpdateProgress(status);
-                    var rowFactories = RowFactories.GetRowFactories(longWaitDlg.CancellationToken, dataSchema);
-                    rowFactories.ExportReport(fileSaver.Stream, viewName.Value, rowItemExporter, progressMonitor, ref status);
-                });
-                if (longWaitDlg.IsCanceled)
-                {
+                    fileSaver.Dispose();
                     return false;
                 }
 
-                fileSaver.Commit();
-                return true;
+                return longWaitDlg.StartJob(this, 1500, jobDescription, progressMonitor =>
+                {
+                    using (fileSaver)
+                    {
+                        progressMonitor.UpdateProgress(status);
+                        var rowFactories = RowFactories.GetRowFactories(longWaitDlg.CancellationToken, dataSchema);
+                        rowFactories.ExportReport(fileSaver.Stream, viewName.Value, rowItemExporter, progressMonitor, ref status);
+                        // A cancelled export stops part way through the file, so it must not be committed.
+                        if (!progressMonitor.IsCanceled)
+                        {
+                            fileSaver.Commit();
+                        }
+                    }
+                });
             }
             catch (Exception x)
             {

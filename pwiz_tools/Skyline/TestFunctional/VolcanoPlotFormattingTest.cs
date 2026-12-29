@@ -444,6 +444,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static SummaryRelativeAbundanceGraphPane WaitForRelativeAbundancePane()
         {
+            WaitForGraphs();
             SummaryRelativeAbundanceGraphPane pane = null;
             WaitForConditionUI(() =>
             {
@@ -451,7 +452,6 @@ namespace pwiz.SkylineTestFunctional
                     .OfType<SummaryRelativeAbundanceGraphPane>().FirstOrDefault();
                 return pane != null && pane.IsSuccessfullyComplete;
             });
-            WaitForGraphs();
             return pane;
         }
 

@@ -56,14 +56,14 @@ namespace pwiz.SkylineTestFunctional
             var spectrumGrid = ShowDialog<SpectrumGridForm>(() => SkylineWindow.ViewMenu.ShowSpectrumGridForm());
             RunUI(()=>SkylineWindow.SelectedPath = SkylineWindow.DocumentUI.GetPathTo((int) SrmDocument.Level.MoleculeGroups, 0));
             // The grid populates its rows asynchronously, so wait for it to settle at the expected row count
-            // rather than asserting the count the instant IsComplete() first returns true.
-            WaitForConditionUI(() => spectrumGrid.IsComplete() && spectrumGrid.DataGridView.RowCount == 3,
+            // rather than asserting the count the instant IsComplete first returns true.
+            WaitForConditionUI(() => spectrumGrid.IsComplete && spectrumGrid.DataGridView.RowCount == 3,
                 () => string.Format("Expected 3 rows but found {0}", spectrumGrid.DataGridView.RowCount));
             RunUI(()=>
             {
                 SkylineWindow.SelectedPath = peptideIdentityPath;
             });
-            WaitForConditionUI(() => spectrumGrid.IsComplete() && spectrumGrid.DataGridView.RowCount == 2,
+            WaitForConditionUI(() => spectrumGrid.IsComplete && spectrumGrid.DataGridView.RowCount == 2,
                 () => string.Format("Expected 2 rows but found {0}", spectrumGrid.DataGridView.RowCount));
             RunUI(()=>
             {
@@ -71,7 +71,7 @@ namespace pwiz.SkylineTestFunctional
                 spectrumGrid.SetSpectrumClassColumnCheckState(SpectrumClassColumn.Ms2Precursors, CheckState.Unchecked);
                 spectrumGrid.SetSpectrumClassColumnCheckState(SpectrumClassColumn.IsolationWindowWidth, CheckState.Unchecked);
             });
-            WaitForConditionUI(() => spectrumGrid.IsComplete());
+            WaitForConditionUI(() => spectrumGrid.IsComplete);
             RunUI(()=>spectrumGrid.DataGridView.SelectAll());
             Assert.AreEqual(2, SkylineWindow.Document.MoleculeTransitionGroupCount);
             RunDlg<AlertDlg>(spectrumGrid.AddSpectrumFiltersForSelectedRows, alertDlg =>

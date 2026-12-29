@@ -49,7 +49,7 @@ using PeakType = pwiz.Skyline.Model.Results.MsDataFileScanHelper.PeakType;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public partial class GraphFullScan : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer
+    public partial class GraphFullScan : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer, IUpdatesAsynchronously
     {
         private const int MIN_DOT_RADIUS = 4;
         private const int MAX_DOT_RADIUS = 13;
@@ -903,7 +903,11 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void SetSpectra(MsDataSpectrum[] spectra)
         {
-            PostToUiThread(() => SetSpectraUI(spectra));
+            PostToUiThread(() =>
+            {
+                IsComplete = true;
+                SetSpectraUI(spectra);
+            });
         }
 
         private void SetSpectraUI(MsDataSpectrum[] spectra)
@@ -913,21 +917,21 @@ namespace pwiz.Skyline.Controls.Graphs
                 return;
             _rmis = null;
 
-
+            string peakTypeMessage = null;
             var peakType = _msDataFileScanHelper.ParsePeakTypeEnumName(Settings.Default.FullScanPeakType);
             if (peakType != PeakType.chromDefault)
             {
                 var requestedCentroids = (peakType == PeakType.centroided);
                 if (spectra[0].Centroided != requestedCentroids)
                 {
-                    MessageDlg.Show(this, string.Format(
+                    peakTypeMessage = string.Format(
                         GraphsResources.GraphFullScan_SetSpectraUI__peak_type_not_available,
                         _msDataFileScanHelper.GetPeakTypeLocalizedName(requestedCentroids
                             ? PeakType.centroided
                             : PeakType.profile),
                         _msDataFileScanHelper.GetPeakTypeLocalizedName(spectra[0].Centroided
                             ? PeakType.centroided
-                            : PeakType.profile)));
+                            : PeakType.profile));
 
                     this.comboBoxPeakType.SelectedIndexChanged -= this.comboBoxPeakType_SelectedIndexChanged;
                     Settings.Default.FullScanPeakType = PeakType.chromDefault.ToString();
@@ -964,6 +968,10 @@ namespace pwiz.Skyline.Controls.Graphs
 
             UpdateUI();
             FireZoomEvent();
+            if (peakTypeMessage != null)
+            {
+                MessageDlg.Show(this, peakTypeMessage);
+            }
         }
 
         private void HandleLoadScanException(Exception ex)
@@ -973,6 +981,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void HandleLoadScanExceptionUI(Exception ex)
         {
+            IsComplete = true;
             SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
             MessageDlg.ShowException(this, ex);
         }
@@ -1062,6 +1071,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 // No full scans can be displayed.
                 _graphHelper.SetErrorGraphItem(new UnavailableMSGraphItem());
+                // A load which has not started yet gets dropped, so nothing else would set this
+                IsComplete = true;
             }
 
             UpdateUI(false);
@@ -1069,14 +1080,13 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void LoadScan(bool zoomXAxis, bool zoomYAxis)
         {
-            IsLoaded = false;
-
             _zoomXAxis = zoomXAxis;
             _zoomYAxis = zoomYAxis;
 
             int scanId = _msDataFileScanHelper.GetScanIndex();
             if (scanId < 0)
             {
+                IsComplete = true;
                 GraphPane.CurveList.Clear();
                 GraphPane.GraphObjList.Clear();
                 ClearGraph();
@@ -1086,6 +1096,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
             // Display scan id as 1-based to match SeeMS.
             lblScanId.Text = (scanId+1).ToString(@"D");
+
+            IsComplete = false;
 
             RunBackground(LoadingTextIfNoChange);
 
@@ -2283,7 +2295,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void FireSelectedScanChanged(double retentionTime)
         {
-            IsLoaded = true;
             var transitionId = _msDataFileScanHelper.CurrentTransition?.Id;
             SelectedScanChanged?.Invoke(this,
                 _msDataFileScanHelper.MsDataSpectra != null && transitionId != null
@@ -2292,7 +2303,10 @@ namespace pwiz.Skyline.Controls.Graphs
                     : new SelectedScanEventArgs(null, 0, null, null));
         }
 
-        public bool IsLoaded { get; private set; }
+        /// <summary>
+        /// False only while a spectrum is being loaded in the background.
+        /// </summary>
+        public bool IsComplete { get; private set; } = true;
 
         public void OnDocumentUIChanged(object sender, DocumentChangedEventArgs e)
         {

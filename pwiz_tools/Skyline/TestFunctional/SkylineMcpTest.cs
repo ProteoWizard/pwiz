@@ -26,6 +26,7 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -52,7 +53,7 @@ namespace pwiz.SkylineTestFunctional
             RunFunctionalTest();
         }
 
-        private const int EXPECTED_TOOL_COUNT = 58;
+        private const int EXPECTED_TOOL_COUNT = 59;
 
         // The version stamped into the committed SkylineAiConnector.zip: both
         // tool-inf/info.properties (what the Tool Store shows) and the bundled
@@ -147,10 +148,10 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
 
             // Phase 1: default-cap subprocess covers the existing protocol tests
             // plus the inline / file return-format paths for the image tools.
-            RunMcpScenario(mcpServerPath, extraEnv: null, (mcpProcess, server) =>
+            RunMcpScenario(mcpServerPath, extraEnv: null, (mcpProcess, dispatcher) =>
             {
-                ValidateMcpProtocol(mcpProcess, server);
-                ValidateImageInlineAndFileModes(mcpProcess, server);
+                ValidateMcpProtocol(mcpProcess, dispatcher);
+                ValidateImageInlineAndFileModes(mcpProcess, dispatcher);
             });
 
             // Phase 2: separate subprocess with a tiny inline cap forces the auto
@@ -159,34 +160,113 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             {
                 ["SKYLINE_MCP_INLINE_IMAGE_CAP_BYTES"] = "100"
             };
-            RunMcpScenario(mcpServerPath, extraEnv: capEnv, (mcpProcess, server) =>
+            RunMcpScenario(mcpServerPath, extraEnv: capEnv, (mcpProcess, dispatcher) =>
             {
-                ValidateImageCapFallback(mcpProcess, server);
+                ValidateImageCapFallback(mcpProcess, dispatcher);
+            });
+
+            // Phase 3: a server which waits only a moment for each call, so that calls take too long.
+            var waitEnv = new Dictionary<string, string>
+            {
+                ["SKYLINE_MCP_CALL_WAIT_MILLIS"] = "500"
+            };
+            RunMcpScenario(mcpServerPath, extraEnv: waitEnv, (mcpProcess, dispatcher) =>
+            {
+                ValidateWaitForCall(mcpProcess);
             });
         }
 
         /// <summary>
-        /// Boilerplate for spinning up a JsonToolServer + an MCP subprocess for one
+        /// A call which takes too long returns an id, and its result can still be received with that id. Other calls
+        /// work in the meantime.
+        /// </summary>
+        private void ValidateWaitForCall(Process mcpProcess)
+        {
+            var stdin = new StreamWriter(mcpProcess.StandardInput.BaseStream, new UTF8Encoding(false))
+                { AutoFlush = false };
+            var stdout = mcpProcess.StandardOutput;
+            int id = 0;
+            InitializeMcpSession(mcpProcess, stdin, stdout, ref id);
+
+            var expectedUiMode = CallUI(() => SkylineWindow.ModeUI.ToString());
+            using var unblockMainThread = new ManualResetEventSlim();
+            using var mainThreadUnblocked = new ManualResetEventSlim();
+            SkylineWindow.BeginInvoke(() =>
+            {
+                unblockMainThread.Wait();
+                mainThreadUnblocked.Set();
+            });
+            try
+            {
+                string uiMode = McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_get_ui_mode");
+                Assert.AreEqual(1, GetUnfinishedCallId(uiMode), uiMode);
+                uiMode = McpWaitForCall(mcpProcess, stdin, stdout, ref id, 1);
+                Assert.AreEqual(1, GetUnfinishedCallId(uiMode), uiMode);
+
+                // This one does not need the main thread. It gets an id too if the computer is slow.
+                string jobs = McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_get_running_jobs");
+                jobs = WaitForCallResult(mcpProcess, stdin, stdout, ref id, jobs);
+                Assert.IsNull(GetUnfinishedCallId(jobs), jobs);
+
+                unblockMainThread.Set();
+                uiMode = WaitForCallResult(mcpProcess, stdin, stdout, ref id, uiMode);
+                Assert.AreEqual(expectedUiMode, uiMode);
+                // The result is kept
+                Assert.AreEqual(expectedUiMode, McpWaitForCall(mcpProcess, stdin, stdout, ref id, 1));
+            }
+            finally
+            {
+                unblockMainThread.Set();
+                mainThreadUnblocked.Wait();
+            }
+        }
+
+        private static string McpWaitForCall(Process mcpProcess, StreamWriter stdin, StreamReader stdout, ref int id,
+            int callId)
+        {
+            return McpToolCall(mcpProcess, stdin, stdout, ref id, "skyline_wait_for_call",
+                new JObject { ["callId"] = callId });
+        }
+
+        /// <summary>
+        /// Waits for a call until it has finished, for up to a minute.
+        /// </summary>
+        private static string WaitForCallResult(Process mcpProcess, StreamWriter stdin, StreamReader stdout, ref int id,
+            string result)
+        {
+            for (int i = 0; i < 120 && GetUnfinishedCallId(result) is { } callId; i++)
+                result = McpWaitForCall(mcpProcess, stdin, stdout, ref id, callId);
+            return result;
+        }
+
+        private static int? GetUnfinishedCallId(string result)
+        {
+            var match = Regex.Match(result, @"skyline_wait_for_call with callId (\d+)");
+            return match.Success ? int.Parse(match.Groups[1].Value) : null;
+        }
+
+        /// <summary>
+        /// Boilerplate for spinning up a JsonRpcDispatcher + an MCP subprocess for one
         /// scenario block, then tearing them down. Each scenario runs in its own
         /// subprocess so per-process configuration (e.g. SKYLINE_MCP_INLINE_IMAGE_CAP_BYTES)
         /// doesn't bleed into the next scenario.
         /// </summary>
         private void RunMcpScenario(string mcpServerPath,
             IDictionary<string, string> extraEnv,
-            Action<Process, JsonToolServer> scenario)
+            Action<Process, JsonRpcDispatcher> scenario)
         {
             string testGuid = @"test-" + Guid.NewGuid();
-            var server = new JsonToolServer(testGuid);
+            var dispatcher = new JsonRpcDispatcher(testGuid);
 
             string connectionFilePath = null;
             Process mcpProcess = null;
             try
             {
-                server.WriteConnectionInfo();
-                connectionFilePath = JsonToolConstants.GetConnectionFilePath(server.PipeName);
-                server.Start();
+                dispatcher.WriteConnectionInfo();
+                connectionFilePath = JsonToolConstants.GetConnectionFilePath(dispatcher.PipeName);
+                dispatcher.Start();
                 mcpProcess = StartMcpServer(mcpServerPath, extraEnv);
-                scenario(mcpProcess, server);
+                scenario(mcpProcess, dispatcher);
             }
             finally
             {
@@ -196,7 +276,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
                     catch { /* Best effort cleanup */ }
                 }
                 mcpProcess?.Dispose();
-                server.Dispose();
+                dispatcher.Dispose();
                 FileEx.SafeDelete(connectionFilePath, true);
             }
         }
@@ -269,7 +349,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
                     @"Update the [Description] in SkylineTools.cs (and rebuild the tool ZIP) to list every action, in AllActions order."));
         }
 
-        private void ValidateMcpProtocol(Process mcpProcess, JsonToolServer server)
+        private void ValidateMcpProtocol(Process mcpProcess, JsonRpcDispatcher dispatcher)
         {
             // Wrap stdin with UTF-8 StreamWriter (Process.StandardInput defaults to
             // system code page on .NET Framework, corrupting non-ASCII characters)
@@ -480,7 +560,46 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // Version mismatch detection: verify that an unknown method sent through
             // the pipe produces an error with the Skyline version, so the LLM can
             // diagnose version mismatches between SkylineMcpServer and Skyline.
-            TestVersionMismatchError(server);
+            TestVersionMismatchError(dispatcher);
+
+            TestConcurrentConnections(dispatcher);
+
+            TestDisconnectedDuringCall();
+        }
+
+        /// <summary>
+        /// A call throws an IOException, which the MCP server explains to the model, if Skyline exits during it.
+        /// </summary>
+        private void TestDisconnectedDuringCall()
+        {
+            string pipeName = @"test-" + Guid.NewGuid();
+            var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
+            ActionUtil.RunAsync(() =>
+            {
+                using (pipe)
+                {
+                    pipe.WaitForConnection();
+                    ReadPipeMessage(pipe);
+                }
+            });
+            using var client = SkylineJsonToolClient.Connect(pipeName);
+            AssertEx.ThrowsException<EndOfStreamException>(() => client.GetVersion());
+        }
+
+        /// <summary>
+        /// A client holding its connection open must not keep a second client out: an external tool that stays
+        /// connected would otherwise lock the AI Connector out of Skyline, and the reverse.
+        /// </summary>
+        private void TestConcurrentConnections(JsonRpcDispatcher dispatcher)
+        {
+            using var firstClient = SkylineJsonToolClient.Connect(dispatcher.PipeName);
+            Assert.IsFalse(string.IsNullOrEmpty(firstClient.GetVersion()));
+
+            using var secondClient = SkylineJsonToolClient.Connect(dispatcher.PipeName, 2000);
+            Assert.IsFalse(string.IsNullOrEmpty(secondClient.GetVersion()));
+
+            // The first connection is still served after the second one was.
+            Assert.IsFalse(string.IsNullOrEmpty(firstClient.GetVersion()));
         }
 
         /// <summary>
@@ -489,11 +608,11 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
         /// Connects directly to the pipe (like the MCP server does internally) and sends
         /// a request for a non-existent method.
         /// </summary>
-        private void TestVersionMismatchError(JsonToolServer server)
+        private void TestVersionMismatchError(JsonRpcDispatcher dispatcher)
         {
             // Connect to the same pipe the MCP server uses for a normal-operation
             // sanity check before the version-mismatch probe.
-            using (var client = SkylineJsonToolClient.Connect(server.PipeName))
+            using (var client = SkylineJsonToolClient.Connect(dispatcher.PipeName))
             {
                 string version = client.GetVersion();
                 Assert.IsFalse(string.IsNullOrEmpty(version));
@@ -506,11 +625,9 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // grepping the message text (see SkylineTools.IsMethodNotFound) -
             // without this contract, any unrelated InvalidOperationException
             // whose message happens to contain "Unknown method:" could silently
-            // trigger fallback. Runs AFTER the using-block above closes the
-            // first pipe, since the JsonToolServer is single-instance and a
-            // second concurrent connection would block on the semaphore.
+            // trigger fallback.
             AssertEx.ThrowsException<JsonRpcException>(
-                () => SendRawJsonRpc(server.PipeName, @"GetFutureFeature"),
+                () => SendRawJsonRpc(dispatcher.PipeName, @"GetFutureFeature"),
                 thrown =>
                 {
                     AssertEx.AreEqual(JsonToolConstants.ERROR_METHOD_NOT_FOUND, thrown.Code);
@@ -524,7 +641,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // which gets included in the enriched error (SkylineTools.MethodNotFoundMessage):
             // "This tool is not available in {skylineId}, the Skyline this session is connected to."
             string connectionJson = File.ReadAllText(
-                JsonToolConstants.GetConnectionFilePath(server.PipeName));
+                JsonToolConstants.GetConnectionFilePath(dispatcher.PipeName));
             AssertEx.Contains(connectionJson, Install.BareVersion);
         }
 
@@ -537,7 +654,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
         /// file path returned by mode "file"; (b) "file" mode preserves the
         /// existing TextContentBlock + path-on-disk contract for regression.
         /// </summary>
-        private void ValidateImageInlineAndFileModes(Process mcpProcess, JsonToolServer server)
+        private void ValidateImageInlineAndFileModes(Process mcpProcess, JsonRpcDispatcher dispatcher)
         {
             // Pre-grant screen-capture permission so any GetFormImage path doesn't
             // hang on the permission dialog. Unrelated to GetGraphImage (which
@@ -551,7 +668,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             WaitForGraphs();
             try
             {
-                RunInlineAndFileModeAssertions(mcpProcess, server);
+                RunInlineAndFileModeAssertions(mcpProcess, dispatcher);
             }
             finally
             {
@@ -564,7 +681,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             }
         }
 
-        private void RunInlineAndFileModeAssertions(Process mcpProcess, JsonToolServer server)
+        private void RunInlineAndFileModeAssertions(Process mcpProcess, JsonRpcDispatcher dispatcher)
         {
             // ValidateMcpProtocol (run earlier in the same scenario) has already
             // performed MCP initialize / initialized. We continue using the same
@@ -612,7 +729,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // serves as the contract test that ImageBytesMetadata serializes /
             // deserializes correctly across the Newtonsoft (server) and
             // System.Text.Json (client) boundary.
-            ValidateGetGraphImageBytesPipe(server, graphId);
+            ValidateGetGraphImageBytesPipe(dispatcher, graphId);
         }
 
         /// <summary>
@@ -621,7 +738,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
         /// exceeds the cap. Auto mode falls back to a TextContentBlock pointing
         /// at the written file; inline mode surfaces an explicit error.
         /// </summary>
-        private void ValidateImageCapFallback(Process mcpProcess, JsonToolServer server)
+        private void ValidateImageCapFallback(Process mcpProcess, JsonRpcDispatcher dispatcher)
         {
             RunUI(() =>
             {
@@ -711,9 +828,9 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
         /// Also exercises the legacy file-based <c>GetGraphImage</c> for an
         /// invalid graph ID to confirm the same error surface still applies.
         /// </summary>
-        private void ValidateGetGraphImageBytesPipe(JsonToolServer server, string graphId)
+        private void ValidateGetGraphImageBytesPipe(JsonRpcDispatcher dispatcher, string graphId)
         {
-            using (var client = SkylineJsonToolClient.Connect(server.PipeName))
+            using (var client = SkylineJsonToolClient.Connect(dispatcher.PipeName))
             {
                 var bytes = client.GetGraphImageBytes(graphId);
                 Assert.IsNotNull(bytes, "GetGraphImageBytes should return a non-null result for a valid graph");

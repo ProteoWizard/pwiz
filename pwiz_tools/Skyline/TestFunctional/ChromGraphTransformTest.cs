@@ -47,6 +47,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             OpenDocument("BSA_Agilent.sky");
+            VerifyWaitsForHiddenSpectrumGraph();
             foreach (TransformChrom transformChrom in new[] {TransformChrom.raw, TransformChrom.interpolated})
             {
                 Settings.Default.TransformTypeChromatogram = transformChrom.ToString();
@@ -60,6 +61,23 @@ namespace pwiz.SkylineTestFunctional
             }
 
             TestStaleSelection();
+        }
+
+        /// <summary>
+        /// Verifies that WaitForGraphs waits for the spectrum graph while it is hidden, because it updates the
+        /// chromatogram graphs when its own update finishes.
+        /// </summary>
+        private void VerifyWaitsForHiddenSpectrumGraph()
+        {
+            WaitForGraphs();
+            RunUI(() =>
+            {
+                Assert.IsFalse(SkylineWindow.GraphSpectrum.Visible);
+                Assert.IsFalse(SkylineWindow.IsGraphUpdatePending);
+                SkylineWindow.GraphSpectrum.UpdateUI();
+                Assert.IsTrue(SkylineWindow.IsGraphUpdatePending);
+            });
+            WaitForGraphs();
         }
 
         /// <summary>

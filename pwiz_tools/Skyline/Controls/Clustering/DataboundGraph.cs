@@ -30,7 +30,7 @@ using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering
 {
-    public class DataboundGraph : DockableFormEx
+    public class DataboundGraph : DockableFormEx, IUpdatesAsynchronously
     {
         private BindingListSource _bindingListSource;
         private DataboundGridControl _databoundGridControl;
@@ -228,7 +228,8 @@ namespace pwiz.Skyline.Controls.Clustering
         {
             get
             {
-                return !_refreshDataPending && !_updateSelectionPending;
+                // The graph gets refreshed again when the grid that it gets its data from finishes updating
+                return !_refreshDataPending && !_updateSelectionPending && OwnerGridForm?.IsComplete != false;
             }
         }
 

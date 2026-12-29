@@ -261,13 +261,26 @@ namespace pwiz.Skyline.Model.GroupComparison
                 var cancellationToken = _cancellationTokenSource.Token;
                 RunAsync(() =>
                     {
-                        var results = ComputeComparisonResults(groupComparer, srmDocument, cancellationToken);
-                        lock (_lock)
+                        try
                         {
-                            if (!cancellationToken.IsCancellationRequested)
+                            var results = ComputeComparisonResults(groupComparer, srmDocument, cancellationToken);
+                            lock (_lock)
                             {
-                                Results = results;
-                                _percentComplete = 100;
+                                if (!cancellationToken.IsCancellationRequested)
+                                {
+                                    Results = results;
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            // A calculation which failed has no more work to do either
+                            lock (_lock)
+                            {
+                                if (!cancellationToken.IsCancellationRequested)
+                                {
+                                    _percentComplete = 100;
+                                }
                             }
                         }
                     });

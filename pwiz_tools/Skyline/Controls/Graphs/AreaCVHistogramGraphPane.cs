@@ -36,7 +36,7 @@ namespace pwiz.Skyline.Controls.Graphs
         AreaCVGraphData CurrentData { get; }
     }
 
-    public class AreaCVHistogramGraphPane : SummaryGraphPane, IAreaCVHistogramInfo
+    public class AreaCVHistogramGraphPane : SummaryGraphPane, IAreaCVHistogramInfo, IUpdatesAsynchronously
     {
         private readonly Receiver<AreaCVGraphData.Parameters, AreaCVGraphData> _receiver;
         private AreaCVGraphData _areaCVGraphData = AreaCVGraphData.INVALID;
@@ -52,6 +52,11 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             _stickItems = new List<StickItem>(2);
             _receiver = AreaCVGraphData.PRODUCER.RegisterCustomer(graphSummary, () => graphSummary.UpdateUI());
+        }
+
+        public bool IsComplete
+        {
+            get { return !_receiver.IsProcessing(); }
         }
 
         public int Items { get { return GetTotalBars(); } }

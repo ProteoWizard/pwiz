@@ -40,7 +40,7 @@ using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
-    public partial class EncyclopeDiaSearchDlg : FormEx, IModifyDocumentContainer, IAuditLogModifier<EncyclopeDiaSearchDlg.EncyclopeDiaSettings>, IMultipleViewProvider
+    public partial class EncyclopeDiaSearchDlg : FormEx, IModifyDocumentContainer, IAuditLogModifier<EncyclopeDiaSearchDlg.EncyclopeDiaSettings>, IMultipleViewProvider, ILongWaitForm
     {
         public SkylineWindow SkylineWindow { get; set; }
         public EncyclopeDiaSearchControl SearchControl { get; private set; }
@@ -294,6 +294,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public Pages CurrentPage => (Pages) wizardPages.SelectedIndex;
 
+        /// <summary>
+        /// True while the search is running on the last page
+        /// </summary>
+        public bool IsBusy { get; private set; }
+
         public void NextPage()
         {
             if (!File.Exists(ImportFastaControl.FastaFile))
@@ -338,6 +343,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     btnCancel.Enabled = false;
                     btnBack.Enabled = false;
                     ControlBox = false;
+                    IsBusy = true;
                     SearchControl.RunSearch();
                     return;
 
@@ -452,6 +458,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void SearchControlSearchFinished(bool success)
         {
+            IsBusy = false;
             btnCancel.Enabled = true;
             btnBack.Enabled = true;
             ControlBox = true;

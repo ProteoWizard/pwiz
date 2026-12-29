@@ -77,6 +77,7 @@ namespace pwiz.SkylineTestFunctional
 
         private SummaryRelativeAbundanceGraphPane WaitForGraphPane()
         {
+            WaitForGraphs();
             SummaryRelativeAbundanceGraphPane pane = null;
             WaitForConditionUI(() =>
             {

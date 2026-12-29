@@ -19,7 +19,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -380,7 +379,7 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Brings up the chromatogram graph that <see cref="ShowFullScan"/> will click: the replicate's (the active one
         /// when <paramref name="replicateName"/> is null), with the precursor of <paramref name="transitionLocator"/>
-        /// selected when one is given. The graph redraws a moment later, so wait for the graphs before calling
+        /// selected when one is given. The graph redraws a moment later, so wait for it before calling
         /// <see cref="ShowFullScan"/>.
         /// </summary>
         public static void PrepareFullScan(string replicateName, string transitionLocator)
@@ -433,11 +432,18 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// What the Full-Scan graph shows once its scan has loaded, so the caller knows without an image: the scan's
         /// type and time, the transition the selection circle is on, and the m/z range the graph is zoomed to.
-        /// Call on the UI thread.
+        /// Throws if the graph has no spectrum. Call on the UI thread.
         /// </summary>
-        public static string DescribeFullScan(SkylineWindow skylineWindow)
+        public static string DescribeFullScan(SkylineWindow skylineWindow, double retentionTime)
         {
             var graphFullScan = skylineWindow.GraphFullScan;
+            var spectra = graphFullScan?.MsDataFileScanHelper.MsDataSpectra;
+            if (graphFullScan == null || spectra == null || spectra.Length == 0)
+            {
+                throw new InvalidOperationException(LlmInstruction.Format(
+                    @"The Full-Scan graph has no spectrum to show at {0} minutes: the data file has none there, or the graph was closed.",
+                    retentionTime));
+            }
             var scanHelper = graphFullScan.MsDataFileScanHelper;
             var xScale = graphFullScan.ZedGraphControl.GraphPane.XAxis.Scale;
             return LlmInstruction.Format(
@@ -556,39 +562,28 @@ namespace pwiz.Skyline.ToolsUI
         /// the same set <see cref="FindFormById"/> matches an id against, so a form that is listed here can always
         /// be resolved.
         ///
-        /// <para>Normally ONE trip to the main window describes them all: every form lives on its thread, so from
-        /// there each can report itself in full. Describing each form through ITS OWN window instead would post a
-        /// message to a window that may be closing -- and a destroyed window drops the message, so the read would
-        /// never return.</para>
+        /// <para>This makes a single call to the main window. Calling each form's own window could wait forever, because a
+        /// window which is being destroyed drops the messages posted to it.</para>
         ///
-        /// <para>UNLESS a window belongs to another thread. Skyline shows exactly one such window: the
-        /// BackgroundThreadLongWaitDlg that LongOperationRunner puts up for a long grid paste -- and it runs the WORK
-        /// on the main thread and only the DIALOG on a thread of its own, so the main thread is busy and not pumping.
-        /// The trip would never come back, and the caller would be unable to see the very dialog that would let it
-        /// cancel. So when a window comes from another thread, take no trip: describe each window from here, and the
-        /// caller gets what can be read from any thread (no DockState, HasGraph or DetailedMessage) and, crucially,
-        /// the dialog.</para></summary>
+        /// <para>The call waits for as long as the main thread is busy. An operation which keeps it busy for long, such as
+        /// a grid paste, is a job, which can be listed and cancelled without this (see
+        /// <see cref="LongOperationRunner"/>).</para></summary>
         public static FormInfo[] GetOpenForms(CancellationToken cancellationToken = default)
         {
-            // Walked once, and kept in the order it came back (Z-order, topmost first -- load-bearing; see ResolveForm).
-            var topLevelWindows = StandaloneWindow.GetTopLevelWindows(cancellationToken).ToList();
             FormInfo[] openForms = null;
             var asyncResult = Program.MainWindow?.BeginInvoke(() =>
             {
-                openForms = topLevelWindows.Concat(GetDockedForms(cancellationToken))
+                openForms = StandaloneWindow.GetTopLevelWindows(cancellationToken).Concat(GetDockedForms(cancellationToken))
                     .Select(form => form.GetFormInfo()).ToArray();
             });
-            if (true == asyncResult?.AsyncWaitHandle.WaitOne(MAIN_THREAD_TIMEOUT_MILLIS))
-            {
-                Assume.IsNotNull(openForms);
-                return openForms;
-            }
-            return topLevelWindows.Select(form => form.GetFormInfo()).ToArray();
-        }
+            if (asyncResult == null)
+                return StandaloneWindow.GetTopLevelWindows(cancellationToken).Select(form => form.GetFormInfo()).ToArray();
 
-        // How long to give the main thread to describe the forms before describing them here instead. A thread that is
-        // pumping runs the work at once; one that has not in this long is busy with something long.
-        private const int MAIN_THREAD_TIMEOUT_MILLIS = 2000;
+            WaitHandle.WaitAny(new[] { asyncResult.AsyncWaitHandle, cancellationToken.WaitHandle });
+            cancellationToken.ThrowIfCancellationRequested();
+            Assume.IsNotNull(openForms);
+            return openForms;
+        }
 
         /// <summary>Resolves a formId to the window it addresses -- a managed form (StandaloneForm) or a native
         /// dialog (NativeDialog), so no verb special-cases a native dialog. Throws if no open window has the id.
@@ -606,8 +601,8 @@ namespace pwiz.Skyline.ToolsUI
         /// <para>A native dialog with the id that is open but not ready to be driven is WAITED for, not reported
         /// missing. The shell can lay a file dialog out again after it has been shown and reported, and while it
         /// does, <see cref="NativeDialog.Create"/> rejects it. A caller holding an id it was just given would
-        /// otherwise be told the dialog is gone. The wait ends when the dialog is ready, when it closes, when the
-        /// request is cancelled, or after <see cref="NATIVE_DIALOG_READY_TIMEOUT_MILLIS"/>.</para></summary>
+        /// otherwise be told the dialog is gone. The wait ends when the dialog is ready, when it closes, or when the
+        /// request is cancelled.</para></summary>
         public static StandaloneWindow ResolveForm(string formId, CancellationToken cancellationToken)
         {
             ValidateFormIdFormat(formId);
@@ -630,9 +625,6 @@ namespace pwiz.Skyline.ToolsUI
             return window;
         }
 
-        // How long ResolveForm waits for a native dialog that is open but not yet ready to be driven, and how often
-        // it looks again.
-        private const int NATIVE_DIALOG_READY_TIMEOUT_MILLIS = 10000;
         private const int NATIVE_DIALOG_READY_POLL_MILLIS = 30;
 
         // The window the id names, or null when no window that can be driven has it.
@@ -653,7 +645,6 @@ namespace pwiz.Skyline.ToolsUI
         // walked: the window is known to be one, and the full search would take a trip to the main window each time.
         private static StandaloneWindow WaitForNativeDialog(string formId, CancellationToken cancellationToken)
         {
-            var stopwatch = Stopwatch.StartNew();
             while (true)
             {
                 cancellationToken.WaitHandle.WaitOne(NATIVE_DIALOG_READY_POLL_MILLIS);
@@ -667,12 +658,6 @@ namespace pwiz.Skyline.ToolsUI
                     throw new ArgumentException(LlmInstruction.Format(
                         @"Form not found: {0}. Use skyline_get_open_forms to see available forms.",
                         formId));
-                }
-                if (stopwatch.ElapsedMilliseconds >= NATIVE_DIALOG_READY_TIMEOUT_MILLIS)
-                {
-                    throw new InvalidOperationException(LlmInstruction.Format(
-                        @"The native dialog {0} is open but did not become ready to use within {1} seconds.",
-                        formId, NATIVE_DIALOG_READY_TIMEOUT_MILLIS / 1000));
                 }
             }
         }
@@ -883,7 +868,7 @@ namespace pwiz.Skyline.ToolsUI
             // The top-level windows are enumerated from here, off any thread, and that is the whole search for all but
             // a docked form. It matters that this takes NO trip to the main window: the one window Skyline shows on a
             // thread of its own -- the BackgroundThreadLongWaitDlg over a long grid paste -- is up precisely while the
-            // main thread is busy doing that paste, and a trip through it would never come back (see GetOpenForms).
+            // main thread is busy doing that paste, and a trip through it would not come back until the paste ended.
             var window = GetFormWithId(StandaloneWindow.GetTopLevelWindows(cancellationToken), formId);
             if (window == null && Program.MainWindow != null)
             {

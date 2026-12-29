@@ -59,7 +59,7 @@ namespace pwiz.SkylineTestUtil
             int exitStatus;
             using (var cmd = new CommandLine(consoleWriter))
             {
-                exitStatus = cmd.Run(inputArgs, false, true);
+                exitStatus = cmd.Run(inputArgs, true);
             }
 
             var consoleOutput = consoleBuffer.ToString();

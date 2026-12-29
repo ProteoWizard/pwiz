@@ -22,7 +22,6 @@ using System;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.SystemUtil.PInvoke;
-using SkylineTool;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -57,18 +56,6 @@ namespace pwiz.Skyline.ToolsUI
         {
             return new NativeOpenFileDialog(hwnd, CancellationToken.None)
                 .HasDescendantWithControlId(FILE_NAME_COMBO_ID);
-        }
-
-        /// <summary>Accepts by clicking the Open button (BM_CLICK on IDOK). A posted Enter is NOT reliable here: on
-        /// the multiselect dialog a single typed file name raises the combo's autocomplete drop-down, which swallows
-        /// the Enter (it selects the drop-down item instead of committing) -- so the dialog never closes. Clicking
-        /// Open commits in one message. With a file name in the box the dialog opens THAT (not any file-list
-        /// selection), which is what the caller typed. OkDialog SENDS the click on the dialog's own thread and waits
-        /// for it to close -- so a click that raises a nested modal (an overwrite/error prompt) blocks there,
-        /// counted, rather than pinning the pipe thread.</summary>
-        public override ActionResult DismissWithAcceptButton()
-        {
-            return OkDialog(AcceptButton.ClickNow);
         }
 
         protected override string CommitButtonDescription => @"Open";

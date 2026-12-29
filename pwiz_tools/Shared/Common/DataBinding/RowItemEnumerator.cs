@@ -229,6 +229,10 @@ namespace pwiz.Common.DataBinding
             _sourceIndex = 0;
             foreach (var o in source)
             {
+                // MoveNext does these for each row returned, but a filter may exclude nearly all of them
+                if (IsCanceled)
+                    yield break;
+                UpdateProgress();
 
                 foreach (var rowItem in _expander(o))
                 {

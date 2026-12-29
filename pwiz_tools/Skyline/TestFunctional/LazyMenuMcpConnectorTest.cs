@@ -49,7 +49,7 @@ namespace pwiz.SkylineTestFunctional
 
             // "Add..." under Group Comparisons exists only after the submenu's DropDownOpening builds it;
             // reaching it confirms the menu walk opens each submenu level. Its click opens the dialog.
-            Program.MainJsonToolServer.ClickMainMenuItem(MenuPath<ViewMenu>(
+            McpConnector.ClickMainMenuItem(MenuPath<ViewMenu>(
                 @"viewToolStripMenuItem", @"liveReportsMenuItem", @"groupComparisonsMenuItem", @"addGroupComparisonMenuItem"));
             var editGroupComparisonDlg = WaitForOpenForm<EditGroupComparisonDlg>();
             Assert.IsNotNull(editGroupComparisonDlg,

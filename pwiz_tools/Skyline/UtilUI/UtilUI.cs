@@ -78,6 +78,21 @@ namespace pwiz.Skyline.UtilUI
     }
 
     /// <summary>
+    /// A form or graph pane which might have updates pending: it can still be working on what it has been given to
+    /// show, or waiting to, after the call which gave it that has returned.
+    /// </summary>
+    public interface IUpdatesAsynchronously
+    {
+        /// <summary>
+        /// False while the form is still working on what it has been given to show. A form which has nothing to show,
+        /// or which failed, has no more work to do, and is complete. Call this on the event thread: on any other
+        /// thread the answer may be wrong, because the form can be changing at the same time. A form can set this to
+        /// true before it finishes its update, if nothing else can run on the event thread until it has.
+        /// </summary>
+        bool IsComplete { get; }
+    }
+
+    /// <summary>
     /// Implement if you need a graph to persist some information
     /// into the .view file
     /// </summary>

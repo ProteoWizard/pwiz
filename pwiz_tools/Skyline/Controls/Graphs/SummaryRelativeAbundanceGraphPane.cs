@@ -48,7 +48,7 @@ using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public abstract class SummaryRelativeAbundanceGraphPane : SummaryBarGraphPaneBase, ILayoutPersistable
+    public abstract class SummaryRelativeAbundanceGraphPane : SummaryBarGraphPaneBase, ILayoutPersistable, IUpdatesAsynchronously
     {
         private const int MAX_SELECTED = 100;
         private ReplicateCachingReceiver<GraphDataParameters, GraphData> _graphDataReceiver;
@@ -699,29 +699,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get
-            {
-                // Error means we're "done" (no further processing will occur)
-                if (_graphDataReceiver.HasError)
-                    return true;
-
-                if (!_graphDataReceiver.TryGetCurrentProduct(out var product))
-                    return false;
-
-                var currentDoc = GraphSummary.DocumentUIContainer.DocumentUI;
-                var currentSettings = GraphSettings.FromSettings();
-
-                // Verify receiver's product matches current state
-                if (!ReferenceEquals(product.Document, currentDoc) ||
-                    !Equals(product.GraphSettings, currentSettings))
-                    return false;
-
-                // Verify _graphData has been updated (ProductAvailableAction callback has run)
-                // This prevents race where receiver has product but _graphData is still stale
-                return _graphData != null &&
-                       ReferenceEquals(_graphData.Document, currentDoc) &&
-                       Equals(_graphData.GraphSettings, currentSettings);
-            }
+            get { return !_graphDataReceiver.IsProcessing() && !_labelLayoutRunner.IsPending; }
         }
 
         /// <summary>

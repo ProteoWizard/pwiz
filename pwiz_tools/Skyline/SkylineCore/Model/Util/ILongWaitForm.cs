@@ -22,10 +22,9 @@ namespace pwiz.Skyline.Model.Util
 {
     /// <summary>
     /// A form that, like a <c>LongWaitDlg</c>, may be showing the
-    /// progress of a long-running operation that it (not the connector) drives. The connector's
-    /// no-progress watchdog treats such a form the same way it treats a LongWaitDlg: while
-    /// <see cref="IsBusy"/> is true, an actively-pumping message loop with no other sign of
-    /// completion is taken as work advancing rather than a hang, so the watchdog does NOT trip.
+    /// progress of a long-running operation that it (not the connector) drives. After the connector
+    /// clicks a button which leaves such a form open, it waits while <see cref="IsBusy"/> is true, and
+    /// returns to its caller once the form is waiting for the user.
     ///
     /// A <c>LongWaitDlg</c> exists only while working, so its
     /// <see cref="IsBusy"/> is always true. A multi-step form such as the Import Peptide Search
@@ -34,9 +33,9 @@ namespace pwiz.Skyline.Model.Util
     public interface ILongWaitForm
     {
         /// <summary>
-        /// True while the form is performing long-running work during which the connector must not
-        /// trip its no-progress watchdog (there is no LongWaitDlg because the form shows the progress
-        /// itself). False when the form is idle and simply waiting on the user.
+        /// True while the form is performing long-running work which the connector should wait for
+        /// (there is no LongWaitDlg because the form shows the progress itself). False when the form
+        /// is idle and simply waiting on the user.
         /// </summary>
         bool IsBusy { get; }
     }

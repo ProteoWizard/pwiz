@@ -30,6 +30,7 @@ namespace pwiz.Common.SystemUtil.Caching
     {
         private bool _notificationPending;
         private bool _progressNotificationPending;
+        private bool _isWaiting;
         private WorkOrder _workOrder;
         private readonly IProductionListener _listener;
         private WindowsFormsSynchronizationContext _synchronizationContext;
@@ -73,6 +74,9 @@ namespace pwiz.Common.SystemUtil.Caching
                     _notificationPending = true;
                     BeginInvoke(()=> {
                         _notificationPending = false;
+                        // Nothing else can run on the event thread until the event has been handled
+                        if (_workOrder == null || Cache.GetResult(_workOrder) != null)
+                            _isWaiting = false;
                         productAvailable();
                     });
                 }
@@ -168,9 +172,12 @@ namespace pwiz.Common.SystemUtil.Caching
                     }
 
                     _workOrder = newWorkOrder;
+                    _isWaiting = false;
                 }
 
                 var result = Cache.GetResult(_workOrder);
+                if (result == null)
+                    _isWaiting = true;
                 if (result == null || result.Exception != null)
                 {
                     resultValue = null;
@@ -187,6 +194,7 @@ namespace pwiz.Common.SystemUtil.Caching
             {
                 Cache.Unlisten(_workOrder, _listener);
                 _workOrder = null;
+                _isWaiting = false;
                 _synchronizationContext = null;
                 if (OwnerControl != null)
                 {
@@ -201,10 +209,14 @@ namespace pwiz.Common.SystemUtil.Caching
             Dispose();
         }
 
+        /// <summary>
+        /// True from when <see cref="TryGetProduct"/> found that the product was not available yet, until
+        /// <see cref="ProductAvailable"/> is raised for it. This is still true when the product exists but the owner
+        /// has not been told about it. Must be called on the event thread.
+        /// </summary>
         public bool IsProcessing()
         {
-            var resultSpec = _workOrder;
-            return resultSpec != null && null == Cache.GetResult(resultSpec);
+            return OwnerControl != null && (_isWaiting || _notificationPending);
         }
 
         public WorkOrder CurrentWorkOrder
@@ -227,14 +239,6 @@ namespace pwiz.Common.SystemUtil.Caching
             public void OnProductStatusChanged(WorkOrder key, int progress)
             {
                 Receiver.OnProductStatusChanged();
-            }
-
-            public bool HasPendingNotifications
-            {
-                get
-                {
-                    return Receiver.OwnerControl != null && Receiver._notificationPending;
-                }
             }
         }
 

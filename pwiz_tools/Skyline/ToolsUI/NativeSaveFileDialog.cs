@@ -20,7 +20,6 @@
 
 using System;
 using System.Threading;
-using SkylineTool;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -58,17 +57,6 @@ namespace pwiz.Skyline.ToolsUI
         {
             return new NativeSaveFileDialog(hwnd, CancellationToken.None)
                 .HasDescendant(NativeControl.EDIT_CLASS, FILE_NAME_EDIT_ID);
-        }
-
-        /// <summary>Accepts by clicking the Save button. OkDialog SENDS BM_CLICK on the dialog's OWN thread and
-        /// waits for the dialog to close: clicking Save can raise a nested modal (the overwrite-confirm prompt), and
-        /// running the send on the UI thread lets that modal's loop run there -- the send blocks in it, keeping the
-        /// action counted and letting the wait detect the prompt -- instead of pinning the pipe thread, as a
-        /// cross-thread send would.</summary>
-        public override ActionResult DismissWithAcceptButton()
-        {
-            var saveButton = AcceptButton;
-            return OkDialog(saveButton.ClickNow);
         }
 
         protected override string CommitButtonDescription => @"Save";

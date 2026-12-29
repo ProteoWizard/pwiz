@@ -1416,6 +1416,15 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The command did not specify anything to do..
+        /// </summary>
+        public static string CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_ {
+            get {
+                return ResourceManager.GetString("CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Error: Failed to get optimization function {0}. {1}.
         /// </summary>
         public static string CommandLine_Run_Error__Failed_to_get_optimization_function__0____1_ {
@@ -2977,6 +2986,35 @@ namespace pwiz.Skyline {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Background jobs must be stopped before exiting. Do you want to stop the {0} jobs that are still running?.
+        /// </summary>
+        public static string SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting__Do_you_want_to_stop_the__0__jobs_that_are_still_running_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting__" +
+                        "Do_you_want_to_stop_the__0__jobs_that_are_still_running_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Background jobs must be stopped before exiting. {0} is still running. Do you want to stop it?.
+        /// </summary>
+        public static string SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting___0__is_still_running__Do_you_want_to_stop_it_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting__" +
+                        "_0__is_still_running__Do_you_want_to_stop_it_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting for background jobs to end.
+        /// </summary>
+        public static string SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end {
+            get {
+                return ResourceManager.GetString("SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to An unexpected error has prevented global settings changes from this session from being saved..
         /// </summary>

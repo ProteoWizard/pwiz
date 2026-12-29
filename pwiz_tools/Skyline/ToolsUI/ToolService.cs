@@ -630,9 +630,9 @@ namespace pwiz.Skyline.ToolsUI
 
         public string StartMcpConnection(string alwaysAtStartup)
         {
-            var jsonToolServer = Program.MainJsonToolServer;
-            if (jsonToolServer != null)
-                return jsonToolServer.StartMcpConnection(alwaysAtStartup);
+            var dispatcher = Program.MainJsonRpcDispatcher;
+            if (dispatcher != null)
+                return new JsonToolServer(dispatcher, CancellationToken.None).StartMcpConnection(alwaysAtStartup);
             return JsonToolServer.GetMcpConnectionStatus(@"failed", alwaysAtStartup);
         }
     }

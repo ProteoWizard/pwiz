@@ -36,7 +36,10 @@ namespace SkylineMcpServer;
 /// </summary>
 public partial class SkylineConnection : IJsonToolService, IDisposable
 {
+    private const int SINGLE_CLIENT_TEST_MILLIS = 2000;
+
     private readonly SkylineJsonToolClient _client;
+    private readonly string _pipeName;
 
     /// <summary>
     /// Identity string from the connected Skyline instance (e.g.,
@@ -60,11 +63,12 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     /// <summary>
     /// Diagnostic log content from the most recent response, or null if absent.
     /// </summary>
-    public static string LastLog { get; set; }
+    public string LastLog { get; private set; }
 
-    private SkylineConnection(SkylineJsonToolClient client)
+    private SkylineConnection(SkylineJsonToolClient client, string pipeName)
     {
         _client = client;
+        _pipeName = pipeName;
         _client.LoggingEnabled = LoggingEnabled;
     }
 
@@ -82,6 +86,8 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     public TutorialListItem[] GetAvailableTutorials() { return CallClient(c => c.GetAvailableTutorials()); }
     public ReportDocTopicSummary[] GetReportDocTopics(string dataSource = null) { return CallClient(c => c.GetReportDocTopics(dataSource)); }
     public string GetProcessId() { return CallClient(c => c.GetProcessId()); }
+    public JobInfo[] GetRunningJobs() { return CallClient(c => c.GetRunningJobs()); }
+    public ActionResult CancelJob(string jobId) { return CallClient(c => c.CancelJob(jobId)); }
     public int ModalNestingCount() { return CallClient(c => c.ModalNestingCount()); }
     public FormInfo[] GetOpenForms() { return CallClient(c => c.GetOpenForms()); }
     public ControlInfo[] GetControls(string formId) { return CallClient(c => c.GetControls(formId)); }
@@ -161,7 +167,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     }
 
     /// <summary>
-    /// Abandons a call that has waited too long: cancelling the response read releases the pipe handle so that
+    /// Abandons a call whose result nobody wants any more: cancelling the response read releases the pipe handle so that
     /// disposing this connection really does disconnect, which is what tells Skyline to stop waiting. See
     /// <see cref="SkylineJsonToolClient.CancellationToken"/>.
     /// </summary>
@@ -169,6 +175,29 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     {
         get => _client.CancellationToken;
         set => _client.CancellationToken = value;
+    }
+
+    /// <summary>
+    /// Returns whether this connection keeps every other client out, which it does in a Skyline from before
+    /// JsonRpcDispatcher. Remove this once those no longer have to be supported (planned for Skyline 27.1).
+    /// </summary>
+    public bool IsSingleClient()
+    {
+        try
+        {
+            using (SkylineJsonToolClient.Connect(_pipeName, SINGLE_CLIENT_TEST_MILLIS))
+            {
+                return false;
+            }
+        }
+        catch (TimeoutException)
+        {
+            return true;
+        }
+        catch (IOException)
+        {
+            return false; // Skyline has exited, which ends the call too
+        }
     }
 
     /// <summary>
@@ -293,13 +322,13 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
 
     private static (SkylineConnection Connection, string Error) TryConnectToInstance(ConnectionInfo info)
     {
-        // Connect opens the pipe for overlapped I/O, which is what lets a call that has run too long be abandoned:
+        // Connect opens the pipe for overlapped I/O, which is what lets a call be abandoned:
         // cancelling the read releases the pipe handle, so disposing the connection actually disconnects it -- and
         // Skyline, seeing the disconnect, abandons the call. It also disposes the pipe if connecting fails.
         try
         {
             var client = SkylineJsonToolClient.Connect(info.PipeName);
-            return (new SkylineConnection(client) { SkylineVersion = info.SkylineVersion }, null);
+            return (new SkylineConnection(client, info.PipeName) { SkylineVersion = info.SkylineVersion }, null);
         }
         catch (TimeoutException)
         {

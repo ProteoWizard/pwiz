@@ -33,6 +33,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.DataBinding;
+using pwiz.CommonMsData;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline;
@@ -41,12 +42,15 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Menus;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -103,10 +107,11 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument(DOCUMENT_NAME);
 
             string testGuid = @"test-" + Guid.NewGuid();
-            var server = new JsonToolServer(testGuid);
+            var dispatcher = new JsonRpcDispatcher(testGuid);
+            var server = new JsonToolServer(dispatcher, CancellationToken.None);
 
             // Read-only tools
-            TestDispatch(server);
+            TestDispatch(dispatcher);
             TestDocumentInfo(server);
             TestSelection(server);
             TestLocations(server);
@@ -119,7 +124,7 @@ namespace pwiz.SkylineTestFunctional
             TestDocumentSettings(server);
             TestAvailableTutorials(server);
             TestCliHelp(server);
-            TestDiagnosticLogging(server);
+            TestDiagnosticLogging(dispatcher);
             TestOpenForms(server);
             TestScreenCapturePermissionDlg(server);
             TestFormImage(server);
@@ -331,7 +336,7 @@ namespace pwiz.SkylineTestFunctional
         /// <summary>
         /// get_value on a check box is the only verb whose result crosses the wire as a JSON bool, and the
         /// client has to unwrap that kind as well as a string, a number and an object. Every other test drives
-        /// the server in process (Program.MainJsonToolServer), which hands back the raw object and so never
+        /// the server in process, which hands back the raw object and so never
         /// exercises the client's unwrapping at all -- this one goes through a real pipe client, the way an
         /// external tool does.
         /// </summary>
@@ -346,12 +351,12 @@ namespace pwiz.SkylineTestFunctional
             // the UI language.
             var raggedEnds = server.GetControls(settingsId).First(c => c.Name == @"cbRaggedEnds").Path;
 
-            // A listening server of its own: the shared one is driven through HandleRequest and never started,
-            // and starting it here would leave a live pipe thread behind for whatever runs next.
-            using (var pipeServer = new JsonToolServer(@"test-client-" + Guid.NewGuid()))
+            // A dispatcher of its own: the shared one is driven through HandleRequest and never started, and starting
+            // it here would leave a live pipe thread behind for whatever runs next.
+            using (var clientDispatcher = new JsonRpcDispatcher(@"test-client-" + Guid.NewGuid()))
             {
-                pipeServer.Start();
-                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                clientDispatcher.Start();
+                using (var client = SkylineJsonToolClient.Connect(clientDispatcher.PipeName))
                 {
                     // Both states, so neither JsonValueKind.True nor False falls through to GetString().
                     foreach (bool expected in new[] { true, false })
@@ -385,11 +390,11 @@ namespace pwiz.SkylineTestFunctional
             string connectionFilePath;
             // A GUID, as $(SkylineConnection) gives a tool
             string connectionName = Guid.NewGuid().ToString();
-            using (var pipeServer = new JsonToolServer(connectionName))
+            using (var clientDispatcher = new JsonRpcDispatcher(connectionName))
             {
-                pipeServer.Start();
-                connectionFilePath = JsonToolConstants.GetConnectionFilePath(pipeServer.PipeName);
-                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                clientDispatcher.Start();
+                connectionFilePath = JsonToolConstants.GetConnectionFilePath(clientDispatcher.PipeName);
+                using (var client = SkylineJsonToolClient.Connect(clientDispatcher.PipeName))
                 {
                     var status = JObject.Parse(client.StartMcpConnection());
                     AssertEx.AreEqual(@"started", (string) status[nameof(JsonToolConstants.JSON.status)]);
@@ -406,18 +411,18 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqual(processId, fromArguments.Call(client => client.GetProcessId()));
                 var running = SkylineSession.FindRunning();
                 Assert.IsNotNull(running, @"SkylineSession.FindRunning did not find the connection file.");
-                AssertEx.AreEqual(pipeServer.PipeName, running.PipeName);
+                AssertEx.AreEqual(clientDispatcher.PipeName, running.PipeName);
             }
-            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the server left its connection file behind.");
+            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the dispatcher left its connection file behind.");
         }
 
         /// <summary>
         /// Test the HandleRequest dispatch path that the MCP server uses over the named pipe.
         /// </summary>
-        private void TestDispatch(JsonToolServer server)
+        private void TestDispatch(JsonRpcDispatcher dispatcher)
         {
             // Helper to build a JSON-RPC 2.0 request like the MCP server sends
-            string buildRequest(string method, params string[] args)
+            JObject buildRequest(string method, params string[] args)
             {
                 var obj = new JObject
                 {
@@ -427,12 +432,11 @@ namespace pwiz.SkylineTestFunctional
                 };
                 if (args.Length > 0)
                     obj[nameof(JSON_RPC.@params)] = new JArray(args);
-                return obj.ToString();
+                return obj;
             }
 
             // Successful call: GetVersion (0-arg method)
-            string versionResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.GetVersion))));
+            string versionResponse = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion)));
             var versionResult = JObject.Parse(versionResponse);
             AssertEx.AreEqual(JsonToolConstants.JSONRPC_VERSION,
                 (string)versionResult[nameof(JSON_RPC.jsonrpc)]);
@@ -440,30 +444,28 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.Contains((string)versionResult[nameof(JSON_RPC.result)], Install.Version);
 
             // Successful call: GetSelectedElementLocator (1-arg method with default)
-            string locatorResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.GetSelectedElementLocator), @"Molecule")));
+            string locatorResponse = dispatcher.HandleRequest(
+                buildRequest(nameof(IJsonToolService.GetSelectedElementLocator), @"Molecule"));
             var locatorResult = JObject.Parse(locatorResponse);
             Assert.IsNotNull(locatorResult[nameof(JSON_RPC.result)]);
 
             // Error: unknown method (caught by Dispatch, returned as error JSON)
-            string unknownResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(@"NotARealMethod")));
+            string unknownResponse = dispatcher.HandleRequest(buildRequest(@"NotARealMethod"));
             var unknownResult = JObject.Parse(unknownResponse);
             Assert.IsNotNull(unknownResult[nameof(JSON_RPC.error)]);
             AssertEx.AreEqual(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
                 (int)unknownResult[nameof(JSON_RPC.error)]?[nameof(JSON_RPC.code)]);
 
             // Error: too few arguments for a method that requires them
-            string tooFewResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.ExportReport))));
+            string tooFewResponse = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.ExportReport)));
             var tooFewResult = JObject.Parse(tooFewResponse);
             Assert.IsNotNull(tooFewResult[nameof(JSON_RPC.error)]);
             AssertEx.AreEqual(JsonToolConstants.ERROR_INVALID_PARAMS,
                 (int)tooFewResult[nameof(JSON_RPC.error)]?[nameof(JSON_RPC.code)]);
 
             // Error: malformed JSON request
-            string badJsonResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(@"not json at all"));
+            string badJsonResponse = dispatcher.HandleRequest(
+                Encoding.UTF8.GetBytes(@"not json at all"), CancellationToken.None);
             var badJsonResult = JObject.Parse(badJsonResponse);
             Assert.IsNotNull(badJsonResult[nameof(JSON_RPC.error)]);
 
@@ -474,8 +476,7 @@ namespace pwiz.SkylineTestFunctional
                 [nameof(JSON_RPC.method)] = nameof(IJsonToolService.GetVersion),
                 [nameof(JSON_RPC.id)] = 1
             };
-            string noParamsResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(noParamsRequest.ToString()));
+            string noParamsResponse = dispatcher.HandleRequest(noParamsRequest);
             var noParamsResult = JObject.Parse(noParamsResponse);
             Assert.IsNotNull(noParamsResult[nameof(JSON_RPC.result)]);
         }
@@ -1428,10 +1429,10 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(iwBefore, GetImmediateWindowText());
         }
 
-        private void TestDiagnosticLogging(JsonToolServer server)
+        private void TestDiagnosticLogging(JsonRpcDispatcher dispatcher)
         {
             // Helper to build a JSON-RPC 2.0 request with optional logging
-            byte[] buildRequest(string method, bool log, params string[] args)
+            JObject buildRequest(string method, bool log, params string[] args)
             {
                 var obj = new JObject
                 {
@@ -1443,26 +1444,23 @@ namespace pwiz.SkylineTestFunctional
                     obj[nameof(JSON_RPC.@params)] = new JArray(args);
                 if (log)
                     obj[nameof(JSON_RPC._log)] = true;
-                return Encoding.UTF8.GetBytes(obj.ToString());
+                return obj;
             }
 
             // Logging disabled by default - no _log field in response
-            string normalResult = server.HandleRequest(
-                buildRequest(nameof(IJsonToolService.GetVersion), false));
+            string normalResult = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion), false));
             var normalJson = JObject.Parse(normalResult);
             Assert.IsNotNull(normalJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(normalJson[nameof(JSON_RPC._log)]);
 
             // Logging enabled but GetVersion has no Log() calls - no _log field
-            string loggedResult = server.HandleRequest(
-                buildRequest(nameof(IJsonToolService.GetVersion), true));
+            string loggedResult = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion), true));
             var loggedJson = JObject.Parse(loggedResult);
             Assert.IsNotNull(loggedJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(loggedJson[nameof(JSON_RPC._log)]);
 
             // Error response without logging - no _log field
-            string errorResult = server.HandleRequest(
-                buildRequest(@"NotARealMethod", false));
+            string errorResult = dispatcher.HandleRequest(buildRequest(@"NotARealMethod", false));
             var errorJson = JObject.Parse(errorResult);
             Assert.IsNotNull(errorJson[nameof(JSON_RPC.error)]);
             Assert.IsNull(errorJson[nameof(JSON_RPC._log)]);
@@ -1479,8 +1477,7 @@ namespace pwiz.SkylineTestFunctional
                 [nameof(JSON_RPC._log)] = true,
                 [nameof(JSON_RPC.id)] = 1
             };
-            string reportResult = server.HandleRequest(
-                Encoding.UTF8.GetBytes(reportRequest.ToString()));
+            string reportResult = dispatcher.HandleRequest(reportRequest);
             var reportResultJson = JObject.Parse(reportResult);
             Assert.IsNotNull(reportResultJson[nameof(JSON_RPC.result)]);
             string logContent = (string)reportResultJson[nameof(JSON_RPC._log)];
@@ -1498,8 +1495,7 @@ namespace pwiz.SkylineTestFunctional
                     JsonToolConstants.CULTURE_INVARIANT),
                 [nameof(JSON_RPC.id)] = 1
             };
-            string noLogResult = server.HandleRequest(
-                Encoding.UTF8.GetBytes(noLogRequest.ToString()));
+            string noLogResult = dispatcher.HandleRequest(noLogRequest);
             var noLogResultJson = JObject.Parse(noLogResult);
             Assert.IsNotNull(noLogResultJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(noLogResultJson[nameof(JSON_RPC._log)]);
@@ -2238,6 +2234,9 @@ namespace pwiz.SkylineTestFunctional
             // GetVersion returns "26.1.1.061-6c3244bc0a", --version shows "26.1.1.061 (6c3244bc0a)"
             AssertEx.Contains(versionResult, server.GetVersion().Split('-'));
 
+            AssertEx.Contains(server.RunCommandSilent(),
+                SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
+
             // Read operation: export a report via CLI (non-silent, writes to Immediate Window)
             string reportPath = TestFilesDir.GetTestPath(@"run_command_report.csv");
             var reportArgs = new[]
@@ -2397,6 +2396,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(combinedPath, SkylineWindow.DocumentFilePath, combinedResult);
             AssertEx.AreEqual(0, SkylineWindow.Document.MoleculeGroupCount);
             AssertEx.FileExists(combinedPath);
+            Assert.IsFalse(SkylineWindow.Dirty);
 
             // --in with .sky.zip: regression check that the MCP path dispatches
             // through OpenSharedFile (extract first) rather than feeding the
@@ -2414,9 +2414,207 @@ namespace pwiz.SkylineTestFunctional
                 @"Expected extracted .sky path after opening .sky.zip, got " + SkylineWindow.DocumentFilePath);
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
+            VerifyBatchCommandsUndoRecords(server, newPath);
+            VerifyDocumentChangedDuringCommand();
+            VerifyOpenWithUnreadableLibrary(server, newPath);
+            VerifyCommandWaitsForDocument(server);
+            VerifyOpenWithUnreadableDataFile(server);
+
             // --new to leave a clean state for subsequent tests
             string tempPath = TestFilesDir.GetTestPath(@"doc_ops_temp.sky");
             server.RunCommand(CommandArgs.ARG_NEW + tempPath, CommandArgs.ARG_OVERWRITE);
+        }
+
+        /// <summary>
+        /// Each undo record names the commands whose changes it contains, which are the ones since the previous record.
+        /// </summary>
+        private void VerifyBatchCommandsUndoRecords(JsonToolServer server, string documentPath)
+        {
+            string settingsArg = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"3";
+            string refineArg = CommandArgs.ARG_REFINE_MIN_PEPTIDES + @"100";
+            string outArg = CommandArgs.ARG_OUT + TestFilesDir.GetTestPath(@"doc_ops_batch.sky");
+            string settingsArg2 = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"1";
+            string batchPath = TestFilesDir.GetTestPath(@"doc_ops_batch.txt");
+            File.WriteAllLines(batchPath, new[] { settingsArg, string.Empty, refineArg, outArg.Quote(), settingsArg2 });
+
+            server.RunCommand(CommandArgs.ARG_OPEN + documentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+            string output = server.RunCommand(CommandArgs.ARG_BATCH + batchPath);
+            AssertEx.DoesNotContain(output,
+                SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
+            List<string> undoDescriptions = null;
+            RunUI(() => undoDescriptions = SkylineWindow.GetUndoManager().UndoDescriptions.ToList());
+            CollectionAssert.AreEqual(new[]
+            {
+                string.Format(AuditLogStrings.ran_command_line, settingsArg2),
+                string.Format(AuditLogStrings.ran_command_line, CommandLine.JoinArgs(new[] { settingsArg, refineArg, outArg }))
+            }, undoDescriptions, TextUtil.LineSeparate(undoDescriptions.Append(output)));
+
+            const string password = @"secret";
+            var commandArgs = new CommandArgs(new CommandStatusWriter(new StringWriter()), true);
+            commandArgs.ParseArgs(new[] { CommandArgs.ARG_PANORAMA_PASSWORD + password });
+            Assert.IsFalse(commandArgs.ArgumentsForLog.Single().Contains(password));
+            server.RunCommand(CommandArgs.ARG_PANORAMA_PASSWORD + password);
+            Assert.IsFalse(GetImmediateWindowText().Contains(password));
+        }
+
+        /// <summary>
+        /// A document whose library cannot be read never becomes loaded. The message about the error ends the call which
+        /// ran the command, and the user can end the command itself.
+        /// </summary>
+        private void VerifyOpenWithUnreadableLibrary(JsonToolServer server, string readableDocumentPath)
+        {
+            const string libraryName = @"doc_ops_unreadable";
+            string libraryPath = TestFilesDir.GetTestPath(libraryName + BiblioSpecLiteSpec.EXT);
+            File.WriteAllText(libraryPath, @"This is not a library");
+            string documentPath = TestFilesDir.GetTestPath(libraryName + SrmDocument.EXT);
+            var document = new SrmDocument(SrmSettingsList.GetDefault().ChangePeptideLibraries(libraries =>
+                libraries.ChangeLibrarySpecs(new LibrarySpec[] { new BiblioSpecLiteSpec(libraryName, libraryPath) })));
+            document.SerializeToFile(documentPath, documentPath, SkylineVersion.CURRENT, null);
+
+            RunCommandWithLoadError(server, CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+
+            // What a batch file changed in the previous document does not end up in the one which failed to load
+            server.RunCommand(CommandArgs.ARG_OPEN + readableDocumentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+            string batchPath = TestFilesDir.GetTestPath(libraryName + @".txt");
+            File.WriteAllLines(batchPath, new[]
+            {
+                CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"3",
+                (CommandArgs.ARG_IN + documentPath).Quote()
+            });
+            RunCommandWithLoadError(server, CommandArgs.ARG_BATCH + batchPath);
+            Assert.AreEqual(documentPath, SkylineWindow.DocumentFilePath);
+            Assert.AreEqual(document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages,
+                SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            Assert.IsTrue(SkylineWindow.Document.Settings.HasLibraries);
+        }
+
+        private void RunCommandWithLoadError(JsonToolServer server, params string[] args)
+        {
+            AssertEx.ThrowsException<InvalidOperationException>(() => server.RunCommand(args));
+            var messageDlg = FindOpenForm<MessageDlg>();
+            Assert.IsNotNull(messageDlg);
+            OkDialog(messageDlg, messageDlg.OkDialog);
+            // The command goes on waiting if the message was shown before the wait began
+            WaitForConditionUI(() =>
+            {
+                var longWaitDlg = FindOpenForm<LongWaitDlg>();
+                longWaitDlg?.CancelButton.PerformClick();
+                return longWaitDlg == null;
+            });
+            RunUI(() => Assert.IsFalse(SkylineWindow.Document.IsLoaded));
+        }
+
+        /// <summary>
+        /// A command on a document which is not loaded waits for it, until the user cancels or the document is loaded.
+        /// </summary>
+        private void VerifyCommandWaitsForDocument(JsonToolServer server)
+        {
+            const int missedCleavages = 3;
+            string settingsArg = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + missedCleavages.ToString();
+            var unloadedDocument = SkylineWindow.Document;
+            Assert.IsFalse(unloadedDocument.IsLoaded);
+
+            string canceledOutput = RunCommandWhileNotLoaded(server, settingsArg, dlg => dlg.CancelButton.PerformClick());
+            Assert.AreSame(unloadedDocument, SkylineWindow.Document);
+
+            string output = RunCommandWhileNotLoaded(server, settingsArg, dlg =>
+                Assert.IsTrue(SkylineWindow.SetDocument(unloadedDocument.ChangeSettings(
+                    unloadedDocument.Settings.ChangePeptideLibraries(libraries =>
+                        libraries.ChangeLibrarySpecs(Array.Empty<LibrarySpec>()))), unloadedDocument)));
+            Assert.AreEqual(missedCleavages,
+                SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            Assert.IsFalse(SkylineWindow.Document.Settings.HasLibraries);
+            // The output of a command which was canceled says so
+            Assert.AreNotEqual(output, canceledOutput);
+        }
+
+        private string RunCommandWhileNotLoaded(JsonToolServer server, string arg, Action<LongWaitDlg> endWait)
+        {
+            string output = null;
+            Exception error = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    output = server.RunCommand(arg);
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                }
+            });
+            thread.Start();
+            var longWaitDlg = WaitForOpenForm<LongWaitDlg>();
+            WaitForConditionUI(() => Equals(longWaitDlg.Message,
+                MenusResources.RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading));
+            RunUI(() => endWait(longWaitDlg));
+            Assert.IsTrue(thread.Join(WAIT_TIME));
+            Assert.IsNull(error, error?.ToString());
+            return output;
+        }
+
+        /// <summary>
+        /// What a background loader changes while a command runs does not matter, but what the user changes does.
+        /// </summary>
+        private void VerifyDocumentChangedDuringCommand()
+        {
+            WaitForDocumentLoaded();
+            const int missedCleavages = 4;
+            ToolServiceCommandLine RunMissedCleavages()
+            {
+                ToolServiceCommandLine commandLine = null;
+                RunUI(() => commandLine = new ToolServiceCommandLine(SkylineWindow,
+                    new CommandStatusWriter(new StringWriter()), CancellationToken.None));
+                Assert.AreEqual(0, commandLine.Run(new[] { CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + missedCleavages.ToString() }));
+                Assert.IsTrue(commandLine.IsDocumentModified);
+                return commandLine;
+            }
+
+            var document = SkylineWindow.Document;
+            using (var commandLine = RunMissedCleavages())
+            {
+                RunUI(() => SkylineWindow.ModifyDocument(@"Changed by the user", doc => doc.ChangeSettings(
+                    doc.Settings.ChangeTransitionFilter(filter => filter.ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })))));
+                var changedDocument = SkylineWindow.Document;
+                Assert.AreNotSame(document, changedDocument);
+                RunUI(() => AssertEx.ThrowsException<InvalidOperationException>(() => commandLine.UpdateSkylineWindowDocument(null)));
+                Assert.AreSame(changedDocument, SkylineWindow.Document);
+            }
+
+            using (var commandLine = RunMissedCleavages())
+            {
+                document = SkylineWindow.Document;
+                // As a loader does, without counting it as a change by the user
+                Assert.IsTrue(SkylineWindow.SetDocument(document.ChangeSettings(document.Settings.ChangePeptideIntegration(
+                    integration => integration.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model))), document));
+                RunUI(() => commandLine.UpdateSkylineWindowDocument(null));
+                Assert.AreEqual(missedCleavages,
+                    SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            }
+        }
+
+        /// <summary>
+        /// A document whose chromatograms cannot be imported is loaded once the import has failed. The progress
+        /// window stays open with the error, for the user to retry from.
+        /// </summary>
+        private void VerifyOpenWithUnreadableDataFile(JsonToolServer server)
+        {
+            const string documentName = @"doc_ops_bad_data";
+            string dataFilePath = TestFilesDir.GetTestPath(documentName + @".mzML");
+            File.WriteAllText(dataFilePath, @"This is not a data file");
+            string documentPath = TestFilesDir.GetTestPath(documentName + SrmDocument.EXT);
+            var document = new SrmDocument(SrmSettingsList.GetDefault()).ChangeMeasuredResults(
+                new MeasuredResults(new[] { new ChromatogramSet(documentName, new[] { new MsDataFilePath(dataFilePath) }) }));
+            document.SerializeToFile(documentPath, documentPath, SkylineVersion.CURRENT, null);
+
+            server.RunCommand(CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES);
+            RunUI(() =>
+            {
+                Assert.AreEqual(documentPath, SkylineWindow.DocumentFilePath);
+                Assert.IsTrue(SkylineWindow.Document.IsLoaded);
+                Assert.IsTrue(SkylineWindow.ImportingResultsWindow.HasErrors);
+                SkylineWindow.DestroyAllChromatogramsGraph();
+            });
         }
 
         /// <summary>

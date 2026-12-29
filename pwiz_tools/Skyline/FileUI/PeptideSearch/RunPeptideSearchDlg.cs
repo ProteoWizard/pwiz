@@ -268,7 +268,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         // ILongWaitForm: the one long operation the wizard drives in its own progress display, rather than in a
-        // LongWaitDlg the connector's watchdog already rides through, is the run on the last page.
+        // LongWaitDlg, is the run on the last page.
         public override bool IsBusy => _runRunning;
 
         #region Pages

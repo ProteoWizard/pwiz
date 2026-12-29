@@ -4325,6 +4325,12 @@ namespace pwiz.SkylineTestData
                 output = RunCommand(false, argCulture.ArgumentText + @"=ja", CommandArgs.ARG_IN.ArgumentText);
                 AssertEx.Contains(output, string.Format(valueMissingJapanese, CommandArgs.ARG_IN.ArgumentText));
 
+                // Numbers are read in the requested culture too.
+                output = RunCommand(false, argCulture.ArgumentText + @"=fr",
+                    CommandArgs.ARG_TRAN_LIBRARY_ION_MATCH_TOLERANCE.ArgumentText + @"=0,5mz", CommandArgs.ARG_IN.ArgumentText);
+                AssertEx.Contains(output, string.Format(Resources.ResourceManager.GetString(
+                    @"ValueMissingException_ValueMissingException_", new CultureInfo(@"fr"))!, CommandArgs.ARG_IN.ArgumentText));
+
                 // The deprecated name for Simplified Chinese, which scripts written for .NET Framework pass, is still
                 // accepted where .NET no longer lists it, because its parent culture is known.
                 const string deprecatedChinese = @"zh-CHS";

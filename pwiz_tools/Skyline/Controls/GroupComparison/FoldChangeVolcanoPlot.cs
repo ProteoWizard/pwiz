@@ -68,6 +68,11 @@ namespace pwiz.Skyline.Controls.GroupComparison
         private readonly LabelLayoutRunner _labelLayoutRunner = new LabelLayoutRunner();
         private bool _suppressAxisChangeLayout;
 
+        public override bool IsComplete
+        {
+            get { return base.IsComplete && !_labelLayoutRunner.IsPending; }
+        }
+
         private FoldChangeRow _selectedRow;
 
         private NodeTip _tip;

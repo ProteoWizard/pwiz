@@ -19,7 +19,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataBinding;
@@ -138,7 +137,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SequenceTree.SelectedNode = precursorTreeNode);
             var chromInfo = ((TransitionGroupDocNode)precursorTreeNode.Model).Results[0][0];
             Assert.IsNull(chromInfo.Annotations.GetAnnotation(ANNOTATION_PRECURSOR_RESULTS_ITEMS));
-            WaitForGraphPanesToUpdate();
+            WaitForConditionUI(() => resultsGridForm.IsComplete);
             // Show the "precursorResultItems" annotation column
             RunDlg<ViewEditor>(resultsGridForm.NavBar.CustomizeView,
                 viewEditor =>
@@ -200,7 +199,7 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.SequenceTree.SelectedNode = SkylineWindow.SequenceTree.Nodes[0].Nodes[0].Nodes[0].Nodes[0];
                 SkylineWindow.SequenceTree.KeysOverride = Keys.None;
             });
-            WaitForGraphPanesToUpdate();
+            WaitForConditionUI(() => resultsGridForm.IsComplete);
 // TODO(nicksh): The LiveResultsGrid does not support changing annotation values when more than one
 // type of DocNode is selected (e.g. Precursors and Transitions).  The old ResultsGrid would let you
 // see and change annotation values that applied to both precursors and transitions.
@@ -248,13 +247,13 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.SequenceTree.SelectedNode =
                     SkylineWindow.SequenceTree.Nodes[0].Nodes[0].Nodes[0].Nodes[3];
             });
-            WaitForGraphPanesToUpdate();
+            WaitForConditionUI(() => resultsGridForm.IsComplete);
             RunUI(() =>
             {
                 SkylineWindow.SequenceTree.KeysOverride = Keys.Shift;
                 SkylineWindow.SequenceTree.SelectedNode = SkylineWindow.SequenceTree.Nodes[0].Nodes[0].Nodes[0].Nodes[0];
             });
-            WaitForGraphPanesToUpdate();
+            WaitForConditionUI(() => resultsGridForm.IsComplete);
             Assert.AreEqual(4, resultsGridForm.SelectedIdentityPaths.Count);
             var docBeforeEdit = SkylineWindow.Document;
             WaitForConditionUI(() => resultsGridForm.IsComplete);
@@ -346,19 +345,6 @@ namespace pwiz.SkylineTestFunctional
             throw new ArgumentException("Could not find annotation " + annotationName);
         }
 
-        private static void WaitForGraphPanesToUpdate()
-        {
-            while (true)
-            {
-                bool graphsNeedUpdating = false;
-                RunUI(() => graphsNeedUpdating = SkylineWindow.IsGraphUpdatePending);
-                if (!graphsNeedUpdating)
-                {
-                    return;
-                }
-                Thread.Sleep(100);
-            }
-        }
         private string GetLocalizedCaption(string caption)
         {
             return SkylineDataSchema.GetLocalizedSchemaLocalizer().LookupColumnCaption(new ColumnCaption(caption));

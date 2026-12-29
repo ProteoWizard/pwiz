@@ -31,10 +31,11 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Properties;
 using ZedGraph;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public class RTScheduleGraphPane : SummaryGraphPane
+    public class RTScheduleGraphPane : SummaryGraphPane, IUpdatesAsynchronously
     {
         private static readonly IList<Color> COLORS_WINDOW = GraphChromatogram.COLORS_LIBRARY;
         private SchedulingDataCalculator _dataCalculator;
@@ -89,6 +90,11 @@ namespace pwiz.Skyline.Controls.Graphs
             XAxis.Title.Text = GraphsResources.RTScheduleGraphPane_RTScheduleGraphPane_Scheduled_Time;
             YAxis.Scale.MinAuto = false;
             YAxis.Scale.Min = 0;
+        }
+
+        public bool IsComplete
+        {
+            get { return _dataCalculator.IsComplete; }
         }
 
         public override void UpdateGraph(bool selectionChanged)

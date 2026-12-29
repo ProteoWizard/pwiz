@@ -47,7 +47,7 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
-            // Drive the verbs through the running JSON tool server (Program.MainJsonToolServer), the same
+            // Drive the verbs through the running JSON tool server (Program.MainJsonRpcDispatcher), the same
             // path an external MCP client uses; it is torn down with the window (SkylineWindow.OnHandleDestroyed).
             StartToolService();
 

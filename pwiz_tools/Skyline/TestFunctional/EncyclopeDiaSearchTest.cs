@@ -99,7 +99,12 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(browseWideDlg, browseWideDlg.Open);
 
             RunUI(searchDlg.NextPage); // now on EncyclopeDia settings
-            RunUI(searchDlg.NextPage); // start search
+            RunUI(() =>
+            {
+                Assert.IsFalse(searchDlg.IsBusy);
+                searchDlg.NextPage(); // start search
+                Assert.IsTrue(searchDlg.IsBusy);
+            });
 
             var downloaderDlg = TryWaitForOpenForm<MultiButtonMsgDlg>(System.Diagnostics.Debugger.IsAttached ? 200 : 2000);
             if (downloaderDlg != null)
@@ -120,6 +125,8 @@ namespace pwiz.SkylineTestFunctional
             {
                 File.WriteAllText("SearchControlLog.txt", searchDlg.SearchControl.LogText);
             }
+
+            RunUI(() => Assert.IsFalse(searchDlg.IsBusy));
 
             // test that even after opening import search wizard, we can redo the search by pressing back/next without file lock issues
             var importPeptideSearchDlg = ShowDialog<ImportPeptideSearchDlg>(searchDlg.NextPage);

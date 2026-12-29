@@ -96,7 +96,7 @@ namespace pwiz.SkylineTestFunctional
             SelectNode(level, i);
             WaitForDocumentLoaded();
             WaitForGraphs();
-            WaitForCondition(() => !SkylineWindow.GraphSpectrum.IsGraphUpdatePending);
+            WaitForConditionUI(() => SkylineWindow.GraphSpectrum.IsComplete);
             RunUI(() =>
             {
                 var selectedNode = SkylineWindow.SelectedNode;

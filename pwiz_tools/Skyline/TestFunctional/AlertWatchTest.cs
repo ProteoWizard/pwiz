@@ -72,7 +72,8 @@ namespace pwiz.SkylineTestFunctional
             // (The blocked check runs before any menu lookup, so the menu path is immaterial.)
             var alert = WaitForOpenForm<AlertDlg>();
             AssertEx.ThrowsException<Exception>(
-                () => Program.MainJsonToolServer.ClickMainMenuItem(@"File > New"),
+                () => new JsonToolServer(Program.MainJsonRpcDispatcher, CancellationToken.None)
+                    .ClickMainMenuItem(@"File > New"),
                 thrown => AssertEx.Contains(thrown.Message, alertMessage));
 
             // Dismiss the alert the way the model would over its connection, which also unblocks the
