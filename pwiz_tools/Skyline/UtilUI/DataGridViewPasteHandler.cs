@@ -450,7 +450,7 @@ namespace pwiz.Skyline.UtilUI
 
         private bool ClearCells(ILongWaitBroker longWaitBroker)
         {
-            if (DataGridView.SelectedRows.Count > 0)
+            if (DataGridView.Rows.GetRowCount(DataGridViewElementStates.Selected) > 0)
             {
                 return false;
             }

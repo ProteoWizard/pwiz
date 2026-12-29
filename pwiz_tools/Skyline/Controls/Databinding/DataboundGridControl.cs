@@ -438,7 +438,7 @@ namespace pwiz.Skyline.Controls.Databinding
         {
             propertyDescriptors = null;
             firstRowIndex = lastRowIndex = -1;
-            if (DataGridView.SelectedRows.Count > 0)
+            if (DataGridView.Rows.GetRowCount(DataGridViewElementStates.Selected) > 0)
             {
                 return false;
             }

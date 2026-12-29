@@ -85,19 +85,21 @@ namespace pwiz.Osprey.Test
         private const string SPECTRA_CACHE_EXTENSION = SpectraCache.EXT;
         private const double TOLERANCE = 1e-9;
 
-        // Floors well under what the data gives (about 177 precursors reported, 169 of the 178
-        // the full 3-file run detected in this rectangle, 8 of the 180 it did not).
+        // Floors well under what the data gives: about 162 precursors reported with the default
+        // swap decoys. (With reversed decoys it was 177: 169 of the 178 the full 3-file run
+        // detected in this rectangle, 8 of the 180 it did not.)
         private const int MIN_PRECURSORS = 140;
         private const double MIN_RECOVERED_FRACTION = 0.8;
         private const double MAX_NEWLY_DETECTED_FRACTION = 0.15;
         // The library-decoy variant reports about 150.
         private const int MIN_LIBDECOY_PRECURSORS = 100;
-        // The Astral subset reports about 144.
+        // The Astral subset reports about 180 (144 with reversed decoys).
         private const int MIN_ASTRAL_PRECURSORS = 120;
         // A .blib of the subset library reports within a few precursors of the .tsv it came from
         // (the .blib stores intensities as float and its peaks are typed from m/z).
         private const double MIN_BLIB_LIBRARY_FRACTION = 0.9;
-        // The Astral subset recovers about 141 of the 203 its full run detected (69%).
+        // The Astral subset recovered about 141 of the 203 its full run detected (69%) with
+        // reversed decoys.
         private const double MIN_ASTRAL_RECOVERED_FRACTION = 0.6;
 
         private static readonly string[] RUN_NAMES =

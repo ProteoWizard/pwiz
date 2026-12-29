@@ -71,7 +71,7 @@ namespace pwiz.Common.DataBinding.Controls
         }
 
         /// <summary>
-        /// The row items of the selected rows, or of the current row when no row is selected.
+        /// The row items of the selected rows from top to bottom, or of the current row when no row is selected.
         /// </summary>
         public IEnumerable<RowItem> GetSelectedRowItems()
         {
@@ -81,19 +81,27 @@ namespace pwiz.Common.DataBinding.Controls
                 return Array.Empty<RowItem>();
             }
 
-            if (SelectedRows.Count == 0)
+            return GetSelectedRowIndexes().Select(rowIndex => (RowItem) bindingSource[rowIndex])
+                .DefaultIfEmpty(bindingSource.Current as RowItem)
+                .Where(rowItem => rowItem != null);
+        }
+
+        /// <summary>
+        /// The indexes of the selected rows from top to bottom, not including the row for adding new records.
+        /// <see cref="DataGridView.SelectedRows"/> gives every selected row its own row object and cells,
+        /// which takes seconds when tens of thousands of rows are selected and slows garbage collection
+        /// from then on. This leaves the rows shared.
+        /// </summary>
+        private IEnumerable<int> GetSelectedRowIndexes()
+        {
+            const DataGridViewElementStates selected = DataGridViewElementStates.Selected;
+            for (int rowIndex = Rows.GetFirstRow(selected); rowIndex >= 0; rowIndex = Rows.GetNextRow(rowIndex, selected))
             {
-                var currentRow = bindingSource.Current as RowItem;
-                if (currentRow == null)
+                if (rowIndex != NewRowIndex)
                 {
-                    return Array.Empty<RowItem>();
+                    yield return rowIndex;
                 }
-
-                return new[] {currentRow};
             }
-
-            return SelectedRows.Cast<DataGridViewRow>()
-                .Select(row => (RowItem) bindingSource[row.Index]);
         }
 
         protected override void OnDataBindingComplete(DataGridViewBindingCompleteEventArgs e)

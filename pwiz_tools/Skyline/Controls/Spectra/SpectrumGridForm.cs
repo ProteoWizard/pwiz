@@ -696,30 +696,8 @@ namespace pwiz.Skyline.Controls.Spectra
 
         public void AddSpectrumFiltersForSelectedRows()
         {
-            IList<SpectrumClassRow> spectrumClassRows = new List<SpectrumClassRow>();
-            if (DataboundGridControl.DataGridView.SelectedRows.Count == 0)
-            {
-                var spectrumClass = (BindingListSource.Current as RowItem)?.Value as SpectrumClassRow;
-                if (spectrumClass != null)
-                {
-                    spectrumClassRows.Add(spectrumClass);
-                }
-            }
-            else
-            {
-                foreach (var dataGridViewRow in DataboundGridControl.DataGridView.SelectedRows.Cast<DataGridViewRow>())
-                {
-                    if (dataGridViewRow.Index >= 0 && dataGridViewRow.Index < BindingListSource.Count)
-                    {
-                        var spectrumClass =
-                            (BindingListSource[dataGridViewRow.Index] as RowItem)?.Value as SpectrumClassRow;
-                        if (spectrumClass != null)
-                        {
-                            spectrumClassRows.Add(spectrumClass);
-                        }
-                    }
-                }
-            }
+            var spectrumClassRows = DataboundGridControl.DataGridView.GetSelectedRowItems()
+                .Select(rowItem => rowItem.Value).OfType<SpectrumClassRow>().ToList();
 
             if (spectrumClassRows.Any())
             {

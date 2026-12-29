@@ -38,8 +38,8 @@ using SkylineTool;
 namespace pwiz.SkylineTestConnected
 {
     /// <summary>
-    /// Installs an AI Connector tool zip and runs its hidden "AI Connector (Sandbox)" menu item, as a
-    /// tester would with Shift held: the connector starts on the runtime Skyline picks for it, connects
+    /// Installs an AI Connector tool zip, adds --sandbox to its arguments as a developer would in the
+    /// External Tools dialog, and runs it: the connector starts on the runtime Skyline picks for it, connects
     /// to this Skyline, and deploys its MCP server to a sandbox folder of its own, leaving the server
     /// in everyday use as it was. The sandboxed server then answers MCP calls about this Skyline.
     /// </summary>
@@ -82,23 +82,16 @@ namespace pwiz.SkylineTestConnected
                 dlg.OkDialog();
             });
 
-            var tools = Settings.Default.ToolList.ToList();
-            Assert.AreEqual(2, tools.Count, @"Expected the AI Connector and its sandbox item");
-            Assert.IsFalse(tools[0].Hidden);
-            Assert.IsTrue(tools[1].Hidden);
-            StringAssert.Contains(tools[1].Arguments, SANDBOX_ARGUMENT);
-
-            // The hidden item is on the Tools menu only with Shift held
+            var tool = Settings.Default.ToolList.First();
             RunUI(() =>
             {
+                tool.Arguments += @" " + SANDBOX_ARGUMENT;
                 SkylineWindow.PopulateToolsMenu(false);
-                Assert.IsNull(SkylineWindow.GetToolMenuItem(1));
-                SkylineWindow.PopulateToolsMenu(true);
-                Assert.AreEqual(tools[1].DisplayTitle, SkylineWindow.GetToolText(1));
+                Assert.AreEqual(tool.DisplayTitle, SkylineWindow.GetToolText(0));
             });
 
-            string toolDir = tools[1].ToolDirPath;
-            string connectorPath = Path.Combine(toolDir, tools[1].Command.Substring(ToolMacros.TOOL_DIR.Length + 1));
+            string toolDir = tool.ToolDirPath;
+            string connectorPath = Path.Combine(toolDir, tool.Command.Substring(ToolMacros.TOOL_DIR.Length + 1));
             string sandboxServerDir = GetSandboxServerDir(connectorPath);
             string sourceServerDir = Path.Combine(toolDir, MCP_SERVER_FOLDER);
             string everydayServerPath = Path.Combine(JsonToolConstants.GetConnectionDirectory(), @"server", MCP_SERVER_EXE);
@@ -107,7 +100,7 @@ namespace pwiz.SkylineTestConnected
 
             try
             {
-                RunUI(() => SkylineWindow.RunTool(1));
+                RunUI(() => SkylineWindow.RunTool(0));
 
                 // Deployed once every file of the tool's MCP server is there at its full size
                 WaitForCondition(WAIT_MILLIS, () => IsDeployed(sourceServerDir, sandboxServerDir),
