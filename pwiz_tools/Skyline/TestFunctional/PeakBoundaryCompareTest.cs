@@ -425,7 +425,6 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 var saveMaxCapacity = KeyboardToolTipTableCheck.MaxCapacity;
-                var saveFailTests = KeyboardToolTipTableCheck.FailTests;
                 // Clearing the table must never erase growth that TestRunner would report.
                 var capacityBefore = KeyboardToolTipTableCheck.GetSize().Capacity;
                 Assert.IsTrue(capacityBefore < KeyboardToolTipTableCheck.LOG_CAPACITY,
@@ -433,7 +432,6 @@ namespace pwiz.SkylineTestFunctional
                 try
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
-                    KeyboardToolTipTableCheck.FailTests = true;
                     var message = FillGridAndCheck(false, null, out var capacity, out var logged);
                     Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported. {1}", capacity, logged));
                     Assert.IsTrue(KeyboardToolTipTableCheck.GetSize().Capacity <= maxCapacity, "Table was not cleared");
@@ -448,7 +446,6 @@ namespace pwiz.SkylineTestFunctional
                 finally
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = saveMaxCapacity;
-                    KeyboardToolTipTableCheck.FailTests = saveFailTests;
                 }
             });
         }

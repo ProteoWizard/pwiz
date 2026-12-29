@@ -44,8 +44,7 @@ namespace pwiz.SkylineTestUtil
     /// Test method attribute which raises the WinForms keyboard tooltip table capacity TestRunner
     /// allows this test to reach (see TestRunnerLib.KeyboardToolTipTableCheck), for a test whose UI
     /// legitimately creates that many DataGridViewCells, ToolStripItems or TreeNodes. It is a limit,
-    /// not an exemption: past it the test is reported as any test past the default limit is. The
-    /// reason should say what the test creates.
+    /// not an exemption: the test still fails past it. The reason should say what the test creates.
     /// </summary>
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
     public sealed class MaxToolTipTableCapacityAttribute : Attribute
