@@ -1363,6 +1363,16 @@ namespace pwiz.SkylineTestFunctional
             });
             CheckIrtDbFile();
 
+            // Editing one peptide adds history for that peptide only, not for the unedited
+            // peptides whose iRT (the median of their history) differs from their latest entry
+            RunDlg<EditIrtCalcDlg>(peptideSettings.EditCalculator, dlg =>
+            {
+                CheckIrtCalcDlg(dlg);
+                EditIrt(dlg, "PEP", -5);
+                dlg.OkDialog();
+            });
+            CheckIrtDbFile();
+
             // Set database to non-redundant
             RunDlg<EditIrtCalcDlg>(peptideSettings.EditCalculator, dlg =>
             {

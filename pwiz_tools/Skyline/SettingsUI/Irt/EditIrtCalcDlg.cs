@@ -920,13 +920,27 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     var saveIrt = pep.Irt;
                     if (db.TryGetLatestHistory(pep.ModifiedTarget, out var dbLatest))
                     {
-                        saveIrt = (_newHistories.TryGetValue(pep.ModifiedTarget, out var irt) ? irt : (double?)null) ?? pep.Irt;
+                        if (_newHistories.TryGetValue(pep.ModifiedTarget, out var newIrt))
+                            saveIrt = newIrt;
+                        else if (IsSavedIrt(pep))
+                            continue; // not edited, and its iRT is the median of the history already saved
                         if (Math.Abs(dbLatest - saveIrt) < IRT_TOLERANCE)
                             continue; // don't add history if iRT value hasn't changed
                     }
                     histories[pep.ModifiedTarget] = saveIrt;
                 }
                 return histories;
+            }
+
+            /// <summary>
+            /// True if the peptide still has the iRT the original database stored for it. In a
+            /// redundant database that is the median of its history, which need not equal its
+            /// latest history entry.
+            /// </summary>
+            private bool IsSavedIrt(DbIrtPeptide pep)
+            {
+                var savedIrt = OriginalDb?.ScoreSequence(pep.ModifiedTarget);
+                return savedIrt.HasValue && Math.Abs(savedIrt.Value - pep.Irt) < IRT_TOLERANCE;
             }
 
             protected override void DoPaste()
