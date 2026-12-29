@@ -102,7 +102,7 @@ namespace pwiz.Skyline.SettingsUI
         public bool HandleKeyDown(Keys keys, bool controlDown = false)
         {
             // Handle delete keys for single cell
-            if (_gridView.SelectedRows.Count == 0 && (keys == Keys.Delete || keys == Keys.Back))
+            if (_gridView.Rows.GetRowCount(DataGridViewElementStates.Selected) == 0 && (keys == Keys.Delete || keys == Keys.Back))
             {
                 var cell = _gridView.CurrentCell;
                 if (cell == null || cell.ReadOnly)
