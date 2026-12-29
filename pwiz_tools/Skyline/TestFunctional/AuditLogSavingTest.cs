@@ -189,7 +189,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 // Audit logging shold be back on and the entries should still be there
                 Assert.IsTrue(SkylineWindow.DocumentUI.Settings.DataSettings.AuditLogging);
-                Assert.AreEqual(9, SkylineWindow.DocumentUI.AuditLog.AuditLogEntries.Count);
+                Assert.AreEqual(8, SkylineWindow.DocumentUI.AuditLog.AuditLogEntries.Count);
             });
 
             // Disable again, this time save
@@ -219,7 +219,8 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Verifies that opening and saving leave entries even if nothing changes, and that undo and redo keep them.
+        /// Verifies that opening and saving leave entries even if nothing changes, but not saving again, and that undo
+        /// and redo keep them.
         /// </summary>
         private void VerifyOpenAndSaveEntries()
         {
@@ -230,14 +231,14 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             RunUI(() => SkylineWindow.SaveDocument());
             RunUI(() => Assert.IsFalse(SkylineWindow.Dirty));
-            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED, SAVED);
+            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED);
             OpenDocument(docPath);
-            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED, SAVED);
+            VerifyEntryTypes(CHANGED, OPENED, SAVED, OPENED, SAVED);
 
             // Save As says where the document came from and where it went
             var copyPath = TestFilesDir.GetTestPath("Rat_plasma_copy.sky");
             RunUI(() => SkylineWindow.SaveDocument(copyPath));
-            VerifyEntryTypes(SAVED, SAVED, OPENED, SAVED);
+            VerifyEntryTypes(OPENED, SAVED, OPENED, SAVED);
             var savedEntry = SkylineWindow.Document.AuditLog.AuditLogEntries;
             AssertEx.Contains(savedEntry.UndoRedo.ToString(), Path.GetFileName(copyPath));
             AssertEx.Contains(savedEntry.Parent.UndoRedo.ToString(), Path.GetFileName(docPath));
@@ -250,6 +251,9 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             RunUI(SkylineWindow.Redo);
             VerifyEntryTypes(OPENED, SAVED, CHANGED, SAVED, SAVED);
+            RunUI(() => SkylineWindow.SaveDocument());
+            RunUI(SkylineWindow.Undo);
+            RunUI(SkylineWindow.Redo);
             RunUI(() => SkylineWindow.SaveDocument());
             // The order of the entries is checked when they are read
             OpenDocument(copyPath);

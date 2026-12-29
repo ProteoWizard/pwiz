@@ -1285,8 +1285,11 @@ namespace pwiz.Skyline
             }
 
             SrmDocument document = Document;
+            // Saving again what was just saved adds nothing to the audit log. Opening is different, because reading
+            // a document can change it.
+            bool alreadyLogged = !isSaveAs && !Dirty && _openedEntry == null && document.AuditLog.AuditLogEntries.IsOpenOrSave;
             // The open document gets these entries only once it has been saved
-            var savedEntry = AuditLogEntry.CreateSavedEntry(document, fileName);
+            var savedEntry = alreadyLogged ? null : AuditLogEntry.CreateSavedEntry(document, fileName);
             SrmDocument AddSavedEntries(SrmDocument doc)
             {
                 return savedEntry == null ? doc : doc.ChangeAuditLog(doc.AuditLog.InsertEntries(_openedEntry, savedEntry));

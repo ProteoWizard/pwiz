@@ -277,8 +277,10 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNull(Settings.Default.SrmSettingsList[0].DataSettings.AuditLogSettings?.PanoramaUri);
             SaveAndWaitForRecord(docPath, 2);
 
-            // Saving again without changes adds an audit log entry, which is recorded too
-            SaveAndWaitForRecord(docPath, 3);
+            // Saving again without changes is recognized as the save the server already holds
+            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument());
+            Assert.AreEqual(3, _server.RequestCount);
+            Assert.AreEqual(2, _server.AnchorCount);
         }
 
         private void VerifySignaturesAreShown(string docPath)
@@ -295,7 +297,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
                 filter => filter.ChangeMaxPeptideLength(filter.MaxPeptideLength + 1)), true));
             VerifySignatureStatusShown(status => Assert.IsTrue(status.ChangedSinceSigned));
-            SaveAndWaitForRecord(docPath, 4);
+            SaveAndWaitForRecord(docPath, 3);
             RunUI(() => Assert.IsTrue(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
 
             // Opening a document changed since it was signed says so
@@ -311,6 +313,15 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsFalse(status.ChangedSinceSigned);
                 Assert.AreEqual("Reviewed", status.Signatures.Single().Meaning);
             });
+
+            // Opening a document can change it, so the first save after that is a change, but saving again is not
+            SaveAndWaitForRecord(docPath, 4);
+            RunUI(() => Assert.IsTrue(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
+            _server.SignLatest("Reviewed");
+            RunAndWaitForRecordedState(SkylineWindow.RefreshAuditLogSignatureStatus);
+            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument());
+            Assert.AreEqual(4, _server.AnchorCount);
+            RunUI(() => Assert.IsFalse(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
         }
 
         private void VerifySignatureStatusShown(Action<AuditLogSignatureStatus> verifyStatus)
