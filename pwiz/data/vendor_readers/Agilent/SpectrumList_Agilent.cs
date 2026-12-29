@@ -443,12 +443,16 @@ public sealed class SpectrumList_Agilent : SpectrumListBase, IIonMobilitySpectru
         spec.Params.Set(spectrumType);
 
         // Everything below needs the spectrum read, peaks included. cpp returns here below full
-        // metadata (SpectrumList_Agilent.cpp:289) with its precursors half built: the charge, the
-        // parent scan and an all-ions window come from that read. Skyline takes the first
-        // precursors any level returns as final, so none are returned until they are complete.
+        // metadata (SpectrumList_Agilent.cpp:289). The isolation target and collision energy above
+        // come from the scan record and are returned, because Skyline reads every MS/MS precursor
+        // at instant metadata to skip DIA windows it has no targets in: without them it decodes
+        // every MS/MS scan to make that check. The precursor charge, intensity and parent scan
+        // come only from the read below. An all-ions or neutral-loss window spans the measured
+        // mass range, also only known from that read, so those precursors are left out here.
         if (detailLevel < DetailLevel.FullMetadata)
         {
-            spec.Precursors.Clear();
+            if (reportMs2ForAllIons || isNeutralLossOrGain)
+                spec.Precursors.Clear();
             return spec;
         }
 
