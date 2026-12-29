@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
-using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -37,12 +36,7 @@ namespace pwiz.Skyline.Model.AuditLog
                     }
                     else
                     {
-                        // Round-trip ("R"): on net8 emulate .NET Framework's "R" (see RoundTripFormat) so
-                        // audit logs match the historical, net472-generated expected logs. On net472
-                        // FormatOrNull returns null and this falls back to the identical string the code has
-                        // always produced.
-                        decimalText = RoundTripFormat.FormatOrNull(obj, @"R", CultureInfo.InvariantCulture)
-                                      ?? string.Format(CultureInfo.InvariantCulture, @"{0:R}", obj);
+                        decimalText = string.Format(CultureInfo.InvariantCulture, @"{0:R}", obj);
                     }
 
                     return AuditLogParseHelper.GetParseString(ParseStringType.primitive, decimalText);
