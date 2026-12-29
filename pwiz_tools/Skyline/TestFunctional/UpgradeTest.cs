@@ -22,10 +22,11 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.CommonResources;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Startup;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -207,11 +208,12 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.IsNull(TryWaitForOpenForm<MessageDlg>(200));
             AssertEx.IsNull(TryWaitForOpenForm<UpgradeDlg>(200));
 
-            // The manifest cannot be downloaded
+            // No manifest in the folder: nothing has been released, and the message says where it looked
             using (var helper = HttpClientTestHelper.SimulateHttp404())
             {
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
-                AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
+                AssertEx.AreEqual(string.Format(MessageResources.PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_,
+                    _checker.ProductName, _checker.InstallUrl), errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, helper.GetExpectedMessage(_checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {
@@ -226,7 +228,7 @@ namespace pwiz.SkylineTestFunctional
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
                 AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, string.Format(
-                    SkylineResources.UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
+                    MessageResources.PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
                     _checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {

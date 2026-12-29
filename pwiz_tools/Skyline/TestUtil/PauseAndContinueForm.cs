@@ -24,8 +24,8 @@ using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls.Startup;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil.Properties;
 using TestRunnerLib.PInvoke;
 

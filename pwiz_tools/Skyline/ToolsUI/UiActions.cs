@@ -20,7 +20,7 @@
 
 using System;
 using System.Linq;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 
 namespace pwiz.Skyline.ToolsUI

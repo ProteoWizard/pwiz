@@ -76,7 +76,7 @@ namespace pwiz.Osprey.Tasks
                 else
                     proteinBonus = ProteinBestRunValues.FromRows(entryIds, values, 0);
             }
-            return new RunModelScorer(runModel, scorer, proteinBest, proteinBonus, features.FdrFeatureIndices);
+            return new RunModelScorer(runModel, scorer, proteinBest, proteinBonus, features);
         }
 
         private readonly RunFirstPassModel _runModel;
@@ -84,10 +84,13 @@ namespace pwiz.Osprey.Tasks
         private readonly ProteinBestRunValues _proteinBest;
         private readonly ProteinBestRunValues _proteinBonus;
         private readonly int[] _fdrIndices;
+        private readonly PinFeatureSelection _features;
 
         private RunModelScorer(RunFirstPassModel runModel, FrozenModelScorer scorer, ProteinBestRunValues proteinBest,
-            ProteinBestRunValues proteinBonus, int[] fdrIndices)
+            ProteinBestRunValues proteinBonus, PinFeatureSelection features)
         {
+            int[] fdrIndices = features.FdrFeatureIndices;
+            _features = features;
             _runModel = runModel;
             _scorer = scorer;
             _proteinBest = proteinBest;
@@ -127,11 +130,12 @@ namespace pwiz.Osprey.Tasks
             var fdrFeatures = new double[_fdrIndices.Length];
             foreach (var entry in entries)
             {
-                if (entry.Features == null || entry.Features.Length != ParquetScoreCache.NUM_PIN_FEATURES)
+                int[] slots = _features.SlotsOf(entry.Features);
+                if (slots == null)
                     continue;
                 for (int i = 0; i < _fdrIndices.Length; i++)
                 {
-                    double v = entry.Features[_fdrIndices[i]];
+                    double v = entry.Features[slots[_fdrIndices[i]]];
                     fdrFeatures[i] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
                 }
                 entry.Score = Score(entry.EntryId, fdrFeatures);

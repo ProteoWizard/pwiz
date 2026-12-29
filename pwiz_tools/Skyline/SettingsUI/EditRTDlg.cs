@@ -32,9 +32,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -53,7 +54,7 @@ namespace pwiz.Skyline.SettingsUI
 
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             _gridViewDriver = new RetentionTimeGridViewDriver(gridPeptides, bindingPeptides,
                                                             new SortableBindingList<MeasuredPeptide>());
@@ -380,7 +381,7 @@ namespace pwiz.Skyline.SettingsUI
                             MessageDlg.Show(this, status.ErrorException.Message);
                             return;
                         }
-                        Settings.Default.RTScoreCalculatorList.SetInitializedValue(calcOrig, calc);
+                        Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.SetInitializedValue(calcOrig, calc);
                     }
                     catch (Exception x)
                     {
@@ -501,7 +502,7 @@ namespace pwiz.Skyline.SettingsUI
                     {
                         var calcOrig = calculatorSpecsOrig[i];
                         var calc = calculatorSpecsInitialized[i];
-                        Settings.Default.RTScoreCalculatorList.SetInitializedValue(calcOrig, calc);
+                        Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.SetInitializedValue(calcOrig, calc);
                     }
                 }
                 catch (Exception x)

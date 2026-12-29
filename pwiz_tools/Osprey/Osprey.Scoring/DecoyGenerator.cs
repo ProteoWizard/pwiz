@@ -23,6 +23,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using pwiz.Osprey.Core;
 
@@ -61,22 +62,32 @@ namespace pwiz.Osprey.Scoring
 
     /// <summary>
     /// Generates decoy peptide sequences for target-decoy scoring.
-    /// Maps to osprey-scoring/src/lib.rs DecoyGenerator in the Rust implementation.
+    /// Derived from osprey-scoring/src/lib.rs DecoyGenerator in the Rust implementation, which
+    /// has no swap: its output matches only under <see cref="DecoyMethod.Reverse"/>.
     /// </summary>
     public class DecoyGenerator
     {
         private readonly Enzyme _enzyme;
+        private readonly DecoyMethod _method;
 
         /// <summary>
-        /// Create a new decoy generator with the specified enzyme.
+        /// Create a new decoy generator with the specified enzyme and method. Only
+        /// <see cref="DecoyMethod.Swap"/> changes the construction; every other method
+        /// reverses, as Osprey always has.
         /// </summary>
-        public DecoyGenerator(Enzyme enzyme)
+        public DecoyGenerator(Enzyme enzyme, DecoyMethod method)
         {
             _enzyme = enzyme;
+            _method = method;
         }
 
         /// <summary>
-        /// Create a new decoy generator with default trypsin enzyme.
+        /// Create a new decoy generator with the specified enzyme and the default method.
+        /// </summary>
+        public DecoyGenerator(Enzyme enzyme) : this(enzyme, OspreyConfig.DEFAULT_DECOY_METHOD) { }
+
+        /// <summary>
+        /// Create a new decoy generator with default trypsin enzyme and the default method.
         /// </summary>
         public DecoyGenerator() : this(Enzyme.Trypsin) { }
 
@@ -102,24 +113,95 @@ namespace pwiz.Osprey.Scoring
         }
 
         /// <summary>
-        /// Generate a decoy from a target library entry using sequence reversal.
-        /// Preserves terminal residue per enzyme, reverses internal residues.
-        /// Falls back to cycling if reversed == original.
+        /// Generate a decoy from a target library entry: the first of <see cref="Candidates"/>
+        /// that differs from the target (under <see cref="DecoyMethod.Swap"/> a swap, then the
+        /// reversal, then a cycle), or the 1-residue cycle when none differs, a sequence whose
+        /// residues between the termini are all the same. Unlike the batch, it checks no
+        /// collision with other targets and no similarity.
         /// </summary>
         public LibraryEntry Generate(LibraryEntry target)
         {
-            int[] positionMapping;
-            string decoySequence = ReverseSequence(target.Sequence, out positionMapping);
-
-            // Collision fallback: if reversed == original, try cycling
-            if (decoySequence == target.Sequence)
+            var chosen = Candidates(target.Sequence).FirstOrDefault(c => c.Sequence != target.Sequence);
+            if (chosen.Sequence == null)
             {
-                decoySequence = CycleSequence(target.Sequence, out positionMapping);
+                int[] cycleMapping;
+                chosen = (CycleSequence(target.Sequence, out cycleMapping), cycleMapping, DecoyKind.Cycled);
             }
 
             // The same construction the collision-checked batch uses, so a test of this entry
             // point also pins the production wiring.
-            return BuildDecoyFromSequence(target, decoySequence, positionMapping, false);
+            return BuildDecoyFromSequence(target, chosen.Sequence, chosen.Mapping, false);
+        }
+
+        /// <summary>How a decoy sequence was made from its target.</summary>
+        public enum DecoyKind
+        {
+            Swapped,
+            Reversed,
+            Cycled
+        }
+
+        /// <summary>
+        /// Decoy sequence candidates for <paramref name="sequence"/>, in the order they are
+        /// tried: under <see cref="DecoyMethod.Swap"/> the swaps of <see cref="SwapPositions"/>,
+        /// then (every method) the reversal and the cycles by 1..min(length, 10). Each comes
+        /// with its position mapping (decoy position -> target position).
+        /// </summary>
+        public IEnumerable<(string Sequence, int[] Mapping, DecoyKind Kind)> Candidates(string sequence)
+        {
+            int[] mapping;
+            if (_method == DecoyMethod.Swap)
+            {
+                foreach (var (first, second) in SwapPositions(sequence.Length))
+                {
+                    string swapped = SwapSequence(sequence, first, second, out mapping);
+                    if (swapped != null)
+                        yield return (swapped, mapping, DecoyKind.Swapped);
+                }
+            }
+            yield return (ReverseSequence(sequence, out mapping), mapping, DecoyKind.Reversed);
+            int maxRetries = Math.Min(sequence.Length, 10);
+            for (int cycleLength = 1; cycleLength <= maxRetries; cycleLength++)
+                yield return (CycleSequence(sequence, cycleLength, out mapping), mapping, DecoyKind.Cycled);
+        }
+
+        /// <summary>
+        /// The residue pairs a swap decoy exchanges, in the order tried: the 2nd and the
+        /// penultimate residue (the positions DIA-NN 1.7.12 mutates), then each moved one
+        /// residue inward. Both termini stay in place, so the construction suits C- and
+        /// N-terminal enzymes alike.
+        /// </summary>
+        public static IEnumerable<(int First, int Second)> SwapPositions(int length)
+        {
+            int last = length - 2;
+            var pairs = new[] { (1, last), (2, last), (1, last - 1), (2, last - 1) };
+            foreach (var (first, second) in pairs)
+            {
+                if (first >= 1 && first < second && second <= length - 2)
+                    yield return (first, second);
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="sequence"/> with the residues at <paramref name="first"/> and
+        /// <paramref name="second"/> exchanged, or null when they are the same residue or
+        /// isobaric (I and L), where the exchange would leave every ion in place.
+        /// </summary>
+        public static string SwapSequence(string sequence, int first, int second, out int[] positionMapping)
+        {
+            positionMapping = null;
+            char a = sequence[first], b = sequence[second];
+            if (NormalizeIsoleucine(a.ToString()) == NormalizeIsoleucine(b.ToString()))
+                return null;
+            var swapped = sequence.ToCharArray();
+            swapped[first] = b;
+            swapped[second] = a;
+            positionMapping = new int[sequence.Length];
+            for (int i = 0; i < positionMapping.Length; i++)
+                positionMapping[i] = i;
+            positionMapping[first] = second;
+            positionMapping[second] = first;
+            return new string(swapped);
         }
 
         /// <summary>
@@ -162,11 +244,12 @@ namespace pwiz.Osprey.Scoring
 
         /// <summary>
         /// Generate decoy entries from the target library with collision detection.
-        /// Matches Rust DecoyGenerator.generate_all_with_collision_detection:
+        /// Under <see cref="DecoyMethod.Reverse"/> (the default) matches Rust
+        /// DecoyGenerator.generate_all_with_collision_detection; Rust has no swap:
         ///   1. Build set of target sequences (stripped) for collision detection
-        ///   2. For each target, try reversing
-        ///   3. If reversed collides or is palindromic, try cycling with lengths 1..10
-        ///   4. If all methods fail, exclude the target-decoy pair
+        ///   2. For each target, try the <see cref="Candidates"/> in order: under
+        ///      <see cref="DecoyMethod.Swap"/> the swaps, then the reversal, then cycles 1..10
+        ///   3. If all candidates fail, exclude the target-decoy pair
         /// Modifies <paramref name="validTargets"/> to contain only targets that
         /// produced valid decoys (Rust: library = valid_targets; library.extend(decoys)).
         ///
@@ -207,9 +290,8 @@ namespace pwiz.Osprey.Scoring
 
             // Generate decoys in parallel (matches Rust's par_iter approach).
             // Each target produces a (target, decoy) pair or is excluded.
-            int nReversed = 0, nCycled = 0, nExcluded = 0, nSkipped = 0;
-            var results = new (LibraryEntry target, LibraryEntry decoy, int kind)[targets.Count];
-            // kind: 0=skip, 1=reversed, 2=cycled, 3=excluded
+            int nSwapped = 0, nReversed = 0, nCycled = 0, nExcluded = 0, nSkipped = 0;
+            var results = new (LibraryEntry target, LibraryEntry decoy, DecoyKind? kind, bool excluded)[targets.Count];
 
             Parallel.For(0, targets.Count, i =>
             {
@@ -221,46 +303,27 @@ namespace pwiz.Osprey.Scoring
                 if (target.IsDecoy ||
                     (!omitFragments && (target.Fragments == null || target.Fragments.Count == 0)))
                 {
-                    results[i] = (null, null, 0);
+                    results[i] = (null, null, null, false);
                     return;
                 }
 
-                // Each thread gets its own generator (DecoyGenerator is lightweight)
-                var gen = new DecoyGenerator();
-                int[] mapping;
-                string reversedSeq = gen.ReverseSequence(target.Sequence, out mapping);
-
-                if (reversedSeq != target.Sequence &&
-                    !targetSequences.Contains(NormalizeIsoleucine(reversedSeq)) &&
-                    IsCandidateAcceptable(target.Sequence, reversedSeq))
+                // Each thread gets its own generator (DecoyGenerator is lightweight).
+                // The first candidate that differs from its target, collides with no
+                // target and passes the similarity gate is the decoy.
+                var gen = new DecoyGenerator(Enzyme.Trypsin, config.DecoyMethod);
+                foreach (var candidate in gen.Candidates(target.Sequence))
                 {
-                    var decoy = BuildDecoyFromSequence(target, reversedSeq, mapping, omitFragments);
-                    if (decoy != null)
+                    if (candidate.Sequence != target.Sequence &&
+                        !targetSequences.Contains(NormalizeIsoleucine(candidate.Sequence)) &&
+                        IsCandidateAcceptable(target.Sequence, candidate.Sequence))
                     {
-                        results[i] = (target, decoy, 1);
+                        var decoy = BuildDecoyFromSequence(target, candidate.Sequence, candidate.Mapping, omitFragments);
+                        results[i] = (target, decoy, candidate.Kind, false);
                         return;
                     }
                 }
 
-                // Fallback: cycling with lengths 1..min(len, 10)
-                int maxRetries = Math.Min(target.Sequence.Length, 10);
-                for (int cycleLength = 1; cycleLength <= maxRetries; cycleLength++)
-                {
-                    string cycledSeq = gen.CycleSequence(target.Sequence, cycleLength, out mapping);
-                    if (cycledSeq != target.Sequence &&
-                        !targetSequences.Contains(NormalizeIsoleucine(cycledSeq)) &&
-                        IsCandidateAcceptable(target.Sequence, cycledSeq))
-                    {
-                        var decoy = BuildDecoyFromSequence(target, cycledSeq, mapping, omitFragments);
-                        if (decoy != null)
-                        {
-                            results[i] = (target, decoy, 2);
-                            return;
-                        }
-                    }
-                }
-
-                results[i] = (null, null, 3);
+                results[i] = (null, null, null, true);
             });
 
             // Collect results (sequential, preserves order). Interning runs
@@ -277,19 +340,33 @@ namespace pwiz.Osprey.Scoring
             var decoys = new List<LibraryEntry>(targets.Count);
             foreach (var r in results)
             {
-                switch (r.kind)
+                if (r.excluded)
                 {
-                    case 0: nSkipped++; break;
-                    case 1: nReversed++; validTargets.Add(r.target); decoys.Add(InternDecoy(r.decoy, interner)); break;
-                    case 2: nCycled++; validTargets.Add(r.target); decoys.Add(InternDecoy(r.decoy, interner)); break;
-                    case 3: nExcluded++; break;
+                    nExcluded++;
+                    continue;
                 }
+                if (!r.kind.HasValue)
+                {
+                    nSkipped++;
+                    continue;
+                }
+                switch (r.kind.Value)
+                {
+                    case DecoyKind.Swapped: nSwapped++; break;
+                    case DecoyKind.Reversed: nReversed++; break;
+                    case DecoyKind.Cycled: nCycled++; break;
+                }
+                validTargets.Add(r.target);
+                decoys.Add(InternDecoy(r.decoy, interner));
             }
 
             interner.LogDecoySummary(logInfo);
             logInfo(string.Format(
                 OspreyScoringResources.DecoyGenerator_GenerateAllWithCollisionDetection_Generated__0__decoys_from__1__targets___2__excluded_due_to_collisions_,
                 decoys.Count, targets.Count, nExcluded));
+            logInfo(string.Format(
+                OspreyScoringResources.DecoyGenerator_GenerateAllWithCollisionDetection_Decoy_constructions___0__swapped___1__reversed___2__cycled,
+                nSwapped, nReversed, nCycled));
             return decoys;
         }
 
@@ -468,25 +545,11 @@ namespace pwiz.Osprey.Scoring
 
             var mods = decoy.Modifications;
             if (mods.Count > 0)
-            {
-                var internedMods = new Modification[mods.Count];
-                for (int i = 0; i < mods.Count; i++)
-                {
-                    var m = mods[i];
-                    m.Name = interner.Intern(m.Name);
-                    internedMods[i] = m;
-                }
-                decoy.Modifications = internedMods;
-            }
+                decoy.Modifications = interner.InternModifications(mods);
 
             var pids = decoy.ProteinIds;
             if (pids.Count > 0)
-            {
-                var internedPids = new string[pids.Count];
-                for (int i = 0; i < pids.Count; i++)
-                    internedPids[i] = interner.Intern(pids[i]);
-                decoy.ProteinIds = internedPids;
-            }
+                decoy.ProteinIds = interner.InternListToArray(pids);
 
             var genes = decoy.GeneNames;
             if (genes.Count > 0)

@@ -163,7 +163,7 @@ namespace SkylineTester
                             // only the build RID's assets get flattened into the output dir.
                             // Taking bare names indiscriminately would ask the zip for
                             // libhdf5.so and report it missing. This is also where
-                            // SQLite.Interop.dll lives - BlibBuild cannot write a .blib
+                            // e_sqlite3.dll lives - BlibBuild cannot write a .blib
                             // without it, and no other section mentions it.
                             if (section == "runtimeTargets" && !IsWindowsRuntimeAsset(asset.Value))
                                 continue;

@@ -27,7 +27,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline
 {
@@ -115,7 +115,8 @@ namespace pwiz.Skyline
                     Debug.WriteLine($@"Failed to check for an update: {ex.Message}");
                     return;
                 }
-                MessageDlg.ShowWithException(ParentWindow,
+                // No manifest in the folder says nothing was released, rather than that the check failed
+                MessageDlg.ShowWithException(ParentWindow, Checker.GetNotPublishedText(ex) ??
                     Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, ex);
                 // Show no upgrade found message to allow a user to turn off or on this checking
                 ShowUpgradeForm(null, false);
@@ -150,7 +151,7 @@ namespace pwiz.Skyline
             try
             {
                 using var longWaitDlg = new LongWaitDlg();
-                longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_Install_Upgrading__0_, Program.Name);
+                longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_Install_Upgrading__0_, ProgramContext.Name);
                 longWaitDlg.Message = string.Format(SkylineResources.UpgradeManager_Install_Downloading_the__0__installer,
                     Checker.ProductName);
                 var status = longWaitDlg.PerformWork(ParentWindow, 500,
@@ -162,7 +163,7 @@ namespace pwiz.Skyline
                 {
                     throw new IOException(string.Format(
                         SkylineResources.UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_,
-                        installerPath, Program.Name));
+                        installerPath, ProgramContext.Name));
                 }
             }
             catch (Exception x)
@@ -218,7 +219,7 @@ namespace pwiz.Skyline
 
             using (var dlgUpgrade = new UpgradeDlg(versionText, updateFound))
             {
-                dlgUpgrade.Text = Program.Name;
+                dlgUpgrade.Text = ProgramContext.Name;
                 dlgUpgrade.RunsInstaller = Checker.RunsInstaller;
                 try
                 {
@@ -249,6 +250,9 @@ namespace pwiz.Skyline
                                 versionCurrent.Minor != versionAvailable.Minor;
             bool isRelease = versionAvailable.Build == 0;
 
+            // A later release of the same day has the same version, and only its commit to show
+            if (Equals(versionCurrent, versionAvailable))
+                return PublishedRelease.GetVersionText(versionAvailable, Checker.LastManifest?.Current.Commit, true);
             if (majorUpgrade && isRelease)
                 return string.Format(@"{0}.{1}", versionAvailable.Major, versionAvailable.Minor);
             return versionAvailable.ToString();

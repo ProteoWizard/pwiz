@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -31,6 +32,7 @@ using System.Security.Cryptography;
 using System.Text;
 using pwiz.BiblioSpec.IO;
 using pwiz.CarafeSharp.Contracts;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.IO
@@ -965,9 +967,9 @@ namespace pwiz.Osprey.IO
                 return;
             }
             sb.AppendFormat("{0}_name:{1}\n", label, Path.GetFileName(filePath));
-            if (!File.Exists(filePath))
+            var info = PathEx.GetTargetFileInfo(filePath);
+            if (info == null)
                 return;
-            var info = new FileInfo(filePath);
             sb.AppendFormat(CultureInfo.InvariantCulture, "{0}_size:{1}\n", label, info.Length);
             long mtimeSecs = (long)(info.LastWriteTimeUtc
                 - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;

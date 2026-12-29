@@ -1,6 +1,7 @@
 /*
  * Original author: John Chilton <jchilton .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2010 University of Washington - Seattle, WA
  * 
@@ -32,11 +33,11 @@ using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.Irt;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -644,7 +645,7 @@ namespace pwiz.SkylineTestFunctional
             // the iRT databases are loaded into memory during initialization.
             // So, create a new calculator with a bogus path.
             const string irtCalcMissing = "iRT-C18-missing";
-            Settings.Default.RTScoreCalculatorList.SetValue(new RCalcIrt(irtCalcMissing, testFilesDir.GetTestPath("irt-c18-missing.irtdb")));
+            Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeValue(new RCalcIrt(irtCalcMissing, testFilesDir.GetTestPath("irt-c18-missing.irtdb")));
 
             var peptideSettingsDlg5 = ShowDialog<PeptideSettingsUI>(SkylineWindow.ShowPeptideSettingsUI);
             var editRT5 = ShowDialog<EditRTDlg>(peptideSettingsDlg5.AddRTRegression);
@@ -829,6 +830,9 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(calibrateIrtDlg, calibrateIrtDlg.OkDialog);
             OkDialog(editIrtCalcDlg, editIrtCalcDlg.OkDialog);
             OkDialog(peptideSettingsDlg, peptideSettingsDlg.OkDialog);
+            // The iRT loader reads the results of this document in the background. Closing the document
+            // while it does leaves the .skyd file open.
+            WaitForDocumentLoaded();
 
             RunUI(() =>
             {
@@ -1298,6 +1302,40 @@ namespace pwiz.SkylineTestFunctional
                 dlg.OkDialog();
             });
 
+            // Saving to a read-only database shows a message and keeps the dialog open with its edits
+            var irtDlgSaveFailure = ShowDialog<EditIrtCalcDlg>(peptideSettings.EditCalculator);
+            RunUI(() =>
+            {
+                CheckIrtCalcDlg(irtDlgSaveFailure);
+                AddIrt(irtDlgSaveFailure, "PEPTIDES", 45);
+            });
+            File.SetAttributes(_dbPath, File.GetAttributes(_dbPath) | FileAttributes.ReadOnly);
+            try
+            {
+                var readOnlyDlg = ShowDialog<MessageDlg>(irtDlgSaveFailure.OkDialog);
+                RunUI(() => AssertEx.Contains(readOnlyDlg.Message, _dbPath));
+                OkDialog(readOnlyDlg, readOnlyDlg.OkDialog);
+            }
+            finally
+            {
+                // A read-only file left behind would keep the next run from cleaning up the test folder
+                File.SetAttributes(_dbPath, File.GetAttributes(_dbPath) & ~FileAttributes.ReadOnly);
+            }
+
+            // Saving while another process holds the database open (no delete sharing) fails
+            // in the file replace step, which also shows a message and keeps the dialog open
+            using (new FileStream(_dbPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                var inUseDlg = ShowDialog<MessageDlg>(irtDlgSaveFailure.OkDialog);
+                RunUI(() => AssertEx.Contains(inUseDlg.Message, _dbPath));
+                OkDialog(inUseDlg, inUseDlg.OkDialog);
+            }
+            Assert.IsFalse(irtDlgSaveFailure.IsDisposed);
+
+            // Once the file is writable again, the same dialog saves its edits
+            OkDialog(irtDlgSaveFailure, irtDlgSaveFailure.OkDialog);
+            CheckIrtDbFile();
+
             // Change some iRT values and check database
             RunDlg<EditIrtCalcDlg>(peptideSettings.EditCalculator, dlg =>
             {
@@ -1450,9 +1488,10 @@ namespace pwiz.SkylineTestFunctional
                 {
                     Assert.IsTrue(expectedLibrary.TryGetValue(pep.ModifiedTarget.ToString(), out var expectedHistory));
                     Assert.IsTrue(dbHistories.TryGetValue(pep.Id.Value, out var dbHistory));
+                    var historyMismatch = $@"Peptide {pep.ModifiedTarget} history in database [{string.Join(@", ", dbHistory)}], expected [{string.Join(@", ", expectedHistory)}]";
                     foreach (var i in dbHistory.Select(history => expectedHistory.FindIndex(irt => Math.Abs(irt - history) < 0.01)))
                     {
-                        Assert.AreNotEqual(-1, i);
+                        Assert.AreNotEqual(-1, i, historyMismatch);
                         expectedHistory.RemoveAt(i);
                     }
                     Assert.AreEqual(new Statistics(dbHistory.Append(pep.Irt)).Median(), db.ScoreSequence(pep.ModifiedTarget));

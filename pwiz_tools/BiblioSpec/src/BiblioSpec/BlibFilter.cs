@@ -13,8 +13,8 @@
 // Numerical behaviour (peak processing, dot product, scoring) is preserved byte-for-byte
 // with the cpp original — comments tag the key parity points with cpp file:line refs.
 
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec;
@@ -144,7 +144,7 @@ public class BlibFilter : BlibMaker
             _redundant = new BlibReader(_redundantFileName);
             _ = _redundant.Info;
         }
-        catch (Exception ex) when (ex is SQLiteException or InvalidDataException)
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
         {
             // cpp parity: a redundant library that cannot be read is an error naming the file.
             throw new BlibException(true, $"Redundant library '{_redundantFileName}' cannot be read: {ex.Message}");
@@ -685,7 +685,7 @@ public class BlibFilter : BlibMaker
                     spectrum.IonMobility, spectrum.CollisionalCrossSection, spectrum.IonMobilityHighEnergyOffset,
                     (int)spectrum.IonMobilityType, specIdRedundant);
             }
-            catch (SQLiteException ex)
+            catch (SqliteException ex)
             {
                 throw new BlibException(false, "Error inserting row into RetentionTimes: " + ex.Message);
             }

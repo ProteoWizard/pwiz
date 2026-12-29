@@ -128,13 +128,13 @@ Rationale (from the Rust docstring the C# comments cite): after cross-run alignm
 
 `ReconciliationPlanner.DetermineAction` (`ReconciliationPlanner.cs:248`), a port of Rust `determine_reconcile_action`, uses **apex proximity** (not boundary containment):
 
-- If `|apexRt - expectedMeasuredRt| <= rtTolerance` -> `ReconcileAction.Keep` (implicit; not stored).
+- If `|apexRt - expectedMeasuredRt| <= rtTolerance` -> `ReconcileAction.Keep` (implicit; not stored), or `ReconcileAction.WidenPeak` when the peak is narrower than the consensus `MedianPeakWidth` (see the width floor in 10-cross-run-reconciliation.md).
 - Else pick the CWT candidate whose apex is closest to `expectedMeasuredRt` and within tolerance -> `ReconcileAction.UseCwtPeak`. The candidates are computed only for the entries that reach this step (`ReconciliationPlanner.IsAtExpectedRt` decides Keep first; see 10-cross-run-reconciliation.md).
 - Else -> `ReconcileAction.ForcedIntegration(expectedRt, halfWidth)` where `halfWidth = consensusEntry.MedianPeakWidth / 2.0` (`ReconciliationPlanner.cs:225`,`288`).
 
 ## Step 6 — Peak width for imputation
 
-When no CWT candidate exists at the expected RT, `MedianPeakWidth` becomes the forced-integration window: `forced_start = expected_rt - halfWidth`, `forced_end = expected_rt + halfWidth` (`ReconciliationPlanner.cs:288`, consumed downstream in `11-boundary-overrides.md`). The width is the sigmoid-weighted median across confident detections, so the imputed window matches the peptide's typical chromatographic width.
+When no CWT candidate exists at the expected RT, `MedianPeakWidth` becomes the forced-integration window: `forced_start = expected_rt - halfWidth`, `forced_end = expected_rt + halfWidth` (`ReconciliationPlanner.cs:288`, consumed downstream in `11-boundary-overrides.md`). The width is the sigmoid-weighted median across confident detections, so the imputed window matches the peptide's typical chromatographic width. The same width is the floor for kept and re-picked peaks: a narrower one is widened around its own apex to `apex ± halfWidth`.
 
 ## Stage ordering
 

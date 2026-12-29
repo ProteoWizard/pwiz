@@ -22,8 +22,8 @@ using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls
 {
@@ -129,7 +129,7 @@ namespace pwiz.Skyline.Controls
             }
             catch (Exception exception)
             {
-                ExceptionUtil.HandleProcessKeyException(this, exception, e.KeyData);
+                ExceptionUtilUI.HandleProcessKeyException(this, exception, e.KeyData);
                 return true;
             }
         }

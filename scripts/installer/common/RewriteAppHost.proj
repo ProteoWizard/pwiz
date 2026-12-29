@@ -2,7 +2,8 @@
 
   <!--
     Writes a .NET executable (apphost) again so that it looks for its runtime in a folder
-    relative to itself, for PrivateDotNetRuntime.ps1.
+    relative to the application, or writes one for an application in another folder, for
+    PrivateDotNetRuntime.ps1.
 
     A built executable looks for a machine-wide runtime. The SDK writes one that looks beside
     itself (AppHostDotNetSearch=AppRelative) only when publishing, and the installers package
@@ -15,7 +16,10 @@
           -p:AppHostTemplate=<apphost.exe from the apphost pack>
           -p:AppHostDestination=<executable to write>
           -p:AppAssembly=<the application's .dll, whose icon and version resources are copied>
-          -p:AppRelativeDotNet=<runtime folder, relative to the executable>
+          -p:AppRelativeDotNet=<runtime folder, relative to the application's .dll; without it
+                                the executable looks for a machine-wide runtime, as a built one does>
+          -p:AppBinaryName=<the .dll to run, relative to the executable; its name alone when
+                            the two are in one folder, which is the default>
           -p:WindowsGui=<true for a Windows GUI program>
 
     Not a project of the repository: it builds nothing and takes none of its settings.
@@ -30,18 +34,23 @@
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
   <Target Name="RewriteAppHost">
-    <Error Condition="'$(AppHostTemplate)' == '' or '$(AppHostDestination)' == '' or '$(AppAssembly)' == '' or '$(AppRelativeDotNet)' == ''"
-           Text="AppHostTemplate, AppHostDestination, AppAssembly and AppRelativeDotNet are all required." />
+    <Error Condition="'$(AppHostTemplate)' == '' or '$(AppHostDestination)' == '' or '$(AppAssembly)' == ''"
+           Text="AppHostTemplate, AppHostDestination and AppAssembly are all required." />
+    <PropertyGroup>
+      <AppBinaryName Condition="'$(AppBinaryName)' == ''">$([System.IO.Path]::GetFileName('$(AppAssembly)'))</AppBinaryName>
+      <!-- Left empty without a runtime folder, which leaves the task's parameter unset -->
+      <DotNetSearchLocations Condition="'$(AppRelativeDotNet)' != ''">AppRelative</DotNetSearchLocations>
+    </PropertyGroup>
     <CreateAppHost AppHostSourcePath="$(AppHostTemplate)"
                    AppHostDestinationPath="$(AppHostDestination)"
-                   AppBinaryName="$([System.IO.Path]::GetFileName('$(AppAssembly)'))"
+                   AppBinaryName="$(AppBinaryName)"
                    IntermediateAssembly="$(AppAssembly)"
                    WindowsGraphicalUserInterface="$(WindowsGui)"
                    Retries="3"
                    RetryDelayMilliseconds="500"
                    EnableMacOSCodeSign="false"
                    DisableCetCompat="false"
-                   DotNetSearchLocations="AppRelative"
+                   DotNetSearchLocations="$(DotNetSearchLocations)"
                    AppRelativeDotNet="$(AppRelativeDotNet)" />
   </Target>
 

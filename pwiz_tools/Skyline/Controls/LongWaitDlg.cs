@@ -23,9 +23,10 @@ using System.Windows.Forms;
 using JetBrains.Annotations;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls
 {
@@ -66,7 +67,7 @@ namespace pwiz.Skyline.Controls
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             _documentContainer = documentContainer;
 
@@ -211,15 +212,6 @@ namespace pwiz.Skyline.Controls
                     ExceptionUtil.WrapAndThrowException(x);
                 }
             }
-        }
-
-        /// <summary>
-        /// A type of <see cref="OperationCanceledException"/> that simulates a user clicking
-        /// the Cancel button in the <see cref="LongWaitDlg"/> so that the form goes away silently
-        /// without throwing the exception.
-        /// </summary>
-        public class CancelClickedTestException : OperationCanceledException
-        {
         }
 
         /// <summary>

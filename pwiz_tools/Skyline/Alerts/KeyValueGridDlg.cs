@@ -23,7 +23,8 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Alerts
 {

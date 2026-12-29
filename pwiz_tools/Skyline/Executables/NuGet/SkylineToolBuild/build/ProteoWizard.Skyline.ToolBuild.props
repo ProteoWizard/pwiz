@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Settings a tool project can change, set before the project body so that it can -->
+  <PropertyGroup>
+    <!-- The folder of the tool's tool.json, logo and other files that go in the zip's tool-inf -->
+    <SkylineToolInfDir Condition="'$(SkylineToolInfDir)' == ''">$(MSBuildProjectDirectory)\tool-inf\</SkylineToolInfDir>
+    <!-- Publishing makes the tool zip, beside the publish folder, unless this is false -->
+    <SkylineToolZip Condition="'$(SkylineToolZip)' == ''">true</SkylineToolZip>
+  </PropertyGroup>
+
+</Project>

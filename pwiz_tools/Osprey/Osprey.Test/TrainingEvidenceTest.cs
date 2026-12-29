@@ -144,7 +144,8 @@ namespace pwiz.Osprey.Test
             var record = Compute(entry, scored, window, null);
             Assert.AreEqual(scored.Features[15], record.MpCosine, 0.0, @"the export's cosine is the scorer's, bit for bit");
             Assert.IsTrue(record.MpCosineParity);
-            scored.Features[15] += 1e-9;
+            var scoredFeatures = scored.Features;
+            scoredFeatures[15] += 1e-9;
             Assert.IsFalse(Compute(entry, scored, window, null).MpCosineParity);
         }
 
@@ -158,7 +159,7 @@ namespace pwiz.Osprey.Test
         {
             var entry = Peptide(SEQUENCE, 2, 1);
             var window = Window(entry, spikeSlot: -1);
-            double[] full = ScoreAtFixedBounds(entry, window, null, true).Features;
+            double[] full = ScoreAtFixedBounds(entry, window, null, true).Features.AsArray();
             int n = ParquetScoreCache.NUM_PIN_FEATURES;
             Assert.AreEqual(OspreyFeatureCalculators.FeatureCount, n);
             Assert.AreEqual(OspreyFeatureCalculators.CORE_FEATURE_COUNT, PinFeatureMask.CORE_FEATURE_COUNT);
@@ -170,7 +171,7 @@ namespace pwiz.Osprey.Test
             }
             foreach (var recorded in recordedSets)
             {
-                double[] gated = ScoreAtFixedBounds(entry, window, recorded, true).Features;
+                double[] gated = ScoreAtFixedBounds(entry, window, recorded, true).Features.AsArray();
                 for (int f = 0; f < n; f++)
                 {
                     string name = ParquetScoreCache.PIN_FEATURE_NAMES[f];
@@ -301,7 +302,8 @@ namespace pwiz.Osprey.Test
             var entry = Peptide(SEQUENCE, 2, 1);
             var window = Window(entry, spikeSlot: -1);
             var row = Row(entry, APEX, APEX);
-            row.Features[15] = 0.0;
+            var rowFeatures = row.Features;
+            rowFeatures[15] = 0.0;
             var record = Compute(entry, row, window, null);
             Assert.AreEqual(1, record.NPeakScans);
             Assert.IsFalse(record.MpFitted);

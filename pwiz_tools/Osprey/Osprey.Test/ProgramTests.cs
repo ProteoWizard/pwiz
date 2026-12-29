@@ -27,6 +27,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CarafeSharp.Proteome;
 using pwiz.Common.CommandLine;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
@@ -140,6 +141,39 @@ namespace pwiz.Osprey.Test
             // directory, and a cohort in one folder is the ordinary case.
             config.InputFiles = new List<string> { @"plateA/run1.mzML", @"plateA/run2.mzML" };
             Assert.IsNull(Program.ValidateArgs(config));
+        }
+
+        /// <summary>
+        /// --decoy-method is refused where the library supplies the decoys, and reaches the
+        /// --fasta library build's digest, whose decoys the search then reads from the library.
+        /// </summary>
+        [TestMethod]
+        public void TestDecoyMethodAppliesWhereOspreyMakesTheDecoys()
+        {
+            var config = new OspreyConfig
+            {
+                InputFiles = new List<string> { @"a.mzML" },
+                LibrarySource = LibrarySource.FromPath(@"ref.blib"),
+                OutputBlib = @"results.blib",
+                DecoyMethod = DecoyMethod.Swap,
+                DecoyMethodGiven = true
+            };
+            Assert.IsNull(Program.ValidateArgs(config));
+            config.DecoysInLibrary = true;
+            Assert.AreEqual(string.Format(OspreyResources.Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_,
+                    OspreyCommandArgs.ARG_DECOY_METHOD.ArgumentText, OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY.ArgumentText),
+                Program.ValidateArgs(config));
+            config.DecoyMethodGiven = false;
+            Assert.IsNull(Program.ValidateArgs(config));
+
+            var library = new LibrarySettings();
+            var build = new OspreyConfig();
+            var buildSettings = new LibraryBuildSettings(library, null);
+            // A library build predicts its decoys, so it reverses them unless swap is asked for.
+            Assert.AreEqual(DecoyMethod.Swap, build.DecoyMethod);
+            Assert.IsFalse(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, false).SwapDecoys);
+            build.DecoyMethodGiven = true;
+            Assert.IsTrue(new LibraryBuildWorkflow(build, buildSettings).DigestSettings(library, true).SwapDecoys);
         }
 
         /// <summary>

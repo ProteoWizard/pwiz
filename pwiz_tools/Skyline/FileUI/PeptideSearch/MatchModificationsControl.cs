@@ -26,6 +26,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 
@@ -169,12 +170,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 foreach (var mod in preset.StructuralModifications)
                 {
                     if (!Settings.Default.StaticModList.ContainsKey(mod.Name))
-                        Settings.Default.StaticModList.Add(mod);
+                        Settings.Default.StaticModList = Settings.Default.StaticModList.ChangeAdd(mod);
                 }
                 foreach (var mod in preset.HeavyModifications)
                 {
                     if (!Settings.Default.HeavyModList.ContainsKey(mod.Name))
-                        Settings.Default.HeavyModList.Add(mod);
+                        Settings.Default.HeavyModList = Settings.Default.HeavyModList.ChangeAdd(mod);
                 }
             }
 

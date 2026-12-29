@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\..\..\Shared\CommonUtil\CommonUtil.csproj" />
     <ProjectReference Include="..\..\..\..\Shared\CommonBaseUI\CommonBaseUI.csproj" />
     <ProjectReference Include="..\..\..\..\Shared\PanoramaClient\PanoramaClient.csproj" />
+    <ProjectReference Include="..\..\..\..\Shared\PanoramaClientUI\PanoramaClientUI.csproj" />
     <ProjectReference Include="..\..\SharedBatch\SharedBatch\SharedBatch.csproj" />
   </ItemGroup>
 
@@ -37,21 +38,21 @@
        referencing all of Skyline. Localized resx are inferred as ja / zh-Hans satellites. The
        classic project still referenced the pre-rename CommandArgUsage.zh-CHS.resx (now zh-Hans). -->
   <ItemGroup>
-    <Compile Include="..\..\..\CommandArgUsage.Designer.cs">
+    <Compile Include="..\..\..\SkylineCore\CommandArgUsage.Designer.cs">
       <Link>CommandArgUsage.Designer.cs</Link>
       <DependentUpon>CommandArgUsage.resx</DependentUpon>
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
     </Compile>
-    <EmbeddedResource Include="..\..\..\CommandArgUsage.resx">
+    <EmbeddedResource Include="..\..\..\SkylineCore\CommandArgUsage.resx">
       <Link>CommandArgUsage.resx</Link>
       <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\..\..\CommandArgUsage.ja.resx">
+    <EmbeddedResource Include="..\..\..\SkylineCore\CommandArgUsage.ja.resx">
       <Link>CommandArgUsage.ja.resx</Link>
       <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\..\..\CommandArgUsage.zh-Hans.resx">
+    <EmbeddedResource Include="..\..\..\SkylineCore\CommandArgUsage.zh-Hans.resx">
       <Link>CommandArgUsage.zh-Hans.resx</Link>
       <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
     </EmbeddedResource>
@@ -62,7 +63,7 @@
     <PackageReference Include="FluentFTP" Version="33.1.6" />
     <PackageReference Include="PROdotnetzip" Version="1.20.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="log4net" Version="3.4.0" />
+    <PackageReference Include="log4net" Version="3.6.0" />
   </ItemGroup>
 
   <!-- net472: the exact on-disk DLLs + the ClickOnce / System.Web assemblies the net8 path drops -->

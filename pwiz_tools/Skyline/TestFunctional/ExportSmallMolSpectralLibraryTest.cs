@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.SystemUtil;
@@ -10,8 +10,8 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -51,7 +51,7 @@ namespace pwiz.SkylineTestFunctional
             libraryExporter.ExportSpectralLibrary(exported, null);
             Assert.IsTrue(File.Exists(exported));
             refSpectra = null;
-            using (var connection = new SQLiteConnection(string.Format("Data Source='{0}';Version=3", exported)))
+            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", exported)))
             {
                 connection.Open();
                 refSpectra = GetRefSpectra(connection);

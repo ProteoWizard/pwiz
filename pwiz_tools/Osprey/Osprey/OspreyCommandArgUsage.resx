@@ -100,11 +100,17 @@
   <data name="_cache_dir" xml:space="preserve">
     <value>Where Osprey keeps the files it builds once and reuses in later searches: each run's {0} (its spectra, faster to read than the data file) and, for a {2} library, the {5} it is converted to (e.g. hela{2}{5}). By default each goes beside the file it comes from, or under {4} or {1} when that folder is read-only. Give it to put them elsewhere, for example when the data and the library are on a read-only share, or to let several analyses share one cache. An HPC run ({3}) that writes to an {4} away from the data should give every node the same one.</value>
   </data>
+  <data name="_check_for_updates" xml:space="preserve">
+    <value>Ask now whether a newer version of Osprey has been published, say which, and exit. A released copy also says so after a run at a terminal, from a check it makes about once a day</value>
+  </data>
   <data name="_decoy_pairing_manifest" xml:space="preserve">
     <value>With {0} and a {1} or {3} library: the FDRBench pairing manifest (a 5-column TSV) that pairs each decoy, and each entrapment peptide, with its target. A {2} library carries its pairing in its own table and needs none.</value>
   </data>
+  <data name="_decoy_method" xml:space="preserve">
+    <value>How a decoy is made from its target: {0} exchanges the 2nd and penultimate residues, or the next pair in when those two are the same or too little changes, keeping the target's precursor m/z; {1} reverses all but the C-terminal residue. Applies to the decoys generated for a {2} library, which share their target's spectrum (default {0}), and to those a {3} library build predicts (default {1}). Not allowed with {4}, where the library supplies the decoys.</value>
+  </data>
   <data name="_decoys_in_library" xml:space="preserve">
-    <value>Search with the decoys the library holds instead of generating a reversed decoy for every target. A decoy is recognized by the library's own decoy table (in a {2}), by its Decoy column (in a {0}), or by a protein accession starting with one of {1}; the search stops with an error when none is recognized.</value>
+    <value>Search with the decoys the library holds instead of generating a decoy for every target. A decoy is recognized by the library's own decoy table (in a {2}), by its Decoy column (in a {0}), or by a protein accession starting with one of {1}; the search stops with an error when none is recognized.</value>
   </data>
   <data name="_demux" xml:space="preserve">
     <value>Demultiplex overlapping-window (staggered) DIA to its narrow bins before searching (default: {0})</value>
@@ -244,6 +250,12 @@
   <data name="_verbose" xml:space="preserve">
     <value>Show more detail (e.g. per-fold Percolator iterations) that is hidden by default</value>
   </data>
+  <data name="_update" xml:space="preserve">
+    <value>Install the newer version when one has been published, and exit: download its installer, check that it is signed by the publisher of this program, and start it. A copy unpacked from a zip file is told where the newer one is</value>
+  </data>
+  <data name="_update_notice" xml:space="preserve">
+    <value>Turn off, or back on, the notice of a newer version and the checks behind it, for this user, and exit</value>
+  </data>
   <data name="_version" xml:space="preserve">
     <value>Show version</value>
   </data>
@@ -287,10 +299,13 @@
     <value>Spectra cache folder</value>
   </data>
   <data name="_spectra_cache" xml:space="preserve">
-    <value>Write each data file's {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file (default: on). With {1}, nothing is written and each data file is read again where its spectra are needed: slower, and needing more memory, since each file's spectra are held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files' size. A cache that already exists is read either way. See also {2}.</value>
+    <value>Whether to write each data file's {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file. With {2}, the default, nothing is written and each data file is read again where its spectra are needed, with each file's spectra held in memory while it is scored, and with no cache on disk, which for Astral data is about 70% of the data files' size. With {1}, every data file's cache is written, which makes the first search slower and later searches of the same files with several files in parallel a little faster. A cache that already exists is read either way. See also {3}.</value>
   </data>
   <data name="_spectra_cache_property" xml:space="preserve">
     <value>Write spectra caches</value>
+  </data>
+  <data name="_decoy_method_property" xml:space="preserve">
+    <value>Decoy method</value>
   </data>
   <data name="_decoys_in_library_property" xml:space="preserve">
     <value>Use the library's decoys</value>

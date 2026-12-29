@@ -130,7 +130,6 @@ namespace pwiz.Skyline.EditUI
             // lblSharedPeptides
             // 
             resources.ApplyResources(this.lblSharedPeptides, "lblSharedPeptides");
-            this.lblSharedPeptides.FlatStyle = System.Windows.Forms.FlatStyle.System;
             this.lblSharedPeptides.Name = "lblSharedPeptides";
             this.helpTip.SetToolTip(this.lblSharedPeptides, resources.GetString("lblSharedPeptides.ToolTip"));
             // 
@@ -189,7 +188,6 @@ namespace pwiz.Skyline.EditUI
             // lblMinPeptides
             // 
             resources.ApplyResources(this.lblMinPeptides, "lblMinPeptides");
-            this.lblMinPeptides.FlatStyle = System.Windows.Forms.FlatStyle.System;
             this.flowLayoutPanel.SetFlowBreak(this.lblMinPeptides, true);
             this.lblMinPeptides.Name = "lblMinPeptides";
             this.helpTip.SetToolTip(this.lblMinPeptides, resources.GetString("lblMinPeptides.ToolTip"));

@@ -32,7 +32,7 @@
          are intentionally left to derive from Version; pinning them explicitly
          would block the stamped Version from reaching Assembly.GetName().Version,
          which OspreyVersion.Current reads as the logical osprey version. -->
-    <Version>26.1.1.0</Version>
+    <Version>26.1.2.0</Version>
     <!-- Directory.Build.targets stamps AssemblyInformationalVersion itself as
          "<numeric>-<githash>[-dirty]"; keep the SDK from appending its own
          "+<sha>" source-revision metadata so OspreyVersion parses one clean form. -->
@@ -42,6 +42,15 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
+
+  <!-- System.GC.ConserveMemory (0-9) makes the collector compact the heap when free space inside
+       it grows, instead of leaving it committed. Measured on four SEA-AD Astral raw files scored
+       one at a time (30 threads): private peak 29.5 GB at 0, 25.7 GB at 7, 21.2 GB at 8 and
+       20.3 GB at 9, for 14.4, 14.2, 14.5 and 15.0 minutes. 8 takes most of the memory for under
+       1% of the time. The DOTNET_GCConserveMemory environment variable overrides it. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="8" />
+  </ItemGroup>
 
   <!-- CarafeSharp's libtorch versions: Osprey.exe predicts spectral libraries through
        CarafeSharp.Tasks. It ships the CPU runtime in torch\cpu and downloads the CUDA runtime on

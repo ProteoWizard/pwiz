@@ -126,14 +126,14 @@
     <value>3, 221</value>
   </data>
   <data name="btnAdditionalSettings.Size" type="System.Drawing.Size, System.Drawing">
-    <value>107, 23</value>
+    <value>120, 23</value>
   </data>
   <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="btnAdditionalSettings.TabIndex" type="System.Int32, mscorlib">
     <value>11</value>
   </data>
   <data name="btnAdditionalSettings.Text" xml:space="preserve">
-    <value>A&amp;dditional Settings</value>
+    <value>A&amp;dditional Settings...</value>
   </data>
   <data name="&gt;&gt;btnAdditionalSettings.Name" xml:space="preserve">
     <value>btnAdditionalSettings</value>
@@ -268,7 +268,7 @@
     <value>15</value>
   </data>
   <data name="label2.Text" xml:space="preserve">
-    <value>Running DIA-Umpire on your DIA files allows you to use any of the available DDA search engines. Only MSFragger supports searching raw DIA spectra.</value>
+    <value>Running DIA-Umpire on your DIA files allows you to use any of the available DDA search engines. Without DIA-Umpire, MSFragger or DIA-NN searches the DIA spectra directly.</value>
   </data>
   <data name="&gt;&gt;label2.Name" xml:space="preserve">
     <value>label2</value>
@@ -383,6 +383,9 @@
   </data>
   <data name="&gt;&gt;cbEstimateBg.ZOrder" xml:space="preserve">
     <value>3</value>
+  </data>
+  <data name="diaUmpireSettingsPanel.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Bottom, Left, Right</value>
   </data>
   <data name="diaUmpireSettingsPanel.Enabled" type="System.Boolean, mscorlib">
     <value>False</value>

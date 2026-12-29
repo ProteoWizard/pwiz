@@ -771,6 +771,15 @@ namespace pwiz.Skyline.ToolsUI {
                         "", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The tool is installed, but the .NET runtime it needs could not be downloaded. Skyline will try again when you run the tool..
+        /// </summary>
+        public static string ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_ {
+            get {
+                return ResourceManager.GetString("ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Are you sure you want to clear all saved settings? This will immediately return {0} to its original configuration and cannot be undone..
@@ -920,7 +929,26 @@ namespace pwiz.Skyline.ToolsUI {
                         "ailable_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to More of this tool&apos;s menu items are available in {0} version {1} and later..
+        /// </summary>
+        public static string ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_ {
+            get {
+                return ResourceManager.GetString("ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_i" +
+                        "n__0__version__1__and_later_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Requires {0} version {1} or later..
+        /// </summary>
+        public static string ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_ {
+            get {
+                return ResourceManager.GetString("ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Install.
         /// </summary>

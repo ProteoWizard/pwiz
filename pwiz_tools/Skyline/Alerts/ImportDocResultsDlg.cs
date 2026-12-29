@@ -21,7 +21,7 @@ using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -31,7 +31,7 @@ namespace pwiz.Skyline.Alerts
         {
             InitializeComponent();
 
-            Text = Program.Name;
+            Text = ProgramContext.Name;
 
             CanImportResults = canImportResults;
         }

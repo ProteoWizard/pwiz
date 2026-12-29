@@ -105,8 +105,8 @@ namespace pwiz.Osprey.Scoring
 
             int reference = ChooseReference(xics, peak.StartIndex, peak.EndIndex);
             result.ReferenceIndex = reference;
-            result.SortedCorrelations = SortedCorrelationsWith(xics, reference, peak, x => x);
-            result.SortedMinFilteredCorrelations = SortedCorrelationsWith(xics, reference, peak, RunningMinimum);
+            result.SortedCorrelations = SortedCorrelationsWith(xics, reference, peak, false);
+            result.SortedMinFilteredCorrelations = SortedCorrelationsWith(xics, reference, peak, true);
             return result;
         }
 
@@ -163,18 +163,28 @@ namespace pwiz.Osprey.Scoring
             return best;
         }
 
+        // The min-filtered copies of the reference XIC and of the XIC compared with it: scratch
+        // a thread keeps, since every candidate filtered every XIC into an array of its own.
+        [ThreadStatic] private static double[] _filteredReference;
+        [ThreadStatic] private static double[] _filteredOther;
+
         private static double[] SortedCorrelationsWith(IReadOnlyList<XicData> xics, int reference, XICPeakBounds peak,
-            Func<double[], double[]> transform)
+            bool minFiltered)
         {
-            var refIntensities = transform(xics[reference].Intensities);
+            int start = peak.StartIndex, end = peak.EndIndex;
+            var refIntensities = xics[reference].Intensities;
+            if (minFiltered)
+                refIntensities = RunningMinimum(refIntensities, start, end, ref _filteredReference);
             var corrs = new double[xics.Count - 1];
             int n = 0;
             for (int i = 0; i < xics.Count; i++)
             {
                 if (i == reference)
                     continue;
-                double corr = ScoringMath.PearsonCorrelationInRange(
-                    refIntensities, transform(xics[i].Intensities), peak.StartIndex, peak.EndIndex);
+                var intensities = xics[i].Intensities;
+                if (minFiltered)
+                    intensities = RunningMinimum(intensities, start, end, ref _filteredOther);
+                double corr = ScoringMath.PearsonCorrelationInRange(refIntensities, intensities, start, end);
                 corrs[n++] = double.IsNaN(corr) ? 0.0 : corr;
             }
             Array.Sort(corrs); // Array.Sort OK: primitive values only, ties are equal values
@@ -183,20 +193,25 @@ namespace pwiz.Osprey.Scoring
         }
 
         // Each point replaced by the minimum of itself and its two neighbors, so a one-scan spike
-        // (noise or a brief interferer) cannot drive the correlation.
-        private static double[] RunningMinimum(double[] values)
+        // (noise or a brief interferer) cannot drive the correlation. Only [start, end] is
+        // filtered, into scratch at the same indices: the correlation reads no other point, and
+        // one of under three points reads none at all. The rest of the scratch is not meaningful.
+        private static double[] RunningMinimum(double[] values, int start, int end, ref double[] scratch)
         {
-            var filtered = new double[values.Length];
-            for (int i = 0; i < values.Length; i++)
+            if (end - start + 1 < 3)
+                return values;
+            if (scratch == null || scratch.Length < values.Length)
+                scratch = new double[Math.Max(values.Length, 256)];
+            for (int i = start; i <= end; i++)
             {
                 double v = values[i];
                 if (i > 0)
                     v = Math.Min(v, values[i - 1]);
                 if (i < values.Length - 1)
                     v = Math.Min(v, values[i + 1]);
-                filtered[i] = v;
+                scratch[i] = v;
             }
-            return filtered;
+            return scratch;
         }
     }
 

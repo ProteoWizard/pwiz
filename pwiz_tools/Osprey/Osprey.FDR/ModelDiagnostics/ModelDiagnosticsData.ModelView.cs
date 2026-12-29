@@ -31,7 +31,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
         /// so every run saves this beside its model, with or without <c>--model-diagnostics</c>,
         /// and a report built by a later process reads it back (doc 00, P16).
         /// </summary>
-        public sealed class ModelView
+        public sealed partial class ModelView
         {
             public int FeatureCount { get; set; }
             public double ModelComposite { get; set; }
@@ -75,6 +75,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 data.FeatureHistEdges = view.FeatureHistEdges;
                 data.Model = view.Model ?? new List<FeatureRow>();
                 data.TrainingSet = view.TrainingSet;
+                data.ModelRuns = view.ModelRuns;
             }
         }
     }

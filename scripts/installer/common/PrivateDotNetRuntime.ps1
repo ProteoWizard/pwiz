@@ -12,6 +12,8 @@ rights, nothing to wait for, and nothing already on the machine is needed or cha
 
     . (Join-Path $PSScriptRoot 'common\PrivateDotNetRuntime.ps1')
     $rewritten = Add-PrivateDotNetRuntime -StageDir $stage -CacheDir $cache -SdkProjectDir $repoRoot
+    Add-DotNetLauncher -StageDir $stage -CacheDir $cache -SdkProjectDir $repoRoot `
+        -AppAssembly 'SkylineCmd.dll' -Launcher 'cmd\SkylineDailyCmd.exe'
     Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $stage 'msconvert.exe') -Arguments '--help' `
         -ExpectedOutput 'Usage: msconvert' -TraceFile (Join-Path $outDir 'privateruntime-hosttrace.txt')
 #>
@@ -69,6 +71,49 @@ function Test-WindowsGuiExe([string] $Path) {
     return [BitConverter]::ToUInt16($bytes, $peOffset + 0x5C) -eq 2
 }
 
+# Takes the apphost template, which every .NET executable is written from, out of the
+# verified pack each time: it is small, and a copy left in the cache by an interrupted build
+# would otherwise never be checked again. The caller removes it.
+function Expand-AppHostTemplate([string] $Destination, [string] $CacheDir) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $packZip = [System.IO.Compression.ZipFile]::OpenRead((Get-VerifiedDotNetDownload $PrivateDotNetAppHostPackZip $CacheDir))
+    try {
+        $entry = $packZip.GetEntry("packs/Microsoft.NETCore.App.Host.win-x64/$PrivateDotNetRuntimeVersion/runtimes/win-x64/native/apphost.exe")
+        if (-not $entry) { throw "The apphost pack has no apphost.exe for $PrivateDotNetRuntimeVersion." }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $Destination, $true)
+    }
+    finally { $packZip.Dispose() }
+}
+
+# Writes one executable from the template, by the SDK's own CreateAppHost task
+# (RewriteAppHost.proj says why), under a temporary name that replaces the executable only
+# once it is whole. -RelativeRuntime is the runtime folder relative to the application's
+# .dll; without it the executable looks for a machine-wide runtime.
+function Write-DotNetAppHost {
+    param(
+        [Parameter(Mandatory = $true)] [string] $Template,
+        [Parameter(Mandatory = $true)] [string] $Exe,
+        [Parameter(Mandatory = $true)] [string] $AppAssembly,
+        [Parameter(Mandatory = $true)] [string] $SdkProjectDir,
+        [string] $RelativeRuntime,
+        [bool] $WindowsGui
+    )
+    $newExe = "$Exe.rewritten"
+    $properties = @("-p:AppHostTemplate=$Template", "-p:AppHostDestination=$newExe", "-p:AppAssembly=$AppAssembly",
+        "-p:AppBinaryName=$([System.IO.Path]::GetRelativePath((Split-Path -Parent $Exe), $AppAssembly))",
+        "-p:WindowsGui=$WindowsGui")
+    if ($RelativeRuntime) { $properties += "-p:AppRelativeDotNet=$RelativeRuntime" }
+    Push-Location $SdkProjectDir
+    try {
+        $output = dotnet msbuild (Join-Path $PSScriptRoot 'RewriteAppHost.proj') -t:RewriteAppHost -nologo -v:quiet @properties 2>&1 | Out-String
+    }
+    finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $newExe)) {
+        throw "Writing $Exe to run $AppAssembly failed (exit $LASTEXITCODE): $output"
+    }
+    Move-Item $newExe $Exe -Force
+}
+
 <#
 .SYNOPSIS
 Puts the pinned .NET runtime in <StageDir>\dotnet and makes every framework-dependent
@@ -95,23 +140,13 @@ function Add-PrivateDotNetRuntime {
     Set-Content -Path (Join-Path $runtimeDir $PrivateDotNetRuntimeMarker) `
         -Value "The .NET $PrivateDotNetRuntimeVersion runtime this application runs on, installed with it."
 
-    # The apphost template, taken out of the verified pack each time: it is small, and a
-    # copy left in the cache by an interrupted build would otherwise never be checked again.
+    # Each framework-dependent executable is written again from the template. A
+    # self-contained executable has no framework reference in its runtimeconfig.json and is
+    # left alone.
     $appHostTemplate = Join-Path $StageDir 'apphost-template.exe'
-    $packZip = [System.IO.Compression.ZipFile]::OpenRead((Get-VerifiedDotNetDownload $PrivateDotNetAppHostPackZip $CacheDir))
-    try {
-        $entry = $packZip.GetEntry("packs/Microsoft.NETCore.App.Host.win-x64/$PrivateDotNetRuntimeVersion/runtimes/win-x64/native/apphost.exe")
-        if (-not $entry) { throw "The apphost pack has no apphost.exe for $PrivateDotNetRuntimeVersion." }
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $appHostTemplate, $true)
-    }
-    finally { $packZip.Dispose() }
-
-    # Each framework-dependent executable is written again from the template, by the SDK's
-    # own CreateAppHost task (RewriteAppHost.proj says why). A self-contained executable has
-    # no framework reference in its runtimeconfig.json and is left alone.
-    $rewriteProject = Join-Path $PSScriptRoot 'RewriteAppHost.proj'
     $rewritten = @()
     try {
+        Expand-AppHostTemplate $appHostTemplate $CacheDir
         Get-ChildItem $StageDir -Recurse -Filter '*.runtimeconfig.json' |
             Where-Object { -not $_.FullName.StartsWith($runtimeDir + '\', [StringComparison]::OrdinalIgnoreCase) } |
             ForEach-Object {
@@ -121,26 +156,57 @@ function Add-PrivateDotNetRuntime {
                 if (-not (Test-Path $exe) -or -not (Test-Path $dll)) { return }
                 $runtimeOptions = (Get-Content $_.FullName -Raw | ConvertFrom-Json).runtimeOptions
                 if (-not $runtimeOptions.framework -and -not $runtimeOptions.frameworks) { return }
-                $isGui = Test-WindowsGuiExe $exe
-                $relativeRuntime = [System.IO.Path]::GetRelativePath($_.DirectoryName, $runtimeDir)
-                $newExe = "$exe.rewritten"
-                Push-Location $SdkProjectDir
-                try {
-                    $output = dotnet msbuild $rewriteProject -t:RewriteAppHost -nologo -v:quiet `
-                        "-p:AppHostTemplate=$appHostTemplate" "-p:AppHostDestination=$newExe" `
-                        "-p:AppAssembly=$dll" "-p:AppRelativeDotNet=$relativeRuntime" "-p:WindowsGui=$isGui" 2>&1 | Out-String
-                }
-                finally { Pop-Location }
-                if ($LASTEXITCODE -ne 0 -or -not (Test-Path $newExe)) {
-                    throw "Writing $exe to look for its runtime in $relativeRuntime failed (exit $LASTEXITCODE): $output"
-                }
-                Move-Item $newExe $exe -Force
+                Write-DotNetAppHost -Template $appHostTemplate -Exe $exe -AppAssembly $dll -SdkProjectDir $SdkProjectDir `
+                    -RelativeRuntime ([System.IO.Path]::GetRelativePath($_.DirectoryName, $runtimeDir)) `
+                    -WindowsGui (Test-WindowsGuiExe $exe)
                 $rewritten += $exe.Substring($StageDir.Length + 1)
             }
     }
     finally { Remove-Item $appHostTemplate -ErrorAction SilentlyContinue }
     if ($rewritten.Count -eq 0) { throw "No .NET executable was found in $StageDir to point at the private runtime." }
     return $rewritten
+}
+
+<#
+.SYNOPSIS
+Adds a second executable for an application already in the stage, under another name and
+in another folder: the same program, started from somewhere that can go on the PATH without
+the rest of the stage and under a name no other product uses. It looks for its runtime
+where the stage's other executables do: in the stage's private runtime when
+Add-PrivateDotNetRuntime put one there, machine-wide otherwise. Call it before signing.
+
+.PARAMETER AppAssembly
+The application's .dll, relative to the stage. Its .runtimeconfig.json and .deps.json stay
+beside it, where the launcher finds them.
+
+.PARAMETER Launcher
+The executable to write, relative to the stage.
+#>
+function Add-DotNetLauncher {
+    param(
+        [Parameter(Mandatory = $true)] [string] $StageDir,
+        [Parameter(Mandatory = $true)] [string] $CacheDir,
+        [Parameter(Mandatory = $true)] [string] $SdkProjectDir,
+        [Parameter(Mandatory = $true)] [string] $AppAssembly,
+        [Parameter(Mandatory = $true)] [string] $Launcher
+    )
+    $dll = Join-Path $StageDir $AppAssembly
+    if (-not (Test-Path $dll)) { throw "$AppAssembly is not in $StageDir to write a launcher for." }
+    $exe = Join-Path $StageDir $Launcher
+    $exeDir = Split-Path -Parent $exe
+    if (-not (Test-Path $exeDir)) { New-Item -ItemType Directory $exeDir -Force | Out-Null }
+    # The host resolves the runtime folder against the application's folder, not the launcher's
+    $runtimeDir = Join-Path $StageDir $PrivateDotNetRuntimeFolder
+    $relativeRuntime = if (Test-Path (Join-Path $runtimeDir $PrivateDotNetRuntimeMarker)) {
+        [System.IO.Path]::GetRelativePath((Split-Path -Parent $dll), $runtimeDir)
+    }
+    $appHostTemplate = Join-Path $StageDir 'apphost-template.exe'
+    try {
+        Expand-AppHostTemplate $appHostTemplate $CacheDir
+        Write-DotNetAppHost -Template $appHostTemplate -Exe $exe -AppAssembly $dll -SdkProjectDir $SdkProjectDir `
+            -RelativeRuntime $relativeRuntime -WindowsGui $false
+    }
+    finally { Remove-Item $appHostTemplate -ErrorAction SilentlyContinue }
 }
 
 <#

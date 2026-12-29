@@ -488,7 +488,7 @@ namespace pwiz.Osprey.IO
                     interner.Intern(parsed.ModifiedSequence),
                     (byte)parsed.Charge, parsed.PrecursorMz, parsed.RetentionTime);
                 _refSpectraIds.Add(parsed.RefId);
-                entry.Modifications = InternModificationNames(parsed.Modifications, interner);
+                entry.Modifications = interner.InternModifications(parsed.Modifications);
                 // RELEASED, not empty, for a spectrum the retain set skipped: the state a load of
                 // everything followed by LibraryFragmentRelease leaves, tripwire included (see
                 // LibraryEntry.ReleaseSpectrum).
@@ -519,22 +519,11 @@ namespace pwiz.Osprey.IO
             {
                 var entry = entries[i];
                 // The lookup is empty for a spectrum without a protein, which keeps its default.
-                var accessions = proteins[_refSpectraIds[i]].Select(interner.Intern).ToArray();
+                var accessions = interner.InternToArray(proteins[_refSpectraIds[i]].ToArray());
                 if (accessions.Length > 0)
                     entry.ProteinIds = accessions;
             }
             _proteins.Stop();
-        }
-
-        /// <summary>
-        /// Intern each modification's <see cref="Modification.Name"/>, in place; the array is
-        /// this load's own until the entry is published. Only string identity changes.
-        /// </summary>
-        private static Modification[] InternModificationNames(Modification[] mods, LibraryStringInterner interner)
-        {
-            foreach (var m in mods)
-                m.Name = interner.Intern(m.Name);
-            return mods;
         }
 
         /// <summary>

@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using pwiz.Common.Controls;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Controls.Graphs
 {

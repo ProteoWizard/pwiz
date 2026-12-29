@@ -25,7 +25,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Model.Lib.AlphaPeptDeep;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -49,7 +49,7 @@ namespace pwiz.Skyline.SettingsUI
 
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             ReloadGrid(_list.FirstOrDefault());
         }
 

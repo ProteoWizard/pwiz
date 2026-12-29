@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on Carafe (https://github.com/maccoss/carafe) src/main/resources/py/v2/models.py,
  *   itself extracted from AlphaPeptDeep peptdeep/model/building_block.py
@@ -24,6 +25,7 @@
 
 using System;
 using pwiz.CarafeSharp.Core;
+using TorchSharp;
 using TorchSharp.Modules;
 using TorchSharp.Utils;
 using static TorchSharp.torch;
@@ -48,10 +50,16 @@ namespace pwiz.CarafeSharp.Models.Modules
             // Every temporary is held until the native call that reads it returns: TorchSharp passes raw handles, so an
             // unreferenced temporary's finalizer could free it mid-call (as in PthReader).
             using (no_grad())
-            using (var positions = arange(maxLength))
+            using (Scalar start = 0)
+            using (Scalar length = maxLength)
+            using (Scalar unitStep = 1)
+            using (Scalar width = outFeatures)
+            using (Scalar pairStep = 2)
+            using (var positions = arange(start, length, unitStep))
             using (var position = positions.unsqueeze(1))
-            using (var steps = arange(0, outFeatures, 2))
-            using (var scaled = steps * (-Math.Log(maxLength) / outFeatures))
+            using (var steps = arange(start, width, pairStep))
+            using (Scalar scale = -Math.Log(maxLength) / outFeatures)
+            using (var scaled = steps * scale)
             using (var divTerm = exp(scaled))
             using (var angles = position * divTerm)
             using (var sines = sin(angles))
@@ -66,7 +74,8 @@ namespace pwiz.CarafeSharp.Models.Modules
 
         public override Tensor forward(Tensor x)
         {
-            return x + _pe[TensorIndex.Colon, TensorIndex.Slice(0, x.shape[1]), TensorIndex.Colon];
+            using Scalar alpha = 1;
+            return x.add(_pe[TensorIndex.Colon, TensorIndex.Slice(0, x.shape[1]), TensorIndex.Colon], alpha);
         }
     }
 
@@ -133,7 +142,9 @@ namespace pwiz.CarafeSharp.Models.Modules
             long instruments = PeptdeepConstants.MAX_INSTRUMENT_NUM;
             var instrument = metaFeatures.narrow(1, 0, instruments);
             var acquisition = metaFeatures.narrow(1, instruments, metaFeatures.shape[1] - instruments);
-            var meta = _nn.call(cat(new[] { instrument, nces }, 1)) + _acquisitionNn.call(acquisition);
+            using Scalar alpha = 1;
+            var instrumentMeta = _nn.call(cat(new[] { instrument, nces }, 1));
+            var meta = instrumentMeta.add(_acquisitionNn.call(acquisition), alpha);
             return cat(new[] { meta, charges }, 1);
         }
     }

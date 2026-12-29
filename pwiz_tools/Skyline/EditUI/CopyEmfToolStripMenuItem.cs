@@ -24,7 +24,7 @@ using pwiz.Common.SystemUtil.PInvoke;
 using ZedGraph;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.EditUI
 {

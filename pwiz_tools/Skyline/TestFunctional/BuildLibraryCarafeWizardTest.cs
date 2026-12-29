@@ -32,9 +32,9 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.AlphaPeptDeep;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -107,8 +107,8 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 // The model list starts with the pretrained models alone
-                Settings.Default.CarafeModelList.Clear();
-                Settings.Default.CarafeModelList.AddDefaults();
+                Settings.Default.CarafeModelList = Settings.Default.CarafeModelList.ChangeClear();
+                Settings.Default.CarafeModelList = Settings.Default.CarafeModelList.ChangeAddDefaults();
             });
 
             string fastaPath = TestFilesDir.GetTestPath("stellar-subset-proteins.fasta");
@@ -297,7 +297,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(OspreyHelpers.GetLibraryModelPath(libraryPath), builder.TunedModelPath);
             AssertEx.Contains(OspreyHelpers.BuildCommandLine(builder.TuningConfig), OspreyHelpers.ARG_PREFIX + @"verbose");
             WaitForClosedForm<BuildLibraryDlg>();
-            WaitForCondition(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(TUNED_LIBRARY_NAME));
+            WaitForConditionUI(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(TUNED_LIBRARY_NAME));
             AssertEx.FileExists(libraryPath);
             // The document's proteins reach the library, as a FASTA's do on Osprey's own route
             AssertLibraryProteins(libraryPath, SkylineWindow.Document);
@@ -402,7 +402,7 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.IsTrue(buildLibraryDlg.CarafeModel.IsDefault);
                 // The list's model is offered by name, with what it was trained on
                 AssertEx.Contains(models.GetDisplayName(models[1]), SAVED_MODEL_NAME, choice.Instrument,
-                    string.Format(SettingsUIResources.CarafeModelChoice_GetDetails__0__min_gradient,
+                    string.Format(LibResources.CarafeModelChoice_GetDetails__0__min_gradient,
                         choice.GradientMinutes.Value.ToString(@"0.#", LocalizationHelper.CurrentCulture)));
                 buildLibraryDlg.CarafeModel = models[1];
                 AssertEx.AreEqual(SAVED_MODEL_NAME, buildLibraryDlg.CarafeModel.Name);
@@ -419,7 +419,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.IsFalse(builder.IsTuning);
             AssertEx.AreEqual(tunedModelPath, builder.CarafeModelPath);
             WaitForClosedForm<BuildLibraryDlg>();
-            WaitForCondition(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(SAVED_LIBRARY_NAME));
+            WaitForConditionUI(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(SAVED_LIBRARY_NAME));
             AssertEx.FileExists(libraryPath);
             AssertEx.IsFalse(File.Exists(OspreyHelpers.GetLibraryModelPath(libraryPath)), @"a build with a saved model wrote a model");
             RunUI(() => peptideSettings.PickedLibraries = new[] { SAVED_LIBRARY_NAME });
@@ -548,7 +548,7 @@ namespace pwiz.SkylineTestFunctional
                 @"an entrapment peptide placed in a target protein carries a label that is not a target protein's: " +
                 string.Join(@", ", inTargets.Select(p => p.Value).Where(v => !proteinAccessions.Contains(Accession(v))).Take(3)));
             WaitForClosedForm<BuildLibraryDlg>();
-            WaitForCondition(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(FASTA_LIBRARY_NAME));
+            WaitForConditionUI(OspreySearchTest.SEARCH_TIMEOUT_MILLIS, () => peptideSettings.AvailableLibraries.Contains(FASTA_LIBRARY_NAME));
             AssertEx.FileExists(libraryPath);
             // The FASTA's proteins reach the library; an entrapment peptide links to its label's
             // proteins, flagged as entrapment either way, and a decoy to its target's with the decoy prefix

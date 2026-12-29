@@ -17,8 +17,9 @@
  * limitations under the License.
  */
 
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -41,9 +42,13 @@ namespace pwiz.SkylineTest
             AssertEx.DeserializeNoError<Server>("<server uri=\"" + validPanoramaServer + "\" />", checkAgainstSkylineSchema:false);
             AssertEx.DeserializeNoError<Server>("<server uri=\"" + validPanoramaServer + "\" " +
                                                 "username=\"\" password=\"\" />", checkAgainstSkylineSchema: false);
-            AssertEx.DeserializeNoError<Server>("<server uri=\"" + validPanoramaServer + "\" " +
-                                                "username=\"testuser3@panorama.org\" " +
-                                                "password=\"testuser3\" />", checkAgainstSkylineSchema: false);
+            // Writing it back encrypts the password, which only Windows can (DPAPI)
+            if (OperatingSystem.IsWindows())
+            {
+                AssertEx.DeserializeNoError<Server>("<server uri=\"" + validPanoramaServer + "\" " +
+                                                    "username=\"testuser3@panorama.org\" " +
+                                                    "password=\"testuser3\" />", checkAgainstSkylineSchema: false);
+            }
 
             // Failures
             AssertEx.DeserializeError<Server>("<server />");

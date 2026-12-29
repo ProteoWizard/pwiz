@@ -94,7 +94,7 @@ RestartIfNeededByRun=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "addtopath";  Description: "Add Osprey to the PATH (so ""osprey"" works in any command prompt)"; \
+Name: "addtopath";  Description: "Add Osprey to the PATH, in place of any other installed Osprey (so ""osprey"" works in any command prompt)"; \
     GroupDescription: "Command line:"
 Name: "startmenu";  Description: "Add &Start Menu shortcuts (Osprey command prompt, documentation)"; \
     GroupDescription: "Start Menu shortcuts:"
@@ -126,93 +126,38 @@ Root: HKA; Subkey: "Software\University of Washington\Osprey"; \
     ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; \
     Flags: uninsdeletevalue uninsdeletekeyifempty; Check: not IsVersionedInstall
 
+; The PATH edits the "addtopath" task makes; see the file for how.
+#include "..\..\..\scripts\installer\common\EnvPath.iss"
+
 [Code]
-{ ----- PATH -----
-  Per-user installs edit HKCU\Environment, per-machine installs the system
-  environment key. Values are REG_EXPAND_SZ, read unexpanded and written back
-  unexpanded so existing %VAR% entries survive. Entries are compared without a
-  trailing backslash and case-insensitively. }
-
-function EnvRootKey(): Integer;
-begin
-  if IsAdminInstallMode then
-    Result := HKEY_LOCAL_MACHINE
-  else
-    Result := HKEY_CURRENT_USER;
-end;
-
-function EnvSubKey(): String;
-begin
-  if IsAdminInstallMode then
-    Result := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
-  else
-    Result := 'Environment';
-end;
-
-function EnvPathWithout(const Paths, Dir: String): String;
+{ Takes every other installed Osprey, standard or version-specific, off the PATH this
+  install edits, so that the one being added is the "osprey" a command prompt finds:
+  EnvAddPath adds to the end, where an older entry would otherwise stay in front. Only
+  the installs registered where this one is (per-user or per-machine) are found, and
+  only that PATH is edited; a per-machine entry stays ahead of any per-user one. }
+procedure RemoveOtherInstallsFromPath();
 var
-  Rest, Entry: String;
-  P: Integer;
+  UninstallKey, Dir: String;
+  Names: TArrayOfString;
+  I: Integer;
 begin
-  Result := '';
-  Rest := Paths;
-  while Rest <> '' do
-  begin
-    P := Pos(';', Rest);
-    if P = 0 then
-    begin
-      Entry := Rest;
-      Rest := '';
-    end
-    else
-    begin
-      Entry := Copy(Rest, 1, P - 1);
-      Delete(Rest, 1, P);
-    end;
-    if (Entry <> '') and (CompareText(RemoveBackslash(Entry), RemoveBackslash(Dir)) <> 0) then
-    begin
-      if Result <> '' then
-        Result := Result + ';';
-      Result := Result + Entry;
-    end;
-  end;
-end;
-
-procedure EnvAddPath(const Dir: String);
-var
-  Paths: String;
-begin
-  if not RegQueryStringValue(EnvRootKey(), EnvSubKey(), 'Path', Paths) then
-    Paths := '';
-  Paths := EnvPathWithout(Paths, Dir);
-  if Paths <> '' then
-    Paths := Paths + ';';
-  Paths := Paths + Dir;
-  if RegWriteExpandStringValue(EnvRootKey(), EnvSubKey(), 'Path', Paths) then
-    Log('Added to PATH: ' + Dir)
-  else
-    Log('Failed to add to PATH: ' + Dir);
-end;
-
-procedure EnvRemovePath(const Dir: String);
-var
-  Paths, Trimmed: String;
-begin
-  if not RegQueryStringValue(EnvRootKey(), EnvSubKey(), 'Path', Paths) then
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  if not RegGetSubkeyNames(HKA, UninstallKey, Names) then
     Exit;
-  Trimmed := EnvPathWithout(Paths, Dir);
-  if Trimmed = Paths then
-    Exit;
-  if RegWriteExpandStringValue(EnvRootKey(), EnvSubKey(), 'Path', Trimmed) then
-    Log('Removed from PATH: ' + Dir)
-  else
-    Log('Failed to remove from PATH: ' + Dir);
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if (Pos(Uppercase('{#AppBaseId}'), Uppercase(Names[I])) = 1) and
+       RegQueryStringValue(HKA, UninstallKey + '\' + Names[I], 'Inno Setup: App Path', Dir) and
+       (Dir <> '') then
+      EnvRemovePath(Dir);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
+  begin
+    RemoveOtherInstallsFromPath();
     EnvAddPath(ExpandConstant('{app}'));
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

@@ -21,8 +21,8 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,6 +30,7 @@ using System.Linq;
 using System.Text;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
@@ -233,18 +234,19 @@ namespace pwiz.Skyline.ToolsUI
                     {
                         if (!toolDesc.CallArgsCollector(parent, args, reportReader, startInfo))
                         {
-                            // The tool will not run, so nothing will read its input report
-                            if (reportCsvPath != null)
-                            {
-                                reportReader.Dispose();
-                                FileEx.SafeDelete(reportCsvPath, true);
-                                toolDesc.ReportTempPath_toDelete = null;
-                            }
+                            DeleteUnreadReport(toolDesc, reportReader, reportCsvPath);
                             return;
                         }
                     }
 
 
+                    startInfo.UseShellExecute = false;
+                    // Outside the try below, so that a failed download is not reported as a tool to reconfigure
+                    if (!new ToolDotNetRuntimes().PrepareToStart(startInfo, progressMonitor))
+                    {
+                        DeleteUnreadReport(toolDesc, reportReader, reportCsvPath);
+                        return;
+                    }
                     Process p = new Process { StartInfo = startInfo };
                     if (toolDesc.OutputToImmediateWindow)
                     {
@@ -275,8 +277,6 @@ namespace pwiz.Skyline.ToolsUI
                     }
                     try
                     {
-                        p.StartInfo.UseShellExecute = false;
-                        new PrivateDotNetRuntime().ShareWith(p.StartInfo);
                         p.Start();
                         if (toolDesc.OutputToImmediateWindow)
                         {
@@ -349,6 +349,18 @@ namespace pwiz.Skyline.ToolsUI
                 //                    ReportTempPath_toDelete = null;
                 //                }  
             }
+        }
+
+        /// <summary>
+        /// Deletes the input report of a tool that will not run, since nothing will read it.
+        /// </summary>
+        private static void DeleteUnreadReport(ToolDescription toolDesc, TextReader reportReader, string reportCsvPath)
+        {
+            if (reportCsvPath == null)
+                return;
+            reportReader.Dispose();
+            FileEx.SafeDelete(reportCsvPath, true);
+            toolDesc.ReportTempPath_toDelete = null;
         }
 
         private static bool CallArgsCollector(this ToolDescription toolDesc, Control parent, string args, TextReader reportReader, ProcessStartInfo startInfo)

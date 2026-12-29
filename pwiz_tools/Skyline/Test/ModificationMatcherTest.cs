@@ -25,8 +25,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -241,7 +241,7 @@ namespace pwiz.SkylineTest
             {
                 var libkeyModMatcher = new LibKeyModificationMatcher();
                 var anlLibSpec = new BiblioSpecLiteSpec("ANL_Combo", TestFilesDir.GetTestPath("ANL_Combined.blib"));
-                var yeastLibSpec = new BiblioSpecLiteSpec("Yeast", TestFilesDir.GetTestPath("Yeast_atlas_small.blib"));
+                var yeastLibSpec = new BiblioSpecLiteSpec("Yeast", TestFilesDir.GetTestPath("Yeast_Atlas_small.blib"));
                 modMatchDocContainer.ChangeLibSpecs(new[] { anlLibSpec, yeastLibSpec });
                 var docLibraries = modMatchDocContainer.Document.Settings.PeptideSettings.Libraries.Libraries;
                 int anlLibIndex = docLibraries.IndexOf(library => Equals(library.Name, anlLibSpec.Name));

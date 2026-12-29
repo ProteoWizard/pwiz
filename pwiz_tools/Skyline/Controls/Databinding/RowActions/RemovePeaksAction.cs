@@ -21,7 +21,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
@@ -33,7 +32,7 @@ using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using Transition = pwiz.Skyline.Model.Transition;
 
 namespace pwiz.Skyline.Controls.Databinding.RowActions
@@ -198,8 +197,8 @@ namespace pwiz.Skyline.Controls.Databinding.RowActions
 
             public override IEnumerable<Result> GetSelectedResults(BoundDataGridView dataGridView)
             {
-                var rowItemValues = RowItemValues.FromDataGridView(typeof(PeptideResult), dataGridView);
-                foreach (var rowItem in rowItemValues.GetSelectedRowItems(dataGridView))
+                var rowItemValues = dataGridView.GetRowItemValues(typeof(PeptideResult));
+                foreach (var rowItem in dataGridView.GetSelectedRowItems())
                 {
                     foreach (var result in rowItemValues.GetRowValues(rowItem).Cast<Result>())
                     {
@@ -267,8 +266,8 @@ namespace pwiz.Skyline.Controls.Databinding.RowActions
 
             public override IEnumerable<Result> GetSelectedResults(BoundDataGridView dataGridView)
             {
-                var rowItemValues = RowItemValues.FromDataGridView(typeof(TransitionResult), dataGridView);
-                foreach (var rowItem in rowItemValues.GetSelectedRowItems(dataGridView))
+                var rowItemValues = dataGridView.GetRowItemValues(typeof(TransitionResult));
+                foreach (var rowItem in dataGridView.GetSelectedRowItems())
                 {
                     foreach (var result in rowItemValues.GetRowValues(rowItem).Cast<Result>())
                     {
@@ -320,8 +319,8 @@ namespace pwiz.Skyline.Controls.Databinding.RowActions
 
             public override IEnumerable<Result> GetSelectedResults(BoundDataGridView dataGridView)
             {
-                var rowItemValues = RowItemValues.FromDataGridView(typeof(PrecursorResult), dataGridView);
-                foreach (var rowItem in rowItemValues.GetSelectedRowItems(dataGridView))
+                var rowItemValues = dataGridView.GetRowItemValues(typeof(PrecursorResult));
+                foreach (var rowItem in dataGridView.GetSelectedRowItems())
                 {
                     foreach (var result in rowItemValues.GetRowValues(rowItem).Cast<Result>())
                     {

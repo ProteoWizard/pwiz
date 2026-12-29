@@ -155,20 +155,27 @@ public sealed class MzxmlWriter
 
         WriteMsRun(msd, w);
 
-        w.Flush();
-        long indexOffset = _stream!.BytesWritten;
         if (Indexed && _scanOffsets!.Count > 0)
         {
+            // <indexOffset> names the '<' of <index>. XmlWriter writes the indent before a start
+            // tag only together with the tag, so the byte count after a Flush here would name
+            // that indent; capture the tag's '<' instead.
+            w.Flush();
+            _stream!.ResetLastLt();
             WriteIndex(w);
+            w.Flush();
+            long indexOffset = _stream.LastLtPos;
             w.WriteStartElement("indexOffset");
             w.WriteString(indexOffset.ToString(CultureInfo.InvariantCulture));
             w.WriteEndElement();
         }
 
-        // Cpp always emits <sha1>, even without an index. Snapshot SHA-1 of bytes written so far,
-        // stop hashing, then emit the hex digest.
+        // Cpp always emits <sha1>, even without an index. The SHA-1 covers the file up to and
+        // including the open tag <sha1>, its '>' too. XmlWriter holds that '>' back until the
+        // content arrives, so add it to the hash, which then stops, and emit the hex digest.
         w.WriteStartElement("sha1");
         w.Flush();
+        _stream!.AppendToHash(">"u8);
         byte[] digest = _stream.GetCurrentHash();
         _stream.StopHashing();
         w.WriteString(ToHex(digest));

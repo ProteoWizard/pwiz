@@ -24,7 +24,7 @@ namespace pwiz.Osprey.Core
 {
     /// <summary>
     /// Medians by selection rather than sorting: Hoare's FIND, as in Skyline's
-    /// <c>QNthItem</c> (pwiz.Skyline.Util), specialized for doubles in a span.
+    /// <c>QNthItem</c> (pwiz.Skyline.Model.Util), specialized for doubles in a span.
     ///
     /// <para>The pivot is the value at the target index, so the time is linear on average for
     /// values in random order but can grow toward quadratic for adversarial orderings (a

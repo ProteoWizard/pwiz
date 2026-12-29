@@ -79,7 +79,7 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file (default: on). With {1}, nothing is written and each data file is read again where its spectra are needed: slower, and needing more memory, since each file&apos;s spectra are held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files&apos; size. A cache that already exists is read either way. See also {2}..
+        ///   Looks up a localized string similar to Whether to write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file. With {2}, the default, nothing is written and each data file is read again where its spectra are needed, with each file&apos;s spectra held in memory while it is scored, and with no cache on disk, which for Astral data is about 70% of the data files&apos; size. With {1}, every data file&apos;s cache is written, which makes the first search slower and later searches of the same files with several files in parallel a little faster. A cache that already exists is read either way. See also {3}..
         /// </summary>
         public static string _spectra_cache {
             get {
@@ -111,6 +111,24 @@ namespace pwiz.Osprey {
         public static string _decoy_pairing_manifest {
             get {
                 return ResourceManager.GetString("_decoy_pairing_manifest", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to How a decoy is made from its target: {1} (the default) reverses all but the C-terminal residue....
+        /// </summary>
+        public static string _decoy_method {
+            get {
+                return ResourceManager.GetString("_decoy_method", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Decoy method.
+        /// </summary>
+        public static string _decoy_method_property {
+            get {
+                return ResourceManager.GetString("_decoy_method_property", resourceCulture);
             }
         }
         
@@ -863,6 +881,33 @@ namespace pwiz.Osprey {
         public static string _verbose_property {
             get {
                 return ResourceManager.GetString("_verbose_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Ask now whether a newer version of Osprey has been published, say which, and exit. A released copy also says so after a run at a terminal, from a check it makes about once a day.
+        /// </summary>
+        public static string _check_for_updates {
+            get {
+                return ResourceManager.GetString("_check_for_updates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Install the newer version when one has been published, and exit: download its installer, check that it is signed by the publisher of this program, and start it. A copy unpacked from a zip file is told where the newer one is.
+        /// </summary>
+        public static string _update {
+            get {
+                return ResourceManager.GetString("_update", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn off, or back on, the notice of a newer version and the checks behind it, for this user, and exit.
+        /// </summary>
+        public static string _update_notice {
+            get {
+                return ResourceManager.GetString("_update_notice", resourceCulture);
             }
         }
         

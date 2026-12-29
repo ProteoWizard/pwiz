@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -28,7 +29,7 @@ using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestData.Results
@@ -272,11 +273,15 @@ namespace pwiz.SkylineTestData.Results
                 listCachePaths.AddRange(doc.Settings.MeasuredResults.CachePaths);
                 // Should only have one cache file at this point
                 Assert.AreEqual(1, listCachePaths.Count);
-                foreach (var cachePath in listCachePaths)
+                // Only Windows refuses to delete a file that is open
+                if (OperatingSystem.IsWindows())
                 {
-                    // Attempting to delete should throw
-                    string path = cachePath;
-                    AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(path));
+                    foreach (var cachePath in listCachePaths)
+                    {
+                        // Attempting to delete should throw
+                        string path = cachePath;
+                        AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(path));
+                    }
                 }
             }
 

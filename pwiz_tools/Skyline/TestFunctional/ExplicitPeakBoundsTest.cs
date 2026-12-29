@@ -19,10 +19,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Common.Database.NHibernate;
+using pwiz.Common.Database;
 using pwiz.Common.PeakFinding;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
@@ -80,9 +79,7 @@ namespace pwiz.SkylineTestFunctional
         private ILookup<String, PeakBounds> ReadPeakBounds(string blibFile)
         {
             var entries = new List<Tuple<string, PeakBounds>>();
-            using (var connection = new SQLiteConnection(
-                SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(blibFile).ToString())
-                .OpenAndReturn())
+            using (var connection = SqliteOperations.OpenConnection(blibFile))
             {
                 using (var cmd = connection.CreateCommand())
                 {

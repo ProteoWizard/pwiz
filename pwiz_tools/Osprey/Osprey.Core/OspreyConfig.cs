@@ -158,8 +158,38 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public double ReconciliationCompactionFdr { get; set; } = 0.01;
 
-        /// <summary>Decoy generation method.</summary>
-        public DecoyMethod DecoyMethod { get; set; } = DecoyMethod.Reverse;
+        /// <summary>
+        /// The method for the decoys <c>DecoyGenerator</c> makes in memory when none is set. A
+        /// generated decoy keeps its target's fragment intensities, which stay close to a
+        /// prediction for the decoy's own sequence only while most residues stay in place: a
+        /// swap leaves them nearer than a reversal does.
+        /// </summary>
+        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Swap;
+
+        /// <summary>
+        /// The method for the decoys a <c>--fasta</c> library build predicts when none is set.
+        /// Their spectra are predicted like the targets', so the reversal needs no help.
+        /// </summary>
+        public const DecoyMethod DEFAULT_LIBRARY_BUILD_DECOY_METHOD = DecoyMethod.Reverse;
+
+        /// <summary>
+        /// Decoy generation method for the decoys <c>DecoyGenerator</c> makes in memory from a
+        /// library's targets. A <c>--fasta</c> library build reads <see cref="LibraryBuildDecoyMethod"/>.
+        /// </summary>
+        public DecoyMethod DecoyMethod { get; set; } = DEFAULT_DECOY_METHOD;
+
+        /// <summary>
+        /// Decoy generation method for the decoys a <c>--fasta</c> library build predicts:
+        /// <see cref="DecoyMethod"/> when <c>--decoy-method</c> was given, otherwise the build's
+        /// own default.
+        /// </summary>
+        public DecoyMethod LibraryBuildDecoyMethod => DecoyMethodGiven ? DecoyMethod : DEFAULT_LIBRARY_BUILD_DECOY_METHOD;
+
+        /// <summary>
+        /// True when <c>--decoy-method</c> was given, which a library that supplies its own
+        /// decoys refuses.
+        /// </summary>
+        public bool DecoyMethodGiven { get; set; }
 
         /// <summary>
         /// Whether library already contains decoys. When true (or when
@@ -351,6 +381,22 @@ namespace pwiz.Osprey.Core
         public bool ModelDiagnostics { get; set; }
 
         /// <summary>
+        /// --check-for-updates, --update or --update-notice: a command of its own about a newer
+        /// published version of Osprey, which runs and exits with no search. Null for a run.
+        /// </summary>
+        public OspreyUpdateCommand? UpdateCommand { get; set; }
+        /// <summary>
+        /// The argument of <see cref="UpdateCommand"/> as typed, when other arguments came
+        /// with it, which it refuses. Null when it is alone, as it must be.
+        /// </summary>
+        public string UpdateCommandNotAlone { get; set; }
+        /// <summary>
+        /// What else was on the command line when <see cref="UpdateCommandNotAlone"/> is set,
+        /// for the message that refuses it.
+        /// </summary>
+        public IList<string> UpdateCommandOtherArguments { get; set; }
+
+        /// <summary>
         /// --keep-scores-parquet: also write each run's features - every scalar and feature
         /// column - beside its stub scores parquet, <c>&lt;stem&gt;.features.parquet</c> from the
         /// first pass and <c>&lt;stem&gt;.features-reconciled.parquet</c> from the second, so a
@@ -450,12 +496,13 @@ namespace pwiz.Osprey.Core
 
         /// <summary>
         /// Write each input's <c>.spectra.bin</c> the first time it is read, for the second-pass
-        /// re-score and later searches to read (<c>--spectra-cache on</c>, the default). Off, no cache
-        /// is written: per-file scoring and the re-score each read the input itself, trading run time
-        /// for disk. A cache that already exists is read either way. Not in the search hash: the
-        /// output is the same.
+        /// re-score and later searches to read (<c>--spectra-cache on</c>). Off, the default, no cache
+        /// is written: per-file scoring and the re-score each read the input itself, which with one
+        /// reader ahead of the lanes (<c>SpectraPrefetcher</c>) measured as fast as reading the caches
+        /// on one file lane, and faster than a first run that writes them. A cache that already
+        /// exists is read either way. Not in the search hash: the output is the same.
         /// </summary>
-        public bool SpectraCache { get; set; } = true;
+        public bool SpectraCache { get; set; }
 
         /// <summary>
         /// Protein-level FDR threshold. Optional on the command line
@@ -712,20 +759,28 @@ namespace pwiz.Osprey.Core
         /// per access; it reads this config's hash-affecting fields at call
         /// time, preserving the historical behavior of the former instance
         /// methods. The hash recipes live on <see cref="SearchIdentity"/>
-        /// and MUST stay byte-identical with Rust.
+        /// and MUST stay byte-identical with Rust for the settings Rust has. Generated decoys
+        /// default to <see cref="DecoyMethod.Swap"/>, which Rust lacks, so a comparison with
+        /// Rust passes <c>--decoy-method reverse</c>.
         /// </summary>
         public SearchIdentity Identity => new SearchIdentity(this);
     }
 
     /// <summary>
-    /// Method used to generate decoy sequences.
-    /// Maps to osprey-core/src/types.rs DecoyMethod.
+    /// Method used to generate decoy sequences. Derived from osprey-core/src/types.rs
+    /// DecoyMethod; Rust's Shuffle, never implemented here, is gone, and Swap is Osprey's own.
     /// </summary>
     public enum DecoyMethod
     {
         Reverse,
-        Shuffle,
-        FromLibrary
+        FromLibrary,
+        /// <summary>
+        /// Exchange the 2nd and penultimate residues (the positions DIA-NN mutates), keeping
+        /// the composition and so the precursor m/z. An option (<c>--decoy-method swap</c>) while
+        /// it is tested more widely: on SEA-AD, 82 files, it read 1.38% entrapment FDP at q 1%
+        /// against 2.34% for <see cref="Reverse"/>.
+        /// </summary>
+        Swap
     }
 
     /// <summary>
@@ -741,8 +796,8 @@ namespace pwiz.Osprey.Core
                 return new[]
                 {
                     OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_reverse_sequence,
-                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence,
-                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied,
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence
                 };
             }
         }
@@ -911,5 +966,20 @@ namespace pwiz.Osprey.Core
         /// non-overlapping run is searched as acquired.
         /// </summary>
         auto,
+    }
+
+    /// <summary>
+    /// What a command line asks about a newer published version of Osprey.
+    /// </summary>
+    public enum OspreyUpdateCommand
+    {
+        /// <summary>--check-for-updates: ask now and say.</summary>
+        check,
+        /// <summary>--update: install the newer version.</summary>
+        install,
+        /// <summary>--update-notice=on</summary>
+        notice_on,
+        /// <summary>--update-notice=off</summary>
+        notice_off,
     }
 }

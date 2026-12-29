@@ -22,16 +22,18 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.PanoramaClient;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -296,22 +298,46 @@ namespace pwiz.SkylineTest
             // Test ArgumentException.
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(null));
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("")); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("   ")); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("<path with illegal chars>")); // Not L10N
+            // Only Windows refuses a blank file name or these characters in one
+            if (OperatingSystem.IsWindows())
+            {
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("   ")); // Not L10N
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("<path with illegal chars>")); // Not L10N
+            }
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(null, true));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("", true)); // Not L10N
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("   ", true)); // Not L10N
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("<path with illegal chars>", true)); // Not L10N
 
             // Test DirectoryNotFoundException.
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(@"c:\blah-blah-blah\blah.txt")); // Not L10N
-            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(@"c:\blah-blah-blah\blah.txt", true)); // Not L10N
+            // The Temp path, which Wine deletes from without an error, is only for other systems,
+            // where c:\ is not a rooted path
+            var missingFolderFile = OperatingSystem.IsWindows()
+                ? @"c:\blah-blah-blah\blah.txt"
+                : Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
+            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(missingFolderFile));
+            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(missingFolderFile, true));
 
             // Test PathTooLongException.
             var pathTooLong = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "xxxxxxxxxx"); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
+            // Wine accepts a file name this long, and deleting a file that does not exist is not an error
+            if (!Install.IsRunningOnWine)
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(pathTooLong, true));
 
+            // Only Windows refuses to delete a file that is open or read-only
+            if (OperatingSystem.IsWindows())
+            {
+                VerifySafeDeleteRefusesBusyAndReadOnlyFiles();
+            }
+
+            var directory = Environment.CurrentDirectory;
+            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(directory));
+            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(directory, true));
+        }
+
+        private void VerifySafeDeleteRefusesBusyAndReadOnlyFiles()
+        {
             // Test IOException.
             TestContext.EnsureTestResultsDir();
             string busyFile = TestContext.GetTestResultsPath("TestBusyDelete.txt"); // Not L10N
@@ -332,10 +358,6 @@ namespace pwiz.SkylineTest
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(readOnlyFile, true));
             fileInfo.IsReadOnly = false;
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(readOnlyFile));
-
-            var directory = Environment.CurrentDirectory;
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(directory));
-            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(directory, true));
         }
 
         /// <summary>
@@ -581,6 +603,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestIsTempZipFolder()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Windows Explorer extracts a zipped document into Temp\Temp1_<name>.zip");
+                return;
+            }
             string zipFileName;
             Assert.IsTrue(DirectoryEx.IsTempZipFolder(@"C:\Users\skylinedev\AppData\Local\Temp\Temp1_TargetedMSMS_2.zip\TargetedMSMS\Low Res\BSA_Protea_label_free_meth3.sky", out zipFileName));
             Assert.AreEqual("TargetedMSMS_2.zip", zipFileName);
@@ -625,45 +652,49 @@ namespace pwiz.SkylineTest
                 // NOTE: This takes seconds because the cleanup code uses TryTwice()
                 const string fileName = "DocWithLibrary.sky";
                 string filePath = testFilesDir.GetTestPath(fileName);
-                using (new StreamReader(filePath))
+                // Only Windows keeps a file that is open from being deleted
+                if (OperatingSystem.IsWindows())
                 {
-                    // Test the code that names the process locking a file
-                    try
+                    using (new StreamReader(filePath))
                     {
-                        var names = string.Join(@", ", FileLockingProcessFinder.GetProcessesUsingFile(filePath).Select(p => p.ProcessName));
-                        AssertEx.Contains(names, Process.GetCurrentProcess().ProcessName);
-                    }
-                    catch
-                    {
-                        // ignored - the mechanism behind FileLockingProcessFinder may not be supported, probably due to insufficient permissions
-                    }
-
-                    // Test our post-test cleanup code's handling of a locked file
-                    if (!Install.IsRunningOnWine)
-                    {
-                        DesiredCleanupLevel = DesiredCleanupLevel.none; // Folders renamed
-                        AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
-                        DesiredCleanupLevel = DesiredCleanupLevel.all;  // Folders deleted
-                        AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
-                        
-                        // Test FileLockingProcessFinder utility
-                        VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.FullPath, filePath);
-                        
-                        // Make sure it works recursively
-                        var subfolderPath = testFilesDir.GetTestPath(@"sub1\sub2\sub3");
-                        Directory.CreateDirectory(subfolderPath);
-                        var filePathDeep = Path.Combine(subfolderPath, "lock.txt");
-                        File.WriteAllText(filePathDeep, @"test");
-                        using (new StreamReader(filePathDeep))
+                        // Test the code that names the process locking a file
+                        try
                         {
-                            VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.GetTestPath("sub1"), filePathDeep);
+                            var names = string.Join(@", ", FileLockingProcessFinder.GetProcessesUsingFile(filePath).Select(p => p.ProcessName));
+                            AssertEx.Contains(names, Process.GetCurrentProcess().ProcessName);
+                        }
+                        catch
+                        {
+                            // ignored - the mechanism behind FileLockingProcessFinder may not be supported, probably due to insufficient permissions
+                        }
+
+                        // Test our post-test cleanup code's handling of a locked file
+                        if (!Install.IsRunningOnWine)
+                        {
+                            DesiredCleanupLevel = DesiredCleanupLevel.none; // Folders renamed
+                            AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
+                            DesiredCleanupLevel = DesiredCleanupLevel.all;  // Folders deleted
+                            AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
+                        
+                            // Test FileLockingProcessFinder utility
+                            VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.FullPath, filePath);
+                        
+                            // Make sure it works recursively
+                            var subfolderPath = testFilesDir.GetTestPath(@"sub1\sub2\sub3");
+                            Directory.CreateDirectory(subfolderPath);
+                            var filePathDeep = Path.Combine(subfolderPath, "lock.txt");
+                            File.WriteAllText(filePathDeep, @"test");
+                            using (new StreamReader(filePathDeep))
+                            {
+                                VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.GetTestPath("sub1"), filePathDeep);
+                            }
                         }
                     }
-                }
 
-                if (!Install.IsRunningOnWine)
-                {
-                    VerifyAccessDeniedNamesTheLockingProcess(filePath);
+                    if (!Install.IsRunningOnWine)
+                    {
+                        VerifyAccessDeniedNamesTheLockingProcess(filePath);
+                    }
                 }
 
                 // Now test successful cleanup
@@ -688,6 +719,7 @@ namespace pwiz.SkylineTest
         /// when it is deleted or replaced - which is what an overwriting unzip does, and how the
         /// crux tool extraction fails. Both must name the process holding the file.
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static void VerifyAccessDeniedNamesTheLockingProcess(string filePath)
         {
             // The message shape .NET uses for access-denied, with the path it could not replace
@@ -723,6 +755,7 @@ namespace pwiz.SkylineTest
             }
         }
 
+        [SupportedOSPlatform("windows")]
         private static void VerifyDeleteDirectoryWithFileLockingDetails(string dirPath, string lockedFile)
         {
             // NB: We really do not want to see the error "was locked but has since been deleted"
@@ -765,9 +798,93 @@ namespace pwiz.SkylineTest
             var ips = new ImportPeptideSearch();
             ips.SpectrumSourceFiles.Add(@"µ-sample.mzML",
                 new ImportPeptideSearch.FoundResultsFilePossibilities(@"µ-sample"));
-            ips.TryMatch(@"C:\Data\µ-Experiment\µ-Sample.mzML", false);
+            ips.TryMatch(Path.Combine(Path.GetTempPath(), @"µ-Experiment", @"µ-Sample.mzML"), false);
             Assert.IsTrue(ips.SpectrumSourceFiles[@"µ-sample.mzML"].HasExactMatch,
                 "TryMatch should find case-insensitive match for Unicode filename");
+        }
+
+        /// <summary>
+        /// Size and modified time are read from the file a path leads to, not from a symbolic
+        /// link at that path, as when a workflow manager stages its inputs as links. The link
+        /// cases run wherever the account may create links, which on Windows needs Developer
+        /// Mode or elevation.
+        /// </summary>
+        [TestMethod]
+        public void TestLinkTargetSizeAndTime()
+        {
+            string dir = TestContext.GetTestResultsPath(@"TestLinkTargetSizeAndTime");
+            DirectoryEx.SafeDelete(dir);
+            Directory.CreateDirectory(dir);
+            string source = Path.Combine(dir, @"source.txt");
+            File.WriteAllText(source, new string('x', 1234));
+            var stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Local);
+            File.SetLastWriteTime(source, stamp);
+            string sourceDir = Path.Combine(dir, @"source.d");
+            Directory.CreateDirectory(sourceDir);
+            Directory.SetLastWriteTime(sourceDir, stamp);
+            string missing = Path.Combine(dir, @"missing.txt");
+            var streamManager = FileStreamManager.Default;
+
+            // Without links, the answers are those of File and FileInfo
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(source));
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(sourceDir));
+            Assert.AreEqual(File.GetLastWriteTime(missing), PathEx.GetTargetLastWriteTime(missing));
+            Assert.AreEqual(1234, streamManager.GetLength(source));
+            Assert.AreEqual(0, streamManager.GetLength(missing));
+            Assert.AreEqual(stamp, new MsDataFilePath(source).GetFileLastWriteTime());
+
+            string stagedDir = Path.Combine(dir, @"staged");
+            Directory.CreateDirectory(stagedDir);
+            string link = Path.Combine(stagedDir, @"staged.txt");
+            try
+            {
+                File.CreateSymbolicLink(link, Path.GetRelativePath(stagedDir, source));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return; // This account may not create links
+            }
+            string chained = Path.Combine(dir, @"chained.txt");
+            File.CreateSymbolicLink(chained, link);
+            string linkDir = Path.Combine(stagedDir, @"staged.d");
+            Directory.CreateSymbolicLink(linkDir, sourceDir);
+            string dangling = Path.Combine(dir, @"dangling.txt");
+            File.CreateSymbolicLink(dangling, missing);
+
+            // The links were made now, and are not what gets measured
+            Assert.AreNotEqual(stamp, File.GetLastWriteTime(link));
+            Assert.AreNotEqual(1234, new FileInfo(link).Length);
+            foreach (string staged in new[] { link, chained })
+            {
+                Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(staged), staged);
+                Assert.AreEqual(1234, streamManager.GetLength(staged), staged);
+                Assert.AreEqual(stamp, new MsDataFilePath(staged).GetFileLastWriteTime(), staged);
+            }
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(linkDir));
+            // A link to nothing answers for the link itself
+            Assert.AreEqual(File.GetLastWriteTime(dangling), PathEx.GetTargetLastWriteTime(dangling));
+
+            // A cache stays valid for a link until the file behind the link changes
+            string cache = Path.Combine(dir, @"cache.bin");
+            File.WriteAllText(cache, @"cache");
+            streamManager.SetCache(link, cache);
+            Assert.IsTrue(streamManager.IsCached(link, cache));
+            File.SetLastWriteTime(source, stamp.AddHours(1));
+            Assert.IsFalse(streamManager.IsCached(link, cache));
+
+            if (Install.IsRunningOnWine)
+            {
+                // Wine makes a link that it can measure but cannot open. If this starts to
+                // fail, Wine has learned to open one: remove this block and test the rest.
+                AssertEx.ThrowsException<IOException>(() => File.OpenRead(link).Dispose());
+                return;
+            }
+
+            // Reading through a link reports progress against the size of what is read
+            using (var reader = new LineReaderWithProgress(link, new SilentProgressMonitor()))
+            {
+                Assert.AreEqual(1234, reader.ReadLine()?.Length);
+            }
         }
     }
 }

@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -145,8 +146,8 @@ namespace pwiz.Osprey.Test
         /// Guards the HPC carrier half of fix #2: the <c>[center, width]</c> window
         /// pairs on <see cref="IsolationSchemeJson.Windows"/> (a <c>double[][]</c>
         /// on <see cref="CalibrationParams"/>'s metadata) must survive the
-        /// calibration.json serialize -&gt; deserialize round-trip so a SecondPassFDR node
-        /// with no mzML can rebuild the per-file gap-fill m/z filter. Uses the same
+        /// calibration.json serialize -&gt; deserialize round-trip so PerFileRescoring
+        /// can rebuild the per-file gap-fill m/z filter. Uses the same
         /// Newtonsoft serializer + <c>[JsonProperty("windows")]</c> mapping the
         /// product uses.
         ///

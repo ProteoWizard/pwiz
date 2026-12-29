@@ -19,7 +19,8 @@
 
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -33,7 +34,7 @@ namespace pwiz.Skyline.Alerts
 
             // Designer has problems getting images from resources
             pictureSkylineIcon.Image = Program.SkylineImage;
-            pictureProteoWizardIcon.Image = Resources.ProteoWizard;
+            pictureProteoWizardIcon.Image = ImageResources.ProteoWizard;
         }
 
         private void linkProteome_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)

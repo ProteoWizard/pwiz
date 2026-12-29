@@ -84,9 +84,6 @@ namespace pwiz.Common.DataAnalysis.Matrices
         {
             double[] finalResult = new double[_rFull.GetLength(1)];
             var originalResult = new double[NumberIndependentColumns];
-            // Old MathNet.Numerics.Control.LinearAlgebraProvider was moved to
-            // Providers.LinearAlgebra.LinearAlgebraControl.Provider in 4.x+. The
-            // legacy bundled DLL (net472 path) still exposes the old name.
             MathNet.Numerics.Providers.LinearAlgebra.LinearAlgebraControl.Provider.QRSolveFactored(_qFlat,
                 _independentRFlat, _q.GetLength(0), NumberIndependentColumns, 
                 _tau.Take(NumberIndependentColumns).ToArray(),

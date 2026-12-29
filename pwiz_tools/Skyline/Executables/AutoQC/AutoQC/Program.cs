@@ -430,7 +430,7 @@ namespace AutoQC
 
     /// <summary>
     /// Version information parsed from assembly attributes.
-    /// Follows the same pattern as Skyline's Install class (pwiz_tools/Skyline/Util/Install.cs).
+    /// Follows the same pattern as Skyline's Install class (pwiz_tools/Skyline/SkylineCore/Model/Util/Install.cs).
     /// </summary>
     public class Install
     {

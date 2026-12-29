@@ -24,7 +24,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -50,7 +50,7 @@ namespace pwiz.Skyline.ToolsUI
         public ImportSettingsDlg(IEnumerable<SkylineInstallation> installations, bool userInitiated)
         {
             InitializeComponent();
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             _uninstallWanted = !userInitiated;
             if (!userInitiated)
             {

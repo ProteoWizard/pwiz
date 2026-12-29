@@ -30,6 +30,13 @@ public sealed class Reader_Sciex : IReader, IMultiSampleReader
     public string TypeName => "Sciex";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_ABI_WIFF_format;
 
     /// <inheritdoc/>

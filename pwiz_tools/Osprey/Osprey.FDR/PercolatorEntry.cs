@@ -21,6 +21,8 @@
  * limitations under the License.
  */
 
+using pwiz.Osprey.Core;
+
 namespace pwiz.Osprey.FDR
 {
     /// <summary>
@@ -80,7 +82,7 @@ namespace pwiz.Osprey.FDR
         /// <summary>Raw feature values. Null on streaming-path stubs (issue #4355
         /// Phase 4), where the vector is loaded per file from parquet at score
         /// time by <see cref="ParquetIndex"/>.</summary>
-        public double[] Features { get; set; }
+        public FeatureRow Features { get; set; }
     }
 
 }

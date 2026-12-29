@@ -152,7 +152,7 @@ namespace pwiz.Osprey.Scoring
 
             // Build shared RT array for this range
             int rangeLen = endScan - startScan + 1;
-            double[] rangeRts = new double[rangeLen];
+            double[] rangeRts = XicArrayPool.RentUncleared(rangeLen);
             Array.Copy(windowRts, startScan, rangeRts, 0, rangeLen);
 
             var xics = new List<XicData>(topIndices.Length);
@@ -167,7 +167,7 @@ namespace pwiz.Osprey.Scoring
                 // Always include the fragment XIC, even if all zero. Zero intensities
                 // are valid data (no centroided peak found) and dropping all-zero
                 // fragments biases decoys to higher R^2. Matches Rust behavior.
-                xics.Add(new XicData(topIndices[t], rangeRts, new double[rangeLen]));
+                xics.Add(new XicData(topIndices[t], rangeRts, XicArrayPool.Rent(rangeLen)));
             }
             return xics;
         }

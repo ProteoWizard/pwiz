@@ -11,7 +11,7 @@ All Info  :
 导入肽段搜索 > 建立谱图库 > 搜索文件 : 包含 { 文件 = "collinsb_I180316_001_SW-A-diaumpire-percolator.pepXML", 得分类型 = "q 值", 得分阈值 = "0.05" }
 导入肽段搜索 > 建立谱图库 > 搜索文件 : 包含 { 文件 = "collinsb_I180316_002_SW-B-diaumpire-percolator.pepXML", 得分类型 = "q 值", 得分阈值 = "0.05" }
 导入肽段搜索 > 建立谱图库 > iRT 标准肽段 是 "Biognosys-11 (iRT-C18)"
-导入肽段搜索 > 建立谱图库 > 包含不明确匹配项 是 真
+导入肽段搜索 > 建立谱图库 > 包含不明确匹配项 是 假
 导入肽段搜索 > 建立谱图库 > 文档肽段筛选器 是 假
 导入肽段搜索 > 建立谱图库 > 工作流程 是 "DIA（数据非依赖性采集）"
 导入肽段搜索 > 建立谱图库 > 输入文件类型 是 "DIA 原始文件（搜索并建库）"
@@ -100,9 +100,6 @@ All Info  :
 导入肽段搜索 > 配置全扫描设置 > 质量准确度 是 "20"
 导入肽段搜索 > 导入 FASTA > FASTA 文件 是 "nodecoys_3mixed_human_yeast_ecoli_20140403_iRT.fasta"
 导入肽段搜索 > 导入 FASTA > 用于导入目标的 FASTA 文件 是 "target_protein_sequences.fasta"
-导入肽段搜索 > 导入 FASTA > 诱饵生成方法 是 "随机序列"
-导入肽段搜索 > 导入 FASTA > 每个目标的诱饵数目 是 "1"
-导入肽段搜索 > 导入 FASTA > 自动训练 mProphet 模型 是 真
 导入肽段搜索 > 关联蛋白质 > 蛋白质分组 是 假
 导入肽段搜索 > 关联蛋白质 > 查找最小蛋白质列表 是 假
 导入肽段搜索 > 关联蛋白质 > 删除蛋白质子集 是 假
@@ -139,7 +136,7 @@ Extra Info: 建立谱图库 =
         }
     ],
     iRT 标准肽段 = "Biognosys-11 (iRT-C18)",
-    包含不明确匹配项 = 真,
+    包含不明确匹配项 = 假,
     文档肽段筛选器 = 假,
     工作流程 = "DIA（数据非依赖性采集）",
     输入文件类型 = "DIA 原始文件（搜索并建库）"
@@ -509,10 +506,7 @@ Extra Info: 建立谱图库 =
 导入 FASTA = 
 {
     FASTA 文件 = "nodecoys_3mixed_human_yeast_ecoli_20140403_iRT.fasta",
-    用于导入目标的 FASTA 文件 = "target_protein_sequences.fasta",
-    诱饵生成方法 = "随机序列",
-    每个目标的诱饵数目 = "1",
-    自动训练 mProphet 模型 = 真
+    用于导入目标的 FASTA 文件 = "target_protein_sequences.fasta"
 },
 关联蛋白质 = 
 {
