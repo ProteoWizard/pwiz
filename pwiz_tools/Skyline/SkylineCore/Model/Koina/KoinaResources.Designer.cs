@@ -134,6 +134,15 @@ namespace pwiz.Skyline.Model.Koina {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Koina returned {0} predictions for a one-peptide request..
+        /// </summary>
+        internal static string KoinaModel_Ping_Koina_returned__0__predictions_for_a_one_peptide_request_ {
+            get {
+                return ResourceManager.GetString("KoinaModel_Ping_Koina_returned__0__predictions_for_a_one_peptide_request_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Peptide Sequence &apos;{0}&apos; ({1}) is longer than the maximum supported length by Koina ({2}).
         /// </summary>
         internal static string KoinaPeptideTooLongException_KoinaPeptideTooLongException_Peptide_Sequence___0_____1___is_longer_than_the_maximum_supported_length_by_Koina___2__ {

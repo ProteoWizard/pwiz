@@ -1,6 +1,7 @@
 /*
  * Original author: Brian Pratt <bspratt .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2017 University of Washington - Seattle, WA
  *
@@ -27,13 +28,17 @@ using System.Linq;
 using System.Reflection;
 using System.Resources;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
+using Grpc.Core;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Koina.Config;
+using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Model.Util.Extensions;
 using Formatting = Newtonsoft.Json.Formatting;
 
@@ -152,6 +157,51 @@ namespace pwiz.SkylineTestUtil
         public static bool HasKoinaServer()
         {
             return !string.IsNullOrEmpty(KoinaConfig.GetKoinaConfig().Server);
+        }
+
+        public static readonly TimeSpan KOINA_PING_TIMEOUT = TimeSpan.FromSeconds(30);
+        public const int KOINA_PING_ATTEMPTS = 3;
+        public static readonly TimeSpan KOINA_PING_RETRY_DELAY = TimeSpan.FromSeconds(2);
+
+        /// <summary>
+        /// Fails the test unless the configured Koina server answers a one-peptide prediction from the
+        /// first intensity and retention time models within <see cref="KOINA_PING_TIMEOUT"/>. A test
+        /// that needs a live Koina calls this first, so that a Koina outage fails it in about a minute,
+        /// with a message naming the outage, instead of after a timeout per call. A ping that fails with
+        /// an outage error is tried up to <see cref="KOINA_PING_ATTEMPTS"/> times, so that one brief
+        /// hiccup does not fail the test. Any other error, such as Koina rejecting the request, fails
+        /// the test at once with its own message.
+        /// </summary>
+        public static void AssertKoinaServerResponding()
+        {
+            for (int attempt = 1;; attempt++)
+            {
+                try
+                {
+                    KoinaConfig.GetKoinaConfig().CallWithClient(client =>
+                    {
+                        KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
+                        KoinaRetentionTimeModel.GetInstance(KoinaRetentionTimeModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
+                    });
+                    return;
+                }
+                catch (KoinaException ex) when (IsKoinaOutage(ex))
+                {
+                    if (attempt >= KOINA_PING_ATTEMPTS)
+                    {
+                        Assert.Fail(@"Koina server outage (external service, not a Skyline failure): the Koina server did not answer a ping within {0} seconds in {1} attempts: {2}",
+                            KOINA_PING_TIMEOUT.TotalSeconds, KOINA_PING_ATTEMPTS, ex.Message);
+                    }
+                    Console.Error.WriteLine(@"NOTE: Koina ping attempt {0} of {1} failed, retrying: {2}", attempt, KOINA_PING_ATTEMPTS, ex.Message);
+                    Thread.Sleep(KOINA_PING_RETRY_DELAY);
+                }
+            }
+        }
+
+        private static bool IsKoinaOutage(KoinaException ex)
+        {
+            var status = (ex.InnerException as RpcException)?.StatusCode;
+            return status == StatusCode.Unavailable || status == StatusCode.DeadlineExceeded;
         }
 
         /// <summary>

@@ -33,6 +33,7 @@ namespace pwiz.SkylineTestConnected
         {
             if (!HasKoinaServer())
                 return;
+            AssertKoinaServerResponding();
 
             TestAllPredictionModels();
         }
