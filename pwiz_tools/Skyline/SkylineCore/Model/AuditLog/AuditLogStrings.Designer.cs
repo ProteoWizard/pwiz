@@ -316,9 +316,9 @@ namespace pwiz.Skyline.Model.AuditLog {
         /// <summary>
         ///   Looks up a localized string similar to No limit.
         /// </summary>
-        public static string AuditLogSettings_MaxFileMegabytes_No_limit {
+        public static string AuditLogSettings_MaxFileSize_No_limit {
             get {
-                return ResourceManager.GetString("AuditLogSettings_MaxFileMegabytes_No_limit", resourceCulture);
+                return ResourceManager.GetString("AuditLogSettings_MaxFileSize_No_limit", resourceCulture);
             }
         }
         

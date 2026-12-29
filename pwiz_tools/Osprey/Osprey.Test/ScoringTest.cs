@@ -57,7 +57,7 @@ namespace pwiz.Osprey.Test
         [TestMethod]
         public void TestDecoyReverseTrypsin()
         {
-            var generator = new DecoyGenerator(Enzyme.Trypsin);
+            var generator = new DecoyGenerator(Enzyme.Trypsin, DecoyMethod.Reverse);
             var target = new LibraryEntry(1, "PEPTIDEK", "PEPTIDEK", 2, 500.0, 10.0);
             var decoy = generator.Generate(target);
 
@@ -71,7 +71,7 @@ namespace pwiz.Osprey.Test
         [TestMethod]
         public void TestDecoyReverseLysN()
         {
-            var generator = new DecoyGenerator(Enzyme.LysN);
+            var generator = new DecoyGenerator(Enzyme.LysN, DecoyMethod.Reverse);
             var target = new LibraryEntry(1, "KPEPTIDE", "KPEPTIDE", 2, 500.0, 10.0);
             var decoy = generator.Generate(target);
 
@@ -991,7 +991,7 @@ namespace pwiz.Osprey.Test
         [TestMethod]
         public void TestDecoyCollisionExclusion()
         {
-            var generator = new DecoyGenerator(Enzyme.Trypsin);
+            var generator = new DecoyGenerator(Enzyme.Trypsin, DecoyMethod.Reverse);
 
             // Target 1: ABCDEFK -> reversal = FEDCBAK
             var target1 = new LibraryEntry(1, "ABCDEFK", "ABCDEFK", 2, 500.0, 10.0);

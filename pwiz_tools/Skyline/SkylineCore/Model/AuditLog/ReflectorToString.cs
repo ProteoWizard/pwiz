@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -28,7 +29,7 @@ namespace pwiz.Skyline.Model.AuditLog
 {
     public partial class Reflector<T>
     {
-        public static string ToString(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, T obj, ToStringState state)
+        public static ILocalizableText ToText(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, T obj, ToStringState state)
         {
             var objectInfo = new ObjectInfo<object>().ChangeNewObject(obj)
                 .ChangeRootObjectPair(rootPair ?? ObjectPair<object>.Create(null, null));
@@ -36,25 +37,25 @@ namespace pwiz.Skyline.Model.AuditLog
 
             var enumerator = EnumerateDiffNodes(objectInfo, rootProp, docType, true);
 
-            return ToString(objectInfo.ParentObjectPair, docType, DiffTree.FromEnumerator(enumerator).Root, state);
+            return ToText(objectInfo.ParentObjectPair, docType, DiffTree.FromEnumerator(enumerator).Root, state);
         }
 
         /// <summary>
-        /// Converts the given object to a string, showing each of its properties values.
+        /// Converts the given object to text, showing each of its properties values.
         /// </summary>
         /// <param name="rootPair">old and new document, can be null</param>
         /// <param name="docType">May determine whether human readable version requires "peptide"->"molecule" translation</param> // CONSIDER: does this belong in ToStringState?
         /// <param name="rootNode">diff node describing root object change</param>
         /// <param name="state">describes how to format the string</param>
-        /// <returns>String representation</returns>
-        public static string ToString(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode rootNode, ToStringState state)
+        /// <returns>Text representation</returns>
+        public static ILocalizableText ToText(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode rootNode, ToStringState state)
         {
-            return Reflector.ToString(rootPair, docType, rootNode, null, state).Trim();
+            return ConcatenatedText.Trim(Reflector.ToText(rootPair, docType, rootNode, null, state));
         }
 
-        public static string ToString(T obj)
+        public static ILocalizableText ToText(T obj)
         {
-            return ToString(null, SrmDocument.DOCUMENT_TYPE.none, obj, null);
+            return ToText(null, SrmDocument.DOCUMENT_TYPE.none, obj, null);
         }
     }
 
@@ -74,17 +75,17 @@ namespace pwiz.Skyline.Model.AuditLog
                    (obj.GetType().Namespace == @"System" && !IsCollectionType(obj.GetType()));
         }
 
-        private static string Indent(bool indent, string s, int indentLevel)
+        private static ILocalizableText Indent(bool indent, ILocalizableText text, int indentLevel)
         {
-            return indent ? s.Indent(indentLevel) : s;
+            return indent && text != null ? ConcatenatedText.Concat(TextUtil.GetIndentation(indentLevel), text) : text;
         }
 
-        public static string ToString(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode node, DiffNode parentNode, ToStringState state)
+        public static ILocalizableText ToText(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode node, DiffNode parentNode, ToStringState state)
         {
             state = state ?? ToStringState.DEFAULT;
 
             if (node == null)
-                return string.Empty;
+                return ConstantText.EMPTY;
 
             var property = node.Property;
 
@@ -112,18 +113,18 @@ namespace pwiz.Skyline.Model.AuditLog
                         return LogMessage.MISSING;
 
                     return Indent(indent,
-                        AuditLogToStringHelper.ToString(obj, property.DecimalPlaces, o => ToString(
+                        AuditLogToStringHelper.ToText(obj, property.DecimalPlaces, o => ToText(
                             node.Property.GetPropertyType(o), rootPair, docType, o, state)), state.IndentLevel - 1);
                 }
             }
 
-            return ToStringInternal(rootPair, docType, node, parentNode, state);
+            return ToTextInternal(rootPair, docType, node, parentNode, state);
         }
 
-        private static string ToStringInternal(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode node, DiffNode parentNode, ToStringState state)
+        private static ILocalizableText ToTextInternal(ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, DiffNode node, DiffNode parentNode, ToStringState state)
         {
             if (node == null)
-                return string.Empty;
+                return ConstantText.EMPTY;
 
             state = state.IncreaseStackDepth();
             if (state.StackDepth > MAX_STACK_DEPTH)
@@ -133,8 +134,9 @@ namespace pwiz.Skyline.Model.AuditLog
             var property = node.Property;
             var auditLogObj = AuditLogObject.GetAuditLogObject(obj, property.DecimalPlaces, out _);
 
-            var prefix = string.Empty;
-            string format;
+            ILocalizableText prefix = null;
+            var before = string.Empty;
+            var after = string.Empty;
 
             // If the parent has ignore name set to true but it's a list, we still want to show
             // the name for the elements
@@ -143,7 +145,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 var name = LogMessage.Quote(auditLogObj.AuditLogText);
                 var indent = state.FormatWhitespace && (node.Property.IgnoreName || parentNode is CollectionPropertyDiffNode);
                 if (node.Nodes.Count != 0)
-                    prefix = Indent(indent, name + @": ", state.IndentLevel - 1);
+                    prefix = Indent(indent, ConcatenatedText.Concat(name, @": "), state.IndentLevel - 1);
                 else
                     return name;
             }
@@ -160,8 +162,8 @@ namespace pwiz.Skyline.Model.AuditLog
             }
             else
             {
-                start = @"{{";
-                end = @"}}";
+                start = @"{";
+                end = @"}";
             }
 
             // If we don't want to wrap properties or this is the "root" text, we don't
@@ -171,16 +173,19 @@ namespace pwiz.Skyline.Model.AuditLog
                 var prepend = parentNode is CollectionPropertyDiffNode ? string.Empty : Environment.NewLine;
                 var indentation = TextUtil.GetIndentation(state.IndentLevel - 1);
                 var openingIndent = auditLogObj.IsName ? string.Empty : indentation;
-                format = state.FormatWhitespace
-                    ? string.Format(@"{0}{3}{1}{5}{{0}}{5}{4}{2}", prepend, start, end, openingIndent, indentation, Environment.NewLine)
-                    : string.Format(@"{0} {{0}} {1}", start, end);
-            }
-            else
-            {
-                format = @"{0}";
+                if (state.FormatWhitespace)
+                {
+                    before = prepend + openingIndent + start + Environment.NewLine;
+                    after = Environment.NewLine + indentation + end;
+                }
+                else
+                {
+                    before = start + @" ";
+                    after = @" " + end;
+                }
             }
 
-            var strings = new List<string>();
+            var texts = new List<ILocalizableText>();
             foreach (var subNode in node.Nodes)
             {   
                 if (subNode.Property.IgnoreName || isCollection)
@@ -188,44 +193,44 @@ namespace pwiz.Skyline.Model.AuditLog
                     var newState = state.ChangeWrapProperties(state.WrapProperties && !subNode.Property.IgnoreName);
                     if (!subNode.Property.IgnoreName)
                         newState = newState.ChangeIndentLevel(state.IndentLevel + 1);
-                    var str = ToString(rootPair, docType, subNode, node, newState);
-                    if (!string.IsNullOrEmpty(str))
-                        strings.Add(str);
+                    var str = ToText(rootPair, docType, subNode, node, newState);
+                    if (!ConstantText.IsNullOrEmpty(str))
+                        texts.Add(str);
                 }
                 else
                 {
 
-                    var str = ToString(rootPair, docType, subNode, node,
+                    var str = ToText(rootPair, docType, subNode, node,
                         state.ChangeWrapProperties(true).ChangeIndentLevel(state.IndentLevel + 1));
-                    if (!string.IsNullOrEmpty(str))
-                        strings.Add(Indent(state.FormatWhitespace,
-                            subNode.Property.GetName(rootPair, subNode, node) + @" = " + str, state.IndentLevel));
+                    if (!ConstantText.IsNullOrEmpty(str))
+                        texts.Add(Indent(state.FormatWhitespace,
+                            ConcatenatedText.Concat(subNode.Property.GetName(rootPair, subNode, node), @" = ", str), state.IndentLevel));
                 }
             }
 
 
-            if (strings.Count == 0)
-                return string.Empty;
+            if (texts.Count == 0)
+                return ConstantText.EMPTY;
 
             var separator = string.Format(@",{0}", state.FormatWhitespace ? Environment.NewLine : @" ");
-            return prefix + string.Format(format, string.Join(separator, strings));
+            return ConcatenatedText.Concat(prefix, before, ConcatenatedText.Join(separator, texts), after);
         }
 
         #region Wrapper functions
 
-        public static string ToString(Type objectType, ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, object obj, ToStringState state)
+        public static ILocalizableText ToText(Type objectType, ObjectPair<object> rootPair, SrmDocument.DOCUMENT_TYPE docType, object obj, ToStringState state)
         {
             var type = typeof(Reflector<>).MakeGenericType(objectType);
-            var toString = type.GetMethod("ToString", BindingFlags.Public | BindingFlags.Static, null,
+            var toText = type.GetMethod(nameof(Reflector<object>.ToText), BindingFlags.Public | BindingFlags.Static, null,
                 new[] {typeof(ObjectPair<object>), typeof(SrmDocument.DOCUMENT_TYPE), objectType, typeof(ToStringState) },
                 null);
 
-            Assume.IsNotNull(toString);
+            Assume.IsNotNull(toText);
 
             var reflector = Activator.CreateInstance(type);
 
             // ReSharper disable once PossibleNullReferenceException
-            return (string)toString.Invoke(reflector, new[] { rootPair, docType, obj, state });
+            return (ILocalizableText) toText.Invoke(reflector, new[] { rootPair, docType, obj, state });
         }
 
         #endregion

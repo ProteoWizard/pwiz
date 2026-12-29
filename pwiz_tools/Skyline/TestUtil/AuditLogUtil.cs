@@ -17,9 +17,11 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -31,12 +33,27 @@ namespace pwiz.SkylineTestUtil
     {
         public class LogEntryMessages
         {
+            /// <summary>
+            /// The names in the expected messages and the extra info may have tokens such as "{0:Settings}", as in audit
+            /// logs of released versions up to 26.1.
+            /// </summary>
             public LogEntryMessages(LogMessage expectedUndoRedo, LogMessage expectedSummary, LogMessage[] expectedAllInfo, string extraInfo = null)
             {
-                ExpectedUndoRedo = expectedUndoRedo;
-                ExpectedSummary = expectedSummary;
-                ExpectedAllInfo = expectedAllInfo;
-                ExtraInfo = extraInfo;
+                ExpectedUndoRedo = new LogMessage(expectedUndoRedo.Level, ParseTokens(expectedUndoRedo), expectedUndoRedo.Expanded);
+                ExpectedSummary = new LogMessage(expectedSummary.Level, ParseTokens(expectedSummary), expectedSummary.Expanded);
+                ExpectedAllInfo = expectedAllInfo.Select(message =>
+                {
+                    var detail = (DetailLogMessage) message;
+                    return (LogMessage) new DetailLogMessage(detail.Level, ParseTokens(detail), detail.Reason, detail.Expanded);
+                }).ToArray();
+                ExtraInfo = extraInfo == null ? null : new AuditLogLocalizer(CultureInfo.InvariantCulture, LogLevel.all_info, expectedUndoRedo.DocumentType)
+                    .GetText(AuditLogMessage.FromLogText(extraInfo));
+            }
+
+            private static MessageInfo ParseTokens(LogMessage message)
+            {
+                return new MessageInfo(message.Type, message.DocumentType,
+                    message.Names.Select(name => (object) AuditLogMessage.FromLogText(((ConstantText) name).Value)).ToArray());
             }
 
             private SrmDocument.DOCUMENT_TYPE GetNewDocType(SrmDocument.DOCUMENT_TYPE expected, SrmDocument.DOCUMENT_TYPE actual)
@@ -106,12 +123,13 @@ namespace pwiz.SkylineTestUtil
                     Assert.AreEqual(ExpectedAllInfo[i], entry.AllInfo[i]);
 
                 var expectedEmpty = string.IsNullOrEmpty(ExtraInfo);
-                var actualEmpty = string.IsNullOrEmpty(entry.ExtraInfo);
+                var actualExtraInfo = entry.GetExtraInfo(CultureInfo.InvariantCulture);
+                var actualEmpty = string.IsNullOrEmpty(actualExtraInfo);
 
                 if (!expectedEmpty && !actualEmpty)
-                    AssertEx.NoDiff(ExtraInfo, entry.ExtraInfo);
+                    AssertEx.NoDiff(ExtraInfo, actualExtraInfo);
                 else if (!expectedEmpty || !actualEmpty)
-                    Assert.AreEqual(ExtraInfo, entry.ExtraInfo);
+                    Assert.AreEqual(ExtraInfo, actualExtraInfo);
             }
 
             public LogMessage ExpectedUndoRedo { get; set; }
@@ -134,9 +152,10 @@ namespace pwiz.SkylineTestUtil
             var result = string.Format(indent + "new {0}(LogLevel.{1}, MessageType.{2}, SrmDocument.DOCUMENT_TYPE.{3}, {4}{5},\r\n",
                 detail == null ? "LogMessage" : "DetailLogMessage",
                 msg.Level, msg.Type, msg.DocumentType.ToString(), reason, msg.Expanded ? "true" : "false");
+            var converter = new ReleasedFormatConverter(AuditLogFormatVersion.V26_1, msg.Level, msg.DocumentType);
             foreach (var name in msg.Names)
             {
-                var n = name.Replace("\"", "\\\"");
+                var n = converter.GetLogText(AuditLogMessage.Normalize(name)).Replace("\"", "\\\"");
                 result += indent + string.Format("    \"{0}\",\r\n", n);
             }
             return result.Substring(0, result.Length - 3) + "),\r\n";
@@ -155,8 +174,11 @@ namespace pwiz.SkylineTestUtil
 
             sb.Append("                }");
 
-            if (!string.IsNullOrEmpty(entry.ExtraInfo))
-                sb.Append(", @\"" + entry.ExtraInfo + "\"");
+            if (!ConstantText.IsNullOrEmpty(entry.ExtraInfo))
+            {
+                var converter = new ReleasedFormatConverter(AuditLogFormatVersion.V26_1, LogLevel.all_info, entry.DocumentType);
+                sb.Append(", @\"" + converter.GetLogText(AuditLogMessage.Normalize(entry.ExtraInfo)) + "\"");
+            }
             sb.Append("),");
 
             return sb.ToString();

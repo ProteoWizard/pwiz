@@ -24,6 +24,7 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util;
 
@@ -70,7 +71,7 @@ namespace pwiz.Skyline.Model.DocSettings
             return Name;
         }
 
-        public virtual string AuditLogText { get { return Name; } }
+        public virtual ILocalizableText AuditLogText { get { return new ConstantText(Name); } }
         public virtual bool IsName { get { return true; } }
 
         #region Property change methods

@@ -107,7 +107,12 @@ namespace pwiz.SkylineTestFunctional
 
         private void VerifyStringLocalization(string expected, string unlocalized, SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.none)
         {
-            Assert.AreEqual(expected, LogMessage.ParseLogString(unlocalized, LogLevel.all_info, modeUI));
+            VerifyStringLocalization(expected, AuditLogMessage.FromLogText(unlocalized), modeUI);
+        }
+
+        private void VerifyStringLocalization(string expected, ILocalizableText unlocalized, SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.none)
+        {
+            Assert.AreEqual(expected, new AuditLogLocalizer(CultureInfo.CurrentUICulture, LogLevel.all_info, modeUI).GetText(unlocalized));
         }
 
         /// <summary>
@@ -118,7 +123,7 @@ namespace pwiz.SkylineTestFunctional
         {
             const double number = -1234.5;
             var numberText = number.ToString(CultureInfo.CurrentCulture);
-            VerifyStringLocalization(numberText, AuditLogFormat.Number(number));
+            VerifyStringLocalization(numberText, new NumberText(number));
 
             // Arguments may hold the characters that delimit tokens, and tokens of their own
             const string proteinName = @"sp|P02769|ALBU_{BOVIN}\x";
@@ -128,20 +133,13 @@ namespace pwiz.SkylineTestFunctional
 
             var separator = TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture).ToString();
             VerifyStringLocalization(string.Join(separator, proteinName, numberText, string.Empty),
-                AuditLogFormat.List(new object[] { proteinName, number, string.Empty }));
-
-            // A resource a later version may have added displays as its name
-            VerifyStringLocalization(@"NoSuchKey", @"{8:Skyline.Model.ModelResources:NoSuchKey}");
+                new LocalizableList(new object[] { proteinName, number, string.Empty }.Select(AuditLogFormat.ToText)));
 
             // A spectrum filter is stored as its invariant filter string and displays as the filter
             // editor shows it
             var filter = SpectrumClassFilter.ParseFilterString(@"MsLevel = 2 and CollisionEnergy = 20.5");
-            AssertEx.Contains(filter.AuditLogText, @"20.5");
+            AssertEx.Contains(ArgumentType.GetInvariantText(filter.AuditLogText), @"20.5");
             VerifyStringLocalization(filter.GetText(false), filter.AuditLogText);
-
-            // A value of a type a later version may have added displays as its invariant text
-            const string valueText = @"a|b{c}\d";
-            VerifyStringLocalization(valueText, AuditLogFormat.Value(@"no_such_type", valueText));
         }
 
         /// <summary>
@@ -157,8 +155,9 @@ namespace pwiz.SkylineTestFunctional
             {
                 var isolationScheme = new IsolationScheme(schemeName);
                 var fullScan = new TransitionFullScan().ChangeAcquisitionMethod(FullScanAcquisitionMethod.DIA, isolationScheme);
-                AssertEx.Contains(Reflector<TransitionFullScan>.ToString(fullScan),
-                    LogMessage.Quote(isolationScheme.AuditLogText) + @": ");
+                var localizer = new AuditLogLocalizer(CultureInfo.CurrentUICulture, LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none);
+                AssertEx.Contains(localizer.GetText(Reflector<TransitionFullScan>.ToText(fullScan)),
+                    LogMessage.Quote(localizer.GetText(isolationScheme.AuditLogText)) + @": ");
             }
         }
 
@@ -167,8 +166,8 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private void VerifyResolutionNameWithoutMassAnalyzer()
         {
-            var text = LogMessage.ParseLogString(Reflector<TransitionFullScan>.ToString(new TransitionFullScan()),
-                LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none);
+            var text = new AuditLogLocalizer(CultureInfo.CurrentUICulture, LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none)
+                .GetText(Reflector<TransitionFullScan>.ToText(new TransitionFullScan()));
             AssertEx.Contains(text, PropertyNames.TransitionFullScan_Resolution + @" = ");
         }
 

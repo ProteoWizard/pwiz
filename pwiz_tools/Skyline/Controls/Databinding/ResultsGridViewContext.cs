@@ -41,10 +41,10 @@ namespace pwiz.Skyline.Controls.Databinding
         /// The built-in views of the Results Grid have the same names in every language, unlike
         /// those of the Document Grid, so they are logged as they are.
         /// </summary>
-        public override string GetViewNameLogText(ViewInfo viewInfo)
+        public override ILocalizableText GetViewNameLogText(ViewInfo viewInfo)
         {
             if (Equals(viewInfo.ViewGroup.Id, ViewGroup.BUILT_IN.Id))
-                return viewInfo.Name;
+                return new ConstantText(viewInfo.Name);
             return base.GetViewNameLogText(viewInfo);
         }
 

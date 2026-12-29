@@ -215,7 +215,7 @@
   <data name="AuditLogExtraInfoForm_File_not_found" xml:space="preserve">
     <value>File not found</value>
   </data>
-  <data name="AuditLogSettings_MaxFileMegabytes_No_limit" xml:space="preserve">
+  <data name="AuditLogSettings_MaxFileSize_No_limit" xml:space="preserve">
     <value>No limit</value>
   </data>
   <data name="Empty" xml:space="preserve">

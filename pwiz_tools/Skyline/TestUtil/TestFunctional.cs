@@ -2717,7 +2717,7 @@ namespace pwiz.SkylineTestUtil
         /// <summary>
         /// Changes an audit log entry before it is written to the log of each language. A test
         /// overrides this when it knows that text in an entry depends on the language the test runs
-        /// in, such as a default name Skyline gave something, and can replace that text with a token
+        /// in, such as a default name Skyline gave something, and can replace that text with a resource
         /// that shows it in each language (see <see cref="ReplaceAuditLogText"/>). The entry in the
         /// document is not changed.
         /// </summary>
@@ -2730,9 +2730,25 @@ namespace pwiz.SkylineTestUtil
         /// Returns the entry with every occurrence of <paramref name="oldText"/> in its messages and
         /// extra info replaced by <paramref name="newText"/>.
         /// </summary>
-        protected static AuditLogEntry ReplaceAuditLogText(AuditLogEntry entry, string oldText, string newText)
+        protected static AuditLogEntry ReplaceAuditLogText(AuditLogEntry entry, string oldText, ILocalizableText newText)
         {
-            string Replace(string text) => text?.Replace(oldText, newText);
+            ILocalizableText Replace(ILocalizableText text)
+            {
+                switch (text)
+                {
+                    case ConstantText constantText when constantText.Value?.Contains(oldText) == true:
+                        return ConcatenatedText.Concat(constantText.Value.Split(new[] {oldText}, StringSplitOptions.None)
+                            .SelectMany((part, i) => i == 0 ? new object[] {part} : new object[] {newText, part}));
+                    case ConcatenatedText concatenatedText:
+                        return ConcatenatedText.Concat(concatenatedText.Parts.Select(Replace));
+                    case ResourceText resourceText:
+                        return new ResourceText(resourceText.ResourceManager, resourceText.ResourceName, resourceText.Arguments.Select(Replace).ToArray());
+                    case LocalizableList list:
+                        return new LocalizableList(list.Items.Select(Replace));
+                    default:
+                        return text;
+                }
+            }
             MessageInfo ReplaceInMessage(LogMessage message) => new MessageInfo(message.Type, message.DocumentType,
                 message.Names.Select(name => (object) Replace(name)).ToArray());
 
@@ -2997,7 +3013,7 @@ namespace pwiz.SkylineTestUtil
                 result.AppendLine(allInfoItem.ToString());
 
             if (entry.ExtraInfo != null)
-                result.Append(string.Format("Extra Info: {0}\r\n", LogMessage.ParseLogString(entry.ExtraInfo, LogLevel.all_info, entry.DocumentType)));
+                result.Append(string.Format("Extra Info: {0}\r\n", entry.GetExtraInfo(CultureInfo.CurrentUICulture)));
 
             return result.ToString();
         }

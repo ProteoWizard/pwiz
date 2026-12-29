@@ -47,7 +47,7 @@ namespace pwiz.Skyline.EditUI
             _rowList = new List<Row>();
             _rowBindingList = new BindingList<Row>(_rowList);
             dataGridViewEx1.DataSource = _rowBindingList;
-            operationColumn.Items.AddRange(FilterOperations.ListOperations().Select(op => (object)op.DisplayName).ToArray());
+            operationColumn.Items.AddRange(FilterOperations.ListOperations().Select(op => (object)op.DisplayName.ToString()).ToArray());
             FilterPages = _originalFilterPages = filterPages;
             // Select the first non-empty page
             for (int i = 0; i < FilterPages.Clauses.Count; i++)
@@ -167,7 +167,7 @@ namespace pwiz.Skyline.EditUI
 
             public void SetOperation(IFilterOperation filterOperation)
             {
-                Operation = (filterOperation ?? FilterOperations.OP_HAS_ANY_VALUE).DisplayName;
+                Operation = (filterOperation ?? FilterOperations.OP_HAS_ANY_VALUE).DisplayName.ToString();
             }
 
             public void SetValue(object value)
@@ -201,7 +201,7 @@ namespace pwiz.Skyline.EditUI
                 rows.Add(new Row
                 {
                     Property = entry.Key,
-                    Operation = filterSpec.Operation.DisplayName,
+                    Operation = filterSpec.Operation.DisplayName.ToString(),
                     Value = filterSpec.Predicate.GetOperandDisplayText(dataSchema, entry.Value.PropertyType)
                 });
             }
@@ -405,7 +405,7 @@ namespace pwiz.Skyline.EditUI
             {
                 var row = _rowList[iRow];
                 var filterOperation = FilterOperations.ListOperations()
-                    .FirstOrDefault(op => op.DisplayName == row.Operation);
+                    .FirstOrDefault(op => op.DisplayName.ToString() == row.Operation);
                 if (filterOperation == null || filterOperation == FilterOperations.OP_HAS_ANY_VALUE)
                 {
                     continue;
@@ -476,7 +476,7 @@ namespace pwiz.Skyline.EditUI
                 }
 
                 var filterOperation = FilterOperations.ListOperations()
-                    .FirstOrDefault(op => op.DisplayName == row.Operation);
+                    .FirstOrDefault(op => op.DisplayName.ToString() == row.Operation);
                 if (filterOperation == null || filterOperation == FilterOperations.OP_HAS_ANY_VALUE)
                 {
                     return;

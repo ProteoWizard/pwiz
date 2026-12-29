@@ -2598,9 +2598,9 @@ namespace pwiz.Skyline
         /// The selected node named for an audit log, independent of the language and of the
         /// results text the tree shows.
         /// </summary>
-        public string SelectedNodeLogText
+        public ILocalizableText SelectedNodeLogText
         {
-            get { return (SelectedNode as SrmTreeNode)?.Model.AuditLogText ?? SelectedNode?.Text; }
+            get { return (SelectedNode as SrmTreeNode)?.Model.AuditLogText ?? AuditLogFormat.ToText(SelectedNode?.Text); }
         }
 
         public IdentityPath SelectedPath

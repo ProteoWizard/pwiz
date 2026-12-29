@@ -19,6 +19,7 @@
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -101,7 +102,7 @@ namespace pwiz.Skyline.Menus
             get { return SkylineWindow.SelectedNode; }
         }
 
-        public string SelectedNodeLogText
+        public ILocalizableText SelectedNodeLogText
         {
             get { return SkylineWindow.SelectedNodeLogText; }
         }

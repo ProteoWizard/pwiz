@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
@@ -668,9 +669,8 @@ namespace pwiz.Skyline.FileUI
             public string ReplicateName { get; private set; }
             [Track]
             public bool AddToExistingReplicate { get; private set; }
-            [Track(logValueProperty: nameof(OptimizationLogText))]
-            public string Optimization { get {return _optimizeFunc();} }
-            public string OptimizationLogText { get { return AuditLogTokens.FromLocalizedText(ModelResources.ResourceManager, Optimization); } }
+            [Track]
+            public ILocalizableText Optimization { get { return AuditLogTextUtil.FromLocalizedText(_optimizeFunc(), ModelResources.ResourceManager); } }
             [Track(ignoreDefaultParent:true)]
             public MultiFileLoader.ImportResultsSimultaneousFileOptions FileImportOption { get; private set; }
             [Track]

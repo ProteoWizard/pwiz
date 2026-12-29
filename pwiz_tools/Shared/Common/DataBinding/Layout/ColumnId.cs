@@ -92,9 +92,9 @@ namespace pwiz.Common.DataBinding.Layout
             return string.CompareOrdinal(Name, other.Name);
         }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return string.Format(@"{{5:{0}}}", Name); }
+            get { return new ColumnCaption(Name); }
         }
 
         public bool IsName

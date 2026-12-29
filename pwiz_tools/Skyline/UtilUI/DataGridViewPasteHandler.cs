@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
@@ -79,10 +80,7 @@ namespace pwiz.Skyline.UtilUI
         public DataGridView DataGridView { get; }
 
         /// <summary>The view name recorded in the audit log for a paste; null for an unbound grid.</summary>
-        protected virtual string ViewName => null;
-
-        /// <summary>The view name as it is written in the audit log; null for an unbound grid.</summary>
-        protected virtual string ViewNameLogText => null;
+        protected virtual ILocalizableText ViewName => null;
 
         /// <summary>The row filter recorded in the audit log for a paste; empty for an unbound grid.</summary>
         protected virtual RowFilter RowFilter => RowFilter.Empty;
@@ -129,10 +127,10 @@ namespace pwiz.Skyline.UtilUI
             using (var reader = new StringReader(text))
             {
                 // Log the values as the grid read them, so that the log reads correctly in any language
-                var logLines = new List<string>();
+                var logLines = new List<ILocalizableText>();
                 return PerformUndoableOperation(UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste,
                     monitor => Paste(monitor, reader, logLines),
-                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, ViewNameLogText, RowFilter, () => TextUtil.LineSeparate(logLines)));
+                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, RowFilter, () => AuditLogTextUtil.LineSeparate(logLines)));
             }
         }
 
@@ -191,7 +189,7 @@ namespace pwiz.Skyline.UtilUI
         /// and the focus is left in the cell which had an error.
         /// Returns true if any cells were changed, false if there were no changes.
         /// </summary>
-        private bool Paste(ILongWaitBroker longWaitBroker, TextReader reader, List<string> logLines)
+        private bool Paste(ILongWaitBroker longWaitBroker, TextReader reader, List<ILocalizableText> logLines)
         {
             bool anyChanges = false;
             var columnsByDisplayIndex =
@@ -224,8 +222,8 @@ namespace pwiz.Skyline.UtilUI
                 }
                 var row = DataGridView.Rows[iRow];
                 var values = SplitLine(line).ToArray();
-                var logFields = values.ToArray();
-                logLines.Add(string.Join(COLUMN_SEPARATORS[0].ToString(), logFields));
+                var logFields = values.Select(AuditLogFormat.ToText).ToArray();
+                logLines.Add(ConcatenatedText.Join(COLUMN_SEPARATORS[0].ToString(), logFields));
                 for (int iValue = 0, iCol = iFirstCol; iValue < values.Length && iCol < columnsByDisplayIndex.Length; iValue++, iCol++)
                 {
                     var column = columnsByDisplayIndex[iCol];
@@ -239,7 +237,7 @@ namespace pwiz.Skyline.UtilUI
                         return anyChanges;
                     }
                     logFields[iValue] = GetCellLogText(cell.Value, values[iValue]);
-                    logLines[logLines.Count - 1] = string.Join(COLUMN_SEPARATORS[0].ToString(), logFields);
+                    logLines[logLines.Count - 1] = ConcatenatedText.Join(COLUMN_SEPARATORS[0].ToString(), logFields);
                     anyChanges = true;
                 }
             }
@@ -251,22 +249,22 @@ namespace pwiz.Skyline.UtilUI
         /// the text, so that numbers and choices read correctly in any language. Text the value
         /// cannot represent independent of language is logged as pasted.
         /// </summary>
-        private static string GetCellLogText(object value, string pastedText)
+        private static ILocalizableText GetCellLogText(object value, string pastedText)
         {
             switch (value)
             {
                 case double _:
                 case float _:
-                    return AuditLogFormat.ToLogText(value);
+                    return AuditLogFormat.ToText(value);
                 case Enum enumValue:
-                    var enumKey = enumValue.GetType().Name + '_' + enumValue;
-                    return EnumNames.ResourceManager.GetString(enumKey) != null
-                        ? AuditLogParseHelper.GetParseString(ParseStringType.enum_fn, enumKey)
-                        : pastedText;
+                    var enumNameText = new EnumNameText(enumValue.GetType().Name, enumValue.ToString());
+                    return EnumNames.ResourceManager.GetString(enumNameText.Name) != null
+                        ? enumNameText
+                        : new ConstantText(pastedText);
                 case IAuditLogObject auditLogObject:
                     return auditLogObject.AuditLogText;
                 default:
-                    return pastedText;
+                    return new ConstantText(pastedText);
             }
         }
 
@@ -405,7 +403,7 @@ namespace pwiz.Skyline.UtilUI
             {
                 return PerformUndoableOperation(
                     UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Clear_cells, ClearCells,
-                    new BatchModifyInfo(BatchModifyAction.Clear, ViewName, ViewNameLogText, RowFilter));
+                    new BatchModifyInfo(BatchModifyAction.Clear, ViewName, RowFilter));
             }
 
             return base.HandleKey(e);
@@ -413,9 +411,7 @@ namespace pwiz.Skyline.UtilUI
 
         private SkylineDataSchema SkylineDataSchema => BindingListSource?.ViewInfo?.DataSchema as SkylineDataSchema;
 
-        protected override string ViewName => BindingListSource?.ViewInfo?.Name;
-
-        protected override string ViewNameLogText => SkylineViewContext.GetViewNameLogText(BindingListSource);
+        protected override ILocalizableText ViewName => SkylineViewContext.GetViewNameLogText(BindingListSource);
 
         protected override RowFilter RowFilter => BindingListSource?.RowFilter ?? RowFilter.Empty;
 

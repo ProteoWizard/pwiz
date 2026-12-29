@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model;
@@ -82,7 +83,7 @@ namespace pwiz.Skyline.EditUI
 
                 // TODO: if this happens more often, consider adding something like "reverse merge"
                 entry = entry.Merge(base.CreateEntry(docPair));
-                return entry.ChangeExtraInfo(entry.ExtraInfo + Environment.NewLine + Environment.NewLine + PeptidesText);
+                return entry.ChangeExtraInfo(ConcatenatedText.Concat(entry.ExtraInfo, Environment.NewLine, Environment.NewLine, PeptidesText));
             }
 
             [Track]
@@ -103,7 +104,7 @@ namespace pwiz.Skyline.EditUI
         {
             get
             {
-                return new RefineListSettings(AcceptedPeptides.Select(key => key.Target.AuditLogText).ToArray(),
+                return new RefineListSettings(AcceptedPeptides.Select(key => key.Target.ToSerializableString()).ToArray(),
                     MatchModified, RemoveEmptyProteins, PeptidesText);
             }
         }

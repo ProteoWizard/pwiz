@@ -75,7 +75,7 @@ namespace pwiz.Common.DataBinding
             layouts = layouts ?? ViewLayoutList.EMPTY;
             return layouts.ViewName == name ? layouts : layouts.ChangeViewName(name);
         }
-        public string AuditLogText { get { return ViewSpec.Name; } }
+        public ILocalizableText AuditLogText { get { return new ConstantText(ViewSpec.Name); } }
         public bool IsName { get { return true; } }
 
         protected bool Equals(ViewSpecLayout other)

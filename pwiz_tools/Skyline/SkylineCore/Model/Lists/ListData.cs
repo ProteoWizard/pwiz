@@ -25,6 +25,7 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util;
 
@@ -453,9 +454,9 @@ namespace pwiz.Skyline.Model.Lists
             }
         }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return ListName; }
+            get { return new ConstantText(ListName); }
         }
         public bool IsName
         {

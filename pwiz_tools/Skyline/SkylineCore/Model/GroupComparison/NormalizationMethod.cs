@@ -22,6 +22,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
 using System.Web;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
@@ -258,7 +259,7 @@ namespace pwiz.Skyline.Model.GroupComparison
                 _isotopeLabelType = isotopeLabelType;
             }
 
-            public override string AuditLogText
+            public override ILocalizableText AuditLogText
             {
                 get
                 {

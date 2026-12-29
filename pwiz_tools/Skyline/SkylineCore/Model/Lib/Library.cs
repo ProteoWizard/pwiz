@@ -31,6 +31,7 @@ using JetBrains.Annotations;
 using pwiz.BiblioSpec;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
@@ -1947,9 +1948,9 @@ namespace pwiz.Skyline.Model.Lib
 
         public override string ToString() { return Label; }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return _labelResources == null ? string.Empty : AuditLogFormat.Format(_labelResources, _labelKey); }
+            get { return _labelResources == null ? ConstantText.EMPTY : AuditLogFormat.Format(_labelResources, _labelKey); }
         }
         public bool IsName { get { return true; } }
 

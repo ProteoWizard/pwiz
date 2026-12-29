@@ -11,21 +11,22 @@ namespace pwiz.Skyline.Model.AuditLog
 {
     public static class AuditLogToStringHelper
     {
-        private static readonly Dictionary<Type, Func<object, string>> _conversionFuncs = new Dictionary<Type, Func<object, string>>
+        private static readonly Dictionary<Type, Func<object, ILocalizableText>> _conversionFuncs = new Dictionary<Type, Func<object, ILocalizableText>>
         {
-            { typeof(Color), ColorToString },
-            { typeof(Uri), UriToString },
-            { typeof(KeyValuePair<string, string>), KeyValuePairToString }
+            { typeof(Color), ColorToText },
+            { typeof(Uri), UriToText },
+            { typeof(KeyValuePair<string, ILocalizableText>), KeyValuePairToText },
+            { typeof(ILocalizableText), obj => LogMessage.Quote((ILocalizableText) obj) }
         };
 
-        private static string InvariantToString(object obj, int? decimalPlaces)
+        private static ILocalizableText InvariantToText(object obj, int? decimalPlaces)
         {
             if (Reflector.HasToString(obj))
             {
                 var objStr = string.Format(CultureInfo.InvariantCulture, @"{0}", obj);
                 var type = obj.GetType();
                 if (type == typeof(bool) || type == typeof(int))
-                    return AuditLogParseHelper.GetParseString(ParseStringType.primitive, objStr);
+                    return AuditLogMessage.FromPrimitiveText(objStr);
                 else if (type == typeof(float) || type == typeof(double))
                 {
                     // Round-trip ("R"): on net8 emulate .NET Framework's "R" (see RoundTripFormat) so
@@ -35,13 +36,13 @@ namespace pwiz.Skyline.Model.AuditLog
                     var decimalText = RoundTripFormat.FormatOrNull(obj, @"R", CultureInfo.InvariantCulture)
                                       ?? string.Format(CultureInfo.InvariantCulture, @"{0:R}", obj);
                     if (decimalPlaces.HasValue)
-                        return LogMessage.Quote(AuditLogFormat.Number(decimalText, @"0." + new string('#', decimalPlaces.Value)));
+                        return LogMessage.Quote(new NumberText(decimalText, @"0." + new string('#', decimalPlaces.Value)));
 
-                    return AuditLogParseHelper.GetParseString(ParseStringType.primitive, decimalText);
+                    return AuditLogMessage.FromPrimitiveText(decimalText);
                 }
                 else if (type.IsEnum)
-                    return LogMessage.Quote(AuditLogParseHelper.GetParseString(ParseStringType.enum_fn, type.Name + '_' + objStr));
-                return LogMessage.Quote(objStr);
+                    return LogMessage.Quote(new EnumNameText(type.Name, objStr));
+                return LogMessage.Quote(new ConstantText(objStr));
             }
 
             return null;
@@ -57,16 +58,16 @@ namespace pwiz.Skyline.Model.AuditLog
             }
         }
 
-        public static string ToString(object obj, int? decimalPlaces, Func<object, string> defaultToString)
+        public static ILocalizableText ToText(object obj, int? decimalPlaces, Func<object, ILocalizableText> defaultToText)
         {
-            return InvariantToString(obj, decimalPlaces) ??
-                   KnownTypeToString(obj) ??
-                   defaultToString(obj) ??
+            return InvariantToText(obj, decimalPlaces) ??
+                   KnownTypeToText(obj) ??
+                   defaultToText(obj) ??
                    throw new AuditLogToStringException(obj);
 
         }
 
-        private static KeyValuePair<Type, Func<object, string>> GetConversion(object obj)
+        private static KeyValuePair<Type, Func<object, ILocalizableText>> GetConversion(object obj)
         {
             return _conversionFuncs.FirstOrDefault(conv => conv.Key.IsInstanceOfType(obj));
         }
@@ -74,7 +75,7 @@ namespace pwiz.Skyline.Model.AuditLog
         // Use for non user defined types or types where the AuditLogText would look the same
         // for all derived types
 
-        private static string KnownTypeToString(object obj)
+        private static ILocalizableText KnownTypeToText(object obj)
         {
             if (!IsKnownType(obj))
                 return null;
@@ -85,24 +86,24 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public static bool IsKnownType(object obj)
         {
-            return !GetConversion(obj).Equals(default(KeyValuePair<Type, Func<object, string>>));
+            return !GetConversion(obj).Equals(default(KeyValuePair<Type, Func<object, ILocalizableText>>));
         }
 
         // Conversion functions
-        private static string ColorToString(object obj)
+        private static ILocalizableText ColorToText(object obj)
         {
-            return RgbHexColor.GetHex((Color) obj);
+            return new ConstantText(RgbHexColor.GetHex((Color) obj));
         }
 
-        private static string UriToString(object obj)
+        private static ILocalizableText UriToText(object obj)
         {
-            return ((Uri)obj).ToString();
+            return new ConstantText(((Uri)obj).ToString());
         }
 
-        private static string KeyValuePairToString(object obj)
+        private static ILocalizableText KeyValuePairToText(object obj)
         {
-            var kvp = (KeyValuePair<string, string>) obj;
-            return $@"{kvp.Key} = {kvp.Value.Quote()}";
+            var kvp = (KeyValuePair<string, ILocalizableText>) obj;
+            return ConcatenatedText.Concat(kvp.Key, @" = ", LogMessage.Quote(kvp.Value));
         }
     }
 }

@@ -28,6 +28,7 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.Spectra;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
@@ -298,7 +299,7 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 var spectrumClassColumn = SpectrumClassColumn.FindColumn(filterSpec.ColumnId);
                 if (spectrumClassColumn == null)
                 {
-                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, filterSpec.Operation?.DisplayName, filterSpec.Predicate.InvariantOperandText));
+                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, filterSpec.Operation?.DisplayName.ToString(), filterSpec.Predicate.InvariantOperandText));
                 }
                 else
                 {
@@ -387,21 +388,16 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The name of the audit log value type for a spectrum filter.
-        /// </summary>
-        public const string AUDIT_LOG_VALUE_TYPE = @"spectrum_filter";
-
-        /// <summary>
         /// Audit log text that stores the filter string with numbers in the invariant culture and
         /// shows the filter as <see cref="GetText(bool)"/> does in the language showing the log.
         /// </summary>
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
             get
             {
                 if (IsEmpty)
-                    return string.Empty;
-                return AuditLogFormat.Value(AUDIT_LOG_VALUE_TYPE, CreateSerializer(DataSchemaLocalizer.INVARIANT).ToFilterString(Clauses));
+                    return ConstantText.EMPTY;
+                return ArgumentType.SPECTRUM_FILTER.ParseArgument(CreateSerializer(DataSchemaLocalizer.INVARIANT).ToFilterString(Clauses));
             }
         }
 

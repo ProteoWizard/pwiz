@@ -425,8 +425,8 @@ namespace pwiz.Skyline.Model.Databinding
                 var detailType = MessageType.set_to_in_document_grid;
                 Func<EditDescription, object[]> getArgsFunc = descr => new object[]
                 {
-                    descr.AuditLogParseString, descr.ElementRefName,
-                    CellValueToString(descr.Value)
+                    descr.AuditLogText, descr.ElementRefName,
+                    CellValueToText(descr.Value)
                 };
 
                 switch (batchModifyInfo.BatchModifyAction)
@@ -440,7 +440,7 @@ namespace pwiz.Skyline.Model.Databinding
                         plural = MessageType.cleared_document_grid;
                         detailType = MessageType.cleared_cell_in_document_grid;
                         getArgsFunc = descr => new[]
-                            {(object) descr.AuditLogParseString, descr.ElementRefName};
+                            {(object) descr.AuditLogText, descr.ElementRefName};
                         break;
                     case BatchModifyAction.FillDown:
                         singular = MessageType.fill_down_document_grid_single;
@@ -452,8 +452,8 @@ namespace pwiz.Skyline.Model.Databinding
 
                 var entry = AuditLogEntry.CreateCountChangeEntry(singular, plural, docPair.NewDocumentType,
                     _batchChangesState.EditDescriptions,
-                    descr => MessageArgs.Create(descr.AuditLogParseString),
-                    null).ChangeExtraInfo(batchModifyInfo.ExtraInfo + Environment.NewLine);
+                    descr => MessageArgs.Create(descr.AuditLogText),
+                    null).ChangeExtraInfo(ConcatenatedText.Concat(batchModifyInfo.ExtraInfo, Environment.NewLine));
 
                 entry = entry.Merge(batchModifyInfo.EntryCreator.Create(docPair));
 
@@ -468,13 +468,13 @@ namespace pwiz.Skyline.Model.Databinding
             _document = _documentContainer.Document;
         }
 
-        private static string CellValueToString(object value)
+        private static ILocalizableText CellValueToText(object value)
         {
             if (value == null)
-                return string.Empty;
+                return ConstantText.EMPTY;
 
             // TODO: only allow reflection for all info? Okay to use null for decimal places?
-            return DiffNode.ObjectToString(true, value, null, out _);
+            return DiffNode.ObjectToText(true, value, null, out _);
         }
 
         public void ModifyDocument(EditDescription editDescription, Func<SrmDocument, SrmDocument> action, Func<SrmDocumentPair, AuditLogEntry> logFunc = null)
@@ -586,8 +586,8 @@ namespace pwiz.Skyline.Model.Databinding
             }
 
             return AuditLogEntry.CreateSimpleEntry(MessageType.set_to_in_document_grid, docPair.NewDocumentType,
-                editDescription.AuditLogParseString, editDescription.ElementRefName,
-                CellValueToString(editDescription.Value));
+                editDescription.AuditLogText, editDescription.ElementRefName,
+                CellValueToText(editDescription.Value));
         }
 
         public static bool EqualExceptAuditLog(SrmDocument document1, SrmDocument document2)

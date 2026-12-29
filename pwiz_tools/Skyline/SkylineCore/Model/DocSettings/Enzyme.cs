@@ -22,6 +22,7 @@ using System.IO;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
@@ -449,9 +450,9 @@ namespace pwiz.Skyline.Model.DocSettings
             return string.Format(@"{0} {1} c-term & {2} n-term", Name, textC, textN);
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
-            get { return ToString(); }
+            get { return new ConstantText(ToString()); }
         }
 
         private static string ToString(string cleavage, string restrict, SequenceTerminus term)

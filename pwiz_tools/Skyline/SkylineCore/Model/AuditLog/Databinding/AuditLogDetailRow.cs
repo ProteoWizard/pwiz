@@ -61,7 +61,7 @@ namespace pwiz.Skyline.Model.AuditLog.Databinding
 
                 if (AuditLogRow.Entry.InsertUndoRedoIntoAllInfo && _detailIndex == 0)
                 {
-                    extraText = LogMessage.ParseLogString(AuditLogRow.Entry.ExtraInfo, LogLevel.all_info, AuditLogRow.Entry.DocumentType);
+                    extraText = AuditLogRow.Entry.GetExtraInfo(CultureInfo.CurrentUICulture);
                     files = AuditLogRow.Entry.Files;
                     undoAction = AuditLogRow.Entry.UndoAction;
                 }

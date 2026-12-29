@@ -28,6 +28,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model.AuditLog;
@@ -363,7 +364,7 @@ namespace pwiz.Skyline.Model
         /// <param name="assayLibrary">True for an assay library, false for a transition list</param>
         /// <param name="irtInputs">The iRT standards, if they were imported from a separate file</param>
         /// <param name="extraInfo">Additional lines of detail, in which nulls are ignored</param>
-        public AuditLogEntry CreateAuditLogEntry(SrmDocumentPair docPair, bool assayLibrary, MassListInputs irtInputs, params string[] extraInfo)
+        public AuditLogEntry CreateAuditLogEntry(SrmDocumentPair docPair, bool assayLibrary, MassListInputs irtInputs, params ILocalizableText[] extraInfo)
         {
             MessageType messageType;
             var args = Array.Empty<object>();
@@ -380,7 +381,7 @@ namespace pwiz.Skyline.Model
             var transitionsAdded = AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added),
                 docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount);
             return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(messageType, docPair.NewDocumentType, args),
-                    TextUtil.LineSeparate(extraInfo.Prepend(transitionsAdded).Where(s => !string.IsNullOrEmpty(s))))
+                    AuditLogTextUtil.LineSeparate(extraInfo.Prepend(transitionsAdded).Where(s => !ConstantText.IsNullOrEmpty(s))))
                 .AddFiles(AuditLogFile, irtInputs?.AuditLogFile);
         }
 

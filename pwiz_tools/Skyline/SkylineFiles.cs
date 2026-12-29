@@ -2728,7 +2728,7 @@ namespace pwiz.Skyline
                 }
             }
             hasHeaders = importer.RowReader.Indices.Headers != null;
-            string gridValues = null;
+            ILocalizableText gridValues = null;
             // Allow the user to confirm/assign column types
             using (var columnDlg = new ImportTransitionListColumnSelectDlg(importer, docCurrent, inputs, insertPath, assayLibrary))
             {
@@ -2759,7 +2759,7 @@ namespace pwiz.Skyline
                     }
                     // Show the input lines as the user sees them, but with numbers in the format of whoever reads the log
                     lines.AddRange(rowReader.Lines.Where(l => !string.IsNullOrEmpty(l)));
-                    gridValues = AuditLogTokens.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
+                    gridValues = AuditLogTextUtil.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
                 }
             }
 
@@ -2863,13 +2863,13 @@ namespace pwiz.Skyline
                 var columnsUsed = (colSelections == null || colSelections.Count == 0)
                     ? null
                     : AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_),
-                        AuditLogFormat.List(colSelections.Select(s => $@"'{ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s)}'")));
+                        new LocalizableList(colSelections.Select(s => ConcatenatedText.Concat(@"'", ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s), @"'"))));
 
                 var associateProteins = isAssociateProteins
                     ? AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled))
                     : null;
                 // Showing the full text of a file may be too much, even causing out of memory error.
-                var pastedText = string.IsNullOrEmpty(inputs.InputFilename) ? gridValues ?? inputs.InputText : null;
+                var pastedText = string.IsNullOrEmpty(inputs.InputFilename) ? gridValues ?? new ConstantText(inputs.InputText) : null;
 
                 return inputs.CreateAuditLogEntry(docPair, assayLibrary, irtInputs, associateProteins, columnsUsed, pastedText)
                     .Merge(docPair, entryCreators);
@@ -2892,11 +2892,11 @@ namespace pwiz.Skyline
         /// Audit log text for pasted delimited text, with the separator and number format
         /// detected the same way the import reads it.
         /// </summary>
-        private static string GetDelimitedLogText(string text)
+        private static ILocalizableText GetDelimitedLogText(string text)
         {
             var lines = MassListInputs.ReadLinesFromText(text);
             var inputs = new MassListInputs(lines);
-            return AuditLogTokens.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
+            return AuditLogTextUtil.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
         }
 
         public string AssayLibraryFileName

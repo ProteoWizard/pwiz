@@ -37,13 +37,16 @@ namespace pwiz.Skyline.Model.AuditLog
     /// </summary>
     public class MessageTemplate
     {
-        public MessageTemplate(string annotatedTemplate, ResourceManager resourceManager)
+        /// <param name="annotatedTemplate">The English text, with the types of its arguments</param>
+        /// <param name="resourceManager">Has the localized text, or null for text that is not localized</param>
+        /// <param name="resourceName">The name of the resource, which is found by the English text if this is null</param>
+        public MessageTemplate(string annotatedTemplate, ResourceManager resourceManager, string resourceName = null)
         {
             AnnotatedTemplate = annotatedTemplate;
             ResourceManager = resourceManager;
             ArgumentTypes = ImmutableList.ValueOf(ExtractArgumentTypes(annotatedTemplate, out string invariantTemplate));
             InvariantTemplate = invariantTemplate;
-            ResourceName = FindResourceName(ResourceManager, InvariantTemplate);
+            ResourceName = resourceName ?? FindResourceName(ResourceManager, InvariantTemplate);
         }
         public string AnnotatedTemplate { get; init; }
         public string InvariantTemplate { get; init; }
@@ -79,6 +82,25 @@ namespace pwiz.Skyline.Model.AuditLog
             }
 
             return localizedTemplate;
+        }
+
+        protected bool Equals(MessageTemplate other)
+        {
+            return InvariantTemplate == other.InvariantTemplate && ResourceName == other.ResourceName &&
+                   ResourceManager?.BaseName == other.ResourceManager?.BaseName;
+        }
+
+        public override bool Equals(object obj)
+        {
+            if (ReferenceEquals(null, obj)) return false;
+            if (ReferenceEquals(this, obj)) return true;
+            if (obj.GetType() != GetType()) return false;
+            return Equals((MessageTemplate) obj);
+        }
+
+        public override int GetHashCode()
+        {
+            return InvariantTemplate.GetHashCode();
         }
 
         /// <summary>

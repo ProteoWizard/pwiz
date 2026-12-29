@@ -202,11 +202,13 @@ namespace pwiz.CarafeSharp.Proteome
         // CarafeSharp's own: Carafe keeps every entrapment peptide on an entrapment protein.
         public static readonly CarafeArgument ARG_ENTRAPMENT_IN_TARGETS = Value(@"entrapment-in-targets", @"<ratio>");
         public static readonly CarafeArgument ARG_NO_SIMILARITY_GATE = Flag(@"no-similarity-gate");
+        // CarafeSharp's own: decoys are swapped by default, as Osprey generates them; Carafe reverses.
+        public static readonly CarafeArgument ARG_SWAP_DECOYS = Flag(@"swap-decoys");
         public static readonly CarafeArgument ARG_IGNORE_PAIRING_ERRORS = Flag(@"ignore-pairing-errors");
 
         private static readonly CarafeArgumentGroup GROUP_ENTRAPMENT = new CarafeArgumentGroup(() => @"Entrapment FASTA build", true,
             ARG_ENTRAPMENT, ARG_NO_DECOYS, ARG_DECOY_PREFIX, ARG_MZ_FILTER, ARG_ENTRAPMENT_SEED, ARG_DECOY_SEED,
-            ARG_ENTRAPMENT_DB, ARG_ENTRAPMENT_RATIO, ARG_ENTRAPMENT_IN_TARGETS, ARG_NO_SIMILARITY_GATE, ARG_IGNORE_PAIRING_ERRORS);
+            ARG_ENTRAPMENT_DB, ARG_ENTRAPMENT_RATIO, ARG_ENTRAPMENT_IN_TARGETS, ARG_NO_SIMILARITY_GATE, ARG_SWAP_DECOYS, ARG_IGNORE_PAIRING_ERRORS);
 
         // --- Library prediction ------------------------------------------------------------
         public static readonly CarafeArgument ARG_LF_TYPE = Value(@"lf-type", @"<DIA-NN|EncyclopeDIA|Skyline|blib>");
@@ -1200,6 +1202,8 @@ namespace pwiz.CarafeSharp.Proteome
                 Warnings.Add(@"WARNING: " + ARG_NO_SIMILARITY_GATE.ArgumentText + @" reproduces the pre-gate behavior for audit comparison. " +
                              @"The resulting library contains entrapment near-copies of their own targets and should not be searched.");
             }
+            if (Has(ARG_SWAP_DECOYS))
+                settings.SwapDecoys = true;
             if (Has(ARG_IGNORE_PAIRING_ERRORS))
             {
                 settings.FailOnPairingViolation = false;

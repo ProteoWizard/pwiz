@@ -103,6 +103,17 @@ namespace pwiz.Skyline.Model.AuditLog
         public string SchemaVersion { get; }
 
         /// <summary>
+        /// Returns text as this format saves it and includes it in hashes. An XML reader gives a
+        /// line feed for every carriage return, with or without a line feed after it, so text with
+        /// only line feeds has the same hash for every reader. Formats before the one with message
+        /// text have hashes of the carriage returns, and their text is returned as it is.
+        /// </summary>
+        public string NormalizeLineEndings(string text)
+        {
+            return HasMessageText ? text?.Replace("\r\n", "\n").Replace('\r', '\n') : text;
+        }
+
+        /// <summary>
         /// Whether messages are English text with their arguments in place, instead of the name of a
         /// message type and its arguments.
         /// </summary>

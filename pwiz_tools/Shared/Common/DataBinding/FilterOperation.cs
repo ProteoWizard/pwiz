@@ -28,9 +28,8 @@ namespace pwiz.Common.DataBinding
     public interface IFilterOperation
     {
         string OpName { get; }
-        [Track(logValueProperty: nameof(AuditLogDisplayName))]
-        string DisplayName { get; }
-        string AuditLogDisplayName { get; }
+        [Track]
+        ILocalizableText DisplayName { get; }
         string ShortDisplayName { get; }
         string OpSymbol { get; }
         bool IsValidFor(ColumnDescriptor columnDescriptor);
@@ -114,18 +113,14 @@ namespace pwiz.Common.DataBinding
                 OpName = opName;
             }
             public string OpName { get; private set; }
-            public string DisplayName
-            {
-                get { return Resources.ResourceManager.GetString(DisplayNameKey); }
-            }
-            public string AuditLogDisplayName
+            public ILocalizableText DisplayName
             {
                 get { return AuditLogFormat.Format(Resources.ResourceManager, DisplayNameKey); }
             }
             protected abstract string DisplayNameKey { get; }
             public virtual string ShortDisplayName
             {
-                get { return DisplayName; }
+                get { return DisplayName.ToString(); }
             }
 
             public virtual string OpSymbol

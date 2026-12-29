@@ -68,17 +68,17 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public abstract LogMessage ToMessage(PropertyName name, LogLevel level, bool allowReflection);
 
-        protected string ObjectToString(bool allowReflection)
+        protected ILocalizableText ObjectToText(bool allowReflection)
         {
-            return ObjectToString(allowReflection, Objects.FirstOrDefault(o => o != null), out _);
+            return ObjectToText(allowReflection, Objects.FirstOrDefault(o => o != null), out _);
         }
 
-        protected string ObjectToString(bool allowReflection, object obj, out bool isName)
+        protected ILocalizableText ObjectToText(bool allowReflection, object obj, out bool isName)
         {
-            return ObjectToString(allowReflection, obj, Property.DecimalPlaces, out isName);
+            return ObjectToText(allowReflection, obj, Property.DecimalPlaces, out isName);
         }
 
-        public static string ObjectToString(bool allowReflection, object obj, int? decimalPlaces, out bool isName)
+        public static ILocalizableText ObjectToText(bool allowReflection, object obj, int? decimalPlaces, out bool isName)
         {
             var auditLogObj = AuditLogObject.GetAuditLogObject(obj, decimalPlaces, out var usesReflection);
             isName = auditLogObj.IsName;
@@ -94,12 +94,12 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             var oneNode = Nodes.Count == 1;
 
-            var propertyNameString = Property.GetName(tree.Root, this, parentNode);
+            var propertyName = Property.GetName(tree.Root, this, parentNode);
 
             // Collection elements should be referred to by their name or string representation
             var propName = IsCollectionElement
-                ? new PropertyElementName(ObjectToString(allowReflection))
-                : (Property.IsTab ? new PropertyTabName(propertyNameString) : new PropertyName(propertyNameString));
+                ? new PropertyElementName(ObjectToText(allowReflection))
+                : (Property.IsTab ? new PropertyTabName(propertyName) : new PropertyName(propertyName));
 
             // If the node can't be displayed and its name cant be ignored,
             // we can't go further down the tree. This can happen theoretically but hasn't occured anywhere yet
@@ -134,7 +134,7 @@ namespace pwiz.Skyline.Model.AuditLog
             {
                 var type = Property.GetPropertyType(ObjectPair.Create(objects[1], objects[0]));
                 if (((objects[0] != null) != (objects[1] != null) ||
-                    (objects[0] != null && objects[1] != null && objects[0].AuditLogText != objects[1].AuditLogText && !typeof(DocNode).IsAssignableFrom(type))) &&
+                    (objects[0] != null && objects[1] != null && !Equals(objects[0].AuditLogText, objects[1].AuditLogText) && !typeof(DocNode).IsAssignableFrom(type))) &&
                     !Property.IsRoot)
                         oneNode = false; // Stop recursion, since in the undo-redo/summary log we don't want to go deeper for objects where the name changed
             }
@@ -148,13 +148,13 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             var result = new List<DiffNodeNamePair>();
 
-            var propertyNameString = Property.GetName(tree.Root, this, parentNode);
+            var propertyName = Property.GetName(tree.Root, this, parentNode);
 
             var isName = false;
             // Collection elements should be referred to by their name or string representation
             var propName = IsCollectionElement
-                ? new PropertyElementName(ObjectToString(allowReflection, Objects.FirstOrDefault(o => o != null), out isName))
-                : (Property.IsTab ? new PropertyTabName(propertyNameString) : new PropertyName(propertyNameString));
+                ? new PropertyElementName(ObjectToText(allowReflection, Objects.FirstOrDefault(o => o != null), out isName))
+                : (Property.IsTab ? new PropertyTabName(propertyName) : new PropertyName(propertyName));
 
             // The name can not be ignored if the node is a collection change (since then the child nodes of the collection change
             // have the same attribute as the collection change node)
@@ -203,7 +203,7 @@ namespace pwiz.Skyline.Model.AuditLog
         // For debugging
         public override string ToString()
         {
-            return ToMessage(new PropertyName(PropertyPath.ToString()), LogLevel.all_info, true).ToString();
+            return ToMessage(new PropertyName(new ConstantText(PropertyPath.ToString())), LogLevel.all_info, true).ToString();
         }
     }
 
@@ -238,15 +238,15 @@ namespace pwiz.Skyline.Model.AuditLog
 
             // new-/oldValue can are only null if reflection is not allowed and their AuditLogText uses reflection
             var stringPair = Value.Transform(
-                obj => obj == null ? LogMessage.MISSING : ObjectToString(allowReflection, obj, out oldIsName),
-                obj => obj == null ? LogMessage.MISSING : ObjectToString(allowReflection, obj, out newIsName));
+                obj => obj == null ? LogMessage.MISSING : ObjectToText(allowReflection, obj, out oldIsName),
+                obj => obj == null ? LogMessage.MISSING : ObjectToText(allowReflection, obj, out newIsName));
 
             var sameValue = stringPair.Equals();
 
             if (Expanded && level == LogLevel.all_info)
             {
                 return new LogMessage(level, MessageType.is_, DocType,
-                     Expanded, name.ToString(), stringPair.NewObject);
+                     Expanded, name, stringPair.NewObject);
             }
 
             // If the string representations are the same, we don't want to show either of them
@@ -257,17 +257,17 @@ namespace pwiz.Skyline.Model.AuditLog
                 if (oldIsName || newIsName || (level == LogLevel.all_info && !Expanded))
                 {
                     return new LogMessage(level, MessageType.changed_from_to, DocType, Expanded,
-                        name.ToString(), stringPair.OldObject, stringPair.NewObject);
+                        name, stringPair.OldObject, stringPair.NewObject);
                 }
                 else if (stringPair.NewObject != null)
                 {
                     return new LogMessage(level, MessageType.changed_to, DocType, Expanded,
-                        name.ToString(), stringPair.NewObject);
+                        name, stringPair.NewObject);
                 }
             }
 
             return new LogMessage(level, MessageType.changed, DocType, Expanded,
-                name.ToString());
+                name);
         }
     }
 
@@ -296,7 +296,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 return base.ToMessage(name, level, allowReflection);
 
             return new LogMessage(level, MessageType.removed_all, DocType, Expanded,
-                name.ToString());
+                name);
         }
 
         public CollectionPropertyDiffNode SetRemovedAll()
@@ -345,14 +345,14 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public override LogMessage ToMessage(PropertyName name, LogLevel level, bool allowReflection)
         {
-            var value = ObjectToString(allowReflection);
+            var value = ObjectToText(allowReflection);
 
             if (IsCollectionElement)
                 name = name.Parent;
 
             return new LogMessage(level,
                 Removed ? MessageType.removed_from : Expanded ? MessageType.contains : MessageType.added_to, DocType,
-                Expanded, name.ToString(), value);
+                Expanded, name, value);
         }
     }
 

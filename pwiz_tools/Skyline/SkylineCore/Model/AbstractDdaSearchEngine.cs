@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Properties;
@@ -209,7 +210,7 @@ namespace pwiz.Skyline.Model
                 return Value.ToString();
             }
 
-            public string AuditLogText => $@"{Name} = {(Value is double d ? AuditLogFormat.Number(d) : Value.ToString())}";
+            public ILocalizableText AuditLogText => ConcatenatedText.Concat(Name, @" = ", AuditLogFormat.ToText(Value));
             public bool IsName => false;
         }
 

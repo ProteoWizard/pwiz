@@ -25,6 +25,7 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
@@ -1774,7 +1775,7 @@ namespace pwiz.Skyline.Model.DocSettings
             return CollisionEnergyList.NONE;
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
             get { return ReferenceEquals(this, CollisionEnergyList.NONE) ? LogMessage.NONE : base.AuditLogText; }
         }
@@ -1904,9 +1905,9 @@ namespace pwiz.Skyline.Model.DocSettings
 
         #endregion
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return Reflector<ChargeRegressionLine>.ToString(this); }
+            get { return Reflector<ChargeRegressionLine>.ToText(this); }
         }
 
         public bool IsName
@@ -1984,7 +1985,7 @@ namespace pwiz.Skyline.Model.DocSettings
             return DeclusterPotentialList.NONE;
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
             get { return ReferenceEquals(this, DeclusterPotentialList.NONE) ? LogMessage.NONE : base.AuditLogText; }
         }
@@ -2211,7 +2212,7 @@ namespace pwiz.Skyline.Model.DocSettings
             return CompensationVoltageList.NONE;
         }
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
             get { return ReferenceEquals(this, CompensationVoltageList.NONE) ? LogMessage.NONE : base.AuditLogText; }
         }

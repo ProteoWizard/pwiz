@@ -160,6 +160,9 @@
   <data name="ConsecutiveIonsCalc_DisplayName_Consecutive_ion_series" xml:space="preserve">
     <value>Consecutive ion series</value>
   </data>
+  <data name="DecoyGenerator_GenerateAllWithCollisionDetection_Decoy_constructions___0__swapped___1__reversed___2__cycled" xml:space="preserve">
+    <value>Decoy constructions: {0:N0} swapped, {1:N0} reversed, {2:N0} cycled</value>
+  </data>
   <data name="DecoyGenerator_GenerateAllWithCollisionDetection_Generated__0__decoys_from__1__targets___2__excluded_due_to_collisions_" xml:space="preserve">
     <value>Generated {0:N0} decoys from {1:N0} targets ({2:N0} excluded due to collisions)</value>
   </data>

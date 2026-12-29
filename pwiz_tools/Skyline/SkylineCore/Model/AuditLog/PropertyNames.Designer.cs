@@ -693,9 +693,9 @@ namespace pwiz.Skyline.Model.AuditLog {
         /// <summary>
         ///   Looks up a localized string similar to Maximum size of imported files to remember (MB).
         /// </summary>
-        public static string AuditLogSettings_MaxFileMegabytes {
+        public static string AuditLogSettings_MaxFileSize {
             get {
-                return ResourceManager.GetString("AuditLogSettings_MaxFileMegabytes", resourceCulture);
+                return ResourceManager.GetString("AuditLogSettings_MaxFileSize", resourceCulture);
             }
         }
         

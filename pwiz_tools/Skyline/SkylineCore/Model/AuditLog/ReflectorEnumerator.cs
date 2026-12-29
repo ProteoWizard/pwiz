@@ -174,7 +174,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
             var auditObjPair = objectInfo.ObjectPair.Transform(AuditLogObject.GetAuditLogObject);
             var nameChanged = auditObjPair.OldObject.IsName && auditObjPair.NewObject.IsName &&
-                                auditObjPair.OldObject.AuditLogText != auditObjPair.NewObject.AuditLogText;
+                                !Equals(auditObjPair.OldObject.AuditLogText, auditObjPair.NewObject.AuditLogText);
 
             if (ReferenceEquals(objectInfo.OldObject, null) && !ReferenceEquals(objectInfo.NewObject, null) &&
                 auditObjPair.NewObject.IsName || nameChanged &&
@@ -334,7 +334,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
             var auditLogObjects = objectInfo.ObjectPair.Transform(AuditLogObject.GetAuditLogObject);
             if (auditLogObjects.OldObject.IsName && auditLogObjects.NewObject.IsName &&
-                auditLogObjects.OldObject.AuditLogText == auditLogObjects.NewObject.AuditLogText)
+                Equals(auditLogObjects.OldObject.AuditLogText, auditLogObjects.NewObject.AuditLogText))
                 return true;
 
             return Equals(type, objectInfo.ToObjectType(), property, SrmDocument.DOCUMENT_TYPE.none);

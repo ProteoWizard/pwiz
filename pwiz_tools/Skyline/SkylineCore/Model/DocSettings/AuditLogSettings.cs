@@ -18,10 +18,10 @@
  * limitations under the License.
  */
 using System;
-using System.Globalization;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Util;
@@ -77,16 +77,19 @@ namespace pwiz.Skyline.Model.DocSettings
         /// <summary>
         /// The size of the largest file whose contents are kept, or null if there is no limit.
         /// </summary>
-        [Track(logValueProperty: nameof(MaxFileMegabytesLogText))]
         public int? MaxFileMegabytes { get; private set; }
 
-        public string MaxFileMegabytesLogText
+        /// <summary>
+        /// The value of <see cref="MaxFileMegabytes"/> in the audit log, which says when there is no limit.
+        /// </summary>
+        [Track]
+        public ILocalizableText MaxFileSize
         {
             get
             {
-                return MaxFileMegabytes?.ToString(CultureInfo.InvariantCulture) ??
-                       AuditLogTokens.FromLocalizedText(AuditLogStrings.ResourceManager,
-                           AuditLogStrings.AuditLogSettings_MaxFileMegabytes_No_limit);
+                return MaxFileMegabytes.HasValue
+                    ? new NumberText(MaxFileMegabytes.Value)
+                    : new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.AuditLogSettings_MaxFileSize_No_limit));
             }
         }
 

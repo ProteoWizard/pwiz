@@ -260,6 +260,15 @@ namespace pwiz.Osprey.Scoring {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Decoy constructions: {0:N0} swapped, {1:N0} reversed, {2:N0} cycled.
+        /// </summary>
+        public static string DecoyGenerator_GenerateAllWithCollisionDetection_Decoy_constructions___0__swapped___1__reversed___2__cycled {
+            get {
+                return ResourceManager.GetString("DecoyGenerator_GenerateAllWithCollisionDetection_Decoy_constructions___0__swapped___1__reversed___2__cycled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Generated {0:N0} decoys from {1:N0} targets ({2:N0} excluded due to collisions).
         /// </summary>
         public static string DecoyGenerator_GenerateAllWithCollisionDetection_Generated__0__decoys_from__1__targets___2__excluded_due_to_collisions_ {

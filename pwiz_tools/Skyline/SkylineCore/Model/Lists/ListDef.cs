@@ -23,6 +23,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Util;
@@ -39,7 +40,7 @@ namespace pwiz.Skyline.Model.Lists
             Properties = ImmutableList<AnnotationDef>.EMPTY;
         }
 
-        public override string AuditLogText { get { return null; } }
+        public override ILocalizableText AuditLogText { get { return null; } }
         public override bool IsName { get { return false; } }
 
         [TrackChildren]

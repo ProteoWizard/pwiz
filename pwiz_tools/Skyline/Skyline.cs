@@ -1653,7 +1653,7 @@ namespace pwiz.Skyline
             var peptides = identityPaths.Select(p => Document.FindNode(p)).OfType<PeptideDocNode>().ToArray();
             if (peptides.Length > 0)
             {
-                string changedPeptides;
+                object changedPeptides;
 
                 MessageType type;
                 if (peptides.Length == 1)
@@ -1664,7 +1664,7 @@ namespace pwiz.Skyline
                 else
                 {
                     type = MessageType.set_standard_type_peptides;
-                    changedPeptides = peptides.Length.ToString();
+                    changedPeptides = peptides.Length;
                 }
                     
                 ModifyDocument(message, doc => doc.ChangeStandardType(standardType, identityPaths),
@@ -3669,9 +3669,9 @@ namespace pwiz.Skyline
             SequenceTree.SelectedPaths = sourcePaths;
 
             var targetNode = Document.FindNode(pathTarget);
-            string dropName = (targetNode is SrmDocument)
-                ? AuditLogParseHelper.GetParseString(ParseStringType.property_names, nameof(PropertyNames.DocumentNodeCounts))
-                : AuditLogEntry.GetNodeName(Document, targetNode).ToString();
+            var dropName = (targetNode is SrmDocument)
+                ? new PropertyName(AuditLogFormat.Format(PropertyNames.ResourceManager, nameof(PropertyNames.DocumentNodeCounts)))
+                : AuditLogEntry.GetNodeName(Document, targetNode);
 
             ModifyDocument(SkylineResources.SkylineWindow_sequenceTree_DragDrop_Drag_and_drop, doc =>
                                                 {
@@ -3686,8 +3686,8 @@ namespace pwiz.Skyline
             {
                 var entry = AuditLogEntry.CreateCountChangeEntry(MessageType.drag_and_dropped_node, MessageType.drag_and_dropped_nodes, docPair.NewDocumentType,
                     nodeSources.Select(node =>
-                        AuditLogEntry.GetNodeName(docPair.OldDoc, node.Model).ToString()), nodeSources.Count,
-                    str => MessageArgs.Create(str, dropName),
+                        AuditLogEntry.GetNodeName(docPair.OldDoc, node.Model)), nodeSources.Count,
+                    nodeName => MessageArgs.Create(nodeName, dropName),
                     MessageArgs.Create(nodeSources.Count, dropName));
 
                 if (nodeSources.Count > 1)
