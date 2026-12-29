@@ -29,16 +29,11 @@ namespace pwiz.Skyline.Model.AuditLog
                     return AuditLogMessage.FromPrimitiveText(objStr);
                 else if (type == typeof(float) || type == typeof(double))
                 {
-                    // Round-trip ("R"): on net8 emulate .NET Framework's "R" (see RoundTripFormat) so
-                    // audit logs match the historical, net472-generated expected logs. On net472
-                    // FormatOrNull returns null and this falls back to the identical string the code has
-                    // always produced.
-                    var decimalText = RoundTripFormat.FormatOrNull(obj, @"R", CultureInfo.InvariantCulture)
-                                      ?? string.Format(CultureInfo.InvariantCulture, @"{0:R}", obj);
+                    // The default format is the fewest digits which are still read as exactly the same number
                     if (decimalPlaces.HasValue)
-                        return LogMessage.Quote(new NumberText(decimalText, @"0." + new string('#', decimalPlaces.Value)));
+                        return LogMessage.Quote(new NumberText(objStr, @"0." + new string('#', decimalPlaces.Value)));
 
-                    return AuditLogMessage.FromPrimitiveText(decimalText);
+                    return AuditLogMessage.FromPrimitiveText(objStr);
                 }
                 else if (type.IsEnum)
                     return LogMessage.Quote(new EnumNameText(type.Name, objStr));
