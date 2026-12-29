@@ -46,6 +46,8 @@ namespace pwiz.Skyline.Model.Results
     /// The position in each file is estimated as the fraction of spectra read so far, which assumes spectra
     /// are stored roughly in acquisition order and that the files hold a single sample. Any failure stops
     /// the prefetch without affecting the import.
+    ///
+    /// With a <see cref="ResultsFileHasher"/>, the bytes read are also hashed, so nothing is skipped.
     /// </summary>
     public sealed class RawFilePrefetcher : IDisposable
     {
@@ -85,6 +87,7 @@ namespace pwiz.Skyline.Model.Results
         private readonly int _spectrumCount;
         private readonly bool? _centroidedMs1;
         private readonly bool? _centroidedMs2;
+        private readonly ResultsFileHasher _hasher;
         private readonly object _lock = new object();
         private Thread _thread;
         private int _spectrumIndex = -1;
@@ -100,13 +103,15 @@ namespace pwiz.Skyline.Model.Results
         /// <param name="spectrumCount">The number of spectra in the source, for the reader's position</param>
         /// <param name="centroidedMs1">Whether vendor centroided MS1 spectra are read, or null if MS1 spectra are not read</param>
         /// <param name="centroidedMs2">Whether vendor centroided MS/MS spectra are read, or null if MS/MS spectra are not read</param>
-        public static RawFilePrefetcher Create(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2)
+        /// <param name="hasher">Hashes the files, or null if their hashes are not needed</param>
+        public static RawFilePrefetcher Create(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2,
+            ResultsFileHasher hasher = null)
         {
             try
             {
                 if (spectrumCount <= 0 || string.IsNullOrEmpty(dataPath))
                     return null;
-                var prefetcher = new RawFilePrefetcher(dataPath, spectrumCount, centroidedMs1, centroidedMs2);
+                var prefetcher = new RawFilePrefetcher(dataPath, spectrumCount, centroidedMs1, centroidedMs2, hasher);
                 prefetcher.Start();
                 return prefetcher;
             }
@@ -232,12 +237,13 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private RawFilePrefetcher(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2)
+        private RawFilePrefetcher(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2, ResultsFileHasher hasher)
         {
             _dataPath = dataPath;
             _spectrumCount = spectrumCount;
             _centroidedMs1 = centroidedMs1;
             _centroidedMs2 = centroidedMs2;
+            _hasher = hasher;
         }
 
         private void Start()
@@ -333,16 +339,19 @@ namespace pwiz.Skyline.Model.Results
                         // the part of a run outside the retention time range of interest. The reader's
                         // position is only an estimate, and it runs ahead of the reader when the spectra
                         // so far are smaller than the file's average, as at the sparse start of a gradient,
-                        // so a margin behind it is still read.
+                        // so a margin behind it is still read. A hash needs every byte in order, so then
+                        // nothing is skipped.
                         long readerOffset = GetReaderOffset(file);
                         long trailingOffset = readerOffset - Math.Max(WINDOW_BYTES, file.Length / TRAILING_FRACTION_OF_FILE);
-                        if (file.Position < trailingOffset)
+                        if (_hasher == null && file.Position < trailingOffset)
                             file.SeekTo(trailingOffset);
                         long target = Math.Min(file.Length, readerOffset + WINDOW_BYTES);
                         if (file.Position < target)
                         {
                             int count = (int)Math.Min(CHUNK_SIZE, target - file.Position);
-                            file.Read(buffer, count);
+                            long position = file.Position;
+                            int read = file.Read(buffer, count);
+                            _hasher?.Append(file.FilePath, position, buffer, read);
                             Interlocked.Add(ref _bytesRead, count);
                             readAny = true;
                         }
@@ -396,7 +405,7 @@ namespace pwiz.Skyline.Model.Results
                     // the reader gets to them.
                     stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                         FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
-                    return new PrefetchFile(stream, stream.Length);
+                    return new PrefetchFile(filePath, stream, stream.Length);
                 }
                 catch (Exception)
                 {
@@ -405,12 +414,14 @@ namespace pwiz.Skyline.Model.Results
                 }
             }
 
-            private PrefetchFile(FileStream stream, long length)
+            private PrefetchFile(string filePath, FileStream stream, long length)
             {
+                FilePath = filePath;
                 _stream = stream;
                 Length = length;
             }
 
+            public string FilePath { get; }
             public long Length { get; }
             public long Position { get; private set; }
             public bool IsDone { get { return Position >= Length; } }
@@ -420,11 +431,12 @@ namespace pwiz.Skyline.Model.Results
                 Position = _stream.Seek(position, SeekOrigin.Begin);
             }
 
-            public void Read(byte[] buffer, int count)
+            public int Read(byte[] buffer, int count)
             {
                 int read = _stream.Read(buffer, 0, count);
                 // A file that ends early is finished
                 Position = read > 0 ? Position + read : Length;
+                return read;
             }
 
             public void Dispose()

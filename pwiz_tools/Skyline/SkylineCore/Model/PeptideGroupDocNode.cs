@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model.DocSettings;
@@ -75,7 +76,7 @@ namespace pwiz.Skyline.Model
             ProportionDecoysMatch = proportionDecoysMatch;
         }
 
-        public override string AuditLogText { get { return Name; } }
+        public override ILocalizableText AuditLogText { get { return new ConstantText(Name); } }
         public PeptideGroup PeptideGroup { get { return (PeptideGroup)Id; } }
 
         public override AnnotationDef.AnnotationTarget AnnotationTarget

@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -458,8 +459,100 @@ namespace pwiz.Skyline
                 // ReSharper restore PossibleNullReferenceException
                 Settings.Default.UIMode = mode.ToString();
             }
-            
+
+            CheckRecordedAuditLog(document, path);
             return true;
+        }
+
+        /// <summary>
+        /// Compares a document bound to a Panorama folder with the latest state the folder recorded, in the background
+        /// so opening never waits on the network, and warns when the document is older than or differs from it.
+        /// </summary>
+        private void CheckRecordedAuditLog(SrmDocument document, string documentPath)
+        {
+            // What was known applied to the audit log of the document that was open before, even if it was the same file
+            _recordedAuditLogGuid = null;
+            _recordedAuditLogState = null;
+            _recordedAuditLogEntries = null;
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+
+            var recorder = AuditLogRecorderFactory();
+
+            void ShowMessage(string text, Exception exception)
+            {
+                RunUIActionAsync(() =>
+                {
+                    // The user may have opened another document since
+                    if (!Equals(documentPath, DocumentFilePath) ||
+                        !Equals(document.Settings.DataSettings.DocumentGuid, DocumentUI.Settings.DataSettings.DocumentGuid))
+                        return;
+                    if (exception == null)
+                        MessageDlg.Show(this, text);
+                    else
+                        MessageDlg.ShowWithException(this, text, exception);
+                });
+            }
+
+            ActionUtil.RunAsync(() =>
+            {
+                RecordedAuditLogState recorded;
+                try
+                {
+                    recorded = recorder.GetRecordedState(document);
+                }
+                catch (Exception e)
+                {
+                    if (ExceptionUtil.IsProgrammingDefect(e))
+                        throw;
+                    ShowMessage(TextUtil.LineSeparate(
+                        AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
+                        e.Message), e);
+                    return;
+                }
+
+                string message = null;
+                AuditLogRecordStatus status;
+                try
+                {
+                    status = AuditLogPanoramaRecorder.CheckDocument(document, documentPath, recorded);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    ShowMessage(TextUtil.LineSeparate(
+                        AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
+                        e.Message), e);
+                    return;
+                }
+                var signatureStatus = AuditLogSignatureStatus.FromRecordedState(recorded, status == AuditLogRecordStatus.verified);
+                RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid, recorded,
+                    status == AuditLogRecordStatus.verified ? document.AuditLog.AuditLogEntries : null));
+                switch (status)
+                {
+                    case AuditLogRecordStatus.verified:
+                    case AuditLogRecordStatus.newer_than_recorded:
+                        if (signatureStatus != null && signatureStatus.ChangedSinceSigned)
+                        {
+                            var signedMessage = string.Format(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_, signatureStatus.SignaturesText);
+                            ShowMessage(signedMessage, null);
+                        }
+                        break;
+                    case AuditLogRecordStatus.older_or_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_;
+                        break;
+                    case AuditLogRecordStatus.document_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_;
+                        break;
+                    case AuditLogRecordStatus.results_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_The_results_file_of_this_document_does_not_match_the_one_recorded_on_Panorama_on__0__by__1___It_was_changed_after_the_document_was_last_saved_by_Skyline_;
+                        break;
+                }
+                if (message != null)
+                {
+                    message = string.Format(message, recorded.ServerTimeUtc.ToLocalTime(), recorded.ServerUserDisplayName ?? recorded.ServerUser);
+                    ShowMessage(message, null);
+                }
+            }, @"Check audit log on Panorama");
         }
 
         private SrmDocument ConnectDocument(IWin32Window parent, SrmDocument document, string path)
@@ -1192,6 +1285,16 @@ namespace pwiz.Skyline
             }
 
             SrmDocument document = Document;
+            // Saving again what was just saved adds nothing to the audit log. Opening is different, because reading
+            // a document can change it. Background loaders change the document without making it dirty.
+            bool alreadyLogged = !isSaveAs && !Dirty && document.AuditLog.AuditLogEntries.IsOpenOrSave && Equals(document, _savedDocument);
+            // The open document gets these entries only once it has been saved
+            var savedEntry = alreadyLogged ? null : AuditLogEntry.CreateSavedEntry(document, fileName);
+            SrmDocument AddSavedEntries(SrmDocument doc)
+            {
+                return savedEntry == null ? doc : doc.ChangeAuditLog(doc.AuditLog.InsertEntries(_openedEntry, savedEntry));
+            }
+            var documentToSave = AddSavedEntries(document);
             RenamedDocumentLibrary renamedLibrary = null;
 
             try
@@ -1216,10 +1319,9 @@ namespace pwiz.Skyline
                             // (and the open document is updated) only after the .sky file has
                             // been written successfully, so that cancelling or failing the save
                             // leaves neither the open document nor the library files changed.
-                            var documentToSave = document;
                             if (!Equals(DocumentFilePath, fileName))
                             {
-                                renamedLibrary = RenameDocumentLibraryAs(document, fileName);
+                                renamedLibrary = RenameDocumentLibraryAs(documentToSave, fileName);
                                 if (renamedLibrary != null)
                                     documentToSave = renamedLibrary.Document;
                             }
@@ -1255,29 +1357,37 @@ namespace pwiz.Skyline
                 renamedLibrary?.Dispose();
             }
 
-            // The save succeeded. Now that the .sky file has been written, update the open document to
-            // reference the renamed library. Deferring this until after a successful save avoids leaving
-            // the open document pointing at a renamed library when the save is cancelled or fails.
-            if (renamedLibrary != null)
+            // The save succeeded. Now that the .sky file has been written, update the open document with
+            // the audit log entry for the save, and to reference the renamed library. Deferring this until
+            // after a successful save avoids leaving the open document pointing at a renamed library, or
+            // saying that it was saved, when the save is cancelled or fails.
+            if (!ReferenceEquals(documentToSave, document))
             {
-                if (!SetDocument(renamedLibrary.Document, document))
+                if (!SetDocument(documentToSave, document))
                 {
                     // A background loader changed the document while it was being saved (rare).
-                    // Reapply the library rename to the current document.
+                    // Reapply the audit log entries and the library rename to the current document.
                     SrmDocument docOriginal, docNew;
                     do
                     {
                         docOriginal = Document;
-                        docNew = ChangeDocumentLibraryName(docOriginal, fileName);
+                        // Use the same entries as the saved document if possible, because they are what Panorama records
+                        docNew = ReferenceEquals(docOriginal.AuditLog, document.AuditLog)
+                            ? docOriginal.ChangeAuditLog(documentToSave.AuditLog)
+                            : AddSavedEntries(docOriginal);
+                        if (renamedLibrary != null)
+                            docNew = ChangeDocumentLibraryName(docNew, fileName);
                     }
                     while (!SetDocument(docNew, docOriginal));
                     document = docNew;
                 }
                 else
                 {
-                    document = renamedLibrary.Document;
+                    document = documentToSave;
                 }
             }
+            _openedEntry = null;
+            _savedDocument = documentToSave;
 
             DocumentFilePath = fileName;
             _savedVersion = document.UserRevisionIndex;
@@ -1313,6 +1423,9 @@ namespace pwiz.Skyline
                     ProgramContext.ReportException(x);
             }
 
+            // After optimizing, so the results file is recorded as this save left it
+            RecordSaveOnPanorama(documentToSave, fileName);
+
             // CONSIDER: it might be possible to remove the DocumentSaved event by moving DocumentFilePath into SrmSettings.
             //           DocumentSaved lets subscribers know about a new DocumentFilePath. Example: FilesTree uses this event 
             //           to start watching the file system. DocumentChange is not a viable alternative because it fires before
@@ -1322,6 +1435,174 @@ namespace pwiz.Skyline
             DocumentSavedEvent?.Invoke(this, new DocumentSavedEventArgs(DocumentFilePath, isSaveAs));
 
             return true;
+        }
+
+        /// <summary>
+        /// Creates the recorder for documents bound to a Panorama folder. Tests replace it to answer without a server.
+        /// </summary>
+        public Func<AuditLogPanoramaRecorder> AuditLogRecorderFactory { get; set; } =
+            () => new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+
+        /// <summary>
+        /// Sends a save of a document bound to a Panorama folder in the background, so saving never waits on the
+        /// network. A save that cannot be recorded is not lost: the next save sends everything the folder lacks.
+        /// </summary>
+        private void RecordSaveOnPanorama(SrmDocument document, string fileName)
+        {
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+
+            var recorder = AuditLogRecorderFactory();
+            AuditLogAnchorRequest request;
+            Stream resultsFile;
+            try
+            {
+                request = AuditLogPanoramaRecorder.CreateSaveRequest(document, fileName);
+                resultsFile = AuditLogPanoramaRecorder.OpenResultsFile(fileName);
+            }
+            catch (Exception e)
+            {
+                ShowRecordSaveFailure(e);
+                return;
+            }
+            _panoramaSaves.Enqueue(() =>
+            {
+                try
+                {
+                    using (resultsFile)
+                    {
+                        var recorded = recorder.RecordSave(document, resultsFile, request);
+                        RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid,
+                            recorded, document.AuditLog.AuditLogEntries));
+                    }
+                }
+                catch (Exception e)
+                {
+                    _recordSaveFailures.Enqueue(e);
+                    RunUIActionAsync(ShowRecordSaveFailures);
+                }
+            });
+        }
+
+        private readonly AuditLogSaveQueue _panoramaSaves = new AuditLogSaveQueue();
+        private readonly ConcurrentQueue<Exception> _recordSaveFailures = new ConcurrentQueue<Exception>();
+
+        /// <summary>
+        /// Waits until every save has been sent to Panorama, because closing Skyline ends its process. The user can
+        /// cancel, and then the next save of the document sends what is missing.
+        /// </summary>
+        public void WaitForSavesOnPanorama()
+        {
+            if (!_panoramaSaves.IsEmpty)
+            {
+                using var longWaitDlg = new LongWaitDlg(this);
+                longWaitDlg.Text = ProgramContext.Name;
+                longWaitDlg.Message = AuditLogStrings.SkylineWindow_WaitForSavesOnPanorama_Recording_the_saved_document_on_Panorama__If_you_cancel__Skyline_will_send_it_the_next_time_this_document_is_saved_;
+                longWaitDlg.PerformWork(this, 800, broker => _panoramaSaves.Wait(broker.CancellationToken));
+            }
+            ShowRecordSaveFailures();
+        }
+
+        private void ShowRecordSaveFailures()
+        {
+            while (_recordSaveFailures.TryDequeue(out var failure))
+                ShowRecordSaveFailure(failure);
+        }
+
+        // The latest state recorded on Panorama for the document with _recordedAuditLogGuid, and the audit log the
+        // document had when it was exactly that state (null when it was not), so that any later change shows
+        private RecordedAuditLogState _recordedAuditLogState;
+        private string _recordedAuditLogGuid;
+        private AuditLogEntry _recordedAuditLogEntries;
+
+        /// <summary>
+        /// Raised on the UI thread when Skyline learns of a newer recorded state or signatures on Panorama.
+        /// </summary>
+        public event EventHandler AuditLogSignatureStatusChanged;
+
+        /// <summary>
+        /// The electronic signatures on the latest signed state of the document recorded on Panorama, as Skyline last
+        /// learned them when the document was opened or saved, or null when none are known.
+        /// </summary>
+        public AuditLogSignatureStatus AuditLogSignatureStatus
+        {
+            get
+            {
+                var document = DocumentUI;
+                if (!AuditLogPanoramaRecorder.IsBound(document) || !Equals(document.Settings.DataSettings.DocumentGuid, _recordedAuditLogGuid))
+                    return null;
+                return AuditLogSignatureStatus.FromRecordedState(_recordedAuditLogState,
+                    ReferenceEquals(document.AuditLog.AuditLogEntries, _recordedAuditLogEntries));
+            }
+        }
+
+        /// <param name="documentGuid">The document the state was recorded for</param>
+        /// <param name="recorded">The latest state recorded, or null when none is</param>
+        /// <param name="recordedEntries">The audit log of the document when it is exactly the recorded state, or null</param>
+        private void SetRecordedAuditLogState(string documentGuid, RecordedAuditLogState recorded, AuditLogEntry recordedEntries)
+        {
+            // An answer about a document which is no longer open
+            if (!Equals(documentGuid, DocumentUI.Settings.DataSettings.DocumentGuid))
+                return;
+            // A slower answer about an earlier save
+            if (Equals(documentGuid, _recordedAuditLogGuid) && recorded != null && recorded.AnchorId < _recordedAuditLogState?.AnchorId)
+                return;
+            _recordedAuditLogGuid = documentGuid;
+            _recordedAuditLogState = recorded;
+            _recordedAuditLogEntries = recordedEntries;
+            AuditLogSignatureStatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Reads the signatures recorded on Panorama again, in the background, to show ones made since the document
+        /// was opened or saved.
+        /// </summary>
+        public void RefreshAuditLogSignatureStatus()
+        {
+            var document = DocumentUI;
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+            var recorder = AuditLogRecorderFactory();
+            var documentPath = DocumentFilePath;
+            // When the check on opening failed, nothing has said yet whether the document is the recorded state
+            bool needCheck = !Equals(document.Settings.DataSettings.DocumentGuid, _recordedAuditLogGuid);
+            ActionUtil.RunAsync(() =>
+            {
+                RecordedAuditLogState recorded;
+                bool isRecordedState;
+                try
+                {
+                    recorded = recorder.GetRecordedState(document);
+                    isRecordedState = needCheck && AuditLogRecordStatus.verified ==
+                        AuditLogPanoramaRecorder.CheckDocument(document, documentPath, recorded);
+                }
+                catch (Exception e)
+                {
+                    if (ExceptionUtil.IsProgrammingDefect(e))
+                        throw;
+                    return; // Opening and saving report an unreachable server; the status shown stays as it was
+                }
+                RunUIActionAsync(() =>
+                {
+                    var documentGuid = document.Settings.DataSettings.DocumentGuid;
+                    // The document is still the recorded state only if nothing new was recorded since
+                    bool sameState = recorded != null && Equals(documentGuid, _recordedAuditLogGuid) &&
+                                     recorded.AnchorId == _recordedAuditLogState?.AnchorId;
+                    SetRecordedAuditLogState(documentGuid, recorded, sameState ? _recordedAuditLogEntries :
+                        isRecordedState ? document.AuditLog.AuditLogEntries : null);
+                });
+            }, @"Read audit log signatures on Panorama");
+        }
+
+        private void ShowRecordSaveFailure(Exception e)
+        {
+            if (ExceptionUtil.IsProgrammingDefect(e))
+            {
+                ProgramContext.ReportException(e);
+                return;
+            }
+            MessageDlg.ShowWithException(this, TextUtil.LineSeparate(e.Message,
+                AuditLogStrings.SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_), e);
         }
 
         private void OptimizeCache(string fileName, ILongWaitBroker progress)
@@ -2264,7 +2545,8 @@ namespace pwiz.Skyline
             }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(
                 transitionCount == 1
                     ? MessageType.pasted_single_small_molecule_transition
-                    : MessageType.pasted_small_molecule_transition_list, docPair.NewDocumentType, transitionCount), csvText));
+                    : MessageType.pasted_small_molecule_transition_list, docPair.NewDocumentType, transitionCount),
+                GetDelimitedLogText(csvText)));
 
             if (modifyingDocumentException != null)
             {
@@ -2440,6 +2722,7 @@ namespace pwiz.Skyline
                 var current = docCurrent;
                 var status = longWaitDlg0.PerformWork(this, 1000, longWaitBroker =>
                 {
+                    inputs.RememberFile(current, longWaitDlg0.CancellationToken);
                     // PreImport of mass list
                     importer = current.PreImportMassList(inputs, longWaitBroker, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);                  
                 });
@@ -2449,7 +2732,7 @@ namespace pwiz.Skyline
                 }
             }
             hasHeaders = importer.RowReader.Indices.Headers != null;
-            string gridValues = null;
+            ILocalizableText gridValues = null;
             // Allow the user to confirm/assign column types
             using (var columnDlg = new ImportTransitionListColumnSelectDlg(importer, docCurrent, inputs, insertPath, assayLibrary))
             {
@@ -2471,19 +2754,16 @@ namespace pwiz.Skyline
                 if (string.IsNullOrEmpty(inputs.InputFilename))
                 {
                     // Grab the final grid contents (may have been altered by Associate Proteins, or user additions/deletions
-                    var sb = new StringBuilder();
-                    if (columnDlg.Importer.RowReader.Indices.Headers != null &&
-                        columnDlg.Importer.RowReader.Indices.Headers.Any())
+                    var rowReader = columnDlg.Importer.RowReader;
+                    var lines = new List<string>();
+                    if (rowReader.Indices.Headers != null && rowReader.Indices.Headers.Any())
                     {
                         // Show the headers as the user sees them
-                        sb.AppendLine(string.Join(columnDlg.Importer.RowReader.Separator.ToString(), columnDlg.Importer.RowReader.Indices.Headers));
+                        lines.Add(string.Join(rowReader.Separator.ToString(), rowReader.Indices.Headers));
                     }
-                    foreach (var line in columnDlg.Importer.RowReader.Lines.Where(l => !string.IsNullOrEmpty(l)))
-                    {
-                        // Show the input lines as the user sees them
-                        sb.AppendLine(line);
-                    }
-                    gridValues = sb.ToString();
+                    // Show the input lines as the user sees them, but with numbers in the format of whoever reads the log
+                    lines.AddRange(rowReader.Lines.Where(l => !string.IsNullOrEmpty(l)));
+                    gridValues = AuditLogTextUtil.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
                 }
             }
 
@@ -2582,43 +2862,21 @@ namespace pwiz.Skyline
                 return doc;
             }, docPair =>
             {
-                MessageType msgType;
-                object[] args;
-
                 // Log the column assignments
                 // CONSIDER(brendanx): It would be better to use an object that subclasses AuditLogOperationSettings
                 var columnsUsed = (colSelections == null || colSelections.Count == 0)
                     ? null
-                    : string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_, TextUtil.ToCsvLine(colSelections.Select(s => $@"'{s}'")));
+                    : AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_),
+                        new LocalizableList(colSelections.Select(s => ConcatenatedText.Concat(@"'", ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s), @"'"))));
 
-                var extraInfo = new List<string>
-                {
-                    string.Format(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added,
-                        docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount)
-                };
-                if (isAssociateProteins)
-                {
-                    extraInfo.Add(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled);
-                }
-                extraInfo.Add(columnsUsed);
+                var associateProteins = isAssociateProteins
+                    ? AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled))
+                    : null;
+                // Showing the full text of a file may be too much, even causing out of memory error.
+                var pastedText = string.IsNullOrEmpty(inputs.InputFilename) ? gridValues ?? new ConstantText(inputs.InputText) : null;
 
-                // Imported from file
-                if (!string.IsNullOrEmpty(inputs.InputFilename))
-                {
-                    msgType = assayLibrary ? MessageType.imported_assay_library_from_file : MessageType.imported_transition_list_from_file;
-                    args = new object[] { AuditLogPath.Create(inputs.InputFilename) };
-                    // Showing the full text of the file may be too much, even causing out of memory error.
-                    // extraInfo.Add(gridValues);
-                }
-                else
-                {
-                    msgType = assayLibrary ? MessageType.imported_assay_library : MessageType.imported_transition_list;
-                    args = Array.Empty<object>();
-                    extraInfo.Add(gridValues ?? inputs.InputText);
-                }
-
-                return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(msgType, docPair.NewDocumentType, args), 
-                    TextUtil.LineSeparate(extraInfo.Where(s => !string.IsNullOrEmpty(s)))).Merge(docPair, entryCreators);
+                return inputs.CreateAuditLogEntry(docPair, assayLibrary, irtInputs, associateProteins, columnsUsed, pastedText)
+                    .Merge(docPair, entryCreators);
             });
 
             if (selectPath != null)
@@ -2632,6 +2890,17 @@ namespace pwiz.Skyline
             {
                 Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, docLibrarySpec);
             }
+        }
+
+        /// <summary>
+        /// Audit log text for pasted delimited text, with the separator and number format
+        /// detected the same way the import reads it.
+        /// </summary>
+        private static ILocalizableText GetDelimitedLogText(string text)
+        {
+            var lines = MassListInputs.ReadLinesFromText(text);
+            var inputs = new MassListInputs(lines);
+            return AuditLogTextUtil.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
         }
 
         public string AssayLibraryFileName
@@ -2695,8 +2964,7 @@ namespace pwiz.Skyline
                         doc = dlg.Document;
                         calcIrt = (RCalcIrt) doc.Settings.PeptideSettings.Prediction.RetentionTime.Calculator;
                         dlg.UpdateLists(librarySpectra, dbIrtPeptides);
-                        if (!string.IsNullOrEmpty(dlg.IrtFile))
-                            irtInputs = new MassListInputs(dlg.IrtFile);
+                        irtInputs = dlg.IrtInputs;
                     }
                 }
                 var dbPath = calcIrt.DatabasePath;
@@ -2735,8 +3003,7 @@ namespace pwiz.Skyline
 
                         doc = dlg.Document;
                         dlg.UpdateLists(librarySpectra, dbIrtPeptides, rescale);
-                        if (!string.IsNullOrEmpty(dlg.IrtFile))
-                            irtInputs = new MassListInputs(dlg.IrtFile);
+                        irtInputs = dlg.IrtInputs;
                     }
                 }
 
@@ -3203,7 +3470,8 @@ namespace pwiz.Skyline
                             }
                             return ImportResults(doc, namedResults, dlg.OptimizationName);
                         },
-                        docPair => dlg.FormSettings.EntryCreator.Create(docPair).Merge(docPair, entryCreatorList));
+                        docPair => dlg.FormSettings.EntryCreator.Create(docPair).Merge(docPair, entryCreatorList)
+                            .AddFiles(AuditLogFile.CreateForResults(docPair.NewDoc, namedResults.SelectMany(entry => entry.Value))));
 
                     // Select the first replicate to which results were added.
                     if (ComboResults.Visible)
@@ -3917,6 +4185,98 @@ namespace pwiz.Skyline
             ShowPublishDlg(null);
         }
 
+        /// <summary>
+        /// Helps the user register or set up a server if the settings have no Panorama server with a user account.
+        /// Returns false if there still is none.
+        /// </summary>
+        public bool EnsurePanoramaServerWithAccount(Form owner, string noServersMessage)
+        {
+            var servers = Settings.Default.ServerList;
+            if (servers.Count == 0)
+            {
+                DialogResult buttonPress = MultiButtonMsgDlg.Show(
+                    owner,
+                    TextUtil.LineSeparate(
+                        noServersMessage,
+                        Resources.SkylineWindow_ShowPublishDlg_Press_Register_to_register_for_a_project_on_PanoramaWeb_,
+                        SkylineResources.SkylineWindow_ShowPublishDlg_Press_Continue_to_use_the_server_of_your_choice_),
+                    SkylineResources.SkylineWindow_ShowPublishDlg_Register, SkylineResources.SkylineWindow_ShowPublishDlg_Continue,
+                    true);
+                if (buttonPress == DialogResult.Cancel)
+                    return false;
+
+                object tag = null;
+                if (buttonPress == DialogResult.Yes)
+                {
+                    // person intends to register                   
+                    WebHelpers.OpenLink(owner, @"https://panoramaweb.org/signup.url"); 
+                    tag = true;
+                }
+
+                var serverPanoramaWeb = new Server(PanoramaUtil.PANORAMA_WEB, string.Empty, string.Empty);
+                var newServer = servers.EditItem(owner, serverPanoramaWeb, null, tag);
+                if (newServer == null)
+                    return false;
+
+                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
+            }
+            if (!servers.Any(server => server.HasUserAccount())) // None of the servers have a user account
+            {
+                DialogResult buttonPress = MultiButtonMsgDlg.Show(
+                    owner,
+                    TextUtil.LineSeparate(
+                        Resources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_with_a_user_account__To_upload_documents_to_a_server_a_user_account_is_required_,
+                        string.Empty,
+                        SkylineResources.SkylineWindow_ShowPublishDlg_Press__Edit_existing__to_add_user_account_information_for_an_existing_server_,
+                        SkylineResources.SkylineWindow_OpenFromPanorama_Press__Add__to_add_a_new_server_),
+                    SkylineResources.SkylineWindow_ShowPublishDlg_Edit_existing, SkylineResources.SkylineWindow_Add,
+                    true);
+                if (buttonPress == DialogResult.Cancel)
+                    return false;
+
+                if (buttonPress == DialogResult.Yes)
+                {
+                    // User intends to edit an existing server
+                    if (servers.Count == 1)
+                    {
+                        var anonymousServer = servers[0];
+                        var editedServer = servers.AddCredentials(owner, anonymousServer, servers);
+                        if (editedServer == null)
+                            return false;
+
+                        if (!editedServer.HasUserAccount())
+                        {
+                            var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
+                            alertDlg.ShowAndDispose(owner);
+                            return false;
+                        }
+                        Settings.Default.ServerList = servers = servers.ChangeItemAt(0, editedServer); // Replace with edited server
+                    }
+                    else
+                    {
+                        ShowToolOptionsUI(owner, ToolOptionsUI.TABS.Panorama);
+                        return false;
+                    }
+                }
+                else
+                {
+                    // User wants to add a new server
+                    var newServer = servers.AddServerWithAccount(owner, servers);
+                    if (newServer == null)
+                        return false;
+
+                    if (!newServer.HasUserAccount())
+                    {
+                        var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
+                        alertDlg.ShowAndDispose(owner);
+                        return false;
+                    }
+                    Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
+                }
+            }
+            return true;
+        }
+
         public void ShowPublishDlg(IPanoramaPublishClient publishClient)
         {
             var document = DocumentUI;
@@ -3956,89 +4316,9 @@ namespace pwiz.Skyline
                 SaveDocument();
             }
 
+            if (!EnsurePanoramaServerWithAccount(this, SkylineResources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to))
+                return;
             var servers = Settings.Default.ServerList;
-            if (servers.Count == 0)
-            {
-                DialogResult buttonPress = MultiButtonMsgDlg.Show(
-                    this,
-                    TextUtil.LineSeparate(
-                        SkylineResources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to,
-                        Resources.SkylineWindow_ShowPublishDlg_Press_Register_to_register_for_a_project_on_PanoramaWeb_,
-                        SkylineResources.SkylineWindow_ShowPublishDlg_Press_Continue_to_use_the_server_of_your_choice_),
-                    SkylineResources.SkylineWindow_ShowPublishDlg_Register, SkylineResources.SkylineWindow_ShowPublishDlg_Continue,
-                    true);
-                if (buttonPress == DialogResult.Cancel)
-                    return;
-
-                object tag = null;
-                if (buttonPress == DialogResult.Yes)
-                {
-                    // person intends to register                   
-                    WebHelpers.OpenLink(this, @"https://panoramaweb.org/signup.url"); 
-                    tag = true;
-                }
-
-                var serverPanoramaWeb = new Server(PanoramaUtil.PANORAMA_WEB, string.Empty, string.Empty);
-                var newServer = servers.EditItem(this, serverPanoramaWeb, null, tag);
-                if (newServer == null)
-                    return;
-
-                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
-            }
-            if (!servers.Any(server => server.HasUserAccount())) // None of the servers have a user account
-            {
-                DialogResult buttonPress = MultiButtonMsgDlg.Show(
-                    this,
-                    TextUtil.LineSeparate(
-                        Resources.SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_with_a_user_account__To_upload_documents_to_a_server_a_user_account_is_required_,
-                        string.Empty,
-                        SkylineResources.SkylineWindow_ShowPublishDlg_Press__Edit_existing__to_add_user_account_information_for_an_existing_server_,
-                        SkylineResources.SkylineWindow_OpenFromPanorama_Press__Add__to_add_a_new_server_),
-                    SkylineResources.SkylineWindow_ShowPublishDlg_Edit_existing, SkylineResources.SkylineWindow_Add,
-                    true);
-                if (buttonPress == DialogResult.Cancel)
-                    return;
-
-                if (buttonPress == DialogResult.Yes)
-                {
-                    // User intends to edit an existing server
-                    if (servers.Count == 1)
-                    {
-                        var anonymousServer = servers[0];
-                        var editedServer = servers.AddCredentials(this, anonymousServer, servers);
-                        if (editedServer == null)
-                            return;
-
-                        if (!editedServer.HasUserAccount())
-                        {
-                            var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
-                            alertDlg.ShowAndDispose(this);
-                            return;
-                        }
-                        Settings.Default.ServerList = servers = servers.ChangeItemAt(0, editedServer); // Replace with edited server
-                    }
-                    else
-                    {
-                        ShowToolOptionsUI(ToolOptionsUI.TABS.Panorama);
-                        return;
-                    }
-                }
-                else
-                {
-                    // User wants to add a new server
-                    var newServer = servers.AddServerWithAccount(this, servers);
-                    if (newServer == null)
-                        return;
-
-                    if (!newServer.HasUserAccount())
-                    {
-                        var alertDlg = new AlertDlg(SkylineResources.SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_, MessageBoxButtons.OK);
-                        alertDlg.ShowAndDispose(this);
-                        return;
-                    }
-                    Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
-                }
-            }
 
             // if the document has a saved uri prompt user for action, check servers, and permissions, then publish
             // if something fails in the attempt to publish to the saved uri will bring up the usual PublishDocumentDlgBase

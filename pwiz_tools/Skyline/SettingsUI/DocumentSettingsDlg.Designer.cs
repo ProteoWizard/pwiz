@@ -28,6 +28,7 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DocumentSettingsDlg));
             this.tabControl = new System.Windows.Forms.TabControl();
             this.tabPageAnnotations = new System.Windows.Forms.TabPage();
@@ -55,6 +56,21 @@ namespace pwiz.Skyline.SettingsUI
             this.btnEditReportList = new System.Windows.Forms.Button();
             this.labelReports = new System.Windows.Forms.Label();
             this.chooseViewsControl = new pwiz.Common.DataBinding.Controls.Editor.ChooseViewsControl();
+            this.tabPageAuditLog = new System.Windows.Forms.TabPage();
+            this.cbEnableAuditLogging = new System.Windows.Forms.CheckBox();
+            this.groupBoxPanorama = new System.Windows.Forms.GroupBox();
+            this.cbVerifyWithPanorama = new System.Windows.Forms.CheckBox();
+            this.labelPanoramaFolder = new System.Windows.Forms.Label();
+            this.textPanoramaFolder = new System.Windows.Forms.TextBox();
+            this.btnBrowsePanoramaFolder = new System.Windows.Forms.Button();
+            this.labelSignatureStatus = new System.Windows.Forms.Label();
+            this.groupBoxFiles = new System.Windows.Forms.GroupBox();
+            this.cbRememberFiles = new System.Windows.Forms.CheckBox();
+            this.labelMaxFileMegabytes = new System.Windows.Forms.Label();
+            this.textMaxFileMegabytes = new System.Windows.Forms.TextBox();
+            this.labelNoLimit = new System.Windows.Forms.Label();
+            this.cbHashResultsFiles = new System.Windows.Forms.CheckBox();
+            this.helpTip = new System.Windows.Forms.ToolTip(this.components);
             this.btnCancel = new System.Windows.Forms.Button();
             this.btnOK = new System.Windows.Forms.Button();
             this.tabControl.SuspendLayout();
@@ -63,6 +79,9 @@ namespace pwiz.Skyline.SettingsUI
             this.tabPageLists.SuspendLayout();
             this.tabPageGroupComparisons.SuspendLayout();
             this.tabPageReports.SuspendLayout();
+            this.tabPageAuditLog.SuspendLayout();
+            this.groupBoxPanorama.SuspendLayout();
+            this.groupBoxFiles.SuspendLayout();
             this.SuspendLayout();
             // 
             // tabControl
@@ -73,6 +92,7 @@ namespace pwiz.Skyline.SettingsUI
             this.tabControl.Controls.Add(this.tabPageLists);
             this.tabControl.Controls.Add(this.tabPageGroupComparisons);
             this.tabControl.Controls.Add(this.tabPageReports);
+            this.tabControl.Controls.Add(this.tabPageAuditLog);
             this.tabControl.Name = "tabControl";
             this.tabControl.SelectedIndex = 0;
             // 
@@ -260,6 +280,112 @@ namespace pwiz.Skyline.SettingsUI
             this.chooseViewsControl.ShowCheckboxes = false;
             this.chooseViewsControl.ShowGroupChooser = false;
             // 
+            // tabPageAuditLog
+            // 
+            this.tabPageAuditLog.Controls.Add(this.cbEnableAuditLogging);
+            this.tabPageAuditLog.Controls.Add(this.groupBoxPanorama);
+            this.tabPageAuditLog.Controls.Add(this.groupBoxFiles);
+            resources.ApplyResources(this.tabPageAuditLog, "tabPageAuditLog");
+            this.tabPageAuditLog.Name = "tabPageAuditLog";
+            this.tabPageAuditLog.UseVisualStyleBackColor = true;
+            // 
+            // cbEnableAuditLogging
+            // 
+            resources.ApplyResources(this.cbEnableAuditLogging, "cbEnableAuditLogging");
+            this.cbEnableAuditLogging.Name = "cbEnableAuditLogging";
+            this.cbEnableAuditLogging.UseVisualStyleBackColor = true;
+            this.cbEnableAuditLogging.CheckedChanged += new System.EventHandler(this.cbEnableAuditLogging_CheckedChanged);
+            // 
+            // groupBoxPanorama
+            // 
+            this.groupBoxPanorama.Controls.Add(this.cbVerifyWithPanorama);
+            this.groupBoxPanorama.Controls.Add(this.labelPanoramaFolder);
+            this.groupBoxPanorama.Controls.Add(this.textPanoramaFolder);
+            this.groupBoxPanorama.Controls.Add(this.btnBrowsePanoramaFolder);
+            this.groupBoxPanorama.Controls.Add(this.labelSignatureStatus);
+            resources.ApplyResources(this.groupBoxPanorama, "groupBoxPanorama");
+            this.groupBoxPanorama.Name = "groupBoxPanorama";
+            this.groupBoxPanorama.TabStop = false;
+            // 
+            // cbVerifyWithPanorama
+            // 
+            resources.ApplyResources(this.cbVerifyWithPanorama, "cbVerifyWithPanorama");
+            this.cbVerifyWithPanorama.Name = "cbVerifyWithPanorama";
+            this.helpTip.SetToolTip(this.cbVerifyWithPanorama, resources.GetString("cbVerifyWithPanorama.ToolTip"));
+            this.cbVerifyWithPanorama.UseVisualStyleBackColor = true;
+            this.cbVerifyWithPanorama.CheckedChanged += new System.EventHandler(this.cbVerifyWithPanorama_CheckedChanged);
+            // 
+            // labelPanoramaFolder
+            // 
+            resources.ApplyResources(this.labelPanoramaFolder, "labelPanoramaFolder");
+            this.labelPanoramaFolder.Name = "labelPanoramaFolder";
+            this.helpTip.SetToolTip(this.labelPanoramaFolder, resources.GetString("labelPanoramaFolder.ToolTip"));
+            // 
+            // textPanoramaFolder
+            // 
+            resources.ApplyResources(this.textPanoramaFolder, "textPanoramaFolder");
+            this.textPanoramaFolder.Name = "textPanoramaFolder";
+            this.textPanoramaFolder.ReadOnly = true;
+            this.helpTip.SetToolTip(this.textPanoramaFolder, resources.GetString("textPanoramaFolder.ToolTip"));
+            // 
+            // btnBrowsePanoramaFolder
+            // 
+            resources.ApplyResources(this.btnBrowsePanoramaFolder, "btnBrowsePanoramaFolder");
+            this.btnBrowsePanoramaFolder.Name = "btnBrowsePanoramaFolder";
+            this.btnBrowsePanoramaFolder.UseVisualStyleBackColor = true;
+            this.btnBrowsePanoramaFolder.Click += new System.EventHandler(this.btnBrowsePanoramaFolder_Click);
+            // 
+            // labelSignatureStatus
+            // 
+            resources.ApplyResources(this.labelSignatureStatus, "labelSignatureStatus");
+            this.labelSignatureStatus.Name = "labelSignatureStatus";
+            // 
+            // groupBoxFiles
+            // 
+            this.groupBoxFiles.Controls.Add(this.cbRememberFiles);
+            this.groupBoxFiles.Controls.Add(this.labelMaxFileMegabytes);
+            this.groupBoxFiles.Controls.Add(this.textMaxFileMegabytes);
+            this.groupBoxFiles.Controls.Add(this.labelNoLimit);
+            this.groupBoxFiles.Controls.Add(this.cbHashResultsFiles);
+            resources.ApplyResources(this.groupBoxFiles, "groupBoxFiles");
+            this.groupBoxFiles.Name = "groupBoxFiles";
+            this.groupBoxFiles.TabStop = false;
+            // 
+            // cbRememberFiles
+            // 
+            resources.ApplyResources(this.cbRememberFiles, "cbRememberFiles");
+            this.cbRememberFiles.Name = "cbRememberFiles";
+            this.cbRememberFiles.UseVisualStyleBackColor = true;
+            this.cbRememberFiles.CheckedChanged += new System.EventHandler(this.cbRememberFiles_CheckedChanged);
+            // 
+            // labelMaxFileMegabytes
+            // 
+            resources.ApplyResources(this.labelMaxFileMegabytes, "labelMaxFileMegabytes");
+            this.labelMaxFileMegabytes.Name = "labelMaxFileMegabytes";
+            // 
+            // textMaxFileMegabytes
+            // 
+            resources.ApplyResources(this.textMaxFileMegabytes, "textMaxFileMegabytes");
+            this.textMaxFileMegabytes.Name = "textMaxFileMegabytes";
+            // 
+            // labelNoLimit
+            // 
+            resources.ApplyResources(this.labelNoLimit, "labelNoLimit");
+            this.labelNoLimit.Name = "labelNoLimit";
+            // 
+            // cbHashResultsFiles
+            // 
+            resources.ApplyResources(this.cbHashResultsFiles, "cbHashResultsFiles");
+            this.cbHashResultsFiles.Name = "cbHashResultsFiles";
+            this.helpTip.SetToolTip(this.cbHashResultsFiles, resources.GetString("cbHashResultsFiles.ToolTip"));
+            this.cbHashResultsFiles.UseVisualStyleBackColor = true;
+            // 
+            // helpTip
+            // 
+            this.helpTip.AutoPopDelay = 32767;
+            this.helpTip.InitialDelay = 500;
+            this.helpTip.ReshowDelay = 100;
+            // 
             // btnCancel
             // 
             resources.ApplyResources(this.btnCancel, "btnCancel");
@@ -294,6 +420,12 @@ namespace pwiz.Skyline.SettingsUI
             this.tabPageLists.ResumeLayout(false);
             this.tabPageGroupComparisons.ResumeLayout(false);
             this.tabPageReports.ResumeLayout(false);
+            this.tabPageAuditLog.ResumeLayout(false);
+            this.tabPageAuditLog.PerformLayout();
+            this.groupBoxPanorama.ResumeLayout(false);
+            this.groupBoxPanorama.PerformLayout();
+            this.groupBoxFiles.ResumeLayout(false);
+            this.groupBoxFiles.PerformLayout();
             this.ResumeLayout(false);
 
         }
@@ -328,5 +460,20 @@ namespace pwiz.Skyline.SettingsUI
         private System.Windows.Forms.Label lblMetadataRulesDescription;
         private System.Windows.Forms.Button btnAddMetadataRuleSet;
         private System.Windows.Forms.Button btnEditMetadataRuleSetList;
+        private System.Windows.Forms.TabPage tabPageAuditLog;
+        private System.Windows.Forms.ToolTip helpTip;
+        private System.Windows.Forms.CheckBox cbEnableAuditLogging;
+        private System.Windows.Forms.GroupBox groupBoxPanorama;
+        private System.Windows.Forms.CheckBox cbVerifyWithPanorama;
+        private System.Windows.Forms.Label labelPanoramaFolder;
+        private System.Windows.Forms.TextBox textPanoramaFolder;
+        private System.Windows.Forms.Button btnBrowsePanoramaFolder;
+        private System.Windows.Forms.Label labelSignatureStatus;
+        private System.Windows.Forms.GroupBox groupBoxFiles;
+        private System.Windows.Forms.CheckBox cbRememberFiles;
+        private System.Windows.Forms.Label labelMaxFileMegabytes;
+        private System.Windows.Forms.TextBox textMaxFileMegabytes;
+        private System.Windows.Forms.Label labelNoLimit;
+        private System.Windows.Forms.CheckBox cbHashResultsFiles;
     }
 }

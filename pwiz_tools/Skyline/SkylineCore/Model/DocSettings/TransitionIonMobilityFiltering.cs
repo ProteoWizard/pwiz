@@ -27,6 +27,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Model.Lib;
@@ -812,9 +813,9 @@ namespace pwiz.Skyline.Model.DocSettings
         }
 
         [Track]
-        public string Units
+        public ILocalizableText Units
         {
-            get { return IonMobilityFilter.IonMobilityUnitsL10NString(IonMobility.Units); }
+            get { return IonMobilityFilter.IonMobilityUnitsLogText(IonMobility.Units); }
         }
 
         [TrackChildren(ignoreName: true)] public IonMobilityValue IonMobility { get; private set; }
@@ -1118,6 +1119,27 @@ namespace pwiz.Skyline.Model.DocSettings
                 case eIonMobilityUnits.waters_sonar: // Not really ion mobility, but uses IMS hardware and our IMS filtering code
                 case eIonMobilityUnits.none:
                     return DocSettingsResources.IonMobilityFilter_IonMobilityUnitsL10NString_None;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// The text of <see cref="IonMobilityUnitsL10NString"/> for an audit log, independent of language.
+        /// </summary>
+        public static ILocalizableText IonMobilityUnitsLogText(eIonMobilityUnits units)
+        {
+            switch (units)
+            {
+                case eIonMobilityUnits.inverse_K0_Vsec_per_cm2:
+                    return AuditLogFormat.Format(DocSettingsResources.ResourceManager, nameof(DocSettingsResources.IonMobilityFilter_IonMobilityUnitsString__1_K0__Vs_cm_2_));
+                case eIonMobilityUnits.drift_time_msec:
+                    return AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.IonMobilityFilter_IonMobilityUnitsString_Drift_Time__ms_));
+                case eIonMobilityUnits.compensation_V:
+                    return AuditLogFormat.Format(DocSettingsResources.ResourceManager, nameof(DocSettingsResources.IonMobilityFilter_IonMobilityUnitsString_Compensation_Voltage__V_));
+                case eIonMobilityUnits.waters_sonar:
+                case eIonMobilityUnits.none:
+                    return AuditLogFormat.Format(DocSettingsResources.ResourceManager, nameof(DocSettingsResources.IonMobilityFilter_IonMobilityUnitsL10NString_None));
                 default:
                     return null;
             }

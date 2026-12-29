@@ -819,6 +819,393 @@
   <data name="&gt;&gt;tabPageReports.ZOrder" xml:space="preserve">
     <value>4</value>
   </data>
+  <data name="cbEnableAuditLogging.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbEnableAuditLogging.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 9</value>
+  </data>
+  <data name="cbEnableAuditLogging.Size" type="System.Drawing.Size, System.Drawing">
+    <value>129, 17</value>
+  </data>
+  <data name="cbEnableAuditLogging.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="cbEnableAuditLogging.Text" xml:space="preserve">
+    <value>&amp;Enable audit logging</value>
+  </data>
+  <data name="&gt;&gt;cbEnableAuditLogging.Name" xml:space="preserve">
+    <value>cbEnableAuditLogging</value>
+  </data>
+  <data name="&gt;&gt;cbEnableAuditLogging.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbEnableAuditLogging.Parent" xml:space="preserve">
+    <value>tabPageAuditLog</value>
+  </data>
+  <data name="&gt;&gt;cbEnableAuditLogging.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="groupBoxPanorama.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
+  </data>
+  <data name="groupBoxPanorama.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 36</value>
+  </data>
+  <data name="groupBoxPanorama.Size" type="System.Drawing.Size, System.Drawing">
+    <value>604, 100</value>
+  </data>
+  <data name="groupBoxPanorama.TabIndex" type="System.Int32, mscorlib">
+    <value>1</value>
+  </data>
+  <data name="groupBoxPanorama.Text" xml:space="preserve">
+    <value>Panorama</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPanorama.Name" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPanorama.Type" xml:space="preserve">
+    <value>System.Windows.Forms.GroupBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPanorama.Parent" xml:space="preserve">
+    <value>tabPageAuditLog</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPanorama.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="cbVerifyWithPanorama.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbVerifyWithPanorama.Location" type="System.Drawing.Point, System.Drawing">
+    <value>12, 20</value>
+  </data>
+  <data name="cbVerifyWithPanorama.Size" type="System.Drawing.Size, System.Drawing">
+    <value>174, 17</value>
+  </data>
+  <data name="cbVerifyWithPanorama.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="cbVerifyWithPanorama.Text" xml:space="preserve">
+    <value>&amp;Verify audit log with Panorama</value>
+  </data>
+  <data name="cbVerifyWithPanorama.ToolTip" xml:space="preserve">
+    <value>Panorama acts as an independent witness to this document.
+Each time you save, it records a fingerprint of the document and its audit log,
+with the server's time and your Panorama account.
+The document itself is not uploaded.</value>
+  </data>
+  <data name="&gt;&gt;cbVerifyWithPanorama.Name" xml:space="preserve">
+    <value>cbVerifyWithPanorama</value>
+  </data>
+  <data name="&gt;&gt;cbVerifyWithPanorama.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbVerifyWithPanorama.Parent" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;cbVerifyWithPanorama.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="labelPanoramaFolder.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="labelPanoramaFolder.Location" type="System.Drawing.Point, System.Drawing">
+    <value>29, 43</value>
+  </data>
+  <data name="labelPanoramaFolder.Size" type="System.Drawing.Size, System.Drawing">
+    <value>39, 13</value>
+  </data>
+  <data name="labelPanoramaFolder.TabIndex" type="System.Int32, mscorlib">
+    <value>1</value>
+  </data>
+  <data name="labelPanoramaFolder.Text" xml:space="preserve">
+    <value>&amp;Folder:</value>
+  </data>
+  <data name="labelPanoramaFolder.ToolTip" xml:space="preserve">
+    <value>Panorama acts as an independent witness to this document.
+Each time you save, it records a fingerprint of the document and its audit log,
+with the server's time and your Panorama account.
+The document itself is not uploaded.</value>
+  </data>
+  <data name="&gt;&gt;labelPanoramaFolder.Name" xml:space="preserve">
+    <value>labelPanoramaFolder</value>
+  </data>
+  <data name="&gt;&gt;labelPanoramaFolder.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;labelPanoramaFolder.Parent" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;labelPanoramaFolder.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="textPanoramaFolder.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
+  </data>
+  <data name="textPanoramaFolder.Location" type="System.Drawing.Point, System.Drawing">
+    <value>74, 40</value>
+  </data>
+  <data name="textPanoramaFolder.Size" type="System.Drawing.Size, System.Drawing">
+    <value>437, 20</value>
+  </data>
+  <data name="textPanoramaFolder.TabIndex" type="System.Int32, mscorlib">
+    <value>2</value>
+  </data>
+  <data name="textPanoramaFolder.ToolTip" xml:space="preserve">
+    <value>Panorama acts as an independent witness to this document.
+Each time you save, it records a fingerprint of the document and its audit log,
+with the server's time and your Panorama account.
+The document itself is not uploaded.</value>
+  </data>
+  <data name="&gt;&gt;textPanoramaFolder.Name" xml:space="preserve">
+    <value>textPanoramaFolder</value>
+  </data>
+  <data name="&gt;&gt;textPanoramaFolder.Type" xml:space="preserve">
+    <value>System.Windows.Forms.TextBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;textPanoramaFolder.Parent" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;textPanoramaFolder.ZOrder" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="btnBrowsePanoramaFolder.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Right</value>
+  </data>
+  <data name="btnBrowsePanoramaFolder.Location" type="System.Drawing.Point, System.Drawing">
+    <value>517, 38</value>
+  </data>
+  <data name="btnBrowsePanoramaFolder.Size" type="System.Drawing.Size, System.Drawing">
+    <value>75, 23</value>
+  </data>
+  <data name="btnBrowsePanoramaFolder.TabIndex" type="System.Int32, mscorlib">
+    <value>3</value>
+  </data>
+  <data name="btnBrowsePanoramaFolder.Text" xml:space="preserve">
+    <value>&amp;Browse...</value>
+  </data>
+  <data name="&gt;&gt;btnBrowsePanoramaFolder.Name" xml:space="preserve">
+    <value>btnBrowsePanoramaFolder</value>
+  </data>
+  <data name="&gt;&gt;btnBrowsePanoramaFolder.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Button, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;btnBrowsePanoramaFolder.Parent" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;btnBrowsePanoramaFolder.ZOrder" xml:space="preserve">
+    <value>3</value>
+  </data>
+  <data name="labelSignatureStatus.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
+  </data>
+  <data name="labelSignatureStatus.Location" type="System.Drawing.Point, System.Drawing">
+    <value>29, 66</value>
+  </data>
+  <data name="labelSignatureStatus.Size" type="System.Drawing.Size, System.Drawing">
+    <value>563, 30</value>
+  </data>
+  <data name="labelSignatureStatus.TabIndex" type="System.Int32, mscorlib">
+    <value>4</value>
+  </data>
+  <data name="&gt;&gt;labelSignatureStatus.Name" xml:space="preserve">
+    <value>labelSignatureStatus</value>
+  </data>
+  <data name="&gt;&gt;labelSignatureStatus.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;labelSignatureStatus.Parent" xml:space="preserve">
+    <value>groupBoxPanorama</value>
+  </data>
+  <data name="&gt;&gt;labelSignatureStatus.ZOrder" xml:space="preserve">
+    <value>4</value>
+  </data>
+  <data name="groupBoxFiles.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
+  </data>
+  <data name="groupBoxFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 142</value>
+  </data>
+  <data name="groupBoxFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>604, 70</value>
+  </data>
+  <data name="groupBoxFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>2</value>
+  </data>
+  <data name="groupBoxFiles.Text" xml:space="preserve">
+    <value>Imported files</value>
+  </data>
+  <data name="&gt;&gt;groupBoxFiles.Name" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;groupBoxFiles.Type" xml:space="preserve">
+    <value>System.Windows.Forms.GroupBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;groupBoxFiles.Parent" xml:space="preserve">
+    <value>tabPageAuditLog</value>
+  </data>
+  <data name="&gt;&gt;groupBoxFiles.ZOrder" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="cbRememberFiles.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbRememberFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>12, 20</value>
+  </data>
+  <data name="cbRememberFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>140, 17</value>
+  </data>
+  <data name="cbRememberFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="cbRememberFiles.Text" xml:space="preserve">
+    <value>&amp;Remember file contents</value>
+  </data>
+  <data name="&gt;&gt;cbRememberFiles.Name" xml:space="preserve">
+    <value>cbRememberFiles</value>
+  </data>
+  <data name="&gt;&gt;cbRememberFiles.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbRememberFiles.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;cbRememberFiles.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="labelMaxFileMegabytes.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="labelMaxFileMegabytes.Location" type="System.Drawing.Point, System.Drawing">
+    <value>180, 21</value>
+  </data>
+  <data name="labelMaxFileMegabytes.Size" type="System.Drawing.Size, System.Drawing">
+    <value>122, 13</value>
+  </data>
+  <data name="labelMaxFileMegabytes.TabIndex" type="System.Int32, mscorlib">
+    <value>1</value>
+  </data>
+  <data name="labelMaxFileMegabytes.Text" xml:space="preserve">
+    <value>&amp;Maximum file size (MB):</value>
+  </data>
+  <data name="&gt;&gt;labelMaxFileMegabytes.Name" xml:space="preserve">
+    <value>labelMaxFileMegabytes</value>
+  </data>
+  <data name="&gt;&gt;labelMaxFileMegabytes.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;labelMaxFileMegabytes.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;labelMaxFileMegabytes.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="textMaxFileMegabytes.Location" type="System.Drawing.Point, System.Drawing">
+    <value>308, 18</value>
+  </data>
+  <data name="textMaxFileMegabytes.Size" type="System.Drawing.Size, System.Drawing">
+    <value>60, 20</value>
+  </data>
+  <data name="textMaxFileMegabytes.TabIndex" type="System.Int32, mscorlib">
+    <value>2</value>
+  </data>
+  <data name="&gt;&gt;textMaxFileMegabytes.Name" xml:space="preserve">
+    <value>textMaxFileMegabytes</value>
+  </data>
+  <data name="&gt;&gt;textMaxFileMegabytes.Type" xml:space="preserve">
+    <value>System.Windows.Forms.TextBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;textMaxFileMegabytes.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;textMaxFileMegabytes.ZOrder" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="labelNoLimit.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="labelNoLimit.Location" type="System.Drawing.Point, System.Drawing">
+    <value>374, 21</value>
+  </data>
+  <data name="labelNoLimit.Size" type="System.Drawing.Size, System.Drawing">
+    <value>124, 13</value>
+  </data>
+  <data name="labelNoLimit.TabIndex" type="System.Int32, mscorlib">
+    <value>3</value>
+  </data>
+  <data name="labelNoLimit.Text" xml:space="preserve">
+    <value>Leave blank for no limit</value>
+  </data>
+  <data name="&gt;&gt;labelNoLimit.Name" xml:space="preserve">
+    <value>labelNoLimit</value>
+  </data>
+  <data name="&gt;&gt;labelNoLimit.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;labelNoLimit.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;labelNoLimit.ZOrder" xml:space="preserve">
+    <value>3</value>
+  </data>
+  <data name="cbHashResultsFiles.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbHashResultsFiles.Location" type="System.Drawing.Point, System.Drawing">
+    <value>12, 43</value>
+  </data>
+  <data name="cbHashResultsFiles.Size" type="System.Drawing.Size, System.Drawing">
+    <value>112, 17</value>
+  </data>
+  <data name="cbHashResultsFiles.TabIndex" type="System.Int32, mscorlib">
+    <value>4</value>
+  </data>
+  <data name="cbHashResultsFiles.Text" xml:space="preserve">
+    <value>&amp;Hash results files</value>
+  </data>
+  <data name="cbHashResultsFiles.ToolTip" xml:space="preserve">
+    <value>Records the SHA-256 hash of each mass spectrometry data file that results are imported from, so that anyone can check later whether the file has changed. This makes importing results slower.</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Name" xml:space="preserve">
+    <value>cbHashResultsFiles</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.Parent" xml:space="preserve">
+    <value>groupBoxFiles</value>
+  </data>
+  <data name="&gt;&gt;cbHashResultsFiles.ZOrder" xml:space="preserve">
+    <value>4</value>
+  </data>
+  <data name="tabPageAuditLog.Location" type="System.Drawing.Point, System.Drawing">
+    <value>4, 22</value>
+  </data>
+  <data name="tabPageAuditLog.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>3, 3, 3, 3</value>
+  </data>
+  <data name="tabPageAuditLog.Size" type="System.Drawing.Size, System.Drawing">
+    <value>622, 260</value>
+  </data>
+  <data name="tabPageAuditLog.TabIndex" type="System.Int32, mscorlib">
+    <value>5</value>
+  </data>
+  <data name="tabPageAuditLog.Text" xml:space="preserve">
+    <value>Audit Log</value>
+  </data>
+  <data name="&gt;&gt;tabPageAuditLog.Name" xml:space="preserve">
+    <value>tabPageAuditLog</value>
+  </data>
+  <data name="&gt;&gt;tabPageAuditLog.Type" xml:space="preserve">
+    <value>System.Windows.Forms.TabPage, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;tabPageAuditLog.Parent" xml:space="preserve">
+    <value>tabControl</value>
+  </data>
+  <data name="&gt;&gt;tabPageAuditLog.ZOrder" xml:space="preserve">
+    <value>5</value>
+  </data>
   <data name="tabControl.Location" type="System.Drawing.Point, System.Drawing">
     <value>12, 12</value>
   </data>
@@ -900,6 +1287,15 @@
   <data name="&gt;&gt;btnOK.ZOrder" xml:space="preserve">
     <value>1</value>
   </data>
+  <data name="&gt;&gt;helpTip.Name" xml:space="preserve">
+    <value>helpTip</value>
+  </data>
+  <data name="&gt;&gt;helpTip.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ToolTip, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>True</value>
   </metadata>

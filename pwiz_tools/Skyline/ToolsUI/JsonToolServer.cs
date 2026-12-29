@@ -898,7 +898,7 @@ namespace pwiz.Skyline.ToolsUI
                                 return newDocument;
                             },
                             pair => AuditLogEntry.CreateSingleMessageEntry(
-                                new MessageInfo(MessageType.reordered_elements, newDocument.DocumentType)));
+                                new MessageInfo(nameof(AuditLogMessages.reordered_elements), newDocument.DocumentType)));
                     }
                 }
             });
@@ -1406,7 +1406,7 @@ namespace pwiz.Skyline.ToolsUI
                         LlmInstruction.Format(@"Select {0} items", listType),
                         doc => doc.ChangeSettings(selector.SetSelectedItems(doc.Settings, itemNames)),
                         docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
+                            nameof(AuditLogMessages.ran_command_line),
                             docPair.NewDocumentType,
                             string.Join(@", ", itemNames)));
                 }
@@ -2040,7 +2040,7 @@ namespace pwiz.Skyline.ToolsUI
                 byName[properties[i].DisplayName] = i;
             for (int i = 0; i < properties.Count; i++)
             {
-                string invariant = properties[i].ColumnCaption?.GetCaption(DataSchemaLocalizer.INVARIANT);
+                string invariant = properties[i].ColumnCaption?.GetText(DataSchemaLocalizer.INVARIANT);
                 if (!string.IsNullOrEmpty(invariant) && !byName.ContainsKey(invariant))
                     byName[invariant] = i;
             }
@@ -2265,7 +2265,7 @@ namespace pwiz.Skyline.ToolsUI
                         ToolsUIResources.ToolService_RunCommand_Run_command,
                         doc => docAfter,
                         docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
+                            nameof(AuditLogMessages.ran_command_line),
                             docPair.NewDocumentType, args));
                     Program.MainWindow.Document.Settings.UpdateLists(Program.MainWindow.DocumentFilePath);
                 }
@@ -2382,9 +2382,9 @@ namespace pwiz.Skyline.ToolsUI
                 return Program.MainWindow.Document;
             }
 
-            public bool SaveDocument(SrmDocument doc, string saveFile)
+            public SrmDocument SaveDocument(SrmDocument doc, string saveFile)
             {
-                bool success = false;
+                SrmDocument savedDocument = null;
                 InvokeOnMainWindow(mainWindow =>
                 {
                     // Apply any in-memory modifications (from --refine, etc.) before saving
@@ -2395,17 +2395,16 @@ namespace pwiz.Skyline.ToolsUI
                             ToolsUIResources.ToolService_RunCommand_Run_command,
                             d => doc,
                             docPair => AuditLogEntry.CreateSimpleEntry(
-                                MessageType.ran_command_line,
+                                nameof(AuditLogMessages.ran_command_line),
                                 docPair.NewDocumentType, string.Empty));
                     }
                     // Use no-arg SaveDocument when path is null (--save without --in),
                     // which falls back to the window's current DocumentFilePath
-                    if (string.IsNullOrEmpty(saveFile))
-                        success = mainWindow.SaveDocument();
-                    else
-                        success = mainWindow.SaveDocument(saveFile);
+                    var success = string.IsNullOrEmpty(saveFile) ? mainWindow.SaveDocument() : mainWindow.SaveDocument(saveFile);
+                    if (success)
+                        savedDocument = mainWindow.Document;
                 });
-                return success;
+                return savedDocument;
             }
         }
 

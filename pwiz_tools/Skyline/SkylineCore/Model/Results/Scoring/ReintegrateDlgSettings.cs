@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 
@@ -28,8 +29,11 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             get
             {
-                return new MessageInfo(MessageType.reintegrated_peaks, SrmDocument.DOCUMENT_TYPE.none,
-                    PeakScoringModel.Name);
+                // The default model is named in the language it was created in
+                var modelName = Equals(PeakScoringModel.Name, LegacyScoringModel.DEFAULT_NAME)
+                    ? AuditLogFormat.Format(ScoringResources.ResourceManager, nameof(ScoringResources.LegacyScoringModel_DEFAULT_NAME_Default))
+                    : new ConstantText(PeakScoringModel.Name);
+                return new MessageInfo(MessageType.reintegrated_peaks, SrmDocument.DOCUMENT_TYPE.none, modelName);
             }
         }
 

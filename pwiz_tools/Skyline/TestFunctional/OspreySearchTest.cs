@@ -29,6 +29,7 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Tools;
@@ -334,13 +335,14 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private static void VerifyAuditLogSettings(OspreyAdditionalSettings settings, bool predictsLibrary)
         {
-            var entry = SkylineWindow.Document.AuditLog.AuditLogEntries;
-            AssertEx.AreEqual(MessageType.imported_peptide_search, entry.UndoRedo.Type);
+            // Newer entries say when the results finished importing
+            var entry = SkylineWindow.Document.AuditLog.AuditLogEntries.Enumerate()
+                .First(e => MessageType.imported_peptide_search == e.UndoRedo.Type);
             string allInfo = TextUtil.LineSeparate(entry.AllInfo.Select(message => message.ToString()));
             AssertEx.Contains(allInfo, PropertyNames.ImportPeptideSearchSettings_OspreySearchSettings,
                 PropertyNames.OspreySearchSettings_RunFdr, PropertyNames.OspreySearchSettings_NonDefaultAdditionalSettings,
-                settings.Settings[ADDITIONAL_FLAG].AuditLogText);
-            string nceText = settings.Settings[ADDITIONAL_NCE].AuditLogText;
+                settings.Settings[ADDITIONAL_FLAG].AuditLogText.GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer()));
+            string nceText = settings.Settings[ADDITIONAL_NCE].AuditLogText.GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer());
             if (predictsLibrary)
                 AssertEx.Contains(allInfo, nceText);
             else

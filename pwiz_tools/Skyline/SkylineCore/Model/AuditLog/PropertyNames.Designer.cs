@@ -680,6 +680,51 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("DataSettings_AuditLogging", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Audit log.
+        /// </summary>
+        public static string DataSettings_AuditLogSettings {
+            get {
+                return ResourceManager.GetString("DataSettings_AuditLogSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Maximum size of imported files to remember (MB).
+        /// </summary>
+        public static string AuditLogSettings_MaxFileSize {
+            get {
+                return ResourceManager.GetString("AuditLogSettings_MaxFileSize", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Panorama folder.
+        /// </summary>
+        public static string AuditLogSettings_PanoramaUri {
+            get {
+                return ResourceManager.GetString("AuditLogSettings_PanoramaUri", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hash results files.
+        /// </summary>
+        public static string AuditLogSettings_HashResultsFiles {
+            get {
+                return ResourceManager.GetString("AuditLogSettings_HashResultsFiles", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remember contents of imported files.
+        /// </summary>
+        public static string AuditLogSettings_RememberFiles {
+            get {
+                return ResourceManager.GetString("AuditLogSettings_RememberFiles", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Group Comparisons.

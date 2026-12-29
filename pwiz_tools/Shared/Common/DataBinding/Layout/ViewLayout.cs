@@ -56,9 +56,9 @@ namespace pwiz.Common.DataBinding.Layout
             return ChangeProp(ImClone(this), im => im.ClusterSpec = clusterSpec);
         }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return Name; }
+            get { return new ConstantText(Name); }
         }
 
         public bool IsName

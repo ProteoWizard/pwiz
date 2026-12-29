@@ -53,7 +53,7 @@ namespace pwiz.Skyline.Controls.Databinding.AuditLog
             switch ((ImageIndex)imageIndex)
             {
                 case ImageIndex.extra_info:
-                    return !string.IsNullOrEmpty(value.ExtraInfo);
+                    return !string.IsNullOrEmpty(value.ExtraInfo) || value.Files.Count > 0;
                 case ImageIndex.undo_redo:
                     return value.UndoAction != null && !value.IsMultipleUndo;
                 case ImageIndex.multi_undo_redo:
@@ -72,7 +72,7 @@ namespace pwiz.Skyline.Controls.Databinding.AuditLog
             {
                 case ImageIndex.extra_info:
                 {
-                    using (var form = new AuditLogExtraInfoForm(value.Text, value.ExtraInfo))
+                    using (var form = new AuditLogExtraInfoForm(value.Text, value.ExtraInfo, value.Files))
                     {
                         form.ShowDialog(DataGridView.FindForm());
                     }

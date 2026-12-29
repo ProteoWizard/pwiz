@@ -26,6 +26,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
@@ -126,9 +127,9 @@ namespace pwiz.Skyline.Model.DocSettings
 
         #region object overrides
 
-        public override string AuditLogText
+        public override ILocalizableText AuditLogText
         {
-            get { return IsotopeEnrichmentsList.GetDisplayText(this); }
+            get { return IsotopeEnrichmentsList.GetAuditLogText(this); }
         }
 
         public bool Equals(IsotopeEnrichments other)

@@ -84,6 +84,11 @@ namespace pwiz.Skyline.Controls.AuditLog
 
         public void EnableAuditLogging(bool enable)
         {
+            if (!enable && AuditLogPanoramaRecorder.IsBound(_skylineWindow.DocumentUI))
+            {
+                MessageDlg.Show(this, AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Turn_off_Panorama_verification_in_Document_Settings_before_turning_off_audit_logging_);
+                return;
+            }
             if (!enable && !_skylineWindow.DocumentUI.AuditLog.AuditLogEntries.IsRoot)
             {
                 using (var dlg = new AlertDlg(

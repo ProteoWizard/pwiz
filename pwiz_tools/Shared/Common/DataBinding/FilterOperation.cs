@@ -29,7 +29,7 @@ namespace pwiz.Common.DataBinding
     {
         string OpName { get; }
         [Track]
-        string DisplayName { get; }
+        ILocalizableText DisplayName { get; }
         string ShortDisplayName { get; }
         string OpSymbol { get; }
         bool IsValidFor(ColumnDescriptor columnDescriptor);
@@ -113,10 +113,14 @@ namespace pwiz.Common.DataBinding
                 OpName = opName;
             }
             public string OpName { get; private set; }
-            public abstract string DisplayName { get; }
+            public ILocalizableText DisplayName
+            {
+                get { return AuditLogFormat.Format(Resources.ResourceManager, DisplayNameKey); }
+            }
+            protected abstract string DisplayNameKey { get; }
             public virtual string ShortDisplayName
             {
-                get { return DisplayName; }
+                get { return DisplayName.ToString(); }
             }
 
             public virtual string OpSymbol
@@ -174,9 +178,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Contains; }
+                get { return nameof(Resources.FilterOperations_Contains); }
             }
 
             protected override bool Matches(IFilterHandler.IContains filterHandler, object columnValue, object operandValue)
@@ -192,9 +196,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Does_Not_Contain; }
+                get { return nameof(Resources.FilterOperations_Does_Not_Contain); }
             }
 
             protected override bool Matches(IFilterHandler.IContains filterHandler, object columnValue, object operandValue)
@@ -209,9 +213,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Starts_With; }
+                get { return nameof(Resources.FilterOperations_Starts_With); }
             }
 
             protected override bool Matches(IFilterHandler.IContains filterHandler, object columnValue, object operandValue)
@@ -226,9 +230,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Does_Not_Start_With; }
+                get { return nameof(Resources.FilterOperations_Does_Not_Start_With); }
             }
 
             protected override bool Matches(IFilterHandler.IContains filterHandler, object columnValue, object operandValue)
@@ -243,9 +247,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Equals; }
+                get { return nameof(Resources.FilterOperations_Equals); }
             }
 
             public override string ShortDisplayName
@@ -280,9 +284,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Does_Not_Equal; }
+                get { return nameof(Resources.FilterOperations_Does_Not_Equal); }
             }
 
             public override bool IsValidFor(IFilterHandler filterHandler)
@@ -309,9 +313,9 @@ namespace pwiz.Common.DataBinding
                 
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Blank; }
+                get { return nameof(Resources.FilterOperations_Is_Blank); }
             }
 
             protected override bool Matches(IFilterHandler filterHandler, object columnValue)
@@ -337,9 +341,9 @@ namespace pwiz.Common.DataBinding
                 
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Not_Blank; }
+                get { return nameof(Resources.FilterOperations_Is_Not_Blank); }
             }
 
             protected override bool Matches(IFilterHandler filterHandler, object columnValue)
@@ -365,9 +369,9 @@ namespace pwiz.Common.DataBinding
 
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Greater_Than; }
+                get { return nameof(Resources.FilterOperations_Is_Greater_Than); }
             }
 
             protected override bool ComparisonMatches(int comparisonResult)
@@ -383,9 +387,9 @@ namespace pwiz.Common.DataBinding
 
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Greater_Than_Or_Equal_To; }
+                get { return nameof(Resources.FilterOperations_Is_Greater_Than_Or_Equal_To); }
             }
 
             protected override bool ComparisonMatches(int comparisonResult)
@@ -401,9 +405,9 @@ namespace pwiz.Common.DataBinding
 
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Less_Than; }
+                get { return nameof(Resources.FilterOperations_Is_Less_Than); }
             }
 
             protected override bool ComparisonMatches(int comparisonResult)
@@ -418,9 +422,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Is_Less_Than_Or_Equal_To; }
+                get { return nameof(Resources.FilterOperations_Is_Less_Than_Or_Equal_To); }
             }
 
             protected override bool ComparisonMatches(int comparisonResult)
@@ -510,9 +514,9 @@ namespace pwiz.Common.DataBinding
             {
             }
 
-            public override string DisplayName
+            protected override string DisplayNameKey
             {
-                get { return Resources.FilterOperations_Has_Any_Value; }
+                get { return nameof(Resources.FilterOperations_Has_Any_Value); }
             }
 
             protected override bool Matches(IFilterHandler filterHandler, object columnValue)

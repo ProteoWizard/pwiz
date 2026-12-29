@@ -44,14 +44,14 @@ namespace pwiz.Skyline.Model.DocSettings
         public static DataSettings DEFAULT = new DataSettings(new AnnotationDef[0]);
         private ImmutableList<AnnotationDef> _annotationDefs;
         private ImmutableList<GroupComparisonDef> _groupComparisonDefs;
-        private bool _auditLogging;
+        private AuditLogSettings _auditLogSettings;
 
         public DataSettings(IEnumerable<AnnotationDef> annotationDefs)
         {
             _annotationDefs = MakeReadOnly(annotationDefs);
             _groupComparisonDefs = MakeReadOnly(new GroupComparisonDef[0]);
             ViewSpecList = ViewSpecList.EMPTY;
-            AuditLogging = true;
+            _auditLogSettings = AuditLogSettings.DEFAULT;
             Lists = ImmutableList<ListData>.EMPTY;
             MetadataRuleSets = ImmutableList<MetadataRuleSet>.EMPTY;
             RelativeAbundanceFormatting = RelativeAbundanceFormatting.DEFAULT;
@@ -117,9 +117,22 @@ namespace pwiz.Skyline.Model.DocSettings
         [Track]
         public bool AuditLogging
         {
-            get { return (ProgramContext.FunctionalTest && !AuditLogList.IgnoreTestChecks) || _auditLogging; }
+            get { return AuditLogSettings != null; }
+        }
 
-            private set { _auditLogging = value; }
+        /// <summary>
+        /// Null if the document does not have audit logging. Functional tests always have it, so that they
+        /// verify the log entries of everything they do.
+        /// </summary>
+        [TrackChildren]
+        public AuditLogSettings AuditLogSettings
+        {
+            get
+            {
+                return _auditLogSettings ?? (ProgramContext.FunctionalTest && !AuditLogList.IgnoreTestChecks
+                    ? AuditLogSettings.DEFAULT
+                    : null);
+            }
         }
 
         /// <summary>
@@ -127,7 +140,7 @@ namespace pwiz.Skyline.Model.DocSettings
         /// </summary>
         public bool IsAuditLoggingEnabled
         {
-            get { return _auditLogging; }
+            get { return _auditLogSettings != null; }
         }
 
         public string DocumentGuid { get; private set; }
@@ -157,12 +170,25 @@ namespace pwiz.Skyline.Model.DocSettings
 
         public DataSettings ChangeAuditLogging(bool enabled)
         {
-            return ChangeProp(ImClone(this), im => im.AuditLogging = enabled);
+            return ChangeProp(ImClone(this),
+                im => im._auditLogSettings = enabled ? AuditLogSettings ?? AuditLogSettings.DEFAULT : null);
+        }
+
+        public DataSettings ChangeAuditLogSettings(AuditLogSettings auditLogSettings)
+        {
+            if (Equals(auditLogSettings, AuditLogSettings))
+                return this;
+            return ChangeProp(ImClone(this), im => im._auditLogSettings = auditLogSettings);
         }
 
         public DataSettings ChangeDocumentGuid()
         {
-            return ChangeProp(ImClone(this), im => im.DocumentGuid = Guid.NewGuid().ToString());
+            return ChangeDocumentGuid(Guid.NewGuid().ToString());
+        }
+
+        public DataSettings ChangeDocumentGuid(string documentGuid)
+        {
+            return ChangeProp(ImClone(this), im => im.DocumentGuid = documentGuid);
         }
 
         public DataSettings ChangeListDefs(IEnumerable<ListData> lists)
@@ -238,7 +264,7 @@ namespace pwiz.Skyline.Model.DocSettings
             string docGuid = reader.GetAttribute(Attr.document_guid);
             if (!string.IsNullOrEmpty(docGuid))
                 DocumentGuid = docGuid;
-            AuditLogging = reader.GetBoolAttribute(Attr.audit_logging);
+            var auditLogging = reader.GetBoolAttribute(Attr.audit_logging);
 
             var allElements = new List<IXmlSerializable>();
             // Consume tag
@@ -257,6 +283,8 @@ namespace pwiz.Skyline.Model.DocSettings
             MetadataRuleSets = ImmutableList.ValueOf(allElements.OfType<MetadataRuleSet>());
             RelativeAbundanceFormatting = allElements.OfType<RelativeAbundanceFormatting>()
                 .FirstOrDefault() ?? RelativeAbundanceFormatting.DEFAULT;
+            if (auditLogging)
+                _auditLogSettings = allElements.OfType<AuditLogSettings>().FirstOrDefault() ?? AuditLogSettings.DEFAULT;
         }
 
         private enum Attr
@@ -273,7 +301,7 @@ namespace pwiz.Skyline.Model.DocSettings
 //            Assume.IsFalse(string.IsNullOrEmpty(DocumentGuid)); // Should have a document GUID by this point
             if(!string.IsNullOrEmpty(DocumentGuid))
                 writer.WriteAttributeString(Attr.document_guid, DocumentGuid);
-            writer.WriteAttribute(Attr.audit_logging, _auditLogging);
+            writer.WriteAttribute(Attr.audit_logging, IsAuditLoggingEnabled);
             var elements = AnnotationDefs.Cast<IXmlSerializable>()
                 .Concat(GroupComparisonDefs)
                 .Concat(Lists)
@@ -287,6 +315,11 @@ namespace pwiz.Skyline.Model.DocSettings
             {
                 elements = elements.Append(RelativeAbundanceFormatting);
             }
+
+            if (_auditLogSettings != null && !Equals(_auditLogSettings, AuditLogSettings.DEFAULT))
+            {
+                elements = elements.Append(_auditLogSettings);
+            }
             writer.WriteElements(elements, GetElementHelpers());
         }
 
@@ -299,7 +332,8 @@ namespace pwiz.Skyline.Model.DocSettings
                 new XmlElementHelperSuper<ViewSpecList, IXmlSerializable>(),
                 new XmlElementHelperSuper<ListData, IXmlSerializable>(),
                 new XmlElementHelperSuper<MetadataRuleSet, IXmlSerializable>(),
-                new XmlElementHelperSuper<RelativeAbundanceFormatting, IXmlSerializable>()
+                new XmlElementHelperSuper<RelativeAbundanceFormatting, IXmlSerializable>(),
+                new XmlElementHelperSuper<AuditLogSettings, IXmlSerializable>()
             };
         }
         #endregion
@@ -313,7 +347,7 @@ namespace pwiz.Skyline.Model.DocSettings
                    && Equals(other._groupComparisonDefs, _groupComparisonDefs)
                    && Equals(ViewSpecList, other.ViewSpecList)
                    && Equals(PanoramaPublishUri, other.PanoramaPublishUri)
-                   && Equals(AuditLogging, other.AuditLogging)
+                   && Equals(AuditLogSettings, other.AuditLogSettings)
                    && Equals(DocumentGuid, other.DocumentGuid)
                    && Equals(Lists, other.Lists)
                    && Equals(MetadataRuleSets, other.MetadataRuleSets)
@@ -336,7 +370,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = result * 397 ^ _groupComparisonDefs.GetHashCode();
                 result = result * 397 ^ ViewSpecList.GetHashCode();
                 result = result * 397 ^ (PanoramaPublishUri == null ? 0 : PanoramaPublishUri.GetHashCode());
-                result = result * 397 ^ AuditLogging.GetHashCode();
+                result = result * 397 ^ (AuditLogSettings == null ? 0 : AuditLogSettings.GetHashCode());
                 result = result * 397 ^ (DocumentGuid == null ? 0 : DocumentGuid.GetHashCode());
                 result = result * 397 ^ Lists.GetHashCode();
                 result = result * 397 ^ MetadataRuleSets.GetHashCode();

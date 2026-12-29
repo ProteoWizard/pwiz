@@ -1577,6 +1577,17 @@ namespace pwiz.SkylineTestUtil
             get { return IsTutorial && RecordAuditLogs; }
         }
 
+        /// <summary>
+        /// True for a test that does something different in each language (e.g. pastes text written
+        /// in that language), so a run can only record and verify the audit log of its own language.
+        /// Otherwise audit log entries are language neutral and every run writes and verifies the
+        /// audit logs of all languages.
+        /// </summary>
+        public virtual bool AuditLogIsLanguageSpecific
+        {
+            get { return false; }
+        }
+
         public bool IsTestAuditLogPlacement => false;
 
         public static bool IsDemoMode { get { return Program.DemoMode; } }
@@ -2614,6 +2625,25 @@ namespace pwiz.SkylineTestUtil
             CleanupAuditLogs(); // Clean-up after to avoid appending to an existing autid log - if passed, then it matches expected
         }
 
+        /// <summary>
+        /// The languages tutorial audit logs are kept in, one folder per two-letter language name.
+        /// The same set TestRunner runs tests in.
+        /// </summary>
+        private static readonly string[] AUDIT_LOG_CULTURE_NAMES = { @"en-US", @"fr-FR", @"tr-TR", @"ja", @"zh-Hans" };
+
+        /// <summary>
+        /// The cultures this test renders and verifies its audit log in.
+        /// </summary>
+        private IEnumerable<CultureInfo> AuditLogCultures
+        {
+            get
+            {
+                if (AuditLogIsLanguageSpecific)
+                    return new[] { CultureInfo.CurrentCulture };
+                return AUDIT_LOG_CULTURE_NAMES.Select(CultureInfo.GetCultureInfo);
+            }
+        }
+
         private string AuditLogDir
         {
             get { return TestContext.GetTestResultsPath("AuditLog"); }
@@ -2629,7 +2659,7 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         protected string RecordedAuditLogFilePath
         {
-            get { return GetLogFilePath(AuditLogDir); }
+            get { return GetLogFilePath(AuditLogDir, CultureInfo.CurrentCulture); }
         }
 
         private readonly HashSet<AuditLogEntry> _setSeenEntries = new HashSet<AuditLogEntry>();
@@ -2667,10 +2697,71 @@ namespace pwiz.SkylineTestUtil
             }
 
             LogNewEntries(entry.Parent);
-            if (lastLoggedEntry == null)
-                WriteEntryToFile(AuditLogDir, entry);
-            else
-                WriteDiffEntryToFile(AuditLogDir, entry, lastLoggedEntry);
+            // Where the document is and how often a test saves it are not what the recorded logs are about
+            if (entry.IsOpenOrSave)
+                return;
+            // How many files finish at a time, and what the test does in the meantime, depend on the computer
+            if (entry.UndoRedo?.Type == MessageType.finished_importing_result || entry.UndoRedo?.Type == MessageType.finished_importing_results)
+                return;
+            var preparedEntry = PrepareAuditLogEntry(entry);
+            var preparedLastLoggedEntry = lastLoggedEntry == null ? null : PrepareAuditLogEntry(lastLoggedEntry);
+            foreach (var culture in AuditLogCultures)
+            {
+                var text = LocalizationHelper.CallWithCulture(culture, () => preparedLastLoggedEntry == null
+                    ? AuditLogEntryToString(preparedEntry) + Environment.NewLine
+                    : AuditLogEntryDiffToString(preparedEntry, preparedLastLoggedEntry));
+                AppendToLogFile(GetLogFilePath(AuditLogDir, culture), text);
+            }
+        }
+
+        /// <summary>
+        /// Changes an audit log entry before it is written to the log of each language. A test
+        /// overrides this when it knows that text in an entry depends on the language the test runs
+        /// in, such as a default name Skyline gave something, and can replace that text with a resource
+        /// that shows it in each language (see <see cref="ReplaceAuditLogText"/>). The entry in the
+        /// document is not changed.
+        /// </summary>
+        protected virtual AuditLogEntry PrepareAuditLogEntry(AuditLogEntry entry)
+        {
+            return entry;
+        }
+
+        /// <summary>
+        /// Returns the entry with every occurrence of <paramref name="oldText"/> in its messages and
+        /// extra info replaced by <paramref name="newText"/>.
+        /// </summary>
+        protected static AuditLogEntry ReplaceAuditLogText(AuditLogEntry entry, string oldText, ILocalizableText newText)
+        {
+            ILocalizableText Replace(ILocalizableText text)
+            {
+                switch (text)
+                {
+                    case ConstantText constantText when constantText.Value?.Contains(oldText) == true:
+                        return ConcatenatedText.Concat(constantText.Value.Split(new[] {oldText}, StringSplitOptions.None)
+                            .SelectMany((part, i) => i == 0 ? new object[] {part} : new object[] {newText, part}));
+                    case ConcatenatedText concatenatedText:
+                        return ConcatenatedText.Concat(concatenatedText.Parts.Select(Replace));
+                    case ResourceText resourceText:
+                        return new ResourceText(resourceText.ResourceManager, resourceText.ResourceName, resourceText.Arguments.Select(Replace).ToArray());
+                    case LocalizableList list:
+                        return new LocalizableList(list.Items.Select(Replace));
+                    default:
+                        return text;
+                }
+            }
+            MessageInfo ReplaceInMessage(LogMessage message) => new MessageInfo(message.Type, message.DocumentType,
+                message.Names.Select(name => (object) Replace(name)).ToArray());
+
+            var allInfo = entry.InsertUndoRedoIntoAllInfo ? entry.AllInfo.Skip(1) : entry.AllInfo;
+            var result = entry;
+            if (entry.UndoRedo != null)
+                result = result.ChangeUndoRedo(ReplaceInMessage(entry.UndoRedo));
+            if (entry.Summary != null)
+                result = result.ChangeSummary(ReplaceInMessage(entry.Summary));
+            return result
+                .ChangeAllInfo(allInfo.Select(message =>
+                    new DetailLogMessage(message.Level, ReplaceInMessage(message), message.Reason, message.Expanded)).ToList())
+                .ChangeExtraInfo(Replace(entry.ExtraInfo));
         }
 
         private AuditLogEntry GetLastLogged(AuditLogEntry entry)
@@ -2686,23 +2777,51 @@ namespace pwiz.SkylineTestUtil
 
         private void VerifyAuditLogCorrect()
         {
-            var recordedFile = GetLogFilePath(AuditLogDir);
             if (!AuditLogCompareLogs)
                 return;
+
+            var mismatches = new List<Tuple<CultureInfo, string, string>>();
+            foreach (var culture in AuditLogCultures)
+            {
+                var mismatch = VerifyAuditLogCorrect(culture);
+                if (mismatch != null)
+                    mismatches.Add(Tuple.Create(culture, mismatch.Item1, mismatch.Item2));
+            }
+            if (mismatches.Count == 0)
+                return;
+
+            // Show the diff for the language the test is running in, if it is one that differs,
+            // and name every language that differs
+            var shown = mismatches.FirstOrDefault(m => Equals(m.Item1.TwoLetterISOLanguageName,
+                CultureInfo.CurrentCulture.TwoLetterISOLanguageName)) ?? mismatches[0];
+            var languages = string.Join(@", ", mismatches.Select(m => m.Item1.TwoLetterISOLanguageName));
+            AssertEx.NoDiff(shown.Item2, shown.Item3, string.Format(
+                @"Audit log for test ""{0}"" differs from the expected log in: {1}. Diff shown for: {2}",
+                TestContext.TestName, languages, shown.Item1.TwoLetterISOLanguageName));
+        }
+
+        /// <summary>
+        /// Compares the audit log recorded for one culture to the expected log in the project, or
+        /// copies it there in record mode. Returns the expected and actual text when they differ
+        /// and the test is not recording, otherwise null.
+        /// </summary>
+        private Tuple<string, string> VerifyAuditLogCorrect(CultureInfo culture)
+        {
+            var recordedFile = GetLogFilePath(AuditLogDir, culture);
 
             // Ensure expected tutorial log file exists unless recording
             if (!IsRecordAuditLogForTutorials)
             {
-                AssertProjectLogFileExists();
+                AssertProjectLogFileExists(culture);
             }
 
             // Compare file contents
-            var projectFile = GetLogFilePath(AuditLogTutorialDir);
+            var projectFile = GetLogFilePath(AuditLogTutorialDir, culture);
             bool existsInProject = File.Exists(projectFile);
             var expected = existsInProject ? ReadTextWithNormalizedLineEndings(projectFile) : string.Empty;
             var actual = ReadTextWithNormalizedLineEndings(recordedFile);
             if (AreEquivalentAuditLogs(expected, actual))
-                return;
+                return null;
 
             // The logs were recorded with the vendors' files, and a test reads mzML instead when told to
             // or when vendor readers are not available (as in a ProteoWizard built without them)
@@ -2724,7 +2843,7 @@ namespace pwiz.SkylineTestUtil
                             string.Join(extMzml, actualParts); // e.g. "read foo.mzML OK"  -> "read foo.mzml OK"
 
                         if (AreEquivalentAuditLogs(mzmlExpected, mzmlActual))
-                            return;
+                            return null;
 
                         // Make sure to report the difference that causes the failure below
                         expected = mzmlExpected;
@@ -2733,28 +2852,25 @@ namespace pwiz.SkylineTestUtil
                 }
             }
 
-            // They are not equal. So, report an intelligible error and potentially copy
+            // They are not equal. So, return them for an intelligible error, or copy
             // a new expected file to the project if in record mode.
             if (!IsRecordAuditLogForTutorials)
-            {
-                AssertEx.NoDiff(expected, actual);
-            }
-            else
-            {
-                // Copy the just recorded file to the project for comparison or commit
-                File.Copy(recordedFile, projectFile, true);
-                if (!existsInProject)
-                    Console.WriteLine(@"Successfully recorded tutorial audit log");
-                else
-                    Console.WriteLine(@"Successfully recorded changed tutorial audit log");
-            }
+                return Tuple.Create(expected, actual);
+
+            // Copy the just recorded file to the project for comparison or commit
+            File.Copy(recordedFile, projectFile, true);
+            Console.WriteLine(existsInProject
+                ? @"Successfully recorded changed tutorial audit log for {0}"
+                : @"Successfully recorded tutorial audit log for {0}", culture.TwoLetterISOLanguageName);
+            return null;
         }
 
         private void AssertAuditLogCorrectlyPlaced()
         {
             if (AuditLogCompareLogs)
             {
-                AssertProjectLogFileExists();
+                foreach (var culture in AuditLogCultures)
+                    AssertProjectLogFileExists(culture);
 
                 Console.Write(@" found audit log ");
             }
@@ -2764,9 +2880,9 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
-        private void AssertProjectLogFileExists()
+        private void AssertProjectLogFileExists(CultureInfo culture)
         {
-            var projectFile = GetLogFilePath(AuditLogTutorialDir);
+            var projectFile = GetLogFilePath(AuditLogTutorialDir, culture);
             Assert.IsTrue(File.Exists(projectFile),
                 "Log file for test \"{0}\" does not exist at \"{1}\", set IsRecordAuditLogForTutorials=true to create it",
                 TestContext.TestName, projectFile);
@@ -2809,9 +2925,12 @@ namespace pwiz.SkylineTestUtil
 
         private void CleanupAuditLogs()
         {
-            var recordedFile = GetLogFilePath(AuditLogDir);
-            if (File.Exists(recordedFile))
-                TryHelper.TryTwice(() => File.Delete(recordedFile));    // Avoid appending to the same file on multiple runs
+            foreach (var culture in AuditLogCultures)
+            {
+                var recordedFile = GetLogFilePath(AuditLogDir, culture);
+                if (File.Exists(recordedFile))
+                    TryHelper.TryTwice(() => File.Delete(recordedFile));    // Avoid appending to the same file on multiple runs
+            }
             // Release audit log entries that may hold undo action closures
             // capturing SkylineWindow, preventing GC after test cleanup
             lock (_setSeenEntries)
@@ -2821,19 +2940,13 @@ namespace pwiz.SkylineTestUtil
             _lastLoggedEntries.Clear();
         }
 
-        private string GetLogFilePath(string folderPath)
+        private string GetLogFilePath(string folderPath, CultureInfo culture)
         {
-            var language = CultureInfo.CurrentCulture.TwoLetterISOLanguageName;
-            var path = Path.Combine(folderPath, language);
+            var path = Path.Combine(folderPath, culture.TwoLetterISOLanguageName);
             if (!Directory.Exists(path))
                 Directory.CreateDirectory(path);
 
             return Path.Combine(path, TestContext.TestName + ".log");
-        }
-
-        private void WriteDiffEntryToFile(string folderPath, AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
-        {
-            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryDiffToString(entry, lastLoggedEntry));
         }
 
         private string AuditLogEntryDiffToString(AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
@@ -2857,11 +2970,6 @@ namespace pwiz.SkylineTestUtil
                 result = result.Insert(0, string.Format("Reason Changed: {0} \r\n", entry.UndoRedo)) + "\r\n";
 
             return result;
-        }
-
-        private void WriteEntryToFile(string folderPath, AuditLogEntry entry)
-        {
-            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryToString(entry) + Environment.NewLine);
         }
 
         /// <summary>
@@ -2905,7 +3013,7 @@ namespace pwiz.SkylineTestUtil
                 result.AppendLine(allInfoItem.ToString());
 
             if (entry.ExtraInfo != null)
-                result.Append(string.Format("Extra Info: {0}\r\n", LogMessage.ParseLogString(entry.ExtraInfo, LogLevel.all_info, entry.DocumentType)));
+                result.Append(string.Format("Extra Info: {0}\r\n", entry.GetExtraInfo(CultureInfo.CurrentUICulture)));
 
             return result.ToString();
         }

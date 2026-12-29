@@ -593,7 +593,7 @@ namespace pwiz.Skyline.Controls.SeqNode
                     string column = ColumnCaptions.ResourceManager.GetString(filterSpec.ColumnId.Name) ??
                                     filterSpec.ColumnId.Name;
                     var operand = SpectrumClassFilter.GetOperandDisplayText(dataSchema, filterSpec);
-                    var line = TextUtil.SpaceSeparate(column, filterSpec.Operation.DisplayName, operand ?? string.Empty).Trim();
+                    var line = TextUtil.SpaceSeparate(column, filterSpec.Operation.DisplayName.ToString(), operand ?? string.Empty).Trim();
                     if (iSpec == 0 && !string.IsNullOrEmpty(filterPage.Caption))
                     {
                         line = TextUtil.ColonSeparate(filterPage.Caption, line);

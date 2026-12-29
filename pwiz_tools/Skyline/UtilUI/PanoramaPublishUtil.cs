@@ -62,8 +62,7 @@ namespace pwiz.Skyline.UtilUI
         public ShareType GetShareType(SrmDocument document,
             string documentFilePath, DocumentFormat? fileFormatOnDisk, Control parent, ref bool cancelled)
         {
-            var cacheVersion = PanoramaShareVersions.GetDocumentCacheVersion(document);
-            var supportedSkylineVersion = new PanoramaShareVersions(PanoramaClient).GetSupportedVersionForCacheFormat(cacheVersion);
+            var supportedSkylineVersion = new PanoramaShareVersions(PanoramaClient).GetSupportedVersion(document);
             
             using (var dlgType = new ShareTypeDlg(document, documentFilePath, fileFormatOnDisk, supportedSkylineVersion, 
                        false)) // Don't offer to include mass spec data in .sky.zip - Panorama isn't expecting that

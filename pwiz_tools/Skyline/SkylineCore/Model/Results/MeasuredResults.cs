@@ -1318,6 +1318,14 @@ namespace pwiz.Skyline.Model.Results
         }
 
 
+        /// <summary>
+        /// True while peaks are being chosen again from chromatograms that were already extracted.
+        /// </summary>
+        public bool IsRescoring
+        {
+            get { return _cacheRecalc != null; }
+        }
+
         public MeasuredResults ChangeRecalcStatus()
         {
             if (_cacheFinal == null)

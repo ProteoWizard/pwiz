@@ -25,10 +25,12 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
@@ -514,7 +516,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 MaxVariableMods = maxVariableMods;
                 FragmentIons = fragmentIons;
                 Ms2Analyzer = ms2Analyzer;
-                ScoreType = scoreType;
+                ScoreType = AuditLogTextUtil.FromLocalizedText(scoreType, PropertyNames.ResourceManager);
                 ScoreThreshold = scoreThreshold;
             }
 
@@ -539,7 +541,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track(defaultValues:typeof(DefaultValuesNull))]
             public string Ms2Analyzer { get; private set; }
             [Track]
-            public string ScoreType { get; private set; }
+            public ILocalizableText ScoreType { get; private set; }
             [Track]
             public double ScoreThreshold { get; private set; }
         }

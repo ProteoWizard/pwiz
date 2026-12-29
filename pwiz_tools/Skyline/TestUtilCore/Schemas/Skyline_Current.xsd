@@ -781,6 +781,32 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
+      <xs:element name="audit_log_settings" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="panorama_uri" type="xs:string" use="optional"/>
+          <xs:attribute name="remember_files" type="xs:boolean" use="optional" default="true">
+            <xs:annotation>
+              <xs:documentation>
+                Whether the audit log keeps the contents of files that are used to change the document
+              </xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+          <xs:attribute name="max_file_mb" type="xs:int" use="optional" default="100">
+            <xs:annotation>
+              <xs:documentation>
+                The size of the largest file whose contents the audit log keeps, or -1 for no limit
+              </xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+          <xs:attribute name="hash_results_files" type="xs:boolean" use="optional" default="false">
+            <xs:annotation>
+              <xs:documentation>
+                Whether the audit log has the hashes of the mass spectrometry data files that results are imported from
+              </xs:documentation>
+            </xs:annotation>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
     </xs:sequence>
     <xs:attribute name="document_guid" type="xs:string" use="optional"/>
     <xs:attribute name="audit_logging" type="xs:boolean" use="optional"/>

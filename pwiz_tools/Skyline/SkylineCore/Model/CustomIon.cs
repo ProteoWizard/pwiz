@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Xml;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Util;
@@ -173,7 +174,10 @@ namespace pwiz.Skyline.Model
             return new CustomIon(mol, adduct);
         }
 
-        public override string DisplayNameDetail { get { return Resources.CustomIon_DisplayName_Ion; } }
+        protected override ILocalizableText GetDisplayNameDetail()
+        {
+            return AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.CustomIon_DisplayName_Ion));
+        }
 
         public override string InvariantNameDetail { get { return @"Ion"; } }
         public object GetDefaultObject(ObjectInfo<object> info)

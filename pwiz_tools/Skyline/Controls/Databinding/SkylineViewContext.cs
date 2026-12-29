@@ -23,6 +23,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Threading;
 using System.Windows.Forms;
 using System.Xml.Serialization;
@@ -440,6 +441,57 @@ namespace pwiz.Skyline.Controls.Databinding
             yield return MakeRowSource<Replicate>(dataSchema, Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates, 
                 () => new ReplicateList(dataSchema));
             yield return new RowSourceInfo(typeof(SkylineDocument), new StaticRowSource(new SkylineDocument[0]), new ViewInfo[0]);
+        }
+
+        /// <summary>
+        /// Audit log text for the name of the view a grid shows, or null if it shows none.
+        /// </summary>
+        public static ILocalizableText GetViewNameLogText(BindingListSource bindingListSource)
+        {
+            var viewInfo = bindingListSource?.ViewInfo;
+            if (viewInfo == null)
+                return null;
+            return bindingListSource.ViewContext is SkylineViewContext viewContext
+                ? viewContext.GetViewNameLogText(viewInfo)
+                : new ConstantText(viewInfo.Name);
+        }
+
+        /// <summary>
+        /// Audit log text for the name of a view, independent of language for a view whose name
+        /// Skyline gave it in the current language: a built-in view, or a report Skyline added to
+        /// the main reports. Any other name is logged as it is.
+        /// </summary>
+        public virtual ILocalizableText GetViewNameLogText(ViewInfo viewInfo)
+        {
+            var viewGroupId = viewInfo.ViewGroup.Id;
+            if (Equals(viewGroupId, ViewGroup.BUILT_IN.Id))
+                return GetBuiltInViewNameLogText(viewInfo.Name);
+            if (Equals(viewGroupId, PersistedViews.MainGroup.Id) &&
+                PersistedViews.GetLocalizedReportNames().Values.Any(viewName => Equals(viewName, viewGroupId.ViewName(viewInfo.Name))))
+            {
+                return AuditLogTextUtil.FromLocalizedText(viewInfo.Name, Resources.ResourceManager, ModelResources.ResourceManager);
+            }
+            return new ConstantText(viewInfo.Name);
+        }
+
+        private static ILocalizableText GetBuiltInViewNameLogText(string viewName)
+        {
+            var builtInNames = new[]
+            {
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Proteins)),
+                new KeyValuePair<ResourceManager, string>(DatabindingResources.ResourceManager, nameof(DatabindingResources.SkylineViewContext_GetDocumentGridRowSources_Molecule_Lists)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Peptides)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Molecules)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Precursors)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Transitions)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates))
+            };
+            foreach (var builtInName in builtInNames)
+            {
+                if (Equals(viewName, builtInName.Key.GetString(builtInName.Value)))
+                    return AuditLogFormat.Format(builtInName.Key, builtInName.Value);
+            }
+            return new ConstantText(viewName);
         }
 
         private static RowSourceInfo MakeRowSource<T>(SkylineDataSchema dataSchema, string name, Func<IRowSource> rowProvider) where T : SkylineObject

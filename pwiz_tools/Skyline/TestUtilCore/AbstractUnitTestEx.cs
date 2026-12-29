@@ -128,10 +128,13 @@ namespace pwiz.SkylineTestUtil
             serializer.Serialize(writer, doc);
         }
 
+        /// <summary>
+        /// Verifies the type of the newest entry for a change to the document, ignoring entries for opening and saving it.
+        /// </summary>
         public static void AssertLastEntry(AuditLogList auditLogList, MessageType messageType)
         {
-            var lastEntry = auditLogList.AuditLogEntries;
-            Assert.IsFalse(lastEntry.IsRoot);
+            var lastEntry = auditLogList.AuditLogEntries.Enumerate().FirstOrDefault(entry => !entry.IsOpenOrSave);
+            Assert.IsNotNull(lastEntry);
             Assert.AreNotEqual(0, lastEntry.AllInfo.Count);
             Assert.AreEqual(messageType, lastEntry.AllInfo[0].MessageInfo.Type);
         }

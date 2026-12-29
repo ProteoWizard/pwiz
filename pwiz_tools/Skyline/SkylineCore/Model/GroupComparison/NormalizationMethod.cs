@@ -22,6 +22,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
 using System.Web;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
@@ -258,9 +259,18 @@ namespace pwiz.Skyline.Model.GroupComparison
                 _isotopeLabelType = isotopeLabelType;
             }
 
-            public override string AuditLogText
+            public override ILocalizableText AuditLogText
             {
-                get { return Label; }
+                get
+                {
+                    if (_isotopeLabelType == null)
+                    {
+                        return AuditLogFormat.Format(GroupComparisonResources.ResourceManager,
+                            nameof(GroupComparisonResources.RatioToSurrogate_ToString_Ratio_to_surrogate__0_), _surrogateName);
+                    }
+                    return AuditLogFormat.Format(Resources.ResourceManager,
+                        nameof(Resources.RatioToSurrogate_ToString_Ratio_to_surrogate__0____1__), _surrogateName, _isotopeLabelType.Title);
+                }
             }
 
             public override string Label

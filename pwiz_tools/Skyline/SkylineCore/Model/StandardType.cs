@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
 
@@ -10,22 +11,22 @@ namespace pwiz.Skyline.Model
     public class StandardType : IAuditLogObject
     {
         public static readonly StandardType IRT = new StandardType(@"iRT",
-            () => ModelResources.PeptideDocNode_GetStandardTypeDisplayName_iRT);
+            nameof(ModelResources.PeptideDocNode_GetStandardTypeDisplayName_iRT));
         public static readonly StandardType QC = new StandardType(@"QC",
-            () => ModelResources.PeptideDocNode_GetStandardTypeDisplayName_QC);
+            nameof(ModelResources.PeptideDocNode_GetStandardTypeDisplayName_QC));
         public static readonly StandardType GLOBAL_STANDARD = new StandardType(@"Normalization",
-            ()=>ModelResources.PeptideDocNode_GetStandardTypeDisplayName_Normalization);
+            nameof(ModelResources.PeptideDocNode_GetStandardTypeDisplayName_Normalization));
         public static readonly StandardType SURROGATE_STANDARD = new StandardType(@"Surrogate Standard",
-            ()=>ModelResources.StandardType_SURROGATE_STANDARD_Surrogate_Standard);
-        private readonly Func<String> _getTitleFunc;
-        private StandardType(String name, Func<String> getTitleFunc)
+            nameof(ModelResources.StandardType_SURROGATE_STANDARD_Surrogate_Standard));
+        private readonly string _titleKey;
+        private StandardType(String name, string titleKey)
         {
             Name = name;
-            _getTitleFunc = getTitleFunc;
+            _titleKey = titleKey;
         }
 
         public String Name { get; private set; }
-        public String Title { get { return _getTitleFunc(); } }
+        public String Title { get { return ModelResources.ResourceManager.GetString(_titleKey); } }
         public override String ToString()
         {
             if (CultureInfo.InvariantCulture.Equals(CultureInfo.CurrentCulture))
@@ -57,7 +58,7 @@ namespace pwiz.Skyline.Model
             return ListStandardTypes().FirstOrDefault(standardType => standardType.Name == name);
         }
 
-        public string AuditLogText { get { return Title; } }
+        public ILocalizableText AuditLogText { get { return AuditLogFormat.Format(ModelResources.ResourceManager, _titleKey); } }
         public bool IsName { get { return true; } }
 
         public class PropertyFormatter : IPropertyFormatter

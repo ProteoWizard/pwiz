@@ -28,6 +28,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using JetBrains.Annotations;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
@@ -648,17 +649,17 @@ namespace pwiz.Skyline.Model.Lib
             }
 
             [Track(ignoreName:true)]
-            public IList<KeyValuePair<string, string>> AuditParameters
+            public IList<KeyValuePair<string, ILocalizableText>> AuditParameters
             {
                 get
                 {
-                    var result = new List<KeyValuePair<string, string>>();
+                    var result = new List<KeyValuePair<string, ILocalizableText>>();
                     foreach (var kvp in Parameters)
                     {
                         if (kvp.Value.ValidValues?.Any() ?? false)
-                            result.Add(new KeyValuePair<string, string>(kvp.Key, (string) kvp.Value.Value));
+                            result.Add(new KeyValuePair<string, ILocalizableText>(kvp.Key, new ConstantText((string) kvp.Value.Value)));
                         else if (!string.IsNullOrWhiteSpace(kvp.Value.Value.ToString()))
-                            result.Add(new KeyValuePair<string, string>(kvp.Key, kvp.Value.Value.ToString()));
+                            result.Add(new KeyValuePair<string, ILocalizableText>(kvp.Key, AuditLogFormat.ToText(kvp.Value.Value)));
                     }
 
                     return result;

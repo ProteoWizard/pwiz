@@ -78,10 +78,11 @@ namespace pwiz.Skyline
         SrmDocument NewDocument(string skylineFile, bool overwrite);
 
         /// <summary>
-        /// Returns false if operation is canceled by the user. Otherwise, it throws
-        /// an exception if there is a true failure, like an IOException.
+        /// Returns the document as it was saved, which has an audit log entry for the save, or null
+        /// if the operation is canceled by the user. Otherwise, it throws an exception if there is
+        /// a true failure, like an IOException.
         /// </summary>
-        bool SaveDocument(SrmDocument doc, string saveFile);
+        SrmDocument SaveDocument(SrmDocument doc, string saveFile);
     }
 
     public class CommandLine : IDisposable, IDocumentOperations/*, IRemoteAccountUserInteraction*/
@@ -1573,6 +1574,7 @@ namespace pwiz.Skyline
                 }
 
                 SetDocument(new SrmDocument(SrmSettingsList.GetDefault()));
+                _openedEntry = null;
                 if (_doc == null)
                     return false;
 
@@ -1626,6 +1628,7 @@ namespace pwiz.Skyline
                 var hash = hashingStream.Done();
 
                 SetDocument(_doc.ReadAuditLog(skylineFile, hash, () => null));
+                _openedEntry = AuditLogEntry.CreateOpenedEntry(_doc, skylineFile);
 
                 // Update settings for this file
                 _doc.Settings.UpdateLists(skylineFile);
@@ -2025,6 +2028,8 @@ namespace pwiz.Skyline
                 ModifyDocument(d => d.ChangeSettingsNoDiff(d.Settings.ChangeIsResultsJoiningDisabled(true)));
             }
 
+            var importEntryPair = SrmDocumentPair.Create(_doc, _doc, SrmDocument.DOCUMENT_TYPE.none);
+            _doc = AuditLogEntry.UpdateDocument(AuditLogImportResults(importEntryPair, listNamedPaths), importEntryPair);
             DocContainer.SetDocument(_doc, DocContainer.Document, true);
 
             // If this has not already been designated a multi-process import, and no specific
@@ -2072,7 +2077,7 @@ namespace pwiz.Skyline
                 multiStatus = lastProgress as MultiProgressStatus;
             }
 
-            ModifyDocument(doc=>DocContainer.Document, docPair=>AuditLogImportResults(docPair, listNamedPaths));
+            ModifyDocument(doc=>DocContainer.Document);
             DocContainer.ResetProgress();
 
             if (_doc.Settings.HasResults)
@@ -2120,7 +2125,7 @@ namespace pwiz.Skyline
                 if (!_doc.IsLoaded)
                 {
                     DocContainer.SetDocument(_doc, DocContainer.Document, true);
-                    ModifyDocument(doc => DocContainer.Document, docPair => AuditLogImportResults(docPair, listNamedPaths));
+                    ModifyDocument(doc => DocContainer.Document);
                     DocContainer.ResetProgress();
                     // If not fully loaded now, there must have been an error.
                     if (!_doc.IsLoaded)
@@ -2138,7 +2143,8 @@ namespace pwiz.Skyline
                 entry.Value.Select(path => AuditLogPath.Create(path.ToString()))).ToList();
             return AuditLogEntry.CreateCountChangeEntry(MessageType.imported_result,
                 MessageType.imported_results, docPair.NewDocumentType, auditLogPaths,
-                MessageArgs.DefaultSingular, null);
+                MessageArgs.DefaultSingular, null)
+                .AddFiles(AuditLogFile.CreateForResults(docPair.NewDoc, listNamedPaths.SelectMany(entry => entry.Value)));
         }
 
         private ChromatogramSet RemoveErrors(ChromatogramSet set, MultiProgressStatus multiStatus)
@@ -2563,7 +2569,8 @@ namespace pwiz.Skyline
                     commandArgs.AssociateProteinsMinPeptidesPerProtein.GetValueOrDefault(),
                     progressMonitor);
                 Settings.Default.LastProteinAssociationFastaFilepath = fastaPath;
-                ModifyDocument(doc => proteinAssociation.CreateDocTree(doc, progressMonitor), AuditLogEntry.SettingsLogFunction);
+                ModifyDocument(doc => proteinAssociation.CreateDocTree(doc, progressMonitor),
+                    new AssociateProteinsSettings(proteinAssociation, fastaPath, null).EntryCreator.Create);
                 
             }, Resources.CommandLine_AssociateProteins_Failed_to_associate_proteins);
         }
@@ -3175,6 +3182,8 @@ namespace pwiz.Skyline
 
             var progressMonitor = CreateProgressMonitor(new ProgressStatus(string.Empty));
             var inputs = new MassListInputs(commandArgs.TransitionListPath);
+            inputs.RememberFile(_doc, CancellationToken.None);
+            MassListInputs irtInputs = null;
             var tolerateErrors = commandArgs.IsIgnoreTransitionErrors;
             var importer = _doc.PreImportMassList(inputs, progressMonitor, tolerateErrors, SrmDocument.DOCUMENT_TYPE.none, false, Document.DocumentType);
             var docNew = _doc.ImportMassList(inputs, importer, progressMonitor, null,
@@ -3198,8 +3207,7 @@ namespace pwiz.Skyline
             }
             if (!commandArgs.IsTransitionListAssayLibrary)
             {
-                // TODO(nicksh): Audit logging
-                ModifyDocument(d => docNew);
+                ModifyDocument(d => docNew, docPair => inputs.CreateAuditLogEntry(docPair, false, null));
                 return true;
             }
             if (irtPeptides.Count == 0 || librarySpectra.Count == 0)
@@ -3245,11 +3253,12 @@ namespace pwiz.Skyline
                     if (!string.IsNullOrEmpty(commandArgs.IrtStandardsPath))
                     {
                         _out.WriteLine(SkylineResources.CommandLine_ImportTransitionList_Importing_iRT_transition_list__0_, commandArgs.IrtStandardsPath);
-                        var irtInputs = new MassListInputs(commandArgs.IrtStandardsPath);
+                        irtInputs = new MassListInputs(commandArgs.IrtStandardsPath);
                         // ReSharper disable AccessToModifiedClosure
                         if (!HandleExceptions(commandArgs, () =>
                                 {
                                     List<SpectrumMzInfo> irtLibrarySpectra;
+                                    irtInputs.RememberFile(_doc, CancellationToken.None);
                                     docNew = docNew.ImportMassList(irtInputs, null, out _, out irtPeptides,
                                         out irtLibrarySpectra, out errorList);
                                     if (errorList.Any())
@@ -3368,8 +3377,7 @@ namespace pwiz.Skyline
                 }
             }
 
-            // TODO(nicksh): Audit logging
-            ModifyDocument(d => docNew);
+            ModifyDocument(d => docNew, docPair => inputs.CreateAuditLogEntry(docPair, true, irtInputs));
             return true;
         }
 
@@ -3663,7 +3671,7 @@ namespace pwiz.Skyline
                 return false;
             }
 
-            ModifyDocumentWithLogging(doc => doc.ChangeSettings(settings),
+            ModifyDocumentWithLogging(doc => doc.ChangeSettings(settings.KeepAuditLogPanoramaBinding(doc.Settings)),
                 AuditLogEntry.SettingsLogFunction);
             _out.WriteLine(SkylineResources.CommandLine_ApplySettings_Settings___0___applied_to_document_, settingsName);
             return true;
@@ -3737,8 +3745,12 @@ namespace pwiz.Skyline
             _out.WriteLine(SkylineResources.CommandLine_SaveFile_Saving_file___);
             return HandleExceptions(commandArgs, () =>
                 {
-                    if (DocumentOperations.SaveDocument(_doc, saveFile))
+                    var savedDocument = DocumentOperations.SaveDocument(_doc, saveFile);
+                    if (savedDocument != null)
+                    {
+                        _doc = savedDocument;
                         _out.WriteLine(Resources.CommandLine_SaveFile_File__0__saved_, Path.GetFileName(saveFile));
+                    }
                     else
                         _out.WriteLine(SkylineResources.CommandLine_SaveFile_File__0__save_canceled, Path.GetFileName(saveFile));
                 },
@@ -4705,8 +4717,14 @@ namespace pwiz.Skyline
             return true;
         }
 
-        public void SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
+        private AuditLogEntry _openedEntry; // Not yet added to the document
+
+        public SrmDocument SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
         {
+            var savedEntry = AuditLogEntry.CreateSavedEntry(doc, outFile);
+            if (savedEntry != null)
+                doc = doc.ChangeAuditLog(doc.AuditLog.InsertEntries(_openedEntry, savedEntry));
+
             // Make sure the containing directory is created
             string dirPath = Path.GetDirectoryName(outFile);
             if (dirPath != null)
@@ -4742,6 +4760,38 @@ namespace pwiz.Skyline
                     string cachePath = ChromatogramCache.FinalPathForName(outFile, null);
                     FileEx.SafeDelete(cachePath, true);
                 }
+            }
+
+            _openedEntry = null;
+            RecordSaveOnPanorama(doc, outFile, outText);
+            return doc;
+        }
+
+        /// <summary>
+        /// Sends a save of a document bound to a Panorama folder. A save that cannot be recorded is not lost: the next
+        /// save sends everything the folder lacks, so this reports the failure and goes on.
+        /// </summary>
+        private static void RecordSaveOnPanorama(SrmDocument doc, string outFile, TextWriter outText)
+        {
+            if (!AuditLogPanoramaRecorder.IsBound(doc))
+                return;
+
+            try
+            {
+                var recorder = new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+                using var resultsFile = AuditLogPanoramaRecorder.OpenResultsFile(outFile);
+                var state = recorder.RecordSave(doc, resultsFile, AuditLogPanoramaRecorder.CreateSaveRequest(doc, outFile));
+                outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__,
+                    doc.Settings.DataSettings.AuditLogSettings.PanoramaUri);
+                if (state.AlreadyRecorded)
+                    outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_);
+            }
+            catch (Exception e)
+            {
+                if (ExceptionUtil.IsProgrammingDefect(e))
+                    throw;
+                outText.WriteLine(e.Message);
+                outText.WriteLine(AuditLogStrings.SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_);
             }
         }
 
@@ -5078,10 +5128,9 @@ namespace pwiz.Skyline
             return NewSkyFile(skylineFile, overwrite) ? _doc : null;
         }
 
-        bool IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
+        SrmDocument IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
         {
-            SaveDocument(doc, saveFile, _out);
-            return true;    // It didn't throw an exception and there is no user cancellation with the command-line.
+            return SaveDocument(doc, saveFile, _out); // There is no user cancellation with the command-line
         }
 
         #endregion

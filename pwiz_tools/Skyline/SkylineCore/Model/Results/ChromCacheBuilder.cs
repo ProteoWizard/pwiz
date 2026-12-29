@@ -117,6 +117,7 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        private ResultsFileHasher _resultsFileHasher;
         private MsDataFileUri MSDataFilePath { get; set; }
         private DetailedFeatureCalculators DetailedPeakFeatureCalculators { get; set; }
 
@@ -176,6 +177,8 @@ namespace pwiz.Skyline.Model.Results
                                 dataFilePathPart), dataFilePathPart);
                 }
                 MSDataFilePath = dataFilePath;
+                if (dataFilePathRecalc == null)
+                    _resultsFileHasher = ResultsFileHasher.Create(_document, MSDataFilePath);
 
                 // Once a ChromDataProvider is created, it owns disposing of the MSDataFileImpl.
                 MsDataFileImpl inFile = null;
@@ -283,6 +286,7 @@ namespace pwiz.Skyline.Model.Results
                         inFile.Dispose();
                 }
 
+                FinishHashing();
                 ExitRead(null);
             }
             catch (LoadCanceledException x)
@@ -321,6 +325,33 @@ namespace pwiz.Skyline.Model.Results
                     x = x as ChromCacheBuildException ?? new ChromCacheBuildException(MSDataFilePath, x);
                     ExitRead(x);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Hashes what the import did not read. The results are good even if this fails: then the audit log says
+        /// that the import finished, but has no hash.
+        /// </summary>
+        private void FinishHashing()
+        {
+            if (_resultsFileHasher == null || _status.IsCanceled)
+                return;
+            _loader.UpdateProgress(_status = _status.ChangeMessage(
+                string.Format(ResultsResources.ChromCacheBuilder_FinishHashing_Calculating_the_hash_of__0_, MSDataFilePath.GetFileName())));
+            using var cancellationTokenSource = new PollingCancellationToken(() => _loader.IsCanceled);
+            try
+            {
+                _resultsFileHasher.Finish(_currentFileInfo.LastWriteTime, cancellationTokenSource.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                _loader.UpdateProgress(_status = _status.Cancel());
+            }
+            catch (Exception e)
+            {
+                if (ExceptionUtil.IsProgrammingDefect(e))
+                    throw;
+                Messages.WriteAsyncDebugMessage(@"Failed to hash {0}: {1}", MSDataFilePath, e);
             }
         }
 
@@ -1287,7 +1318,7 @@ namespace pwiz.Skyline.Model.Results
                 retentionTimePredictor = _retentionTimePredictor;
 
             return new SpectraChromDataProvider(dataFile, fileInfo, _document, retentionTimePredictor,
-                CachePath, _status, 0, 100, _loader);
+                CachePath, _status, 0, 100, _loader, _resultsFileHasher);
         }
 
         private const int MAX_CHROM_READ_AHEAD = 20;

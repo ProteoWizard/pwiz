@@ -25,6 +25,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
@@ -66,6 +67,15 @@ namespace pwiz.SkylineTest
                 AsSmallMoleculeTestUtil.TranslateSkylineDocumentToSmallMolecules(path);
             }
             return path;
+        }
+
+        private static void VerifyAuditLogFiles(string documentPath, params string[] filePaths)
+        {
+            Assert.IsTrue(AuditLogList.ReadFromFile(SrmDocument.GetAuditLogPath(documentPath), out var auditLog));
+            var files = auditLog.Files.ToArray();
+            CollectionAssert.AreEqual(filePaths, files.Select(file => file.FilePath).ToArray());
+            foreach (var file in files)
+                CollectionAssert.AreEqual(File.ReadAllBytes(file.FilePath), File.ReadAllBytes(file.FindCopy(documentPath)));
         }
 
         protected void TestAssayImportGeneral(bool asSmallMolecules = false)
@@ -244,6 +254,7 @@ namespace pwiz.SkylineTest
             // Document starts empty with no transitions and no iRT calculator
             // 355 transitions, libraries, and iRT times are imported, including libraries for the iRT times
             string newIrtDatabasePath = TestFilesDir.GetTestPath("irtNew.irtdb");
+            EnableAuditLogging(documentBlank);
             output = RunCommand("--in=" + documentBlank,
                 "--import-assay-library=" + textNoError,
                 allIonsArgument,
@@ -258,6 +269,7 @@ namespace pwiz.SkylineTest
             Assert.AreEqual(expectedCount, docSuccess.MoleculeTransitionGroupCount);
             Assert.AreEqual(1170, docSuccess.MoleculeTransitionCount);
             ValidateIrtAndLibrary(docSuccess);
+            VerifyAuditLogFiles(documentUpdated, textNoError, textIrt);
 
             // 14. Successful import and succesful load of existing database, with keeping of iRT's, plus successful library import with ion mobility values
             documentUpdated = TestFilesDir.GetTestPath("AQUA4_Human_Blank3.sky"); 

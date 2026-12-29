@@ -24,7 +24,7 @@ namespace pwiz.Common.DataBinding.Layout
 {
     public class ColumnId : IComparable<ColumnId>, IAuditLogObject
     {
-        public ColumnId(IColumnCaption columnCaption) : this(columnCaption.GetCaption(DataSchemaLocalizer.INVARIANT))
+        public ColumnId(ILocalizableText columnCaption) : this(columnCaption.GetText(DataSchemaLocalizer.INVARIANT))
         {
         }
         public ColumnId(string name)
@@ -44,7 +44,7 @@ namespace pwiz.Common.DataBinding.Layout
             return Name;
         }
 
-        public IColumnCaption ToColumnCaption()
+        public ILocalizableText ToColumnCaption()
         {
             return new ColumnCaption(Name);
         }
@@ -84,7 +84,7 @@ namespace pwiz.Common.DataBinding.Layout
 
         public static ColumnId GetColumnId(DataPropertyDescriptor dataPropertyDescriptor)
         {
-            return new ColumnId(dataPropertyDescriptor.ColumnCaption.GetCaption(DataSchemaLocalizer.INVARIANT));
+            return new ColumnId(dataPropertyDescriptor.ColumnCaption.GetText(DataSchemaLocalizer.INVARIANT));
         }
 
         public int CompareTo(ColumnId other)
@@ -92,9 +92,9 @@ namespace pwiz.Common.DataBinding.Layout
             return string.CompareOrdinal(Name, other.Name);
         }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return string.Format(@"{{5:{0}}}", Name); }
+            get { return new ColumnCaption(Name); }
         }
 
         public bool IsName

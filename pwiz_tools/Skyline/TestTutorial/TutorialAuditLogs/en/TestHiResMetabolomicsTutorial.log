@@ -29,7 +29,6 @@ Fatty Acid,FA 20:4 omega-6 (AA),C20H24H'8O2,[M-H],1,1.2
 Fatty Acid,FA 22:6 omega-3 (DHA),C22H32O2,[M-H],1,1.1
 Fatty Acid,FA 22:6 omega-3 (DHA),C22H27H'5O2,[M-H],1,1.1
 
-
 Undo Redo : Set standard type for FA 22:6 omega-3 (DHA) (C22H32O2)
 Summary   : Targets > Fatty Acid > FA 22:6 omega-3 (DHA) (C22H32O2) > Standard type changed from Missing to "Surrogate Standard"
 All Info  :

@@ -25,10 +25,13 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -308,6 +311,11 @@ namespace pwiz.Skyline.Model
         private readonly string _inputFilename;
         public string InputFilename { get { return _inputFilename; } }
 
+        /// <summary>
+        /// What the audit log remembers about the input file, or null if there is nothing to remember.
+        /// </summary>
+        public AuditLogFile AuditLogFile { get; private set; }
+
         private readonly string _inputText;
         public string InputText { get { return _inputText; } }
 
@@ -337,6 +345,46 @@ namespace pwiz.Skyline.Model
             _lines = lines;
         }
 
+        /// <summary>
+        /// Prepares the input file, if there is one, to be in the audit log of a document that is about to import
+        /// it. This has to be before anything is read, so that what the audit log has is what is imported.
+        /// </summary>
+        public void RememberFile(SrmDocument document, CancellationToken cancellationToken)
+        {
+            if (_inputFilename == null)
+                return;
+            Assume.IsNull(_lines);
+            AuditLogFile = AuditLogFile.Create(document, _inputFilename, cancellationToken);
+        }
+
+        /// <summary>
+        /// The audit log entry for importing this into a document.
+        /// </summary>
+        /// <param name="docPair">The document before and after</param>
+        /// <param name="assayLibrary">True for an assay library, false for a transition list</param>
+        /// <param name="irtInputs">The iRT standards, if they were imported from a separate file</param>
+        /// <param name="extraInfo">Additional lines of detail, in which nulls are ignored</param>
+        public AuditLogEntry CreateAuditLogEntry(SrmDocumentPair docPair, bool assayLibrary, MassListInputs irtInputs, params ILocalizableText[] extraInfo)
+        {
+            MessageType messageType;
+            var args = Array.Empty<object>();
+            if (!string.IsNullOrEmpty(InputFilename))
+            {
+                messageType = assayLibrary ? MessageType.imported_assay_library_from_file : MessageType.imported_transition_list_from_file;
+                args = new object[] { AuditLogPath.Create(InputFilename) };
+            }
+            else
+            {
+                messageType = assayLibrary ? MessageType.imported_assay_library : MessageType.imported_transition_list;
+            }
+
+            var transitionsAdded = AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added),
+                docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount);
+            return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(messageType, docPair.NewDocumentType, args),
+                    AuditLogTextUtil.LineSeparate(extraInfo.Prepend(transitionsAdded).Where(s => !ConstantText.IsNullOrEmpty(s))))
+                .AddFiles(AuditLogFile, irtInputs?.AuditLogFile);
+        }
+
         public IList<string> ReadLines(IProgressMonitor progressMonitor, IProgressStatus status = null)
         {
             return _lines ?? (_lines = _inputFilename != null ? ReadLinesFromFile(progressMonitor, status) : ReadLinesFromText());
@@ -344,7 +392,7 @@ namespace pwiz.Skyline.Model
 
         private IList<string> ReadLinesFromFile(IProgressMonitor progressMonitor, IProgressStatus status)
         {
-            using (var reader = new LineReaderWithProgress(_inputFilename, progressMonitor, status))
+            using (var reader = new LineReaderWithProgress(AuditLogFile?.FindCopy() ?? _inputFilename, progressMonitor, status, _inputFilename))
             {
                 var inputLines = new List<string>();
                 string line;

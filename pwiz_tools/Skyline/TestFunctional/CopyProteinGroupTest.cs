@@ -18,6 +18,7 @@
  */
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.EditUI;
@@ -71,16 +72,16 @@ namespace pwiz.SkylineTestFunctional
             var lastAuditLogEntry = document.AuditLog.AuditLogEntries;
             Assert.AreEqual(MessageType.pasted_targets, lastAuditLogEntry.UndoRedo.MessageInfo.Type);
 
-            // Construct a PropertyName corresponding to "{0:Targets}{2:PropertySeparator}Protein1 / Protein2{2:PropertySeparator}{0:ProteinMetadata_Name}" which is the first "Name" entry of the detail line
+            // Construct a PropertyName corresponding to "Targets > Protein1 / Protein2 > Name" which is the first "Name" entry of the detail line
             var propertyName =
                 new PropertyName(
                     new PropertyName(
                         new PropertyName(
-                            AuditLogParseHelper.GetParseString(ParseStringType.property_names, nameof(Targets))),
-                        proteinGroupName),
-                    AuditLogParseHelper.GetParseString(ParseStringType.property_names, nameof(ProteinMetadata) + "_" + nameof(ProteinMetadata.Name)));
+                            new ResourceText(PropertyNames.ResourceManager, nameof(Targets))),
+                        new ConstantText(proteinGroupName)),
+                    new ResourceText(PropertyNames.ResourceManager, nameof(ProteinMetadata) + "_" + nameof(ProteinMetadata.Name)));
             
-            var proteinMetadataNameDetails = lastAuditLogEntry.AllInfo.Where(detailLogMessage => detailLogMessage.Names.FirstOrDefault() == propertyName.ToString()).ToList();
+            var proteinMetadataNameDetails = lastAuditLogEntry.AllInfo.Where(detailLogMessage => Equals(detailLogMessage.Names.FirstOrDefault(), propertyName.ToLocalizableText())).ToList();
             Assert.AreEqual(1, proteinMetadataNameDetails.Count);
 
             var proteinMetadataNameDetail = proteinMetadataNameDetails[0];
@@ -88,7 +89,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(2, proteinMetadataNameDetail.Names.Count);
 
             // Verify that the second "Name" value of the detail item is the quoted string "Protein1 / Protein2", so
-            Assert.AreEqual(LogMessage.Quote(proteinGroupName), proteinMetadataNameDetail.Names[1]);
+            Assert.AreEqual(new ConstantText(LogMessage.Quote(proteinGroupName)), proteinMetadataNameDetail.Names[1]);
         }
     }
 }

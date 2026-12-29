@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using pwiz.Skyline.Model.AuditLog;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -652,7 +653,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public string FileName => Path.GetFileName(FilePath);
             public ScoreType ScoreType { get; set; }
             [Track]
-            public string ScoreTypeName => ScoreType?.ToString();
+            public ILocalizableText ScoreTypeName => AuditLogTextUtil.FromLocalizedText(ScoreType?.ToString(), pwiz.BiblioSpec.Properties.Resources.ResourceManager);
             public bool CanSetScore => ScoreType != null && ScoreType.CanSet;
             [Track]
             public double? ScoreThreshold { get; set; }

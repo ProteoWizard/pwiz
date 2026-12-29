@@ -6,6 +6,8 @@ using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
@@ -347,7 +349,9 @@ namespace pwiz.Skyline.Model.Irt
         public string DocXml { get; private set; }
         public ImmutableList<DbIrtPeptide> Peptides { get; private set; }
 
-        public override string AuditLogText => IsEmpty ? LogMessage.NONE : Name;
+        public override ILocalizableText AuditLogText => IsEmpty ? LogMessage.NONE
+            : IsAuto ? AuditLogFormat.Format(IrtResources.ResourceManager, nameof(IrtResources.IrtStandard_AUTO_Automatic))
+            : base.AuditLogText;
         public override bool IsName => !IsEmpty; // So EMPTY logs as None (unquoted) rather than "None"
 
         public bool IsEmpty => Equals(this, EMPTY);

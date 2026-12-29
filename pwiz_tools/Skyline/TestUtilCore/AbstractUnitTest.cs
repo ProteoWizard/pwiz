@@ -29,6 +29,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.Util;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -499,6 +500,7 @@ namespace pwiz.SkylineTestUtil
         public void MyTestCleanup()
         {
             Cleanup();
+            AuditLogFile.DeleteUnsavedCopies();
             CleanupFiles();
 
             STOPWATCH.Stop();

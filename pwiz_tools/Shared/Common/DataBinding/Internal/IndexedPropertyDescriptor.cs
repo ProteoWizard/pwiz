@@ -10,12 +10,12 @@ namespace pwiz.Common.DataBinding.Internal
     {
         private readonly Type _propertyType;
         private readonly PivotedColumnId _pivotedColumnId;
-        public IndexedPropertyDescriptor(DataSchema dataSchema, int index, PropertyDescriptor originalPropertyDescriptor, IColumnCaption displayName)
+        public IndexedPropertyDescriptor(DataSchema dataSchema, int index, PropertyDescriptor originalPropertyDescriptor, ILocalizableText displayName)
             : this(dataSchema, index, originalPropertyDescriptor.PropertyType, displayName, null, GetAttributes(originalPropertyDescriptor))
         {
         }
 
-        public IndexedPropertyDescriptor(DataSchema dataSchema, int index, Type propertyType, IColumnCaption displayName, PivotedColumnId pivotedColumnId, Attribute[] attributes)
+        public IndexedPropertyDescriptor(DataSchema dataSchema, int index, Type propertyType, ILocalizableText displayName, PivotedColumnId pivotedColumnId, Attribute[] attributes)
             : base(@"property" + index, displayName, dataSchema, MergeAttributes(dataSchema, displayName, attributes))
         {
             PropertyIndex = index;
@@ -85,12 +85,12 @@ namespace pwiz.Common.DataBinding.Internal
             return propertyDescriptor.Attributes.OfType<Attribute>().ToArray();
         }
 
-        public static Attribute[] MergeAttributes(DataSchema dataSchema, IColumnCaption columnCaption,
+        public static Attribute[] MergeAttributes(DataSchema dataSchema, ILocalizableText columnCaption,
             Attribute[] existingAttributes)
         {
             var overrideAttributes = new Attribute[]
             {
-                new DisplayNameAttribute(columnCaption.GetCaption(dataSchema.DataSchemaLocalizer)),
+                new DisplayNameAttribute(columnCaption.GetText(dataSchema.DataSchemaLocalizer)),
                 new ColumnCaptionAttribute(columnCaption)
             };
             return AttributeCollection.FromExisting(new AttributeCollection(existingAttributes.ToArray()), overrideAttributes)

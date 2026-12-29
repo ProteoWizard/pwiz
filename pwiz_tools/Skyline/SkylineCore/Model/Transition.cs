@@ -23,7 +23,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Util;
@@ -258,6 +260,19 @@ namespace pwiz.Skyline.Model
                 : GetChargeIndicator(adduct.AdductCharge, cultureInfo);
         }
 
+        /// <summary>
+        /// The charge indicator independent of language, which matters for one with a list separator.
+        /// </summary>
+        public static ILocalizableText GetChargeText(Adduct adduct)
+        {
+            if (!adduct.IsProteomic && !adduct.IsChargeOnly)
+                return new ConstantText(adduct.AsFormulaOrSignedInt());
+            var indicator = GetChargeIndicator(adduct.AdductCharge, string.Empty);
+            return indicator.StartsWith(@" ")
+                ? ConcatenatedText.Concat(LocalizableList.SEPARATOR, indicator)
+                : new ConstantText(indicator);
+        }
+
         public static string GetChargeIndicator(int charge)
         {
             return GetChargeIndicator(charge, LocalizationHelper.CurrentCulture);
@@ -265,12 +280,17 @@ namespace pwiz.Skyline.Model
 
         public static string GetChargeIndicator(int charge, CultureInfo cultureInfo)
         {
+            return GetChargeIndicator(charge, GetChargeSeparator(cultureInfo));
+        }
+
+        private static string GetChargeIndicator(int charge, string chargeSeparator)
+        {
             if (charge >= 0)
             {
                 const string pluses = "++++";
                 return charge <= pluses.Length
                     ? pluses.Substring(0, Math.Min(charge, pluses.Length))
-                    : string.Format(@"{0} +{1}", GetChargeSeparator(cultureInfo), charge);
+                    : string.Format(@"{0} +{1}", chargeSeparator, charge);
             }
             else
             {
@@ -278,7 +298,7 @@ namespace pwiz.Skyline.Model
                 charge = -charge;
                 return charge <= minuses.Length
                     ? minuses.Substring(0, Math.Min(charge, minuses.Length))
-                    : string.Format(@"{0} -{1}", GetChargeSeparator(cultureInfo), charge);
+                    : string.Format(@"{0} -{1}", chargeSeparator, charge);
             }
         }
 

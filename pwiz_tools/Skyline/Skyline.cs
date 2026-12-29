@@ -112,6 +112,8 @@ namespace pwiz.Skyline
         private SrmDocument _document;
         private SrmDocument _documentUI;
         private int _savedVersion;
+        private AuditLogEntry _openedEntry; // Added to the document the next time it is saved
+        private SrmDocument _savedDocument; // What the last save wrote, or null if the document was not saved since it was opened
         private bool _closing;
         private readonly UndoManager _undoManager;
         private readonly UndoRedoButtons _undoRedoButtons;
@@ -904,6 +906,7 @@ namespace pwiz.Skyline
             var documentPrevious = Document;
             string pathPrevious = DocumentFilePath;
             DocumentFilePath = pathOnDisk;
+            var openedEntry = pathOnDisk == null ? null : AuditLogEntry.CreateOpenedEntry(document, pathOnDisk);
 
             try
             {
@@ -923,6 +926,8 @@ namespace pwiz.Skyline
                 else
                 {
                     _savedVersion = document.UserRevisionIndex;
+                    _openedEntry = openedEntry;
+                    _savedDocument = null;
                     SavedDocumentFormat = document.FormatVersion;
 
                     SetActiveFile(pathOnDisk);                    
@@ -976,6 +981,34 @@ namespace pwiz.Skyline
             }
 
             return docReplaced;
+        }
+
+        /// <summary>
+        /// Returns a document from the undo buffer with what undoing must not change: the document's identity, which
+        /// Save As changes, its Panorama folder, which only Document Settings can remove, after asking, and the audit
+        /// log entries for opening and saving it.
+        /// </summary>
+        private static SrmDocument KeepRecordedIdentity(SrmDocument docUndo, SrmDocument docCurrent)
+        {
+            var currentSettings = docCurrent.Settings.DataSettings;
+            var dataSettings = docUndo.Settings.DataSettings;
+            if (!string.IsNullOrEmpty(currentSettings.DocumentGuid) && !Equals(currentSettings.DocumentGuid, dataSettings.DocumentGuid))
+                dataSettings = dataSettings.ChangeDocumentGuid(currentSettings.DocumentGuid);
+            var panoramaUri = currentSettings.AuditLogSettings?.PanoramaUri;
+            if (panoramaUri != null && dataSettings.AuditLogSettings?.PanoramaUri == null)
+            {
+                dataSettings = dataSettings.ChangeAuditLogSettings(
+                    dataSettings.AuditLogSettings?.ChangePanoramaUri(panoramaUri) ?? currentSettings.AuditLogSettings);
+            }
+            if (!ReferenceEquals(dataSettings, docUndo.Settings.DataSettings))
+                docUndo = docUndo.ChangeSettingsNoDiff(docUndo.Settings.ChangeDataSettings(dataSettings));
+            if (dataSettings.AuditLogging)
+            {
+                var auditLog = docUndo.AuditLog.KeepOpenAndSaveEntries(docCurrent.AuditLog);
+                if (!ReferenceEquals(auditLog, docUndo.AuditLog))
+                    docUndo = docUndo.ChangeAuditLog(auditLog);
+            }
+            return docUndo;
         }
 
         #region Implementation of IUndoable
@@ -1038,7 +1071,7 @@ namespace pwiz.Skyline
                 var gridStates = DataboundGridForm.GetUndoStates();
 
                 // Restore document state
-                SrmDocument docReplaced = _window.RestoreDocument(_document);
+                SrmDocument docReplaced = _window.RestoreDocument(KeepRecordedIdentity(_document, _window.DocumentUI));
 
                 // Restore previous tree selection
                 _window.SequenceTree.SelectedPath = _treeSelection;
@@ -1121,6 +1154,7 @@ namespace pwiz.Skyline
                 e.Cancel = true;
                 return;
             }
+            WaitForSavesOnPanorama();
 
             if (!Program.NoSaveSettings)
             {
@@ -1217,6 +1251,9 @@ namespace pwiz.Skyline
 
             if (!ProgramContext.FunctionalTest)
             {
+                // Killing the process skips the ProcessExit event which would do this
+                AuditLogFile.DeleteUnsavedCopies();
+
                 // HACK: Kill the process to avoid "invalid string binding" errors from
                 // native instrument vendor DLLs during shutdown. This means nothing after
                 // Application.Run() in Program.Main() will ever execute.
@@ -1618,7 +1655,7 @@ namespace pwiz.Skyline
             var peptides = identityPaths.Select(p => Document.FindNode(p)).OfType<PeptideDocNode>().ToArray();
             if (peptides.Length > 0)
             {
-                string changedPeptides;
+                object changedPeptides;
 
                 MessageType type;
                 if (peptides.Length == 1)
@@ -1629,7 +1666,7 @@ namespace pwiz.Skyline
                 else
                 {
                     type = MessageType.set_standard_type_peptides;
-                    changedPeptides = peptides.Length.ToString();
+                    changedPeptides = peptides.Length;
                 }
                     
                 ModifyDocument(message, doc => doc.ChangeStandardType(standardType, identityPaths),
@@ -1922,7 +1959,7 @@ namespace pwiz.Skyline
                             dlg.ResultExplicitTransitionValues); 
 
                             return (SrmDocument)doc.Add(groupPath, nodeTran);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.DisplayName));
+                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.AuditLogText));
                     }
                 }
             }
@@ -1995,7 +2032,7 @@ namespace pwiz.Skyline
                             var nodePepNew = new PeptideDocNode(peptide, Document.Settings, null, null,
                                 dlg.ResultRetentionTimeInfo, new[] { tranGroupDocNode }, true);
                             return (SrmDocument)doc.Add(pepGroupPath, nodePepNew);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.DisplayName));
+                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.AuditLogText));
                     }
                 }
             }
@@ -2346,6 +2383,7 @@ namespace pwiz.Skyline
                         }
                     }
                 }
+                settingsNew = settingsNew.KeepAuditLogPanoramaBinding(_skyline.DocumentUI.Settings);
                 if (_skyline.ChangeSettings(settingsNew, true))
                 {
                     settingsNew.UpdateLists(_skyline.DocumentFilePath);
@@ -2356,7 +2394,7 @@ namespace pwiz.Skyline
 
         public void ResetDefaultSettings()
         {
-            var defaultSettings = SrmSettingsList.GetDefault();
+            var defaultSettings = SrmSettingsList.GetDefault().KeepAuditLogPanoramaBinding(DocumentUI.Settings);
             if (!Equals(defaultSettings, DocumentUI.Settings))
                 ChangeSettings(defaultSettings, false, SkylineResources.SkylineWindow_ResetDefaultSettings_Reset_default_settings);
         }
@@ -2374,11 +2412,19 @@ namespace pwiz.Skyline
             if (!doc.Settings.DataSettings.AuditLogging)
                 return;
 
+            // Panorama already holds the entries of a bound document, so its log must continue from them
+            if (AuditLogPanoramaRecorder.IsBound(doc))
+                return;
+
             // Only reset when the document has no content
             if (doc.Children.Count > 0)
                 return;
 
             var entries = doc.AuditLog.AuditLogEntries;
+            // The log of a document which was saved must continue from what was saved
+            if (entries.Enumerate().Any(entry => entry.IsOpenOrSave))
+                return;
+
             // Check that we have entries and the oldest one is start_log_existing_doc.
             // Walk to the oldest entry (just before ROOT).
             if (entries.IsRoot)
@@ -2531,10 +2577,27 @@ namespace pwiz.Skyline
                             doc = MetadataExtractor.ApplyRules(doc, null, out _);
                             return doc;
                         },
-                        AuditLogEntry.SettingsLogFunction);
+                        DocumentSettingsLogFunction);
                     StoreNewSettings(DocumentUI.Settings);
                 }
             }
+        }
+
+        /// <summary>
+        /// Starting or stopping recording on Panorama is what the entry says, even if other settings changed too,
+        /// because the Panorama folder learns from the entry where recording started and stopped.
+        /// </summary>
+        private static AuditLogEntry DocumentSettingsLogFunction(SrmDocumentPair docPair)
+        {
+            var entry = AuditLogEntry.SettingsLogFunction(docPair);
+            var oldUri = docPair.OldDoc.Settings.DataSettings.AuditLogSettings?.PanoramaUri;
+            var newUri = docPair.NewDoc.Settings.DataSettings.AuditLogSettings?.PanoramaUri;
+            if (Equals(oldUri, newUri))
+                return entry;
+            var recordingChange = newUri != null
+                ? new MessageInfo(nameof(AuditLogMessages.started_recording_on_panorama), docPair.NewDocumentType, newUri.ToString())
+                : new MessageInfo(nameof(AuditLogMessages.stopped_recording_on_panorama), docPair.NewDocumentType, oldUri.ToString());
+            return entry.ChangeUndoRedo(recordingChange).ChangeSummary(recordingChange);
         }
 
         private void integrateAllMenuItem_Click(object sender, EventArgs e)
@@ -3413,7 +3476,7 @@ namespace pwiz.Skyline
                         doc => (SrmDocument)
                             doc.ReplaceChild(nodeTree.DocNode.ChangeName(e.Label)),
                         docPair => AuditLogEntry.CreateSimpleEntry(MessageType.renamed_node, docPair.NewDocumentType,
-                            nodeTree.Text, e.Label));
+                            nodeTree.DocNode.AuditLogText, e.Label));
                 }
             }
             // Put the focus back on the sequence tree
@@ -3608,9 +3671,9 @@ namespace pwiz.Skyline
             SequenceTree.SelectedPaths = sourcePaths;
 
             var targetNode = Document.FindNode(pathTarget);
-            string dropName = (targetNode is SrmDocument)
-                ? PropertyNames.DocumentNodeCounts
-                : AuditLogEntry.GetNodeName(Document, targetNode).ToString();
+            var dropName = (targetNode is SrmDocument)
+                ? new PropertyName(AuditLogFormat.Format(PropertyNames.ResourceManager, nameof(PropertyNames.DocumentNodeCounts)))
+                : AuditLogEntry.GetNodeName(Document, targetNode);
 
             ModifyDocument(SkylineResources.SkylineWindow_sequenceTree_DragDrop_Drag_and_drop, doc =>
                                                 {
@@ -3625,8 +3688,8 @@ namespace pwiz.Skyline
             {
                 var entry = AuditLogEntry.CreateCountChangeEntry(MessageType.drag_and_dropped_node, MessageType.drag_and_dropped_nodes, docPair.NewDocumentType,
                     nodeSources.Select(node =>
-                        AuditLogEntry.GetNodeName(docPair.OldDoc, node.Model).ToString()), nodeSources.Count,
-                    str => MessageArgs.Create(str, dropName),
+                        AuditLogEntry.GetNodeName(docPair.OldDoc, node.Model)), nodeSources.Count,
+                    nodeName => MessageArgs.Create(nodeName, dropName),
                     MessageArgs.Create(nodeSources.Count, dropName));
 
                 if (nodeSources.Count > 1)
@@ -4578,7 +4641,9 @@ namespace pwiz.Skyline
                 }
 
                 var count = pathsToProcess.Count;
-                var changedTargets = count == 1 ? SelectedNode.Text : string.Format(AuditLogStrings.SkylineWindow_ChangeQuantitative_0_transitions, count);
+                var changedTargets = count == 1
+                    ? SelectedNodeLogText
+                    : AuditLogFormat.Format(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.SkylineWindow_ChangeQuantitative_0_transitions), count);
                 ModifyDocument(message, doc =>
                 {
                     // Will always be true because we have acquired the lock on GetDocumentChangeLock()

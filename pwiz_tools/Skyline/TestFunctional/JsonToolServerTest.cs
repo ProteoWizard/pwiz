@@ -2397,6 +2397,10 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(combinedPath, SkylineWindow.DocumentFilePath, combinedResult);
             AssertEx.AreEqual(0, SkylineWindow.Document.MoleculeGroupCount);
             AssertEx.FileExists(combinedPath);
+            // The command leaves the document as it was saved
+            Assert.IsFalse(SkylineWindow.Dirty);
+            AssertEx.AreEqual(nameof(AuditLogMessages.saved_document),
+                SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.MessageInfo.TypeName);
 
             // --in with .sky.zip: regression check that the MCP path dispatches
             // through OpenSharedFile (extract first) rather than feeding the

@@ -25,6 +25,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
@@ -1920,9 +1921,9 @@ namespace pwiz.Skyline.Model.Util
 
         #endregion
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
-            get { return ToString(); }
+            get { return new ConstantText(ToString()); }
         }
 
         public bool IsName

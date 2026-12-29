@@ -974,8 +974,13 @@ namespace pwiz.Skyline.Model.Results
 
         public static IEnumerable<MsDataFileUri> GetCachedFilePaths(Stream stream)
         {
+            return GetCachedFiles(stream).Select(file => file.FilePath);
+        }
+
+        public static IEnumerable<ChromCachedFile> GetCachedFiles(Stream stream)
+        {
             CacheHeaderStruct cacheHeader = CacheHeaderStruct.Read(stream);
-            return ReadChromCachedFiles(stream, cacheHeader).Select(file => file.FilePath);
+            return ReadChromCachedFiles(stream, cacheHeader);
         }
 
         private static IEnumerable<ChromCachedFile> ReadChromCachedFiles(Stream stream, CacheHeaderStruct cacheHeader)

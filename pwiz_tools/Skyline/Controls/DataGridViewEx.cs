@@ -22,6 +22,7 @@ using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -102,14 +103,18 @@ namespace pwiz.Skyline.Controls
             return resources?.GetObject(resourceName) as int?;
         }
 
-        public string GetCopyText()
+        /// <summary>
+        /// Returns the grid as tab separated text, with a header line from the given function.
+        /// </summary>
+        public ILocalizableText GetCopyText(Func<DataGridViewColumn, ILocalizableText> getHeaderText)
         {
-            return string.Join(TextUtil.SEPARATOR_TSV_STR, Columns.OfType<DataGridViewColumn>().Where(col => col.Visible).Select(col => col.HeaderText))
-                + Environment.NewLine + TextUtil.LineSeparate(Rows 
+            return ConcatenatedText.Concat(
+                ConcatenatedText.Join(TextUtil.SEPARATOR_TSV_STR, Columns.OfType<DataGridViewColumn>().Where(col => col.Visible).Select(getHeaderText)),
+                Environment.NewLine, TextUtil.LineSeparate(Rows
                        .OfType<DataGridViewRow>().Select(row =>
                            string.Join(TextUtil.SEPARATOR_TSV_STR,
                                row.Cells.OfType<DataGridViewCell>().Where(cell => cell.Visible).Select(cell =>
-                                   cell.Value == null ? string.Empty : cell.Value.ToString()))));
+                                   cell.Value == null ? string.Empty : cell.Value.ToString())))));
         }
 
         protected override bool ProcessDataGridViewKey(KeyEventArgs e)

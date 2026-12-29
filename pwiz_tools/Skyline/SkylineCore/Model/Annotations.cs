@@ -22,7 +22,9 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Properties;
@@ -103,11 +105,11 @@ namespace pwiz.Skyline.Model
 
         public class Annotation : IAuditLogObject
         {
-            private string _value;
+            private readonly string _value;
             public Annotation(KeyValuePair<string, string> annotation)
             {
                 Name = annotation.Key;
-                Value = annotation.Value;
+                _value = annotation.Value;
 
                 AnnotationDef = Settings.Default.AnnotationDefList.FirstOrDefault(a => a.Name == Name);
             }
@@ -116,25 +118,25 @@ namespace pwiz.Skyline.Model
             public string Name { get; private set; }
 
             [Track(ignoreName:true)]
-            public string Value
+            public ILocalizableText Value
             {
-                get {
+                get
+                {
                     if (AnnotationDef != null && AnnotationDef.Type == AnnotationDef.AnnotationType.true_false)
-                        return !string.IsNullOrEmpty(_value) ? @"{2:True}" : @"{2:False}";
+                        return AuditLogFormat.Format(AuditLogStrings.ResourceManager, !string.IsNullOrEmpty(_value) ? nameof(AuditLogStrings.True) : nameof(AuditLogStrings.False));
 
-                    return _value;
+                    return _value == null ? null : new ConstantText(_value);
                 }
-                set { _value = value; }
             }
 
             public AnnotationDef AnnotationDef { get; private set; }
 
-            public string AuditLogText { get { return Name; } }
+            public ILocalizableText AuditLogText { get { return new ConstantText(Name); } }
             public bool IsName { get { return true; } }
 
             protected bool Equals(Annotation other)
             {
-                return string.Equals(Name, other.Name) && string.Equals(Value, other.Value);
+                return string.Equals(Name, other.Name) && Equals(Value, other.Value);
             }
 
             public override bool Equals(object obj)

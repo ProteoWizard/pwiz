@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.GroupComparison;
@@ -324,7 +325,7 @@ namespace pwiz.Skyline.Model
             return result;
         }
 
-        public virtual string AuditLogText
+        public virtual ILocalizableText AuditLogText
         {
             get { return null; }
         }

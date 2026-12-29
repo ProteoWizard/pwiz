@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Util;
@@ -105,6 +106,10 @@ namespace pwiz.Skyline.Model
         public int Build { get; }
         public int Revision { get; }
         public CacheFormatVersion CacheFormatVersion { get; private set; }
+        public AuditLogFormatVersion AuditLogFormatVersion
+        {
+            get { return AuditLogFormatVersion.FromDocumentFormat(SrmDocumentVersion); }
+        }
         public override string ToString()
         {
             return Label;

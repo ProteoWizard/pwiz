@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Graphs;
@@ -41,7 +42,10 @@ namespace pwiz.Skyline.FileUI
         private readonly string _documentFilePath;
         private readonly ICollection<DbIrtPeptide> _dbIrtPeptides;
 
-        public string IrtFile { get; private set; }
+        /// <summary>
+        /// The separate file that the iRT standards were imported from, or null if they were not.
+        /// </summary>
+        public MassListInputs IrtInputs { get; private set; }
         public RegressionLine Regression { get; private set; } // x = library irt, y = known irt
         private List<MeasuredRetentionTime> _irtAdd;
         private List<SpectrumMzInfo> _librarySpectra;
@@ -239,12 +243,13 @@ namespace pwiz.Skyline.FileUI
             var identityPath = new IdentityPath(Document.MoleculeGroups.First().Id); // Insert at head of document
             try
             {
+                inputs.RememberFile(Document, CancellationToken.None);
                 Document = Document.ImportMassList(inputs, identityPath, out _, out _irtAdd, out _librarySpectra, out var errorList);
                 if (errorList.Any())
                 {
                     throw new InvalidDataException(errorList.First().ErrorMessage);
                 }
-                IrtFile = txtTransitionList.Text;
+                IrtInputs = inputs;
             }
             catch(InvalidDataException x)
             {
@@ -257,7 +262,7 @@ namespace pwiz.Skyline.FileUI
                     Document = insParams.Document;
                     _irtAdd = insParams.IrtPeptides;
                     _librarySpectra = insParams.LibrarySpectra;
-                    IrtFile = txtTransitionList.Text;
+                    IrtInputs = inputs;
                 }
                 else
                 {

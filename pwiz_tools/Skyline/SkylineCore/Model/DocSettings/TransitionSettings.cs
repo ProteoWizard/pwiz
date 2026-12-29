@@ -2496,7 +2496,8 @@ namespace pwiz.Skyline.Model.DocSettings
 
             protected override string Localize(ObjectPair<object> pair)
             {
-                return LocalizeInternal(pair.NewObject) ?? LocalizeInternal(pair.OldObject);
+                // Without a mass analyzer there is no resolution value, but it still needs a name
+                return LocalizeInternal(pair.NewObject) ?? LocalizeInternal(pair.OldObject) ?? RESOLUTION;
             }
 
             public override string[] PossibleResourceNames

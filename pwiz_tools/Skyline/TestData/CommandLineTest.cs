@@ -125,7 +125,10 @@ namespace pwiz.SkylineTestData
             if (auditLogging)
             {
                 var docWithAuditLog = DeserializeWithAuditLog(outPath);
-                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.imported_result);
+                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.finished_importing_result);
+                var entries = docWithAuditLog.AuditLog.AuditLogEntries.Enumerate().ToList();
+                AssertEx.Contains(entries.First().UndoRedo.ToString(), Path.GetFileName(outPath));
+                AssertEx.Contains(entries.Last(entry => entry.IsOpenOrSave).UndoRedo.ToString(), Path.GetFileName(docPath));
             }
 
             //Test --import-append
@@ -148,7 +151,7 @@ namespace pwiz.SkylineTestData
             if (auditLogging)
             {
                 var docWithAuditLog = DeserializeWithAuditLog(outPath);
-                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.imported_result);
+                AssertLastEntry(docWithAuditLog.AuditLog, MessageType.finished_importing_result);
             }
         }
 
@@ -968,7 +971,7 @@ namespace pwiz.SkylineTestData
                     }
 
                     // test the mod was added in the command output
-                    StringAssert.Contains(output, string.Format(AuditLogStrings.added_to, modSection, expectedMod.Name.Quote()));
+                    StringAssert.Contains(output, string.Format(AuditLogMessages.added_to, modSection, expectedMod.Name.Quote()));
 
                     // test the mod is set in the document
                     doc.Settings.PeptideSettings.Modifications.GetModifications(isotopeType).Contains(m => m.EquivalentAll(expectedMod));
@@ -987,8 +990,8 @@ namespace pwiz.SkylineTestData
                 string output = AbstractUnitTestEx.RunCommand(settings);
                 var doc = ResultsUtil.DeserializeDocument(docPath);
                 
-                StringAssert.Contains(output, string.Format(AuditLogStrings.removed_all, PropertyNames.PeptideModifications_StaticModifications));
-                StringAssert.Contains(output, string.Format(AuditLogStrings.removed_all, IsotopeLabelType.heavy.ToString().Quote()));
+                StringAssert.Contains(output, string.Format(AuditLogMessages.removed_all, PropertyNames.PeptideModifications_StaticModifications));
+                StringAssert.Contains(output, string.Format(AuditLogMessages.removed_all, IsotopeLabelType.heavy.ToString().Quote()));
                 Assert.AreEqual(0, doc.Settings.PeptideSettings.Modifications.StaticModifications.Count);
             }
 

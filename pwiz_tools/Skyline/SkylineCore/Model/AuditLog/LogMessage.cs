@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
@@ -29,16 +28,20 @@ using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.CommonMsData;
-using pwiz.CommonMsData.RemoteApi;
-using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
-    // Each type has a corresponding string in AuditLogStrings.resx
+    /// <summary>
+    /// The types of messages that released versions of Skyline up to 26.1 know, whose text is the
+    /// string with the same name in AuditLogMessages.resx. They are in the order of the versions
+    /// that they were added in, which <see cref="AuditLogFormatVersion"/> depends on.
+    /// <para>Do not add to these. A new message is only a string in AuditLogMessages.resx, and is
+    /// given by its name, as in nameof(AuditLogMessages.ran_command_line).</para>
+    /// </summary>
     public enum MessageType
     {
+        // 4.2
         none,
 
         test_only,
@@ -76,8 +79,6 @@ namespace pwiz.Skyline.Model.AuditLog
         added_spectral_library,
         applied_peak_all,
         applied_peak_subsequent,
-        associated_peptides_with_proteins,
-        associated_peptides_with_protein_groups,
         canceled_import,
         changed_peak_bounds,
         changed_peak_bounds_of,
@@ -85,7 +86,6 @@ namespace pwiz.Skyline.Model.AuditLog
         changed_peak_end_all,
         changed_peak_start,
         changed_peak_start_all,
-        changed_quantitative,
         cleared_cell_in_document_grid,
         cleared_document_grid,
         cleared_document_grid_single,
@@ -112,7 +112,6 @@ namespace pwiz.Skyline.Model.AuditLog
         imported_spectral_library_intensities,
         imported_transition_list,
         imported_transition_list_from_file,
-        imputed_boundaries,
         inserted_data,
         inserted_peptide,
         inserted_peptides,
@@ -138,7 +137,6 @@ namespace pwiz.Skyline.Model.AuditLog
         picked_child,
         picked_children,
         picked_peak,
-        ran_command_line,
         refined_targets,
         reintegrated_peaks,
         removed_all_libraries,
@@ -151,11 +149,9 @@ namespace pwiz.Skyline.Model.AuditLog
         removed_empty_peptides,
         removed_empty_protein,
         removed_empty_proteins,
-        removed_library,
         removed_library_run,
         removed_missing_results,
         removed_peak_from,
-        removed_peaks,
         removed_peptide_above_cutoff,
         removed_peptides_above_cutoff,
         removed_repeated_peptide,
@@ -185,10 +181,31 @@ namespace pwiz.Skyline.Model.AuditLog
         undocumented_change,
         modified_outside_of_skyline,
         start_log_existing_doc,
+
+        // 19.1
+        removed_peaks,
+
+        // 20.1
+        changed_quantitative,
+
+        // 20.2
         edited_ion_mobility_library,
+
+        // 21.1
         permuted_isotope_label_simple,
         permuted_isotope_label_complete,
+
+        // 22.2
+        // associated_peptides_with_proteins is in earlier versions too, but there its text has a number of proteins
+        associated_peptides_with_proteins,
+        associated_peptides_with_protein_groups,
+
+        // 23.1
         added_spectrum_filter,
+
+        // 26.1
+        imputed_boundaries,
+        removed_library,
         files_tree_node_renamed,
         files_tree_node_drag_and_drop,
         files_tree_nodes_drag_and_drop,
@@ -203,8 +220,11 @@ namespace pwiz.Skyline.Model.AuditLog
         files_tree_optimization_library_update,
         files_tree_ion_mobility_library_update,
         files_tree_spectral_library_update,
-        reordered_elements
-    } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
+
+        // 26.13
+        finished_importing_result,
+        finished_importing_results
+    }
 
     /// <summary>
     /// Container for type and parameters of message. The names
@@ -213,21 +233,60 @@ namespace pwiz.Skyline.Model.AuditLog
     public class MessageInfo : Immutable
     {
         public MessageInfo(MessageType type, SrmDocument.DOCUMENT_TYPE docType, params object[] names)
+            : this(type.ToString(), docType, names)
         {
+        }
+
+        /// <summary>
+        /// A message whose text is the string with the given name in AuditLogMessages.resx.
+        /// </summary>
+        public MessageInfo(string typeName, SrmDocument.DOCUMENT_TYPE docType, params object[] names)
+        {
+            var type = Enum.TryParse(typeName, out MessageType parsedType) && parsedType.ToString() == typeName ? parsedType : MessageType.none;
             Type = type;
+            TypeName = typeName;
             DocumentType = ModeUIInvariantMessageTypes.Contains(type) ? SrmDocument.DOCUMENT_TYPE.none : docType; // Ignore doc type if message should never be given peptide->molecule treatment
-            Names = ImmutableList.ValueOf(names.Select(obj => (obj == null ? string.Empty : obj.ToString())));
+            Names = ImmutableList.ValueOf(names.Select(ToText));
+        }
+
+        private static ILocalizableText ToText(object name)
+        {
+            switch (name)
+            {
+                case PropertyName propertyName:
+                    return propertyName.ToLocalizableText();
+                case AuditLogPath path:
+                    return path.AuditLogText;
+                default:
+                    return AuditLogFormat.ToText(name);
+            }
         }
 
         public LogMessage ToMessage(LogLevel logLevel)
         {
-            return new LogMessage(logLevel, Type, DocumentType, false, Names.Select(s => (object) s).ToArray());
+            return new LogMessage(logLevel, this, false);
         }
 
 
+        /// <summary>
+        /// The type of the message, or <see cref="MessageType.none"/> if its name is not one of the
+        /// types.
+        /// </summary>
         public MessageType Type { get; private set; }
+        /// <summary>
+        /// The name of the text of the message in AuditLogMessages.resx.
+        /// </summary>
+        public string TypeName { get; private set; }
+        /// <summary>
+        /// Whether this version has text for the message, which it may not if the message was
+        /// written by another version.
+        /// </summary>
+        public bool IsKnownType
+        {
+            get { return AuditLogMessages.ResourceManager.GetString(TypeName, CultureInfo.InvariantCulture) != null; }
+        }
         public SrmDocument.DOCUMENT_TYPE DocumentType { get; private set; } // Determines whether human readable form gets the "peptide"->"molecule" translation treatment - not part of hash
-        public IList<string> Names { get; private set; }
+        public IList<ILocalizableText> Names { get; private set; }
 
         public XmlSchema GetSchema()
         {
@@ -266,31 +325,50 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public static MessageInfo ReadXml(XmlReader reader)
         {
-            var typeStr = reader.ReadElementString();
-            var type = (MessageType)Enum.Parse(typeof(MessageType), typeStr);
+            var typeName = reader.ReadElementString();
             var names = new List<object>();
             while (reader.IsStartElement(EL.name))
-                names.Add(reader.ReadElementString());
+                names.Add(AuditLogMessage.FromLogText(reader.ReadElementString()));
 
-            return new MessageInfo(type, SrmDocument.DOCUMENT_TYPE.none, names.ToArray()); // Caller needs to go back in and set document type along with level
+            return new MessageInfo(typeName, SrmDocument.DOCUMENT_TYPE.none, names.ToArray()); // Caller needs to go back in and set document type along with level
         }
 
-        public void WriteXml(XmlWriter writer)
+        /// <summary>
+        /// Writes a message as released versions up to 26.1 read it.
+        /// </summary>
+        /// <param name="writer">Writes the elements of the message</param>
+        /// <param name="type">The type of the message</param>
+        /// <param name="names">Text with tokens, such as "{0:Settings}" for a property name</param>
+        public static void WriteXml(XmlWriter writer, MessageType type, IEnumerable<string> names)
         {
-            var type = Type.ToString();
-            writer.WriteElementString(EL.type, type);
-            foreach (var name in Names)
+            writer.WriteElementString(EL.type, type.ToString());
+            foreach (var name in names)
                 writer.WriteElementString(EL.name, name);
+        }
+
+        /// <summary>
+        /// The type and names of a message. A template that is not the text of a type is given
+        /// whole as the argument of <see cref="MessageType.empty_single_arg"/>.
+        /// </summary>
+        public static MessageInfo FromAuditLogMessage(AuditLogMessage message)
+        {
+            if (ReferenceEquals(message.Template.ResourceManager, AuditLogMessages.ResourceManager) && message.Template.ResourceName != null)
+            {
+                return new MessageInfo(message.Template.ResourceName, SrmDocument.DOCUMENT_TYPE.none, message.Arguments.Cast<object>().ToArray());
+            }
+            return new MessageInfo(MessageType.empty_single_arg, SrmDocument.DOCUMENT_TYPE.none, message);
         }
 
         public MessageInfo ChangeDocumentType(SrmDocument.DOCUMENT_TYPE documentType)
         {
+            if (ModeUIInvariantMessageTypes.Contains(Type))
+                documentType = SrmDocument.DOCUMENT_TYPE.none;
             return Equals(DocumentType, documentType) ? this : ChangeProp(ImClone(this), im => im.DocumentType = documentType);
         }
 
         protected bool Equals(MessageInfo other)
         {
-            return Type == other.Type && DocumentType == other.DocumentType && Equals(Names, other.Names);
+            return Type == other.Type && TypeName == other.TypeName && DocumentType == other.DocumentType && Equals(Names, other.Names);
         }
 
         public override bool Equals(object obj)
@@ -305,7 +383,7 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             unchecked
             {
-                var hashCode = (int) Type;
+                var hashCode = TypeName.GetHashCode();
                 hashCode = (hashCode * 397) ^ (int) DocumentType;
                 hashCode = (hashCode * 397) ^ (Names != null ? Names.GetHashCode() : 0);
                 return hashCode;
@@ -321,26 +399,12 @@ namespace pwiz.Skyline.Model.AuditLog
     public class LogMessage : Immutable, IXmlSerializable
     {
         public const string XML_ROOT = "message";
-        public static string MISSING = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"Missing");
-        public static string EMPTY = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"Empty");
-        public static string NONE = AuditLogParseHelper.GetParseString(ParseStringType.audit_log_strings, @"None");
+        public static readonly ILocalizableText MISSING = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.Missing));
+        public static readonly ILocalizableText EMPTY = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.Empty));
+        public static readonly ILocalizableText NONE = new ResourceText(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.None));
 
         private const int MIN_EXPR_LEN = 3; // i + : + x...
         private const int EXTRA_SPACE = 2; // { + }
-
-        // These are referred to by index in log strings.
-        // For instance, the string "{2:Missing}" (above) would get localized by
-        // passing "Missing" into the function at index 2.
-        private static readonly Func<string, LogLevel, CultureInfo, SrmDocument.DOCUMENT_TYPE, string>[] PARSE_FUNCTIONS =
-        {
-            (s,l,c,t) => ParsePropertyName(s, c, t),
-            (s,l,c,t) => ParsePropertyElementName(s, c, t),
-            (s,l,c,t) => ParseAuditLogString(s, c, t),
-            (s,l,c,t) => ParsePrimitive(s, c, t),
-            (s,l,c,t) => ParsePath(s, l),
-            (s,l,c,t) => ParseColumnCaption(s, c, t),
-            (s,l,c,t) => ParseEnum(s, c, t)
-        };
 
         public LogMessage(LogLevel level, MessageInfo info, bool expanded)
         {
@@ -355,7 +419,7 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         public MessageInfo MessageInfo { get; protected set; }
-        public IList<string> Names { get { return MessageInfo.Names; } }
+        public IList<ILocalizableText> Names { get { return MessageInfo.Names; } }
         public MessageType Type { get { return MessageInfo.Type; } }
         public SrmDocument.DOCUMENT_TYPE DocumentType { get { return MessageInfo.DocumentType; } }
         public LogLevel Level { get; private set; }
@@ -371,35 +435,30 @@ namespace pwiz.Skyline.Model.AuditLog
             protected set { _enExpanded = value; }
         }
 
+        private string _messageText;
+        /// <summary>
+        /// The message as its English template with its arguments in place. A message that was read
+        /// keeps the text it was read from, which its hash was calculated from.
+        /// </summary>
+        public string MessageText
+        {
+            get
+            {
+                return _messageText ??= AuditLogMessageText.Format(GetOutermostMessage(ToAuditLogMessage()));
+            }
+        }
+
+        /// <summary>
+        /// A message that only shows another message is written as the other message.
+        /// </summary>
+        private static AuditLogMessage GetOutermostMessage(AuditLogMessage message)
+        {
+            return message.Unwrap() as AuditLogMessage ?? message;
+        }
+
         public LogMessage ResetEnExpanded()
         {
             return ChangeProp(ImClone(this), im => im.EnExpanded = null);
-        }
-
-        private static string ParsePath(string s, LogLevel logLevel)
-        {
-            if (logLevel == LogLevel.all_info && !AuditLogEntry.ConvertPathsToFileNames)
-                return s;
-
-            // Remote URLs (e.g. waters_connect:, unifi:, ardia:) are not filesystem paths and can
-            // exceed the Windows MAX_PATH limit, so DirectoryInfo would throw. Use the remote file name.
-            if (MsDataFileUri.IsRemoteUrl(s))
-                return ((RemoteUrl) MsDataFileUri.Parse(s)).GetFileName();
-
-            return new DirectoryInfo(s).Name;
-        }
-
-        private static string ParseColumnCaption(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var val =  new DataSchemaLocalizer(CultureInfo.CurrentCulture, cultureUI, ColumnCaptions.ResourceManager)
-                .LookupColumnCaption(new ColumnCaption(s));
-            return Helpers.PeptideToMoleculeTextMapper.Translate(val, docType); // Perform "peptide"->"molecule" translation as needed
-        }
-
-        private static string ParseEnum(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var val = EnumNames.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(val, docType); // Perform "peptide"->"molecule" translation as needed
         }
 
         public LogMessage ChangeLevel(LogLevel level)
@@ -421,74 +480,45 @@ namespace pwiz.Skyline.Model.AuditLog
             return q + s + q;
         }
 
-        public virtual byte[] GetBytesForHash(Encoding encoding, CultureInfo ci)
+        public static ILocalizableText Quote(ILocalizableText text)
         {
-            return encoding.GetBytes(EnExpanded);
+            if (text == null || text is ConstantText constantText && constantText.Value == null)
+                return null;
+            return ConcatenatedText.Concat(@"""", text, @"""");
+        }
+
+        public virtual byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
+        {
+            return encoding.GetBytes(formatVersion.NormalizeLineEndings(formatVersion.HasMessageText ? MessageText : EnExpanded));
         }
 
         public string ToString(CultureInfo cultureUI)
         {
-            var names = Names.Select(s => (object)ParseLogString(s, Level, cultureUI, DocumentType)).ToArray();
+            return ToAuditLogMessage().GetText(new AuditLogLocalizer(cultureUI, Level, DocumentType));
+        }
 
-            // If the string could not be found, list the names in brackets and separated by commas
-            // TODO: consider throwing exception instead
-            var format = AuditLogStrings.ResourceManager.GetString(Type.ToString(), cultureUI);
-            format = Helpers.PeptideToMoleculeTextMapper.Translate(format, DocumentType); // Give it the "peptide" -> "molecule" treatment if document type requires it
+        /// <summary>
+        /// The message as an English template with an argument for each name.
+        /// </summary>
+        public AuditLogMessage ToAuditLogMessage()
+        {
+            // A type from a later version has no text here, but the English text written with it
+            if (!MessageInfo.IsKnownType && _enExpanded != null)
+                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<ILocalizableText>());
 
-            return string.IsNullOrEmpty(format)
-                ? string.Format(@"[" + string.Join(@", ", Enumerable.Range(0, names.Length).Select(i => @"{" + i + @"}")) + @"]", names)
-                : string.Format(format, names);
+            var arguments = Names.Select(AuditLogMessage.Normalize).ToArray();
+            if (!MessageInfo.IsKnownType)
+            {
+                // If the string could not be found, list the names in brackets and separated by commas
+                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => ArgumentType.FromArgument(argument).Placeholder(i))) + @"]";
+                return new AuditLogMessage(template, arguments);
+            }
+            return AuditLogMessage.FromResource(AuditLogMessages.ResourceManager, MessageInfo.TypeName, arguments);
         }
 
         public override string ToString()
         {
             return ToString(CultureInfo.CurrentUICulture);
-        }
-
-        public static string RoundDecimal<T>(T? d, int decimalPlaces = 1) where T : struct, IFormattable
-        {
-            if (!d.HasValue)
-                return MISSING;
-
-            return RoundDecimal(d.Value, decimalPlaces);
-        }
-
-        public static string RoundDecimal<T>(T d, int decimalPlaces = 1) where T : IFormattable
-        {
-            return d.ToString(@"0." + new string('0', decimalPlaces), CultureInfo.CurrentCulture);
-        }
-
-        // bools, ints and doubles are localized
-        private static string ParsePrimitive(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = s;
-
-            if (bool.TryParse(s, out bool b))
-                return AuditLogStrings.ResourceManager.GetString(
-                    b ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", cultureUI); // Don't quote
-            else if (int.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out int i))
-                result = i.ToString(cultureUI);
-            else if (double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out double d))
-                result = d.ToString(cultureUI);
-
-            return Quote(result);
-        }
-
-        private static string ParsePropertyName(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = PropertyNames.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
-        }
-
-        private static string ParsePropertyElementName(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = PropertyElementNames.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
-        }
-        private static string ParseAuditLogString(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = AuditLogStrings.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
         }
 
         public class ExpansionToken
@@ -544,18 +574,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
             }
 
-            public string Parse(string s, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-            {
-                if (ParseIndex >= 0 && ParseIndex < PARSE_FUNCTIONS.Length)
-                {
-                    var parsed = PARSE_FUNCTIONS[ParseIndex](ParseInput, logLevel, cultureUI, docType);
-                    if (parsed != null)
-                        return parsed;
-                }
-
-                return s.Substring(StartIndex, Length);
-            }
-
             public int StartIndex { get; private set; }
             public int Length { get; private set; }
             public int ParseIndex { get; private set; }
@@ -567,56 +585,10 @@ namespace pwiz.Skyline.Model.AuditLog
             }
         }
 
-        /// <summary>
-        /// Replaces all unlocalized strings (e.g {0:PropertyName}) with their
-        /// corresponding localized string
-        /// </summary>
-        /// <param name="str">string to localize</param>
-        /// <param name="logLevel">Log level used when parsing log level dependent values such as Paths</param>
-        /// <param name="cultureUI">CultureInfo to be used when looking up resources and parsing numbers</param>
-        /// <param name="docType">may need to swap "peptide" for "molecule" depending on UI mode at time of event</param>
-        /// <returns>localized string</returns>
-        public static string ParseLogString(string str, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = new StringBuilder();
-
-            var tokens = new Queue<ExpansionToken>(ExpansionToken.EnumerateTokens(str));
-            if (tokens.Count == 0)
-                return str;
-       
-            var token = tokens.Dequeue();
-
-            // Append text before first token
-            result.Append(str.Substring(0, token.StartIndex));
-
-            result.Append(token.Parse(str, logLevel, cultureUI, docType));
-
-            while (tokens.Count > 0)
-            {
-                var prevToken = token;
-                token = tokens.Dequeue();
-
-                // Append text between tokens
-                var start = prevToken.StartIndex + prevToken.Length;
-                result.Append(str.Substring(start, token.StartIndex - start));
-
-                result.Append(token.Parse(str, logLevel, cultureUI, docType));
-                
-            }
-
-            // Append text after last token
-            result.Append(str.Substring(token.StartIndex + token.Length));
-            return result.ToString();
-        }
-
-        public static string ParseLogString(string str, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            return ParseLogString(str, logLevel, CultureInfo.CurrentUICulture, docType);
-        }
-
         protected bool Equals(LogMessage other)
         {
-            return Equals(MessageInfo, other.MessageInfo) && Level == other.Level &&
+            // The names of the same message may be made of different kinds of text once it has been read from a file
+            return MessageText == other.MessageText && DocumentType == other.DocumentType && Level == other.Level &&
                    Expanded == other.Expanded;
         }
 
@@ -632,7 +604,8 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             unchecked
             {
-                var hashCode = (MessageInfo != null ? MessageInfo.GetHashCode() : 0);
+                var hashCode = MessageText.GetHashCode();
+                hashCode = (hashCode * 397) ^ (int) DocumentType;
                 hashCode = (hashCode * 397) ^ (int) Level;
                 hashCode = (hashCode * 397) ^ Expanded.GetHashCode();
                 return hashCode;
@@ -651,6 +624,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         protected enum EL
         {
+            text,
             en_expanded
         }
 
@@ -659,19 +633,52 @@ namespace pwiz.Skyline.Model.AuditLog
             return reader.Deserialize(new LogMessage());
         }
 
-        public virtual void WriteXml(XmlWriter writer)
+        public void WriteXml(XmlWriter writer)
         {
-            MessageInfo.WriteXml(writer);
+            WriteXml(writer, AuditLogFormatVersion.CURRENT);
+        }
+
+        public void WriteXml(XmlWriter writer, AuditLogFormatVersion formatVersion)
+        {
+            if (formatVersion.HasMessageText)
+            {
+                writer.WriteElementString(EL.text, formatVersion.NormalizeLineEndings(MessageText));
+                WriteReason(writer, formatVersion);
+                return;
+            }
+
+            new ReleasedFormatConverter(formatVersion, Level, DocumentType).WriteMessage(writer, ToAuditLogMessage());
+            WriteReason(writer, formatVersion);
 
             // Write text, even if it does not contain expansion tokens
             writer.WriteElementString(EL.en_expanded, EnExpanded);
+        }
+
+        protected virtual void WriteReason(XmlWriter writer, AuditLogFormatVersion formatVersion)
+        {
+        }
+
+        /// <summary>
+        /// Reads the text of the message, or its type and names from an earlier version.
+        /// </summary>
+        protected void ReadMessageInfo(XmlReader reader)
+        {
+            if (reader.IsStartElement(EL.text))
+            {
+                _messageText = reader.ReadElementString();
+                MessageInfo = MessageInfo.FromAuditLogMessage(AuditLogMessageText.Parse(_messageText));
+            }
+            else
+            {
+                MessageInfo = MessageInfo.ReadXml(reader);
+            }
         }
 
         public virtual void ReadXml(XmlReader reader)
         {
             reader.ReadStartElement();
 
-            MessageInfo = MessageInfo.ReadXml(reader);
+            ReadMessageInfo(reader);
 
             EnExpanded = reader.IsStartElement(EL.en_expanded)
                 ? reader.ReadElementString()
@@ -706,9 +713,9 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im.Reason = reason);
         }
 
-        public override byte[] GetBytesForHash(Encoding encoding, CultureInfo ci)
+        public override byte[] GetBytesForHash(Encoding encoding, AuditLogFormatVersion formatVersion)
         {
-            return base.GetBytesForHash(encoding, ci).Concat(encoding.GetBytes(Reason)).ToArray();
+            return base.GetBytesForHash(encoding, formatVersion).Concat(encoding.GetBytes(formatVersion.NormalizeLineEndings(Reason))).ToArray();
         }
 
         protected bool Equals(DetailLogMessage other)
@@ -749,22 +756,17 @@ namespace pwiz.Skyline.Model.AuditLog
             return reader.Deserialize(new DetailLogMessage());
         }
 
-        public override void WriteXml(XmlWriter writer)
+        protected override void WriteReason(XmlWriter writer, AuditLogFormatVersion formatVersion)
         {
-            MessageInfo.WriteXml(writer);
-
             if (!string.IsNullOrEmpty(Reason))
-                writer.WriteElementString(EL2.reason, Reason);
-
-            // Write text, even if it does not contain expansion tokens
-            writer.WriteElementString(EL.en_expanded, EnExpanded);
+                writer.WriteElementString(EL2.reason, formatVersion.NormalizeLineEndings(Reason));
         }
 
         public override void ReadXml(XmlReader reader)
         {
             reader.ReadStartElement();
 
-            MessageInfo = MessageInfo.ReadXml(reader);
+            ReadMessageInfo(reader);
 
             Reason = reader.IsStartElement(EL2.reason)
                 ? reader.ReadElementString()

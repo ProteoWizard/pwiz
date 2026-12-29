@@ -20,6 +20,7 @@ using System;
 using System.IO;
 using JetBrains.Annotations;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 
@@ -122,12 +123,11 @@ namespace pwiz.Skyline.Model.DocSettings
             return None;
         }
 
-        string IAuditLogObject.AuditLogText
+        ILocalizableText IAuditLogObject.AuditLogText
         {
             get
             {
-                return AuditLogParseHelper.GetParseString(ParseStringType.enum_fn,
-                    @"FullScanAcquisitionMethod_" + Name);
+                return new EnumNameText(nameof(FullScanAcquisitionMethod), Name);
             }
         }
 

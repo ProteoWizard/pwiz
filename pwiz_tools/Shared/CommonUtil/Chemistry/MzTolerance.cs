@@ -18,6 +18,7 @@
 
 using System;
 using System.ComponentModel;
+using pwiz.Common.DataBinding;
 using pwiz.Common.Properties;
 using pwiz.Common.SystemUtil;
 
@@ -95,7 +96,8 @@ namespace pwiz.Common.Chemistry
         }
 
         [Localizable(false)]
-        public string AuditLogText => $"\"{Value}\" {UnitText}";
+        public ILocalizableText AuditLogText => ConcatenatedText.Concat("\"", new NumberText(Value), "\" ",
+            AuditLogFormat.Format(Resources.ResourceManager, nameof(Units) + "_" + UnitName));
         public bool IsName => false;
 
         protected bool Equals(MzTolerance other)

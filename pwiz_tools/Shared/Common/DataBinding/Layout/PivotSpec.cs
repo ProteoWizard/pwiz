@@ -136,7 +136,7 @@ namespace pwiz.Common.DataBinding.Layout
                 }
             }
 
-            public string AuditLogText { get { return SourceColumn.Name; } }
+            public ILocalizableText AuditLogText { get { return new ConstantText(SourceColumn.Name); } }
             public bool IsName { get { return true; }}
         }
 
@@ -203,7 +203,7 @@ namespace pwiz.Common.DataBinding.Layout
                 parts.AddRange(Values.Select(value =>
                     (ColumnCaption.ExplicitCaption(value.Caption) ??
                      value.AggregateOperation.QualifyColumnCaption(value.SourceColumn.ToColumnCaption()))
-                    .GetCaption(dataSchema.DataSchemaLocalizer)));
+                    .GetText(dataSchema.DataSchemaLocalizer)));
             }
             return string.Join(Environment.NewLine, parts);
         }

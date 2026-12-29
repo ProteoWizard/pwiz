@@ -77,6 +77,11 @@
     <EmbeddedResource Include="Model\Irt\StandardsDocuments\*.sky" />
   </ItemGroup>
 
+  <!-- The audit log resources that released versions of Skyline have, read by ReleasedFormatConverter -->
+  <ItemGroup>
+    <EmbeddedResource Include="Model\AuditLog\ReleasedAuditLogResources.txt" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\BiblioSpec\BiblioSpec.IO\BiblioSpec.IO.csproj" />
     <ProjectReference Include="..\..\Shared\BiblioSpec\BiblioSpecUtil\BiblioSpecUtil.csproj" />

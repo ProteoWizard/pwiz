@@ -1303,10 +1303,14 @@ namespace pwiz.Skyline.Model.Util
         private long _totalChars;
         private long _charsRead;
 
-        public LineReaderWithProgress(string path, IProgressMonitor progressMonitor, IProgressStatus status = null) : base(path, Encoding.UTF8)
+        /// <param name="path">File to read</param>
+        /// <param name="progressMonitor">Told how much has been read</param>
+        /// <param name="status">Initial status</param>
+        /// <param name="displayPath">File to name in progress messages, if the one being read is a copy of it</param>
+        public LineReaderWithProgress(string path, IProgressMonitor progressMonitor, IProgressStatus status = null, string displayPath = null) : base(path, Encoding.UTF8)
         {
             _progressMonitor = progressMonitor;
-            _status = (status ?? new ProgressStatus()).ChangeMessage(Path.GetFileName(path));
+            _status = (status ?? new ProgressStatus()).ChangeMessage(Path.GetFileName(displayPath ?? path));
             _totalChars = PathEx.GetTargetFileLength(PathEx.SafePath(path));
         }
 

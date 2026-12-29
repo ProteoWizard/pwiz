@@ -103,7 +103,7 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private void VerifyAuditLogPathAdded(SrmDocument originalDocument, string expectedPath)
         {
-            var expectedName = LogMessage.Quote(AuditLogPath.Create(expectedPath).ToString());
+            var expectedName = LogMessage.Quote(AuditLogPath.Create(expectedPath).AuditLogText);
             bool found = false;
             for (var auditLogEntry = SkylineWindow.Document.AuditLog.AuditLogEntries;
                  auditLogEntry != null;

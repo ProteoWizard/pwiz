@@ -1883,7 +1883,7 @@ namespace pwiz.Skyline
                         var name = GetPropertyName(docPair.OldDoc, e.GroupPath, e.TransitionId);
 
                         return AuditLogEntry.CreateSimpleEntry(MessageType.picked_peak, docPair.OldDocumentType, name, e.NameSet,
-                            e.RetentionTime.MeasuredTime.ToString(@"#.0", CultureInfo.CurrentCulture));
+                            e.RetentionTime.MeasuredTime);
                     });
             }
             finally
@@ -2078,16 +2078,16 @@ namespace pwiz.Skyline
                 result.Add(new MessageInfo(
                     singleTransitionDisplay ? MessageType.changed_peak_start : MessageType.changed_peak_start_all,
                     Document.DocumentType,
-                    name, args.NameSet, LogMessage.RoundDecimal(startTime, 2),
-                    LogMessage.RoundDecimal(args.StartTime.MeasuredTime, 2)));
+                    name, args.NameSet, (object) startTime ?? LogMessage.MISSING,
+                    args.StartTime.MeasuredTime));
             }
 
             if (args.ChangeType == PeakBoundsChangeType.end || args.ChangeType == PeakBoundsChangeType.both)
             {
                 result.Add(new MessageInfo(
                     singleTransitionDisplay ? MessageType.changed_peak_end : MessageType.changed_peak_end_all, Document.DocumentType, name,
-                    args.NameSet, LogMessage.RoundDecimal(endTime, 2),
-                    LogMessage.RoundDecimal(args.EndTime.MeasuredTime, 2)));
+                    args.NameSet, (object) endTime ?? LogMessage.MISSING,
+                    args.EndTime.MeasuredTime));
             }
 
             return result;
@@ -2592,6 +2592,15 @@ namespace pwiz.Skyline
         public TreeNodeMS SelectedNode
         {
             get { return SequenceTree != null ? SequenceTree.SelectedNode as TreeNodeMS : null; }
+        }
+
+        /// <summary>
+        /// The selected node named for an audit log, independent of the language and of the
+        /// results text the tree shows.
+        /// </summary>
+        public ILocalizableText SelectedNodeLogText
+        {
+            get { return (SelectedNode as SrmTreeNode)?.Model.AuditLogText ?? AuditLogFormat.ToText(SelectedNode?.Text); }
         }
 
         public IdentityPath SelectedPath

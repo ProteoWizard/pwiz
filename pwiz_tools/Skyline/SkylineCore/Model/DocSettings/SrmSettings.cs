@@ -539,7 +539,8 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             // If the name is already set, and there are no measured results or document library
             // then this instance will do.
-            if (Equals(Name, saveName) && MeasuredResults == null && !PeptideSettings.Libraries.HasDocumentLibrary && Equals(DocumentRetentionTimes.EMPTY, DocumentRetentionTimes))
+            if (Equals(Name, saveName) && MeasuredResults == null && !PeptideSettings.Libraries.HasDocumentLibrary && Equals(DocumentRetentionTimes.EMPTY, DocumentRetentionTimes)
+                && DataSettings.AuditLogSettings?.PanoramaUri == null)
                 return this;
 
             // Change the name, and remove results information which is document specific
@@ -547,10 +548,26 @@ namespace pwiz.Skyline.Model.DocSettings
             settingsSavable = settingsSavable.ChangePeptideLibraries(lib => lib.ChangeDocumentLibrary(false));
             var dataSettings = settingsSavable.DataSettings;
             dataSettings = dataSettings.ChangeListDefs(dataSettings.Lists.Select(list => list.DeleteAllRows()));
+            // Only the document bound to a Panorama folder may record there, never documents made from saved settings
+            dataSettings = dataSettings.ChangeAuditLogSettings(dataSettings.AuditLogSettings?.ChangePanoramaUri(null));
             settingsSavable = settingsSavable.ChangeDataSettings(dataSettings);
             settingsSavable = settingsSavable.ChangeDocumentRetentionTimes(DocumentRetentionTimes.EMPTY);
             settingsSavable.MeasuredResults = null;
             return settingsSavable;
+        }
+
+        /// <summary>
+        /// Returns these settings, chosen to replace all of a document's settings, keeping what binds the document to
+        /// its Panorama folder: the folder, the document's identity there, and audit logging. Without them the
+        /// document would silently stop recording, or start a new record under another identity.
+        /// </summary>
+        public SrmSettings KeepAuditLogPanoramaBinding(SrmSettings documentSettings)
+        {
+            var documentDataSettings = documentSettings.DataSettings;
+            if (documentDataSettings.AuditLogSettings?.PanoramaUri == null)
+                return this;
+            return ChangeDataSettings(DataSettings.ChangeAuditLogSettings(documentDataSettings.AuditLogSettings)
+                .ChangeDocumentGuid(documentDataSettings.DocumentGuid));
         }
 
         public SrmSettings ChangeDocumentLibraryPath(string newPath)
@@ -2236,6 +2253,14 @@ namespace pwiz.Skyline.Model.DocSettings
                             new IsolationScheme(null, Array.Empty<IsolationWindow>(),
                                 IsolationScheme.SpecialHandlingType.ALL_IONS))));
                 }
+            }
+
+            if (documentFormat < DocumentFormat.AUDIT_LOG_SETTINGS && result.DataSettings.AuditLogging)
+            {
+                // A copy in an older format is no longer the record that a Panorama folder has: its audit log is
+                // rehashed with SHA-1, so it cannot match what the folder recorded, and the Skyline versions that
+                // read it cannot record
+                result = result.ChangeDataSettings(result.DataSettings.ChangeAuditLogSettings(AuditLogSettings.DEFAULT));
             }
 
             return result;

@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model;
@@ -37,7 +38,10 @@ namespace pwiz.Skyline.FileUI
 {
     public partial class CreateIrtCalculatorDlg : FormEx
     {
-        public string IrtFile { get; private set; }
+        /// <summary>
+        /// The separate file that the iRT standards were imported from, or null if they were not.
+        /// </summary>
+        public MassListInputs IrtInputs { get; private set; }
 
         /// <summary>
         /// In the case where we specify one of the imported proteins as the iRT protein, make a list of its peptides
@@ -187,6 +191,7 @@ namespace pwiz.Skyline.FileUI
                     List<MeasuredRetentionTime> irtPeptides;
                     List<TransitionImportErrorInfo> errorList;
                     var inputs = new MassListInputs(textImportText.Text);
+                    inputs.RememberFile(docNew, CancellationToken.None);
                     docNew = docNew.ImportMassList(inputs, null, out selectPath, out irtPeptides, out _librarySpectra, out errorList);
                     if (errorList.Any())
                     {
@@ -210,7 +215,7 @@ namespace pwiz.Skyline.FileUI
                         }
                     }
                     _dbIrtPeptides = irtPeptides.Select(rt => new DbIrtPeptide(rt.PeptideSequence, rt.RetentionTime, true, TimeSource.scan)).ToList();
-                    IrtFile = textImportText.Text;
+                    IrtInputs = inputs;
                 }
                 catch (Exception x)
                 {

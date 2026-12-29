@@ -22,6 +22,8 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.SettingsUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -120,7 +122,46 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(frankenDocumentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
             string frankendocSkyZip = TestFilesDir.GetTestPath("Frankendoc.sky.zip");
             ShareDocument(frankendocSkyZip);
+
+            VerifyDocumentSettingsEnableAuditLogging();
         }
+
+        private void VerifyDocumentSettingsEnableAuditLogging()
+        {
+            RunUI(() => SkylineWindow.Paste(@"ELVISK"));
+            Assert.IsFalse(SkylineWindow.Document.AuditLog.AuditLogEntries.IsRoot);
+            var documentGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
+            var documentSettingsDlg = ShowAuditLogSettings();
+            RunUI(() => documentSettingsDlg.EnableAuditLogging = false);
+            // Turning off audit logging deletes the log, so the user can still change their mind
+            RunDlg<AlertDlg>(documentSettingsDlg.OkDialog, alertDlg => alertDlg.ClickNo());
+            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+            var confirmDlg = ShowDialog<AlertDlg>(documentSettingsDlg.OkDialog);
+            OkDialog(confirmDlg, confirmDlg.ClickYes);
+            WaitForClosedForm(documentSettingsDlg);
+            Assert.IsFalse(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+            Assert.IsNull(SkylineWindow.Document.Settings.DataSettings.AuditLogSettings);
+            AssertEx.Serializable(SkylineWindow.Document);
+            Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+
+            documentSettingsDlg = ShowAuditLogSettings();
+            RunUI(() =>
+            {
+                Assert.IsFalse(documentSettingsDlg.EnableAuditLogging);
+                documentSettingsDlg.EnableAuditLogging = true;
+            });
+            OkDialog(documentSettingsDlg, documentSettingsDlg.OkDialog);
+            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+            Assert.AreEqual(AuditLogSettings.DEFAULT, SkylineWindow.Document.Settings.DataSettings.AuditLogSettings);
+            Assert.AreNotEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+        }
+
+        private static DocumentSettingsDlg ShowAuditLogSettings()
+        {
+            return ShowDialog<DocumentSettingsDlg>(() =>
+                SkylineWindow.DisplayDocumentSettingsDialogPage(DocumentSettingsDlg.TABS.audit_log));
+        }
+
         private void SaveDocument(string path)
         {
             RunUI(() => SkylineWindow.SaveDocument(path));

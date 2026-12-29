@@ -18,9 +18,12 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Util;
@@ -417,23 +420,41 @@ namespace pwiz.Skyline.Model
 
         public override string ToString()
         {
-            if (IsCustomMolecule)
-                return CustomMolecule.DisplayName;
+            return AuditLogText.GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer());
+        }
 
+        /// <summary>
+        /// The text <see cref="ToString"/> shows, written for an audit log independent of language.
+        /// </summary>
+        public ILocalizableText AuditLogText
+        {
+            get { return GetLabel(); }
+        }
+
+        private ILocalizableText GetLabel()
+        {
+            if (IsCustomMolecule)
+                return CustomMolecule.AuditLogText;
+
+            var missedCleavages = MissedCleavages.ToString(CultureInfo.InvariantCulture);
             if (!Begin.HasValue || !End.HasValue)
             {
                 if (MissedCleavages == 0)
-                    return Target.Sequence;
-                else
-                    return string.Format(TextUtil.SpaceSeparate(Target.Sequence, ModelResources.Peptide_ToString_missed__0__), MissedCleavages);
+                    return new ConstantText(Target.Sequence);
+                return ConcatenatedText.Concat(Target.Sequence, @" ",
+                    AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.Peptide_ToString_missed__0__), missedCleavages));
             }
-            else
+
+            var args = new[]
             {
-                string format = @"{0}.{1}.{2} [{3}, {4}]";
-                if (MissedCleavages > 0)
-                    format = TextUtil.SpaceSeparate(format, Resources.Peptide_ToString__missed__5__);
-                return string.Format(format, PrevAA, Target, NextAA, (Begin + 1).Value, End.Value, MissedCleavages);
-            }
+                PrevAA.ToString(), Target.ToString(), NextAA.ToString(),
+                (Begin.Value + 1).ToString(CultureInfo.InvariantCulture), End.Value.ToString(CultureInfo.InvariantCulture),
+                missedCleavages
+            };
+            var label = string.Format(@"{0}.{1}.{2} [{3}, {4}]", args.Cast<object>().ToArray());
+            if (MissedCleavages == 0)
+                return new ConstantText(label);
+            return ConcatenatedText.Concat(label, @" ", AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.Peptide_ToString__missed__5__), args.Cast<object>().ToArray()));
         }
 
         #endregion
@@ -830,7 +851,7 @@ namespace pwiz.Skyline.Model
             return new Target(CustomMolecule.FromSerializableString(val));
         }
 
-        public string AuditLogText { get { return ToSerializableString(); } }
+        public ILocalizableText AuditLogText { get { return new ConstantText(ToSerializableString()); } }
         public bool IsName { get { return true; } }
     }
 }

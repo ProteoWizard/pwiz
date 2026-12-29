@@ -18,6 +18,8 @@
  * limitations under the License.
  */
 
+using System;
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
@@ -30,19 +32,25 @@ namespace pwiz.Skyline.Model.Util
 
     public class BatchModifyInfo : AuditLogOperationSettings<BatchModifyInfo> // TODO: this is a little lazy, consider rewriting
     {
-        public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, RowFilter rowFilter, string extraInfo = null)
+        private readonly Func<ILocalizableText> _getExtraInfo;
+
+        /// <param name="batchModifyAction">The kind of change</param>
+        /// <param name="viewName">The name of the view the grid shows</param>
+        /// <param name="rowFilter">The filter on the rows the grid shows</param>
+        /// <param name="getExtraInfo">Gives extra text for the audit log, which may be known only once the operation is done</param>
+        public BatchModifyInfo(BatchModifyAction batchModifyAction, ILocalizableText viewName, RowFilter rowFilter, Func<ILocalizableText> getExtraInfo = null)
         {
             BatchModifyAction = batchModifyAction;
             ViewName = viewName;
             Filter = rowFilter;
-            ExtraInfo = extraInfo;
+            _getExtraInfo = getExtraInfo;
         }
 
         public BatchModifyAction BatchModifyAction { get; private set; }
         [Track(defaultValues: typeof(DefaultValuesNull))]
-        public string ViewName { get; private set; }
+        public ILocalizableText ViewName { get; private set; }
         [TrackChildren]
         public RowFilter Filter { get; private set; }
-        public string ExtraInfo { get; private set; }
+        public ILocalizableText ExtraInfo { get { return _getExtraInfo?.Invoke(); } }
     }
 }

@@ -65,7 +65,7 @@ namespace pwiz.Skyline.Model.Databinding.Clustering
                         var pd = series.PropertyDescriptors[iPivotKey];
                         colors.Add(colorScheme.GetColumnColor(pd) ?? Color.Transparent);
                     }
-                    groupHeaders.Add(new ClusterGraphResults.Header(group.PivotCaptions[iPivotKey].GetCaption(DataSchemaLocalizer), colors));
+                    groupHeaders.Add(new ClusterGraphResults.Header(group.PivotCaptions[iPivotKey].GetText(DataSchemaLocalizer), colors));
                 }
                 foreach (var series in group.SeriesList)
                 {
@@ -99,7 +99,7 @@ namespace pwiz.Skyline.Model.Databinding.Clustering
                 }
 
                 string rowCaption = CaptionComponentList.SpaceSeparate(rowHeaderParts)
-                    .GetCaption(DataSchemaLocalizer.INVARIANT);
+                    .GetText(DataSchemaLocalizer.INVARIANT);
                 rowHeaders.Add(new ClusterGraphResults.Header(rowCaption, rowColors));
                 int iCol = 0;
                 foreach (var series in columnValues)

@@ -2223,16 +2223,24 @@ namespace pwiz.Skyline.Model
             AuditLog = AuditLog ?? new AuditLogList();
         }
 
-        public SrmDocument ReadAuditLog(string documentPath, string expectedSkylineDocumentHash, Func<AuditLogEntry> getDefaultEntry)
+        /// <param name="documentPath">The document file that was read</param>
+        /// <param name="documentFileHashes">Hashes of the document file as read, one of which the audit log recorded</param>
+        /// <param name="getDefaultEntry">Describes a change made outside Skyline, when the file does not match its audit log</param>
+        public SrmDocument ReadAuditLog(string documentPath, FileHashes documentFileHashes, Func<AuditLogEntry> getDefaultEntry)
         {
             var auditLog = new AuditLogList();
             var auditLogPath = GetAuditLogPath(documentPath);
             bool needNewGuid = false;
+            // Without an audit log, the hash the next save would write
+            var expectedSkylineDocumentHash = documentFileHashes.ForFormat(DocumentFormat.CURRENT);
             if (File.Exists(auditLogPath))
             {
                 if (AuditLogList.ReadFromFile(auditLogPath, out var auditLogList))
                 {
                     auditLog = auditLogList;
+                    foreach (var file in auditLog.Files)
+                        file.AddFolder(documentPath);
+                    expectedSkylineDocumentHash = documentFileHashes.Matching(auditLogList.DocumentHash);
 
                     if (expectedSkylineDocumentHash != auditLogList.DocumentHash.HashString)
                     {
@@ -2248,7 +2256,8 @@ namespace pwiz.Skyline.Model
             }
 
             var result = ChangeDocumentHash(expectedSkylineDocumentHash).ChangeAuditLog(auditLog);
-            if (needNewGuid)
+            // A document recorded on Panorama keeps its identity, so that its folder can show that it was changed
+            if (needNewGuid && !AuditLogPanoramaRecorder.IsBound(result))
             {
                 result = result.ChangeDocumentGuid();
             }
@@ -2307,6 +2316,11 @@ namespace pwiz.Skyline.Model
             {
                 var auditLog = AuditLog.RecomputeEnExtraInfos()
                     .RecalculateHashValues(skylineVersion.SrmDocumentVersion, hash);
+                if (AuditLogFormatVersion.FromDocumentFormat(skylineVersion.SrmDocumentVersion).HasFiles)
+                {
+                    foreach (var file in auditLog.Files)
+                        file.SaveCopy(displayName);
+                }
                 auditLog.WriteToFile(auditLogPath, hash, skylineVersion.SrmDocumentVersion);
             }
             else if (File.Exists(auditLogPath))
@@ -2321,7 +2335,7 @@ namespace pwiz.Skyline.Model
             writer.WriteEndElement();
             writer.WriteEndDocument();
             writer.Flush();
-            return ((HashingStream) writer.BaseStream)?.Done();
+            return ((HashingStream) writer.BaseStream)?.Done().ForFormat(skylineVersion.SrmDocumentVersion);
         }
 
         public XmlSchema GetSchema()

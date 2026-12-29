@@ -123,12 +123,18 @@ namespace pwiz.Skyline.Model.Proteome
             return result;
         }
 
+        /// <summary>
+        /// The FASTA file for the audit log, or null if a FASTA file was not used or audit logging is off.
+        /// </summary>
+        public AuditLogFile FastaFile { get; private set; }
+
         public void UseFastaFile(string file, ILongWaitBroker broker)
         {
             if (!File.Exists(file))
                 return;
 
-            using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            FastaFile = AuditLogFile.Create(_document, file, broker.CancellationToken);
+            using var stream = File.Open(FastaFile?.FindCopy() ?? file, FileMode.Open, FileAccess.Read, FileShare.Read);
             var fastaSource = new FastaSource(stream);
             UseProteinSource(fastaSource, _document.Settings.PeptideSettings.Enzyme, broker);
         }
@@ -1281,10 +1287,13 @@ namespace pwiz.Skyline.Model.Proteome
     {
         public static AssociateProteinsSettings DEFAULT = new AssociateProteinsSettings(null, null, null);
 
+        private readonly AuditLogFile _fastaFile;
+
         public AssociateProteinsSettings(ProteinAssociation proteinAssociation, string fasta, string backgroundProteome)
         {
             Results = proteinAssociation?.FinalResults ?? proteinAssociation?.Results;
             FASTA = fasta;
+            _fastaFile = proteinAssociation?.FastaFile;
             BackgroundProteome = backgroundProteome;
 
             ParsimonySettings = Results?.ParsimonySettings ?? ProteinAssociation.ParsimonySettings.DEFAULT;
@@ -1297,7 +1306,7 @@ namespace pwiz.Skyline.Model.Proteome
                 : MessageType.associated_peptides_with_proteins;
             var entry = AuditLogEntry.CreateSimpleEntry(messageType, SrmDocument.DOCUMENT_TYPE.proteomic);
 
-            return entry.Merge(base.CreateEntry(docPair));
+            return entry.Merge(base.CreateEntry(docPair)).AddFiles(_fastaFile);
         }
 
         public ProteinAssociation.IMappingResults Results { get; private set; }

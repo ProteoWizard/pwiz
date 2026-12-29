@@ -77,8 +77,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 IonMatchMzTolerance = ionMatchMzTolerance;
                 MinIonCount = minIonCount;
                 IonCount = ionCount;
-                IonRangeFrom = ionRangeFrom;
-                IonRangeTo = ionRangeTo;
+                IonRangeFrom = TransitionFilter.GetAllStartFragmentFinders().FirstOrDefault(f => Equals(f.Label, ionRangeFrom))?.AuditLogText ?? new ConstantText(ionRangeFrom);
+                IonRangeTo = TransitionFilter.GetAllEndFragmentFinders().FirstOrDefault(f => Equals(f.Label, ionRangeTo))?.AuditLogText ?? new ConstantText(ionRangeTo);
                 MinIonMz = minIonMz;
                 MaxIonMz = maxIonMz;
                 SpectrumClassFilter = spectrumClassFilter;
@@ -111,18 +111,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track]
             public int IonCount { get; private set; }
             [Track]
-            public string IonRangeFrom { get; private set; }
+            public ILocalizableText IonRangeFrom { get; private set; }
             [Track]
-            public string IonRangeTo { get; private set; }
+            public ILocalizableText IonRangeTo { get; private set; }
             [Track]
             public double MinIonMz { get; private set; }
             [Track]
             public double MaxIonMz { get; private set; }
             public SpectrumClassFilter SpectrumClassFilter { get; private set; }
-            [Track(defaultValues: typeof(DefaultValuesStringNullOrEmpty))]
-            public string SpectrumFilter
+            [Track(defaultValues: typeof(DefaultValuesNull))]
+            public ILocalizableText SpectrumFilter
             {
-                get { return SpectrumClassFilter.ToString(); }
+                get { return SpectrumClassFilter.IsEmpty ? null : SpectrumClassFilter.AuditLogText; }
             }
         }
 

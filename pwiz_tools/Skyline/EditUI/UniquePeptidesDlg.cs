@@ -24,6 +24,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Alerts;
@@ -606,7 +607,7 @@ namespace pwiz.Skyline.EditUI
             [Track]
             public List<string> Peptides { get; private set; }
 
-            public string AuditLogText { get { return ProteinName; } }
+            public ILocalizableText AuditLogText { get { return new ConstantText(ProteinName); } }
             public bool IsName { get { return true; } }
         }
 

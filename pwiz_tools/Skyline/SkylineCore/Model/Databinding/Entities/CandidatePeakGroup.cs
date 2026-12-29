@@ -82,7 +82,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities
                 {
                     ModifyDocument(
                         EditDescription.Message(PrecursorResult.GetElementRef(),
-                            EntitiesResources.CandidatePeakGroup_Chosen_Remove_Peak),
+                            EntitiesResources.ResourceManager, nameof(EntitiesResources.CandidatePeakGroup_Chosen_Remove_Peak)),
                         doc =>
                         {
                             foreach (var precursor in GetComparableGroup())
@@ -97,7 +97,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities
                 {
                     ModifyDocument(
                         EditDescription.Message(PrecursorResult.GetElementRef(),
-                            EntitiesResources.CandidatePeakGroup_Chosen_Choose_peak),
+                            EntitiesResources.ResourceManager, nameof(EntitiesResources.CandidatePeakGroup_Chosen_Choose_peak)),
                         doc =>
                         {
                             foreach (var precursor in GetComparableGroup())

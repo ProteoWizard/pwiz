@@ -30,6 +30,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Properties;
@@ -640,23 +641,18 @@ namespace pwiz.SkylineTestUtil
             int documentHashIndex = xmlText.IndexOf("document_hash", StringComparison.Ordinal);
             int formatVersionIndex = xmlText.IndexOf("format_version=\"", StringComparison.Ordinal);
 
-            string version = "0";
+            string schemaVersion = "0"; // The first audit logs had no format_version
             if (documentHashIndex < 0)
                 Fail("Invalid Audit Log. No audit_log tag found");
             if (formatVersionIndex > 0 && formatVersionIndex < documentHashIndex)
             {
-                version = xmlText.Substring(formatVersionIndex + 16,
+                var formatVersion = xmlText.Substring(formatVersionIndex + 16,
                     xmlText.Substring(formatVersionIndex + 16).IndexOf("\"", StringComparison.Ordinal));
+                schemaVersion = AuditLogFormatVersion.FromDocumentFormat(
+                    new DocumentFormat(double.Parse(formatVersion, CultureInfo.InvariantCulture))).SchemaVersion;
             }
 
-            // While a change in Skyline schema is often associated with change in audit log
-            // schema, it's not always the case
-            if (double.Parse(version, CultureInfo.InvariantCulture) > 4.21)
-            {
-                version = "4.21";
-            }
-
-            ValidatesAgainstSchema(xmlText, SchemaDocuments.GetAuditLogSchemaResourceName(version));
+            ValidatesAgainstSchema(xmlText, SchemaDocuments.GetAuditLogSchemaResourceName(schemaVersion));
         }
 
 

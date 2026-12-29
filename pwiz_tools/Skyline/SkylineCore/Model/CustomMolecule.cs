@@ -26,7 +26,9 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Util;
@@ -565,7 +567,6 @@ namespace pwiz.Skyline.Model
 
         protected const int DEFAULT_ION_MASS_PRECISION = BioMassCalc.MassPrecision;
         protected static readonly string massFormat = @"{0} [{1:F0"+DEFAULT_ION_MASS_PRECISION+@"}/{2:F0"+DEFAULT_ION_MASS_PRECISION+@"}]";
-        protected static readonly string massFormatSameMass = @"{0} [{1:F0" + DEFAULT_ION_MASS_PRECISION + @"}]";
         protected const string massFormatRegex = @"(?:[a-z][a-z]+)\s+\[([+-]?\d*\.\d+)(?![-+0-9\.])\/([+-]?\d*\.\d+)(?![-+0-9\.])\]";
 
         public SmallMoleculeLibraryAttributes GetSmallMoleculeLibraryAttributes()
@@ -661,25 +662,42 @@ namespace pwiz.Skyline.Model
 
         public string GetDisplayName(MzTolerance tolerance = null)
         {
+            return GetDisplayText(tolerance).GetText(SkylineDataSchema.GetLocalizedSchemaLocalizer());
+        }
+
+        /// <summary>
+        /// The display name written for an audit log, independent of language and number format.
+        /// </summary>
+        public ILocalizableText AuditLogText
+        {
+            get { return GetDisplayText(); }
+        }
+
+        private ILocalizableText GetDisplayText(MzTolerance tolerance = null)
+        {
             string key;
             if (!string.IsNullOrEmpty(Name))
-                return Name;
+                return new ConstantText(Name);
             else if (!string.IsNullOrEmpty(key = PrimaryEquivalenceKey))
-                return key;
+                return new ConstantText(key);
             else if (!ParsedMolecule.IsMassOnly)
-                return ParsedMolecule.ToString();
-            else if (tolerance != null)
+                return new ConstantText(ParsedMolecule.ToString());
+
+            var detail = GetDisplayNameDetail();
+            if (tolerance != null)
             {
                 // Display mass at same precision as the tolerance value. Also do not repeat mass if mono and average are the same.
-                var format = MonoisotopicMass.Value.Equals(AverageMass.Value) ? massFormatSameMass : massFormat;
                 var tol = tolerance.Value.ToString(CultureInfo.InvariantCulture);
                 var precision = tol.Length - tol.IndexOf(@".", StringComparison.Ordinal) - 1;
-                format = format.Replace(@"F0" + DEFAULT_ION_MASS_PRECISION, @"F0" + precision);
-                return String.Format(format, DisplayNameDetail, MonoisotopicMass, AverageMass);
+                var massFormatPrecision = @"F0" + precision;
+                var monoText = new NumberText(MonoisotopicMass.Value, massFormatPrecision);
+                return MonoisotopicMass.Value.Equals(AverageMass.Value)
+                    ? ConcatenatedText.Concat(detail, @" [", monoText, @"]")
+                    : ConcatenatedText.Concat(detail, @" [", monoText, @"/", new NumberText(AverageMass.Value, massFormatPrecision), @"]");
             }
-            else
-                return String.Format(massFormat, DisplayNameDetail, MonoisotopicMass, AverageMass);  
-           
+            var massFormatDefault = @"F0" + DEFAULT_ION_MASS_PRECISION;
+            return ConcatenatedText.Concat(detail, @" [", new NumberText(MonoisotopicMass.Value, massFormatDefault), @"/",
+                new NumberText(AverageMass.Value, massFormatDefault), @"]");
         }
 
         public virtual string InvariantName
@@ -700,7 +718,10 @@ namespace pwiz.Skyline.Model
         private const int SERIALIZATION_DIGITS = 9; // Number of digits to use when serializing masses
         private const double SERIALIZATION_TOLERANCE = 5E-10; // Tolerance for comparing serializing masses
         public virtual string InvariantNameDetail { get { return INVARIANT_NAME_DETAIL; } } 
-        public virtual string DisplayNameDetail { get { return Resources.CustomMolecule_DisplayName_Molecule; } }
+        protected virtual ILocalizableText GetDisplayNameDetail()
+        {
+            return AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.CustomMolecule_DisplayName_Molecule));
+        }
 
         public TypedMass GetMass(MassType massType)
         {

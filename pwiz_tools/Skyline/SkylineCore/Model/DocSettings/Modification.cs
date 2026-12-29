@@ -24,6 +24,7 @@ using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Crosslinking;
@@ -1103,7 +1104,7 @@ namespace pwiz.Skyline.Model.DocSettings
 
         #endregion
 
-        public string AuditLogText { get { return LabelType.ToString(); } }
+        public ILocalizableText AuditLogText { get { return new ConstantText(LabelType.ToString()); } }
         public bool IsName { get { return true; }}
     }
 
@@ -1733,12 +1734,12 @@ namespace pwiz.Skyline.Model.DocSettings
 
         public string PeptideSequence { get; private set; }
 
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
             get
             {
-                return string.Format(AuditLogStrings.LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_, ExplicitMod.Modification.Name,
-                    PeptideSequence[ExplicitMod.IndexAA], ExplicitMod.IndexAA + 1);
+                return AuditLogFormat.Format(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_),
+                    ExplicitMod.Modification.Name, PeptideSequence[ExplicitMod.IndexAA].ToString(), ExplicitMod.IndexAA + 1);
             }
         }
 
@@ -1765,11 +1766,11 @@ namespace pwiz.Skyline.Model.DocSettings
 
         [TrackChildren(ignoreName: true, defaultValues: typeof(DefaultValuesNullOrEmpty))]
         public IList<LoggableExplicitMod> Modifications { get; private set; }
-        public string AuditLogText
+        public ILocalizableText AuditLogText
         {
             get
             {
-                return LabelType.Name;
+                return new ConstantText(LabelType.Name);
             }
         }
 

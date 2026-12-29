@@ -24,6 +24,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
@@ -105,6 +106,20 @@ namespace pwiz.Skyline.Model.DocSettings
                     return IsolationWidthType.fixed_width;
                 else
                     return IsolationWidthType.results;
+            }
+        }
+
+        /// <summary>
+        /// The default scheme is named in the language it was created in, which is also how the
+        /// user chooses it, so it is logged as that resource to read the same in every language.
+        /// </summary>
+        public override ILocalizableText AuditLogText
+        {
+            get
+            {
+                return Equals(Name, PropertiesResources.IsolationSchemeList_GetDefaults_Results_only)
+                    ? AuditLogFormat.Format(PropertiesResources.ResourceManager, nameof(PropertiesResources.IsolationSchemeList_GetDefaults_Results_only))
+                    : base.AuditLogText;
             }
         }
 

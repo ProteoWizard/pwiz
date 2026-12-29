@@ -24,6 +24,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using pwiz.Common.Collections;
+using pwiz.Common.DataBinding;
 
 namespace pwiz.Common.SystemUtil
 {
@@ -194,7 +195,7 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// String representation or Name of the object.
         /// </summary>
-        string AuditLogText { get; }
+        ILocalizableText AuditLogText { get; }
         /// <summary>
         /// Returns true if the audit log text is the name of this object.
         /// That is, the audit log text provides no information about the current state and properties of this object.
@@ -246,15 +247,14 @@ namespace pwiz.Common.SystemUtil
             get { return _getLabel(); }
         }
 
-        public virtual string AuditLogText
+        public virtual ILocalizableText AuditLogText
         {
             get
             {
                 if (!RequiresAuditLogLocalization)
-                    return Label;
+                    return new ConstantText(Label);
 
-                return AuditLogParseHelper.GetParseString(ParseStringType.enum_fn,
-                    GetType().Name + '_' + InvariantName);
+                return new EnumNameText(GetType().Name, InvariantName);
             }
         }
 
@@ -346,17 +346,6 @@ namespace pwiz.Common.SystemUtil
                 return null;
 
             return (DefaultValues) Activator.CreateInstance(defaultValuesType);
-        }
-    }
-
-    public class DefaultValuesStringNullOrEmpty : DefaultValues
-    {
-        public override bool IsDefault(object obj, object parentObject)
-        {
-            var str = obj as string;
-            if (obj != null && str == null)
-                return false;
-            return string.IsNullOrEmpty(str);
         }
     }
 

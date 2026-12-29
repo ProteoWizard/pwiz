@@ -18,8 +18,11 @@
  */
 
 using System;
+using System.Linq;
+using System.Resources;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
 
@@ -31,11 +34,10 @@ namespace pwiz.Skyline.Model.Databinding
     /// </summary>
     public class EditDescription : Immutable
     {
-        string _message;
-        public EditDescription(IColumnCaption columnCaption, string auditLogParseString, ElementRef elementRef, object value)
+        private ILocalizableText _message;
+        public EditDescription(ILocalizableText columnCaption, ElementRef elementRef, object value)
         {
             ColumnCaption = columnCaption;
-            AuditLogParseString = auditLogParseString;
             ElementRef = elementRef;
             Value = value;
         }
@@ -45,7 +47,7 @@ namespace pwiz.Skyline.Model.Databinding
         /// </summary>
         public static EditDescription SetAnnotation(AnnotationDef annotationDef, object value)
         {
-            return new EditDescription(new ConstantCaption(annotationDef.Name), annotationDef.Name, null, value);
+            return new EditDescription(new ConstantText(annotationDef.Name), null, value);
         }
 
         /// <summary>
@@ -55,8 +57,7 @@ namespace pwiz.Skyline.Model.Databinding
         /// <param name="value">The new value that the user changed the property to.</param>
         public static EditDescription SetColumn(string column, object value)
         {
-            return new EditDescription(new ColumnCaption(column),
-                AuditLogParseHelper.GetParseString(ParseStringType.column_caption, column), null, value);
+            return new EditDescription(new ColumnCaption(column), null, value);
         }
 
         public EditDescription ChangeElementRef(ElementRef elementRef)
@@ -66,11 +67,28 @@ namespace pwiz.Skyline.Model.Databinding
 
         public static EditDescription Message(ElementRef elementRef, string message)
         {
-            return new EditDescription(null, message, elementRef, null) {_message = message};
+            return new EditDescription(null, elementRef, null) { _message = new ConstantText(message) };
         }
 
-        public IColumnCaption ColumnCaption { get; private set; }
-        public string AuditLogParseString { get; private set; }
+        /// <summary>
+        /// Returns an EditDescription with a message from resources, shown in the current language
+        /// and logged independent of language.
+        /// </summary>
+        public static EditDescription Message(ElementRef elementRef, ResourceManager resourceManager, string key, params object[] args)
+        {
+            var arguments = args.Select(arg => AuditLogMessage.Normalize(AuditLogFormat.ToText(arg))).ToArray();
+            return new EditDescription(null, elementRef, null)
+                { _message = AuditLogMessage.FromResource(resourceManager, key, arguments) };
+        }
+
+        public ILocalizableText ColumnCaption { get; private set; }
+        /// <summary>
+        /// The column or message as it is written in an audit log.
+        /// </summary>
+        public ILocalizableText AuditLogText
+        {
+            get { return _message ?? ColumnCaption; }
+        }
         public ElementRef ElementRef { get; private set; }
 
         public string ElementRefName
@@ -90,10 +108,10 @@ namespace pwiz.Skyline.Model.Databinding
         {
             if (_message != null)
             {
-                return _message;
+                return _message.GetText(dataSchemaLocalizer);
             }
             string fullMessage = string.Format(DatabindingResources.EditDescription_GetUndoText_Set__0__to___1__,
-                ColumnCaption.GetCaption(dataSchemaLocalizer), Value);
+                ColumnCaption.GetText(dataSchemaLocalizer), Value);
             return TruncateLongMessage(fullMessage);
         }
 
