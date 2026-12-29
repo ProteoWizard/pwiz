@@ -50,6 +50,7 @@ namespace TestRunnerLib
         public readonly MethodInfo TestCleanup;
         public readonly bool IsPerfTest;
         public readonly int? MinidumpLeakThreshold;
+        public readonly int? MaxToolTipTableCapacity; // Overrides KeyboardToolTipTableCheck.MaxCapacity for this test
         public readonly bool DoNotRunInParallel;
         public readonly bool DoNotRunInNightly;
         public readonly bool DoNotUseUnicode; // If true, test is known to have trouble with Unicode (3rd party tool, mz5, etc), or the system does not support it
@@ -79,6 +80,11 @@ namespace TestRunnerLib
             var minidumpAttr = RunTests.GetAttribute(testMethod, "MinidumpLeakThresholdAttribute");
             MinidumpLeakThreshold = minidumpAttr != null
                 ? (int?) minidumpAttr.GetType().GetProperty("ThresholdMB")?.GetValue(minidumpAttr)
+                : null;
+
+            var toolTipTableAttr = RunTests.GetAttribute(testMethod, "MaxToolTipTableCapacityAttribute");
+            MaxToolTipTableCapacity = toolTipTableAttr != null
+                ? (int?) toolTipTableAttr.GetType().GetProperty("Capacity")?.GetValue(toolTipTableAttr)
                 : null;
         }
 
@@ -434,7 +440,8 @@ namespace TestRunnerLib
             // GC leak checking and dotMemory snapshot handling. The result line is already started,
             // so lines that must not split it are held in postResultLog until it is complete.
             var postResultLog = new StringBuilder();
-            exception = HandlePostTestProfiling(test.TestMethod.Name, pass, testNumber, exception, postResultLog);
+            exception = HandlePostTestProfiling(test.TestMethod.Name, test.MaxToolTipTableCapacity, pass, testNumber,
+                exception, postResultLog);
 
             var heapCounts = ReportSystemHeaps
                 ? MemoryManagement.GetProcessHeapSizes(heapOutput ? dmpDir : null)
@@ -1254,10 +1261,11 @@ namespace TestRunnerLib
         /// dotMemory snapshots, and ProfilingComplete signaling. Returns the exception to
         /// propagate (may be the original or a new GC-LEAK or GC-COST exception). The keyboard
         /// tooltip table check writes its lines to postResultLog, for the caller to log after
-        /// the test's result line.
+        /// the test's result line, and applies maxToolTipTableCapacity in place of its default
+        /// limit when the test sets one.
         /// </summary>
-        private Exception HandlePostTestProfiling(string testName, int pass, int testNumber, Exception exception,
-            StringBuilder postResultLog)
+        private Exception HandlePostTestProfiling(string testName, int? maxToolTipTableCapacity, int pass,
+            int testNumber, Exception exception, StringBuilder postResultLog)
         {
             // Check for GC leaks - objects registered by test code that should
             // have been collected after FlushMemory's full GC cycle.
@@ -1272,7 +1280,7 @@ namespace TestRunnerLib
             // Report a test that filled WinForms' keyboard tooltip table, which would slow every
             // later collection, then empty the table for the next test.
             var toolTipTableMessage = KeyboardToolTipTableCheck.CheckAfterTest(testName,
-                (format, args) => postResultLog.AppendFormat(format, args));
+                (format, args) => postResultLog.AppendFormat(format, args), maxToolTipTableCapacity);
             if (toolTipTableMessage != null)
                 exception ??= new Exception(toolTipTableMessage);
 
