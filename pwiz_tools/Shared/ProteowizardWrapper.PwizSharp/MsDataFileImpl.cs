@@ -2041,10 +2041,11 @@ namespace pwiz.ProteowizardWrapper
         }
 
         /// <summary>
-        /// The detail levels this file's ms level and start time requests now start at. Each
-        /// only rises, for the rest of the file, when a spectrum lacks the value at that level.
+        /// The detail levels this file's ms level, start time and precursor requests now start at.
+        /// Each only rises, for the rest of the file, when a spectrum lacks the value at that level.
         /// </summary>
-        internal (DetailLevel MsLevel, DetailLevel StartTime) MetadataDetailLevels => (_detailMsLevel, _detailStartTime);
+        internal (DetailLevel MsLevel, DetailLevel StartTime, DetailLevel Precursors) MetadataDetailLevels =>
+            (_detailMsLevel, _detailStartTime, _detailLevelPrecursors);
 
         private static int? GetMsLevel(Spectrum spectrum)
         {

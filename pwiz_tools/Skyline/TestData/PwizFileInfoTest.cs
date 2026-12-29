@@ -503,7 +503,39 @@ namespace pwiz.SkylineTestData
             int nonMsIndex = nonMsIndices.First();
             Assert.AreNotEqual(count - 1, nonMsIndex);
             Assert.IsTrue(msDataFile.GetStartTime(nonMsIndex).HasValue);
-            Assert.AreEqual((DetailLevel.InstantMetadata, DetailLevel.InstantMetadata), msDataFile.MetadataDetailLevels);
+            Assert.AreEqual((DetailLevel.InstantMetadata, DetailLevel.InstantMetadata, DetailLevel.InstantMetadata),
+                msDataFile.MetadataDetailLevels);
+        }
+
+        /// <summary>
+        /// Skyline reads the precursors of every MS/MS spectrum it considers, to skip DIA windows it
+        /// has no targets in before it reads the peaks. The Agilent reader has the isolation target
+        /// and collision energy without reading the scan, so the precursor requests must stay at
+        /// instant metadata - one full-metadata answer would raise them for the rest of the file and
+        /// decode every MS/MS scan - and what they return must be what a full read returns, since
+        /// the first non-empty answer is final.
+        /// </summary>
+        [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
+        public void TestAgilentPrecursorsAtInstantMetadata()
+        {
+            if (Skyline.ProgramContext.NoVendorReaders)
+                return;
+
+            string path = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "Thyrxox 5 TS Diff Scan B.d");
+            using var msDataFile = new MsDataFileImpl(path);
+            int msMsCount = 0;
+            for (int i = 0; i < msDataFile.SpectrumCount; i++)
+            {
+                if (msDataFile.GetMsLevel(i) < 2)
+                    continue;
+                var precursors = msDataFile.GetPrecursors(i, 1);
+                Assert.AreNotEqual(0, precursors.Count);
+                CollectionAssert.AreEqual(msDataFile.GetSpectrum(i).GetPrecursorsByMsLevel(1).ToArray(), precursors.ToArray());
+                msMsCount++;
+            }
+            Assert.AreNotEqual(0, msMsCount);
+            Assert.AreEqual((DetailLevel.InstantMetadata, DetailLevel.InstantMetadata, DetailLevel.InstantMetadata),
+                msDataFile.MetadataDetailLevels);
         }
 
         [TestMethod]
