@@ -154,7 +154,7 @@
     <value>extraInfoTextBox</value>
   </data>
   <data name="&gt;&gt;extraInfoTextBox.Parent" xml:space="preserve">
-    <value>$this</value>
+    <value>splitContainer.Panel1</value>
   </data>
   <data name="&gt;&gt;extraInfoTextBox.ZOrder" xml:space="preserve">
     <value>0</value>
@@ -210,11 +210,8 @@
   <data name="copyButton.Text" xml:space="preserve">
     <value>コピー(&amp;C)</value>
   </data>
-  <data name="extraInfoTextBox.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
-    <value>Top, Bottom, Left, Right</value>
-  </data>
   <data name="extraInfoTextBox.Location" type="System.Drawing.Point, System.Drawing">
-    <value>11, 34</value>
+    <value>0, 0</value>
   </data>
   <data name="extraInfoTextBox.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>4, 4, 4, 4</value>
@@ -229,7 +226,7 @@
     <value>478, 222</value>
   </data>
   <data name="extraInfoTextBox.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>0</value>
   </data>
   <data name="label1.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>

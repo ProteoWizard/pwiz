@@ -477,6 +477,9 @@ namespace pwiz.SkylineTestFunctional
             CollectionAssert.AreNotEqual(folder.GetBytesForHash(Encoding.UTF8),
                 GetFileBytesForHash(xml.ToString().Replace("Sub/a.txt", "Sub/b.txt")));
 
+            VerifyDetailsParts("extra", files, true, true);
+            VerifyDetailsParts("extra", Array.Empty<AuditLogFile>(), true, false);
+
             var form = ShowDialog<AuditLogExtraInfoForm>(() =>
             {
                 using var dlg = new AuditLogExtraInfoForm("text", string.Empty, files);
@@ -484,6 +487,8 @@ namespace pwiz.SkylineTestFunctional
             });
             RunUI(() =>
             {
+                Assert.IsFalse(form.ExtraInfoVisible);
+                Assert.IsTrue(form.FilesVisible);
                 CollectionAssert.AreEqual(files.Select(file => file.FilePath).ToArray(), form.FileNames.ToArray());
                 form.ExpandFile(0, true);
                 CollectionAssert.AreEqual(new[] { folder.FilePath, "Sub/a.txt", "b.bin", files[1].FilePath }, form.FileNames.ToArray());
@@ -499,6 +504,23 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsNull(form.SelectedFilePath);
             });
             OkDialog(form, form.OkDialog);
+        }
+
+        /// <summary>
+        /// Verifies that the details show only the parts which have something in them.
+        /// </summary>
+        private static void VerifyDetailsParts(string extraInfo, IList<AuditLogFile> files, bool expectExtraInfo, bool expectFiles)
+        {
+            RunDlg<AuditLogExtraInfoForm>(() =>
+            {
+                using var dlg = new AuditLogExtraInfoForm("text", extraInfo, files);
+                dlg.ShowDialog(SkylineWindow);
+            }, form =>
+            {
+                Assert.AreEqual(expectExtraInfo, form.ExtraInfoVisible);
+                Assert.AreEqual(expectFiles, form.FilesVisible);
+                form.OkDialog();
+            });
         }
 
         /// <summary>

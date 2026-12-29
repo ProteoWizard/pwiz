@@ -41,6 +41,11 @@ namespace pwiz.Skyline.Controls.AuditLog
             this.columnContents = new System.Windows.Forms.ColumnHeader();
             this.columnSha256 = new System.Windows.Forms.ColumnHeader();
             this.showInExplorerButton = new System.Windows.Forms.Button();
+            this.splitContainer = new System.Windows.Forms.SplitContainer();
+            ((System.ComponentModel.ISupportInitialize)(this.splitContainer)).BeginInit();
+            this.splitContainer.Panel1.SuspendLayout();
+            this.splitContainer.Panel2.SuspendLayout();
+            this.splitContainer.SuspendLayout();
             this.SuspendLayout();
             // 
             // label1
@@ -124,24 +129,42 @@ namespace pwiz.Skyline.Controls.AuditLog
             this.showInExplorerButton.UseVisualStyleBackColor = true;
             this.showInExplorerButton.Click += new System.EventHandler(this.showInExplorerButton_Click);
             // 
+            // splitContainer
+            // 
+            resources.ApplyResources(this.splitContainer, "splitContainer");
+            this.splitContainer.Name = "splitContainer";
+            // 
+            // splitContainer.Panel1
+            // 
+            this.splitContainer.Panel1.Controls.Add(this.extraInfoTextBox);
+            // 
+            // splitContainer.Panel2
+            // 
+            this.splitContainer.Panel2.Controls.Add(this.labelFiles);
+            this.splitContainer.Panel2.Controls.Add(this.listViewFiles);
+            // 
             // AuditLogExtraInfoForm
             // 
             this.AcceptButton = this.okButton;
             resources.ApplyResources(this, "$this");
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.okButton;
-            this.Controls.Add(this.extraInfoTextBox);
+            this.Controls.Add(this.splitContainer);
             this.Controls.Add(this.copyButton);
             this.Controls.Add(this.okButton);
             this.Controls.Add(this.messageTextBox);
             this.Controls.Add(this.label1);
-            this.Controls.Add(this.labelFiles);
-            this.Controls.Add(this.listViewFiles);
             this.Controls.Add(this.showInExplorerButton);
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "AuditLogExtraInfoForm";
             this.ShowIcon = false;
+            this.splitContainer.Panel1.ResumeLayout(false);
+            this.splitContainer.Panel1.PerformLayout();
+            this.splitContainer.Panel2.ResumeLayout(false);
+            this.splitContainer.Panel2.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.splitContainer)).EndInit();
+            this.splitContainer.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -161,5 +184,6 @@ namespace pwiz.Skyline.Controls.AuditLog
         private System.Windows.Forms.ColumnHeader columnContents;
         private System.Windows.Forms.ColumnHeader columnSha256;
         private System.Windows.Forms.Button showInExplorerButton;
+        private System.Windows.Forms.SplitContainer splitContainer;
     }
 }

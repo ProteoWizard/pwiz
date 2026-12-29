@@ -56,15 +56,21 @@ namespace pwiz.Skyline.Controls.AuditLog
             messageTextBox.Text = text;
             extraInfoTextBox.Text = extraInfo;
             ShowFiles(files);
+            if (files.Count > 0 && string.IsNullOrEmpty(extraInfo))
+            {
+                splitContainer.Panel1Collapsed = true;
+                copyButton.Visible = false;
+                showInExplorerButton.Left = copyButton.Left;
+            }
         }
 
         private void ShowFiles(IList<AuditLogFile> files)
         {
             if (files.Count == 0)
             {
-                labelFiles.Visible = listViewFiles.Visible = showInExplorerButton.Visible = false;
-                var filesHeight = listViewFiles.Bottom - extraInfoTextBox.Bottom;
-                extraInfoTextBox.Height += filesHeight;
+                showInExplorerButton.Visible = false;
+                var filesHeight = splitContainer.Height - splitContainer.SplitterDistance;
+                splitContainer.Panel2Collapsed = true;
                 Height -= filesHeight;
                 return;
             }
@@ -229,6 +235,16 @@ namespace pwiz.Skyline.Controls.AuditLog
         public void SelectFile(int index)
         {
             listViewFiles.Items[index].Selected = true;
+        }
+
+        public bool ExtraInfoVisible
+        {
+            get { return !splitContainer.Panel1Collapsed; }
+        }
+
+        public bool FilesVisible
+        {
+            get { return !splitContainer.Panel2Collapsed; }
         }
 
         public void ExpandFile(int index, bool expanded)
