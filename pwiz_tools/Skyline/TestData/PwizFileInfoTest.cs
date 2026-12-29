@@ -518,7 +518,9 @@ namespace pwiz.SkylineTestData
         [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
         public void TestAgilentPrecursorsAtInstantMetadata()
         {
-            if (Skyline.ProgramContext.NoVendorReaders)
+            // This tests the Agilent reader itself, so there is nothing to test when it is
+            // not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAgilentRaw)
                 return;
 
             string path = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "Thyrxox 5 TS Diff Scan B.d");
