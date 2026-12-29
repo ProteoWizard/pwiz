@@ -1286,8 +1286,8 @@ namespace pwiz.Skyline
 
             SrmDocument document = Document;
             // Saving again what was just saved adds nothing to the audit log. Opening is different, because reading
-            // a document can change it.
-            bool alreadyLogged = !isSaveAs && !Dirty && _openedEntry == null && document.AuditLog.AuditLogEntries.IsOpenOrSave;
+            // a document can change it. Background loaders change the document without making it dirty.
+            bool alreadyLogged = !isSaveAs && !Dirty && document.AuditLog.AuditLogEntries.IsOpenOrSave && Equals(document, _savedDocument);
             // The open document gets these entries only once it has been saved
             var savedEntry = alreadyLogged ? null : AuditLogEntry.CreateSavedEntry(document, fileName);
             SrmDocument AddSavedEntries(SrmDocument doc)
@@ -1371,7 +1371,10 @@ namespace pwiz.Skyline
                     do
                     {
                         docOriginal = Document;
-                        docNew = AddSavedEntries(docOriginal);
+                        // Use the same entries as the saved document if possible, because they are what Panorama records
+                        docNew = ReferenceEquals(docOriginal.AuditLog, document.AuditLog)
+                            ? docOriginal.ChangeAuditLog(documentToSave.AuditLog)
+                            : AddSavedEntries(docOriginal);
                         if (renamedLibrary != null)
                             docNew = ChangeDocumentLibraryName(docNew, fileName);
                     }
@@ -1384,6 +1387,7 @@ namespace pwiz.Skyline
                 }
             }
             _openedEntry = null;
+            _savedDocument = documentToSave;
 
             DocumentFilePath = fileName;
             _savedVersion = document.UserRevisionIndex;

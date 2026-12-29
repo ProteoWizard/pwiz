@@ -154,13 +154,16 @@ namespace pwiz.Skyline.Model.AuditLog
 
         /// <summary>
         /// Adds the entries about opening and saving which are in another audit log of the same document. Undoing
-        /// must not remove them, because the document file was opened and saved all the same.
+        /// must not remove them, because the document file was opened and saved all the same. If this audit log starts
+        /// with an entry for clearing it or turning it on, then entries from before that stay removed.
         /// </summary>
         public AuditLogList KeepOpenAndSaveEntries(AuditLogList other)
         {
             var logIndexes = new HashSet<int>(AuditLogEntries.Enumerate().Select(entry => entry.LogIndex));
+            var oldest = AuditLogEntries.Enumerate().LastOrDefault();
+            var startIndex = oldest != null && oldest.IsLogStart ? oldest.LogIndex : int.MinValue;
             return InsertEntries(other.AuditLogEntries.Enumerate()
-                .Where(entry => entry.IsOpenOrSave && !logIndexes.Contains(entry.LogIndex)).ToArray());
+                .Where(entry => entry.IsOpenOrSave && entry.LogIndex > startIndex && !logIndexes.Contains(entry.LogIndex)).ToArray());
         }
 
         private static byte[] CalculateRootHash(IEnumerable<Hash> hashes, DocumentFormat documentFormat)
@@ -781,6 +784,14 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         public MessageType? CountEntryType { get; private set; }
+
+        /// <summary>
+        /// True for an entry which replaced everything that was in the audit log before.
+        /// </summary>
+        public bool IsLogStart
+        {
+            get { return CountEntryType == MessageType.log_cleared || UndoRedo.Type == MessageType.log_enabled; }
+        }
 
         /// <summary>
         /// Whether this records that the document was opened or saved, and not a change to it.

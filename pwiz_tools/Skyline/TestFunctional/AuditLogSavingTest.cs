@@ -259,6 +259,34 @@ namespace pwiz.SkylineTestFunctional
             // The order of the entries is checked when they are read
             OpenDocument(copyPath);
             VerifyEntryTypes(OPENED, SAVED, CHANGED, SAVED, SAVED, SAVED);
+
+            // What a background loader changed is saved with an entry, even though the document is not dirty
+            RunUI(() => SkylineWindow.SaveDocument());
+            VerifyEntryTypes(SAVED, OPENED, SAVED);
+            RunUI(() =>
+            {
+                var document = SkylineWindow.Document;
+                var protein = document.MoleculeGroups.First();
+                var proteinNew = protein.ChangeProteinMetadata(protein.ProteinMetadata.ChangeGene("GENE"));
+                Assert.IsTrue(SkylineWindow.SetDocument((SrmDocument) document.ReplaceChild(proteinNew), document));
+                Assert.IsFalse(SkylineWindow.Dirty);
+                SkylineWindow.SaveDocument();
+            });
+            VerifyEntryTypes(OPENED, SAVED, SAVED);
+            RunUI(() => SkylineWindow.SaveDocument());
+            VerifyEntryTypes(OPENED, SAVED, SAVED);
+
+            // Redoing the clearing of the audit log does not bring back older entries for opening and saving
+            RunUI(SkylineWindow.ClearAuditLog);
+            Assert.AreEqual(1, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            RunUI(SkylineWindow.Undo);
+            VerifyEntryTypes(OPENED, SAVED, SAVED);
+            RunUI(SkylineWindow.Redo);
+            Assert.AreEqual(1, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            RunUI(() => SkylineWindow.SaveDocument());
+            OpenDocument(copyPath);
+            Assert.AreEqual(2, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            VerifyEntryTypes(CHANGED, SAVED);
             OpenDocument(docPath);
         }
 

@@ -113,6 +113,7 @@ namespace pwiz.Skyline
         private SrmDocument _documentUI;
         private int _savedVersion;
         private AuditLogEntry _openedEntry; // Added to the document the next time it is saved
+        private SrmDocument _savedDocument; // What the last save wrote, or null if the document was not saved since it was opened
         private bool _closing;
         private readonly UndoManager _undoManager;
         private readonly UndoRedoButtons _undoRedoButtons;
@@ -926,6 +927,7 @@ namespace pwiz.Skyline
                 {
                     _savedVersion = document.UserRevisionIndex;
                     _openedEntry = openedEntry;
+                    _savedDocument = null;
                     SavedDocumentFormat = document.FormatVersion;
 
                     SetActiveFile(pathOnDisk);                    
