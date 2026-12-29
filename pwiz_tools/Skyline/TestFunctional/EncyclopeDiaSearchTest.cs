@@ -56,7 +56,7 @@ namespace pwiz.SkylineTestFunctional
                 return;
             }
             // Only with UseOriginalURLs does the test ask Koina for predictions, instead of using its cached library
-            if (Program.UseOriginalURLs)
+            if (ProgramContext.UseOriginalURLs)
                 AssertKoinaServerResponding();
 
             PrepareDocument("EncyclopeDiaSearchTest.sky");
