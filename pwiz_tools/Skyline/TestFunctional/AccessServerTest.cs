@@ -33,7 +33,8 @@ using pwiz.PanoramaClient;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Serialization;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.SkylineTestFunctional
 {

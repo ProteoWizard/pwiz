@@ -46,6 +46,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestWiffCommandLineImport()
         {
+            // Several samples in one file is something only the .wiff format has, so there is nothing
+            // to test when the Sciex reader is not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
             TestFilesDir = new TestFilesDir(TestContext, ZIP_PATH);
             string docPath = TestFilesDir.GetTestPath(DOC_NAME);
             string rawPath = TestFilesDir.GetTestPath(WIFF_NAME);
@@ -109,6 +113,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestWiffCommandLineImportSingleReplicate()
         {
+            // Several samples in one file is something only the .wiff format has, so there is nothing
+            // to test when the Sciex reader is not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
             TestFilesDir = new TestFilesDir(TestContext, ZIP_PATH);
             string docPath = TestFilesDir.GetTestPath(DOC_NAME);
             string rawPath = TestFilesDir.GetTestPath(WIFF_NAME);

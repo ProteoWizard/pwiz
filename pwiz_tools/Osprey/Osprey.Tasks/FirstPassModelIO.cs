@@ -24,10 +24,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
+using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.ML;
@@ -124,6 +126,12 @@ namespace pwiz.Osprey.Tasks
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public double? ProteinBestFloor { get; set; }
 
+            /// <summary>A run's own model under <c>--protein-boost bonus</c>: the calibrated score at or
+            /// above which a row gains its protein bonus. The bonuses of the
+            /// run's rows are the protein column of its stub scores parquet.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public double? ProteinBonusThreshold { get; set; }
+
             /// <summary>A run's own model only, when its safeguard scored the run with its best
             /// single feature in place of the model (<see cref="RunFirstPassModel.FallbackFeature"/>):
             /// that feature's index in the FDR feature vector. Omitted for a run its model scores.</summary>
@@ -134,6 +142,24 @@ namespace pwiz.Osprey.Tasks
             /// model's feature names, so the index cannot name another column.</summary>
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public string FallbackFeatureName { get; set; }
+
+            /// <summary>A run's own model only: its <see cref="RunModelSummary"/>, which the
+            /// diagnostics report reads back because the run's feature vectors exist nowhere else
+            /// (doc 00, P16). Optional and additive like <see cref="ExperimentAgg"/>: omitted when
+            /// null, ignored by an older reader, null from an older file, and nothing that scores
+            /// reads it.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public SummaryDto Summary { get; set; }
+        }
+
+        /// <summary>The serialized form of a <see cref="RunModelSummary"/>.</summary>
+        private sealed class SummaryDto
+        {
+            /// <summary>The run's <see cref="FeatureSums"/> in its own binary form, base64.</summary>
+            public string FeatureSums { get; set; }
+            public double PassingFdr { get; set; }
+            public int ModelPassing { get; set; }
+            public int[] FeaturePassing { get; set; }
         }
 
         /// <summary>
@@ -162,13 +188,63 @@ namespace pwiz.Osprey.Tasks
             dto.CalibrationDenominator = runModel.CalibrationDenominator;
             if (runModel.ScoresProteinBest)
                 dto.ProteinBestFloor = runModel.ProteinBestFloor;
+            if (runModel.ScoresProteinBonus)
+                dto.ProteinBonusThreshold = runModel.ProteinBonusThreshold;
             if (runModel.UsesFallbackFeature)
             {
                 dto.FallbackFeature = runModel.FallbackFeature;
                 dto.FallbackFeatureName = FeatureNameAt(runModel.Model.FeatureNames, runModel.FallbackFeature);
             }
+            dto.Summary = ToSummaryDto(runModel.Summary);
             WriteText(path, SerializeJson(dto));
             return true;
+        }
+
+        private static SummaryDto ToSummaryDto(RunModelSummary summary)
+        {
+            if (summary == null)
+                return null;
+            using (var stream = new MemoryStream(summary.FeatureSums.ByteLength))
+            {
+                using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+                {
+                    summary.FeatureSums.Write(writer);
+                }
+                return new SummaryDto
+                {
+                    FeatureSums = Convert.ToBase64String(stream.ToArray()),
+                    PassingFdr = summary.PassingFdr,
+                    ModelPassing = summary.ModelPassing,
+                    FeaturePassing = summary.FeaturePassing
+                };
+            }
+        }
+
+        /// <summary>
+        /// The summary <paramref name="dto"/> carries, or null when it carries none or one that
+        /// does not describe a model of <paramref name="numFeatures"/> features. A missing or
+        /// damaged summary costs the report its view of this run and nothing else, so it never
+        /// fails the load of a model that scores.
+        /// </summary>
+        private static RunModelSummary FromSummaryDto(SummaryDto dto, int numFeatures)
+        {
+            if (dto?.FeatureSums == null || dto.FeaturePassing == null)
+                return null;
+            try
+            {
+                byte[] bytes = Convert.FromBase64String(dto.FeatureSums);
+                using (var reader = new BinaryReader(new MemoryStream(bytes)))
+                {
+                    var sums = FeatureSums.Read(reader, bytes.Length);
+                    if (sums == null || sums.FeatureCount != numFeatures || dto.FeaturePassing.Length > numFeatures)
+                        return null;
+                    return new RunModelSummary(sums, dto.PassingFdr, dto.ModelPassing, dto.FeaturePassing);
+                }
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
         }
 
         /// <summary>
@@ -195,8 +271,13 @@ namespace pwiz.Osprey.Tasks
                     return null;
                 }
             }
-            return new RunFirstPassModel(model, dto.CalibrationThreshold.Value, dto.CalibrationDenominator.Value,
-                null, dto.ProteinBestFloor ?? 0.0, fallbackFeature);
+            var runModel = new RunFirstPassModel(model, dto.CalibrationThreshold.Value, dto.CalibrationDenominator.Value,
+                null, dto.ProteinBestFloor ?? 0.0, fallbackFeature)
+                .WithSummary(FromSummaryDto(dto.Summary, dto.NumFeatures));
+            // The bonuses themselves are the stub parquet's protein column, which the scorer reads.
+            return dto.ProteinBonusThreshold.HasValue
+                ? runModel.WithProteinBonus(null, dto.ProteinBonusThreshold.Value)
+                : runModel;
         }
 
         /// <summary>The serializable form of <paramref name="model"/>, or null when there is nothing

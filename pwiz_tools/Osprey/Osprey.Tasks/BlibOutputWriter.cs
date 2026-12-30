@@ -23,17 +23,18 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
 using pwiz.Osprey.IO;
+using SQLitePCL;
 
 namespace pwiz.Osprey.Tasks
 {
@@ -137,7 +138,7 @@ namespace pwiz.Osprey.Tasks
         /// Open the SQLite writer on the temp file beside the output. A failure here is a
         /// user-correctable condition (the folder is not writable, or the file is locked), so
         /// it becomes a <see cref="BlibOutputException"/> naming the output rather than a raw
-        /// <see cref="SQLiteException"/> whose type and stack would bury the cause.
+        /// <see cref="SqliteException"/> whose type and stack would bury the cause.
         ///
         /// <para>Only SQLite failures that describe file access are translated. The constructor
         /// also creates the schema and prepares the insert statements, and a defect there is a
@@ -177,21 +178,20 @@ namespace pwiz.Osprey.Tasks
         {
             if (ex is IOException || ex is UnauthorizedAccessException)
                 return true;
-            if (!(ex is SQLiteException sqliteEx))
+            if (!(ex is SqliteException sqliteEx))
                 return false;
-            // Strip any extended code (IoErr_Write, CantOpen_IsDir, ...) to its primary code: SQLite
-            // keeps the primary result code in the low byte.
-            var primary = (SQLiteErrorCode)((int)sqliteEx.ResultCode & 0xFF);
-            switch (primary)
+            // SqliteErrorCode is the primary result code, any extended code (IoErr_Write,
+            // CantOpen_IsDir, ...) being SqliteExtendedErrorCode.
+            switch (sqliteEx.SqliteErrorCode)
             {
-                case SQLiteErrorCode.CantOpen:
-                case SQLiteErrorCode.ReadOnly:
-                case SQLiteErrorCode.Busy:
-                case SQLiteErrorCode.Locked:
-                case SQLiteErrorCode.IoErr:
-                case SQLiteErrorCode.Full:
-                case SQLiteErrorCode.Perm:
-                case SQLiteErrorCode.Auth:
+                case raw.SQLITE_CANTOPEN:
+                case raw.SQLITE_READONLY:
+                case raw.SQLITE_BUSY:
+                case raw.SQLITE_LOCKED:
+                case raw.SQLITE_IOERR:
+                case raw.SQLITE_FULL:
+                case raw.SQLITE_PERM:
+                case raw.SQLITE_AUTH:
                     return true;
                 default:
                     return false;
@@ -374,6 +374,8 @@ namespace pwiz.Osprey.Tasks
             // searched without the column is the one written before the setting existed.
             if (config.ProteinBest)
                 writer.AddMetadata(OspreyBlibWriter.KEY_PROTEIN_BEST, OspreyArgNames.VALUE_ON);
+            if (config.ProteinBonus)
+                writer.AddMetadata(OspreyBlibWriter.KEY_PROTEIN_BONUS, OspreyEnvironment.ProteinBonusMetadata(config));
             // The same for the feature set, whose default once depended on the detected resolution: core,
             // the set every library had before the others existed, writes no row. A research mask
             // overrides the set, so it writes none either.

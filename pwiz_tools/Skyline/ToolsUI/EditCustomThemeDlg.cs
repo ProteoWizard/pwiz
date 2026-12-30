@@ -28,7 +28,7 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.ToolsUI
 {

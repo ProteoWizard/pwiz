@@ -2,6 +2,7 @@
  * Original author: John Chilton <jchilton .at. uw.edu>,
  *                  Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2011 University of Washington - Seattle, WA
  * 
@@ -37,9 +38,10 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.ChromLib;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.SettingsUI.Irt
 {
@@ -66,7 +68,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             _gridViewStandardDriver = new StandardGridViewDriver(this, gridViewStandard, bindingSourceStandard, new SortableBindingList<DbIrtPeptide>());
             _gridViewLibraryDriver = new LibraryGridViewDriver(gridViewLibrary, bindingSourceLibrary, new SortableBindingList<DbIrtPeptide>());
@@ -77,7 +79,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
             comboRegressionType.Items.AddRange(IrtRegressionType.ALL.Cast<object>().ToArray());
             SelectedRegressionType = IrtRegressionType.DEFAULT;
 
-            Settings.Default.IrtStandardList.Remove(IrtStandard.AUTO);
+            Settings.Default.IrtStandardList = Settings.Default.IrtStandardList.ChangeRemove(IrtStandard.AUTO);
             _driverStandards = new SettingsListComboDriver<IrtStandard>(comboStandards, Settings.Default.IrtStandardList);
             _driverStandards.LoadList(IrtStandard.EMPTY.GetKey());
 
@@ -105,7 +107,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
         private void EditIrtCalcDlg_FormClosing(object sender, FormClosingEventArgs e)
         {
-            Settings.Default.IrtStandardList.Insert(1, IrtStandard.AUTO);
+            Settings.Default.IrtStandardList = Settings.Default.IrtStandardList.ChangeInsert(1, IrtStandard.AUTO);
         }
 
         private IrtDb _originalDb;
@@ -496,6 +498,12 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 {
                     using (var fileSaver = new FileSaver(path))
                     {
+                        if (!fileSaver.CanSave(this))
+                        {
+                            textDatabase.Focus();
+                            return;
+                        }
+
                         IrtDb db;
                         if (!File.Exists(path))
                         {
@@ -508,14 +516,14 @@ namespace pwiz.Skyline.SettingsUI.Irt
                         }
                         
                         db = db.SetRedundant(IsRedundant);
+                        var dbSaved = db;
                         using (var longWaitDlg = new LongWaitDlg())
                         {
                             longWaitDlg.Text = IrtResources.EditIrtCalcDlg_OkDialog_Saving_to_database;
-                            var dbCopy = db;
-                            longWaitDlg.PerformWork(this, 800, monitor => db = dbCopy.UpdatePeptides(AllPeptides.ToArray(), monitor));
+                            longWaitDlg.PerformWork(this, 800, monitor => db = dbSaved.UpdatePeptides(AllPeptides.ToArray(), monitor));
                         }
                         if (IsRedundant)
-                            db = db.AddHistories(_gridViewLibraryDriver.GetHistoriesToAdd(db));
+                            db = db.AddHistories(_gridViewLibraryDriver.GetHistoriesToAdd(db, dbSaved));
 
                         var putDocXml = string.IsNullOrEmpty(docXml); // Add docxml to database if it didn't have any
                         if (!putDocXml)
@@ -543,7 +551,10 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     if (string.IsNullOrEmpty(docXml))
                         docXml = IrtDb.GenerateDocumentXml(StandardPeptides.Select(pep => pep.ModifiedTarget), Program.MainWindow.Document, null);
                     if (!string.IsNullOrEmpty(docXml) && !Equals(docXml, selected.DocXml))
-                        _driverStandards.List[comboStandards.SelectedIndex] = selected.ChangeDocXml(docXml);
+                    {
+                        var index = comboStandards.SelectedIndex;
+                        _driverStandards.List = _driverStandards.List.ChangeItemsWith(items => items[index] = selected.ChangeDocXml(docXml));
+                    }
                 }
                 Calculator = new RCalcIrt(textCalculatorName.Text, path).ChangeDatabase(IrtDb.GetIrtDb(path));
             }
@@ -561,8 +572,30 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 MessageDlg.Show(this, GetModeUIHelper().Translate(IrtResources.EditIrtCalcDlg_OkDialog_Failure_updating_peptides_in_the_iRT_database___The_database_may_be_out_of_synch_));
                 return;
             }
+            catch (UnauthorizedAccessException x)
+            {
+                ShowSaveFailure(path, x);
+                return;
+            }
+            catch (IOException x)
+            {
+                ShowSaveFailure(path, x);
+                return;
+            }
 
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Reports a failure writing the iRT database file, e.g. because the user lacks write
+        /// access to it or another process holds it open, leaving the dialog open with its edits.
+        /// </summary>
+        private void ShowSaveFailure(string path, Exception x)
+        {
+            MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                string.Format(IrtResources.EditIrtCalcDlg_OkDialog_Failed_to_save_the_iRT_database__0__, path),
+                x.Message), x);
+            textDatabase.Focus();
         }
 
         /// <summary>
@@ -879,7 +912,9 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     AddIrt(pep, pep.Irt);
                 }
             }
-            public Dictionary<Target, double> GetHistoriesToAdd(IrtDb db)
+            /// <param name="db">The database with the dialog's peptides saved to it</param>
+            /// <param name="dbSaved">The same database before the dialog's peptides were saved to it</param>
+            public Dictionary<Target, double> GetHistoriesToAdd(IrtDb db, IrtDb dbSaved)
             {
                 var histories = new Dictionary<Target, double>();
                 foreach (var pep in Items)
@@ -887,13 +922,27 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     var saveIrt = pep.Irt;
                     if (db.TryGetLatestHistory(pep.ModifiedTarget, out var dbLatest))
                     {
-                        saveIrt = (_newHistories.TryGetValue(pep.ModifiedTarget, out var irt) ? irt : (double?)null) ?? pep.Irt;
+                        if (_newHistories.TryGetValue(pep.ModifiedTarget, out var newIrt))
+                            saveIrt = newIrt;
+                        else if (IsSavedIrt(dbSaved, pep))
+                            continue; // not edited, and its iRT is the median of the history already saved
                         if (Math.Abs(dbLatest - saveIrt) < IRT_TOLERANCE)
                             continue; // don't add history if iRT value hasn't changed
                     }
                     histories[pep.ModifiedTarget] = saveIrt;
                 }
                 return histories;
+            }
+
+            /// <summary>
+            /// True if the peptide still has the iRT the database stored for it before this save. In
+            /// a redundant database that is the median of its history, which need not equal its
+            /// latest history entry.
+            /// </summary>
+            private static bool IsSavedIrt(IrtDb dbSaved, DbIrtPeptide pep)
+            {
+                var savedIrt = dbSaved.ScoreSequence(pep.ModifiedTarget);
+                return savedIrt.HasValue && Math.Abs(savedIrt.Value - pep.Irt) < IRT_TOLERANCE;
             }
 
             protected override void DoPaste()
@@ -1497,7 +1546,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 {
                     if (calibrateIrtDlg.ShowDialog(this) == DialogResult.OK)
                     {
-                        _driverStandards.List.Add(calibrateIrtDlg.IrtStandard);
+                        _driverStandards.List = _driverStandards.List.ChangeItemsWith(items => items.Add(calibrateIrtDlg.IrtStandard));
                         _driverStandards.LoadList(calibrateIrtDlg.IrtStandard.GetKey());
                     }
                     else
@@ -1523,7 +1572,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     else if (dlg.UseCurrent)
                     {
                         var newStandard = new IrtStandard(dlg.StandardName, null, null, StandardPeptideList);
-                        _driverStandards.List.Add(newStandard);
+                        _driverStandards.List = _driverStandards.List.ChangeItemsWith(items => items.Add(newStandard));
                         _driverStandards.LoadList(newStandard.GetKey());
                         return;
                     }
@@ -1566,7 +1615,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     // A built-in standard is selected and standards have changed
                     var newIdx = CurrentStandardIndex;
                     if (newIdx == -1)
-                        newIdx = _driverStandards.List.IndexOf(standard => standard.IsEmpty);
+                        newIdx = _driverStandards.List.ToArray().IndexOf(standard => standard.IsEmpty);
                     if (newIdx != comboStandards.SelectedIndex)
                     {
                         comboStandards.SelectedIndexChanged -= comboStandards_SelectedIndexChanged;
@@ -1578,7 +1627,9 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 else
                 {
                     // Update standard
-                    _driverStandards.List[comboStandards.SelectedIndex] = _driverStandards.SelectedItem.ChangePeptides(StandardPeptides);
+                    var index = comboStandards.SelectedIndex;
+                    var standardNew = _driverStandards.SelectedItem.ChangePeptides(StandardPeptides);
+                    _driverStandards.List = _driverStandards.List.ChangeItemsWith(items => items[index] = standardNew);
                 }
             }
 

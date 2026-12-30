@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CommonMsData.RemoteApi.Ardia;
 using pwiz.SkylineTestUtil;
@@ -27,6 +28,12 @@ namespace pwiz.SkylineTest
         public void TestEncryptedToken()
         {
             const string tokenString = "token value";
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => EncryptedToken.FromString(tokenString));
+                return;
+            }
             var tokenFromDecrypted = EncryptedToken.FromString(tokenString);
             Assert.AreEqual(tokenString, tokenFromDecrypted.Decrypted);
             Assert.IsFalse(tokenFromDecrypted.IsNullOrEmpty());

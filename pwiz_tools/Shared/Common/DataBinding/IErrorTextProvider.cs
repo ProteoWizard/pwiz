@@ -20,7 +20,7 @@ namespace pwiz.Common.DataBinding
 {
     /// <summary>
     /// Interface which, if implemented by a class, can provide error text to be displayed in a
-    /// <see cref="Controls.BoundDataGridView"/>.
+    /// <c>BoundDataGridView</c>.
     /// </summary>
     public interface IErrorTextProvider
     {

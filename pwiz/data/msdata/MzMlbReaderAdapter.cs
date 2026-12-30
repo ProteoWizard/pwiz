@@ -115,7 +115,7 @@ public sealed class MzMlbReaderAdapter : IReader
                     offsets: idx.Value.SpectrumOffsets,
                     dp: dpPwiz,
                     source: filename,
-                    decodeThreads: config?.MzmlDecodeThreads ?? 1);
+                    decodeThreads: config?.MzmlDecodeThreads ?? 0);
                 conn = null!; // ownership transferred to SpectrumList_Mzml
                 MzmlReaderAdapter.ApplyIgnoreCalibrationScans(result, config);
                 return;

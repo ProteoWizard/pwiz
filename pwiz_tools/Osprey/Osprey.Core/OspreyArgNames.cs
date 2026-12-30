@@ -39,12 +39,14 @@ namespace pwiz.Osprey.Core
         public const string CACHE_DIR = @"cache-dir";
         public const string SPECTRA_CACHE = @"spectra-cache";
         public const string DECOYS_IN_LIBRARY = @"decoys-in-library";
+        public const string DECOY_METHOD = @"decoy-method";
         public const string RESOLUTION = @"resolution";
         public const string FRAGMENT_TOLERANCE = @"fragment-tolerance";
         public const string EXPERIMENT_FDR = @"experiment-fdr";
         public const string RECONCILIATION_COMPACTION_FDR = @"reconciliation-compaction-fdr";
         public const string PROTEIN_FDR = @"protein-fdr";
         public const string PROTEIN_BOOST = @"protein-boost";
+        public const string PROTEIN_BONUS = @"protein-bonus";
         public const string VALUE_ON = @"on";
         public const string VALUE_OFF = @"off";
         public const string FEATURE_SET = @"feature-set";
@@ -69,6 +71,9 @@ namespace pwiz.Osprey.Core
         public const string DEVICE = @"device";
         public const string TORCH_RUNTIMES = @"torch-runtimes";
         public const string INSTALL_CUDA_RUNTIME = @"install-cuda-runtime";
+        public const string CHECK_FOR_UPDATES = @"check-for-updates";
+        public const string UPDATE = @"update";
+        public const string UPDATE_NOTICE = @"update-notice";
         public const string ENTRAPMENT = @"entrapment";
         public const string ENTRAPMENT_FASTA = @"entrapment-fasta";
         public const string ENTRAPMENT_IN_TARGETS = @"entrapment-in-targets";

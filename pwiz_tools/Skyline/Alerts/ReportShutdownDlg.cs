@@ -24,8 +24,8 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -79,7 +79,7 @@ namespace pwiz.Skyline.Alerts
                 Console.WriteLine(exceptionInfo);
             }
 
-            if (forced || !Program.FunctionalTest)
+            if (forced || !ProgramContext.FunctionalTest)
             {
                 var exceptionInfo2 = new StringBuilder();
                 exceptionInfo2.AppendLine(exception.GetType().FullName);
@@ -97,7 +97,7 @@ namespace pwiz.Skyline.Alerts
             var exceptionFile = GetExceptionFile();
             if (File.Exists(exceptionFile))
             {
-                if (forced || !Program.StressTest)
+                if (forced || !ProgramContext.StressTest)
                 {
                     // Ignore unhandled exception if it occurred more than 1 day ago.
                     var fileInfo = new FileInfo(exceptionFile);

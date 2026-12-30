@@ -4,7 +4,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestData.Results
@@ -17,8 +17,9 @@ namespace pwiz.SkylineTestData.Results
     public class AsymCEOptTest : AbstractUnitTest
     {
         private const string ZIP_FILE = @"TestData\Results\AsymCEOpt.zip";
+        private const string ZIP_FILE_MZML = @"TestData\Results\AsymCEOptMzml.zip";
         private const string DOCUMENT_NAME = "skyline error2.sky";
-        private const string RESULTS_NAME = "CB1_Step 2_CE_Sample 02.wiff";
+        private const string RESULTS_BASE_NAME = "CB1_Step 2_CE_Sample 02";
 
         [TestMethod]
         public void TestAsymCEOpt()
@@ -28,7 +29,8 @@ namespace pwiz.SkylineTestData.Results
 
         private void DoTestAgilentCEOpt()
         {
-            TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
+            // The mzML conversion is in a zip file of its own, for when the Sciex reader is not available
+            TestFilesDir = new TestFilesDir(TestContext, ExtensionTestContext.CanImportAbWiff ? ZIP_FILE : ZIP_FILE_MZML);
             string docPath = TestFilesDir.GetTestPath(DOCUMENT_NAME);
             string cachePath = ChromatogramCache.FinalPathForName(docPath, null);
             FileEx.SafeDelete(cachePath);
@@ -37,7 +39,7 @@ namespace pwiz.SkylineTestData.Results
             using (var docContainer = new ResultsTestDocumentContainer(doc, docPath))
             {
                 // Import the .wiff file
-                ExportImport(docContainer, TestFilesDir.GetTestPath(RESULTS_NAME));
+                ExportImport(docContainer, TestFilesDir.GetTestPath(RESULTS_BASE_NAME + ExtensionTestContext.ExtAbWiff));
             }
         }
 

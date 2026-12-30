@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs

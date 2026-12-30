@@ -143,6 +143,7 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         public static void CaptureRetentionSnapshot(string name)
         {
+            HeapReporter.Write(name);
             if (!SnapshotReady)
                 return;
             try { CaptureRetentionSnapshotInternal(name); }

@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # Head-to-head parity + bench for the Mobilion reader: convert each .mbi fixture
-# with cpp msconvert and pwiz-sharp's msconvert-sharp, time both wall-clock,
+# with cpp msconvert and pwiz-sharp's msconvert, time both wall-clock,
 # msdiff the outputs. Modeled on Bench-UNIFI.ps1; the .mbi fixtures are local
 # files (no auth) so the script is simpler.
 #
@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [string]$CppMsConvert      = 'C:\dev\pwiz-cpp\build-nt-x86\msvc-release-x86_64\msconvert.exe',
-    [string]$SharpMsConvert    = (Join-Path $PSScriptRoot '..\pwiz_tools\Commandline\MsConvert\src\bin\x64\Release\net10.0\msconvert-sharp.exe'),
+    [string]$SharpMsConvert    = (Join-Path $PSScriptRoot '..\pwiz_tools\Commandline\MsConvert\src\bin\x64\Release\net10.0\msconvert.exe'),
     [string]$MsDiff            = 'C:\dev\pwiz-cpp\build-nt-x86\msvc-release-x86_64\msdiff.exe',
     [string]$DataDir           = (Join-Path $PSScriptRoot '..\pwiz\data\vendor_readers\Mobilion\Reader_Mobilion_Test.data'),
     [string]$OutDir            = (Join-Path $env:TEMP "mobilion-bench-$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))")
@@ -54,7 +54,7 @@ foreach ($c in $cases) {
     }
 
     # cpp msconvert: pass --64 --zlib explicitly so output binary encoding matches
-    # what msconvert-sharp emits by default (msconvert-cpp's default is --32 --no-zlib).
+    # what pwiz-sharp's msconvert emits by default (msconvert-cpp's default is --32 --no-zlib).
     $cppFile = Join-Path $cppOut "$tag.mzML"
     $cppSw = [Diagnostics.Stopwatch]::StartNew()
     & $CppMsConvert $fixture @args --64 --zlib -o $cppOut --outfile "$tag.mzML" *>&1 | Out-Null

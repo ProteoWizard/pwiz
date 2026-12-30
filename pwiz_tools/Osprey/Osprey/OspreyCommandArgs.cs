@@ -59,7 +59,42 @@ namespace pwiz.Osprey
     /// </summary>
     internal class OspreyCommandArgs
     {
-        private const int USAGE_WIDTH = 78;
+        // The width of the help when it is not shown in a terminal, as in a file or a pipe
+        internal const int DEFAULT_USAGE_WIDTH = 78;
+        // Below this a terminal is too narrow for the tables, which then keep the default width
+        internal const int MIN_USAGE_WIDTH = 40;
+
+        /// <summary>
+        /// The width the help is laid out to: that of the terminal it is shown in, as
+        /// SkylineCmd does, and <see cref="DEFAULT_USAGE_WIDTH"/> anywhere else.
+        /// </summary>
+        private static int UsageWidth
+        {
+            get
+            {
+                int? terminalWidth = null;
+                try
+                {
+                    if (!Console.IsOutputRedirected)
+                        terminalWidth = Console.BufferWidth;
+                }
+                catch (Exception)
+                {
+                    // No terminal to ask
+                }
+                return GetUsageWidth(terminalWidth);
+            }
+        }
+
+        /// <summary>
+        /// One less than the terminal's width, so that a full line does not wrap onto an empty one.
+        /// </summary>
+        internal static int GetUsageWidth(int? terminalWidth)
+        {
+            return terminalWidth.HasValue && terminalWidth.Value - 1 >= MIN_USAGE_WIDTH
+                ? terminalWidth.Value - 1
+                : DEFAULT_USAGE_WIDTH;
+        }
 
         // The --resolution values. auto, the default, measures the resolution from the data.
         public const string RESOLUTION_AUTO = @"auto";
@@ -192,8 +227,9 @@ namespace pwiz.Osprey
             // and its value (false for off) would end the parse (see ParseArgs).
             (c, p) => { c._config.SpectraCache = p.Value.ToLowerInvariant() == OspreyArgNames.VALUE_ON; })
             {
-                Scope = OspreyPropertyScope.search, DefaultValue = Default(() => OspreyArgNames.VALUE_ON),
-                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
+                Scope = OspreyPropertyScope.search,
+                DefaultValue = Default(() => new OspreyConfig().SpectraCache ? OspreyArgNames.VALUE_ON : OspreyArgNames.VALUE_OFF),
+                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
             };
         public static readonly OspreyArgument ARG_KEEP_SCORES_PARQUET = new OspreyArgument(OspreyArgNames.KEEP_SCORES_PARQUET,
             (c, p) => c._config.KeepScoresParquet = true)
@@ -465,9 +501,11 @@ namespace pwiz.Osprey
         // How a detection is boosted by its protein's other detections: best (the protein-best training
         // column, issue #4580, with the transfer second pass) by default at both resolutions
         // (ResolutionDefaults), though a configuration that never learns its resolution keeps the
-        // legacy off, so it declares no single default;
-        // the developer switch that shapes the column stays an environment variable
-        // (OSPREY_PROTEIN_BEST_SHUFFLE). A block body, so the handler is an Action: a value-returning
+        // legacy off, so it declares no single default; bonus is the post-classifier boost
+        // (ProteinBonus). The developer switches that shape either stay environment variables
+        // (OSPREY_PROTEIN_BEST_SHUFFLE, OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q); how strongly
+        // bonus boosts is ARG_PROTEIN_BONUS, a bounded 1-10 scale rather than the weight itself.
+        // A block body, so the handler is an Action: a value-returning
         // lambda would bind to the Func overload, whose false ends the parse.
         public static readonly OspreyArgument ARG_PROTEIN_BOOST = new OspreyArgument(OspreyArgNames.PROTEIN_BOOST,
             Enum.GetNames(typeof(ProteinBoost)),
@@ -480,7 +518,39 @@ namespace pwiz.Osprey
                 Scope = OspreyPropertyScope.search,
                 DescriptionArgs = () => new object[]
                 {
-                    ProteinBoost.best, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
+                    ProteinBoost.best, ProteinBoost.bonus, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
+                }
+            };
+
+        // How strongly --protein-boost bonus boosts: 1-10, mapped linearly onto the bonus weight
+        // (OspreyConfig.PROTEIN_BONUS_WEIGHT_PER_LEVEL per step), so a user stays inside the range
+        // the weight was measured over. Given alone, it implies --protein-boost bonus; given with an
+        // explicit --protein-boost best or off, the run refuses at startup
+        // (OspreyEnvironment.ValidateProteinBonusSettings), not here: the order of the two is free.
+        public static readonly OspreyArgument ARG_PROTEIN_BONUS = new OspreyArgument(OspreyArgNames.PROTEIN_BONUS,
+            () => string.Format(@"<{0}-{1}>", OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, OspreyConfig.PROTEIN_BONUS_MAX_LEVEL),
+            (c, p) =>
+            {
+                int level = ParseInt(p);
+                if (level < OspreyConfig.PROTEIN_BONUS_MIN_LEVEL || level > OspreyConfig.PROTEIN_BONUS_MAX_LEVEL)
+                {
+                    // An ArgumentException, like ParseInt's, so Program reports it as a usage error.
+                    throw new ArgumentException(ArgUsage.Provider.ValueOutOfRangeIntMessage(p.Match.ArgumentText, level,
+                        OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, OspreyConfig.PROTEIN_BONUS_MAX_LEVEL));
+                }
+                c._config.ProteinBonusLevel = level;
+                c._config.ProteinBonusLevelGiven = true;
+                if (!c._config.ProteinBoostGiven)
+                    c._config.ProteinBoost = ProteinBoost.bonus;
+            })
+            {
+                Scope = OspreyPropertyScope.search, PropertyType = ArgumentPropertyType.integer,
+                DefaultValue = Default(() => new OspreyConfig().ProteinBonusLevel),
+                MinValue = OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, MaxValue = OspreyConfig.PROTEIN_BONUS_MAX_LEVEL,
+                DescriptionArgs = () => new object[]
+                {
+                    ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.bonus, OspreyConfig.PROTEIN_BONUS_MIN_LEVEL,
+                    OspreyConfig.PROTEIN_BONUS_MAX_LEVEL, OspreyConfig.PROTEIN_BONUS_DEFAULT_LEVEL, ProteinBoost.best
                 }
             };
 
@@ -518,7 +588,7 @@ namespace pwiz.Osprey
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_FDR =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_FDR_Protein_Inference, true,
                 ARG_RUN_FDR, ARG_EXPERIMENT_FDR, ARG_RECONCILIATION_COMPACTION_FDR, ARG_PROTEIN_FDR, ARG_FDR_LEVEL, ARG_SHARED_PEPTIDES,
-                ARG_PROTEIN_BOOST, ARG_FEATURE_SET, ARG_FDRBENCH, ARG_FDRBENCH_PER_RUN, ARG_FDRBENCH_PASS);
+                ARG_PROTEIN_BOOST, ARG_PROTEIN_BONUS, ARG_FEATURE_SET, ARG_FDRBENCH, ARG_FDRBENCH_PER_RUN, ARG_FDRBENCH_PASS);
 
         // --- Decoys -----------------------------------------------------------------------
         public static readonly OspreyArgument ARG_DECOYS_IN_LIBRARY = new OspreyArgument(OspreyArgNames.DECOYS_IN_LIBRARY,
@@ -532,9 +602,28 @@ namespace pwiz.Osprey
             (c, p) => c._config.StripEntrapment = true)
             { Scope = OspreyPropertyScope.search, DescriptionArgs = () => new object[] { LibrarySource.EXT_BLIB, ARG_MODEL_DIAGNOSTICS.ArgumentText } };
 
+        // One choice for whichever path makes the decoys: DecoyGenerator from a -l library's
+        // targets, or the --fasta library build (CarafeSharp's digest, predicted like the
+        // targets). The two paths differ in their default: swap for generated decoys, reverse
+        // for the build. A library that supplies its decoys refuses it (Program.ValidateArgs).
+        public static readonly OspreyArgument ARG_DECOY_METHOD = new OspreyArgument(OspreyArgNames.DECOY_METHOD,
+            new[] { DECOY_METHOD_REVERSE, DECOY_METHOD_SWAP },
+            (c, p) =>
+            {
+                c._config.DecoyMethod = ParseDecoyMethod(p);
+                c._config.DecoyMethodGiven = true;
+            })
+            {
+                Scope = OspreyPropertyScope.search,
+                DescriptionArgs = () => new object[] { DECOY_METHOD_SWAP, DECOY_METHOD_REVERSE, ARG_LIBRARY.ArgumentText,
+                    ARG_FASTA.ArgumentText, ARG_DECOYS_IN_LIBRARY.ArgumentText }
+            };
+        public const string DECOY_METHOD_SWAP = @"swap";
+        public const string DECOY_METHOD_REVERSE = @"reverse";
+
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_DECOYS =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Decoys, true,
-                ARG_DECOYS_IN_LIBRARY, ARG_DECOY_PAIRING_MANIFEST, ARG_STRIP_ENTRAPMENT);
+                ARG_DECOY_METHOD, ARG_DECOYS_IN_LIBRARY, ARG_DECOY_PAIRING_MANIFEST, ARG_STRIP_ENTRAPMENT);
 
         // --- Training Export ---------------------------------------------------------------
         // A PerFileRescoring product (docs/22-training-export.md; P17 in
@@ -705,15 +794,36 @@ namespace pwiz.Osprey
         public static readonly OspreyArgument ARG_HELP_ENV = new OspreyArgument(@"help-env",
             () => ArgumentBase.ValuesToExample(ArgUsage.FORMAT_ASCII, @"unicode"), (c, p) =>
             {
-                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, USAGE_WIDTH));
+                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, UsageWidth));
                 Environment.Exit(0);
             }) { OptionalValue = true };
         public static readonly OspreyArgument ARG_VERSION = new OspreyArgument(@"version",
             (c, p) =>
             {
                 Console.WriteLine(OspreyResources.Program_Run_Osprey_v_0_, OspreyVersion.DisplayVersion);
+                // The exit skips the end of Main, and asking for the version is when a newer
+                // one is most worth hearing of
+                Program.WriteUpdateNotice();
                 Environment.Exit(0);
             }) { ShortName = @"v" };
+        // Commands about a newer published version (OspreyUpdate). Each is the whole command
+        // line: Program runs it and exits with no search.
+        public static readonly OspreyArgument ARG_CHECK_FOR_UPDATES = new OspreyArgument(OspreyArgNames.CHECK_FOR_UPDATES,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.check; });
+        public static readonly OspreyArgument ARG_UPDATE = new OspreyArgument(OspreyArgNames.UPDATE,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.install; });
+        public static readonly OspreyArgument ARG_UPDATE_NOTICE = new OspreyArgument(OspreyArgNames.UPDATE_NOTICE,
+            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF },
+            (c, p) =>
+            {
+                // The parser does not hold a value to the listed ones
+                string value = p.Value.ToLowerInvariant();
+                if (value != OspreyArgNames.VALUE_ON && value != OspreyArgNames.VALUE_OFF)
+                    throw new ArgumentException(InvalidValueMessage(p, new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF }));
+                c._config.UpdateCommand = value == OspreyArgNames.VALUE_OFF
+                    ? OspreyUpdateCommand.notice_off
+                    : OspreyUpdateCommand.notice_on;
+            });
         // Skyline's --culture: run under a named culture instead of the OS one, for resource
         // lookup. Program applies it before anything is written (see Program.RunCommand), which
         // also reports a name .NET does not know; the parser only consumes the value. Shown in the
@@ -725,7 +835,8 @@ namespace pwiz.Osprey
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_INFO =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Diagnostics_Info, true,
-                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_INTERNAL_CULTURE);
+                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_CHECK_FOR_UPDATES, ARG_UPDATE,
+                ARG_UPDATE_NOTICE, ARG_INTERNAL_CULTURE);
 
         public static IEnumerable<IUsageBlock> UsageBlocks
         {
@@ -817,10 +928,20 @@ namespace pwiz.Osprey
             // Parse stops at a handler that returns false. No Osprey handler means to, so a false
             // here is a handler returning a bool by accident, and every argument after it would be
             // silently ignored (--no-prefilter dropped all that followed it this way).
-            if (!CreateParser().Parse(parser, args))
+            var commandLineParser = CreateParser();
+            if (!commandLineParser.Parse(parser, args))
                 throw new InvalidOperationException(@"An argument handler stopped the parse: " + CommandLineText.Format(@"Osprey", args));
             var config = parser.ToConfig(fdrModel);
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
+            if (config.UpdateCommand.HasValue && (commandLineParser.SeenArguments.Count > 1 || parser._inputFiles.Count > 0))
+            {
+                var updateArgument = commandLineParser.SeenArguments.First(arg =>
+                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATES) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE));
+                config.UpdateCommandNotAlone = updateArgument.ArgumentText;
+                config.UpdateCommandOtherArguments = commandLineParser.SeenArguments
+                    .Where(arg => !ReferenceEquals(arg, updateArgument)).Select(arg => arg.ArgumentText)
+                    .Concat(parser._inputFiles).ToArray();
+            }
             librarySettings = parser.InterpretLibraryBuild(config);
             return config;
         }
@@ -1183,6 +1304,15 @@ namespace pwiz.Osprey
             };
         }
 
+        private static DecoyMethod ParseDecoyMethod(NameValuePair p)
+        {
+            if (string.Equals(p.Value, DECOY_METHOD_SWAP, StringComparison.OrdinalIgnoreCase))
+                return DecoyMethod.Swap;
+            if (string.Equals(p.Value, DECOY_METHOD_REVERSE, StringComparison.OrdinalIgnoreCase))
+                return DecoyMethod.Reverse;
+            throw new ArgumentException(InvalidValueMessage(p, ARG_DECOY_METHOD.Values));
+        }
+
         private static int ParseFdrBenchPass(NameValuePair p)
         {
             if (string.Equals(p.Value, @"1", StringComparison.Ordinal))
@@ -1236,8 +1366,9 @@ namespace pwiz.Osprey
                 writer.Write(BuildUsage(formatType));
         }
 
-        internal static string BuildUsage(string formatType)
+        internal static string BuildUsage(string formatType, int? width = null)
         {
+            int usageWidth = width ?? UsageWidth;
             var sb = new StringBuilder();
             if (string.Equals(formatType, @"sections", StringComparison.OrdinalIgnoreCase))
             {
@@ -1262,12 +1393,12 @@ namespace pwiz.Osprey
                     return string.Format(OspreyResources.OspreyCommandArgs_BuildUsage_No_help_section_matching___0___found__Use__1__to_list_available_sections_,
                         formatType, ARG_HELP.ArgumentText + @" sections") + Environment.NewLine;
                 for (int i = start; i < blocks.Count && (i == start || blocks[i] is TableUsageBlock); i++)
-                    sb.Append(blocks[i].ToString(USAGE_WIDTH, ArgUsage.FORMAT_NO_BORDERS));
+                    sb.Append(blocks[i].ToString(usageWidth, ArgUsage.FORMAT_NO_BORDERS));
                 return sb.ToString();
             }
 
             foreach (var block in UsageBlocks)
-                sb.Append(block.ToString(USAGE_WIDTH, renderFormat));
+                sb.Append(block.ToString(usageWidth, renderFormat));
             return sb.ToString();
         }
 

@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -269,52 +270,15 @@ namespace pwiz.Osprey.IO
             // A run whose second-pass records live in its reconciled stub reads them from there.
             if (expectedPass == Pass.SecondPass && StubScoresPathFor(path, expectedPass) != null)
                 return true;
-            try
+            var header = BinarySidecarStamp.TryReadHeader(path, RecordLength);
+            if (header == null)
+                return false;
+            for (int i = 0; i < Magic.Length; i++)
             {
-                var info = new FileInfo(path);
-                if (!info.Exists || info.Length < HeaderLength)
+                if (header[i] != Magic[i])
                     return false;
-                var header = new byte[HeaderLength];
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (!ReadFully(fs, header, HeaderLength))
-                        return false;
-                }
-                for (int i = 0; i < Magic.Length; i++)
-                {
-                    if (header[i] != Magic[i])
-                        return false;
-                }
-                if (header[8] != FormatVersion || header[9] != (byte)expectedPass)
-                    return false;
-                // And the length must match the header's own entry_count, exactly as TryRead,
-                // TryReadOverlay, ReadRecords and PatchProteinQvalues all require. Without it
-                // this pre-flight passed a file truncated mid-record - which is precisely what
-                // a reader rejects, so a caller that asks this gate BEFORE
-                // mutating any survivor would still have failed mid-stream with the pool half
-                // written. A gate that admits what the reader rejects is not a gate.
-                return TryComputeExpectedLen(header, out _, out long expectedLen) && info.Length == expectedLen;
             }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return false;
-            }
-            catch (ArgumentException)
-            {
-                // new FileInfo(path) throws this on a null, empty or malformed path, and
-                // NotSupportedException on a bad drive spec - neither is an IOException. The
-                // "never throws" contract above is what five gating call sites rely on to stay
-                // simple, so it has to cover the argument faults too.
-                return false;
-            }
-            catch (NotSupportedException)
-            {
-                return false;
-            }
+            return header[8] == FormatVersion && header[9] == (byte)expectedPass;
         }
 
         /// <summary>

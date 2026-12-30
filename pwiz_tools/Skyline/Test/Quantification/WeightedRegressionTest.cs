@@ -22,7 +22,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MathNet.Numerics.LinearRegression;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest.Quantification

@@ -16,10 +16,31 @@ using System.Text.Json;
 ///
 /// For each vendor in build/vendor-sdk-pins.json, finds the most-recent commit that touched
 /// its archive (git log -1 -- path), builds a raw.githubusercontent.com URL pinned to that
-/// commit, and records the file's SHA-256. Pins are self-contained:
+/// commit, and records the file's SHA-256 and git blob ID. Pins are self-contained:
 ///   - the commit SHA is in the URL, so GitHub serves byte-immutable content forever
 ///   - the SHA-256 is recorded, so VendorSdkLoader rejects + re-downloads on mismatch
-///   - the short SHA in the cache key keeps multiple pwiz-sharp versions side by side
+///   - the short blob ID is the Version, which names the cache directory
+///
+/// <para>Why the cache key is the blob ID and not the commit. The commit that last touched an
+/// archive is not a property of the archive's bytes. A move gives the same bytes a new one (the
+/// 2026-10-07 relayout re-keyed every vendor's cache without changing a byte), and so does a
+/// cherry-pick onto another branch. Worse, a shallow clone cannot see that commit at all: its
+/// oldest commit has no parents as far as git knows, so it looks like the commit that added
+/// every file, and git log -1 returns it for every archive. TeamCity checks out at depth 1, so
+/// every build pinned every vendor to the commit being built, and each build extracted a fresh
+/// copy of all of them into the cache - 49 GB of identical folders on one agent. The blob ID
+/// (git rev-parse HEAD:path) is git's own hash of the content: the same at any clone depth, on
+/// any branch, after any move, and `git log --find-object=&lt;id&gt;` still finds the commits
+/// that introduced it.</para>
+///
+/// <para>The URL keeps the commit, because raw.githubusercontent.com serves by commit. In a
+/// shallow clone that is the shallow boundary rather than the archive's real commit. It serves
+/// the same bytes only while GitHub keeps that commit: indefinitely for a branch commit (master,
+/// a release branch, which is what the published installers are built from), but not for the
+/// refs/pull/N/merge commit a PR build checks out, which GitHub recomputes and eventually drops.
+/// So an installer built from a PR build is only good for testing in that build. The generator
+/// says so on stdout rather than as an MSBuild warning, because every TeamCity build is shallow
+/// and tcinspect.ps1 fails its status on any build warning.</para>
 ///
 /// Usage: VendorPinsGenerator &lt;pwizRootPath&gt; [--require-all-pins]
 ///
@@ -32,6 +53,11 @@ using System.Text.Json;
 /// <c>dotnet build</c> does NOT pass it: a warning is right there, because vendor DLLs are
 /// copied app-local in a dev build and an uncommitted archive is the normal state while an SDK
 /// is being swapped in.</para>
+///
+/// <para>It also fails on an archive whose working copy differs from HEAD. The URL and Version
+/// name the committed archive but the SHA-256 is of the working copy, so such a pin can never
+/// verify: VendorSdkLoader rejects every download of it. A dev build only warns, for the same
+/// reason as above.</para>
 /// </summary>
 internal static class Program
 {
@@ -82,6 +108,9 @@ internal static class Program
 
         var body = new List<string>();
         var skipped = new List<string>();
+        var modified = new List<string>();
+        var pinnedToShallowBoundary = new List<string>();
+        var shallowBoundaries = ReadShallowBoundaries(pwizRoot);
         foreach (var vendor in doc.RootElement.GetProperty("vendors").EnumerateArray())
         {
             string name = vendor.GetProperty("name").GetString();
@@ -110,23 +139,55 @@ internal static class Program
                 skipped.Add($"{name}: {relPath} has no git history yet (uncommitted?)");
                 continue;
             }
+            // The archive as committed at HEAD, which is what the URL serves. Empty when the
+            // path has history but is not in HEAD (deleted there, back as an untracked file).
+            string blob = ResolveCommittedBlob(pwizRoot, relPath);
+            if (blob.Length == 0)
+            {
+                Console.WriteLine($"WARNING: {relPath} is not committed at HEAD, skipping pin");
+                skipped.Add($"{name}: {relPath} is not committed at HEAD");
+                continue;
+            }
+            if (!MatchesHead(pwizRoot, relPath))
+            {
+                Console.WriteLine($"WARNING: {relPath} differs from HEAD. Its pin names the committed " +
+                                  "archive but records the working copy's SHA-256, so the loader will " +
+                                  "reject every download of it. Commit and push the archive.");
+                modified.Add($"{name}: {relPath} differs from HEAD (uncommitted change)");
+            }
+            if (shallowBoundaries.Contains(commit))
+                pinnedToShallowBoundary.Add(name);
+
             string sha256 = Sha256Hex(absPath);
             string url = $"https://raw.githubusercontent.com/{repo}/{commit}/{relPath}";
 
-            body.Add(FormatPin(name, commit, sha256, url, prefixes, os));
-            Console.WriteLine($"{name,-10}  {commit.AsSpan(0, 12)}  {sha256.AsSpan(0, 16)}...");
+            body.Add(FormatPin(name, blob, sha256, url, prefixes, os));
+            Console.WriteLine($"{name,-10}  blob {blob.AsSpan(0, 12)}  commit {commit.AsSpan(0, 12)}  " +
+                              $"sha256 {sha256.AsSpan(0, 16)}...");
+        }
+
+        if (pinnedToShallowBoundary.Count > 0)
+        {
+            // Not a warning: every TeamCity checkout is shallow (see the class remarks).
+            Console.WriteLine(
+                $"\nNOTE: this clone is shallow, so git cannot see the commit that last changed " +
+                $"the archives of: {string.Join(", ", pinnedToShallowBoundary)}. Their URLs name " +
+                "the shallow boundary instead, which serves the same bytes only while GitHub keeps " +
+                "that commit (a PR merge commit is eventually dropped). Their Versions (cache keys) " +
+                "are blob IDs and do not depend on clone depth.");
         }
 
         // A skipped vendor is only tolerable for a dev build, where the vendor DLLs sit
         // app-local next to the binaries. Anything that ships (the installer) strips them and
         // depends entirely on these pins, so refuse to produce a pin table that would silently
-        // yield an application with no support for that vendor.
-        if (requireAllPins && skipped.Count > 0)
+        // yield an application with no support for that vendor - or one whose pin can never
+        // verify, which fails the same way one download later.
+        if (requireAllPins && (skipped.Count > 0 || modified.Count > 0))
         {
             Console.Error.WriteLine(
                 "VendorPinsGenerator: --require-all-pins was requested but these vendors " +
-                "produced no pin:");
-            foreach (string s in skipped)
+                "produced no usable pin:");
+            foreach (string s in skipped.Concat(modified))
                 Console.Error.WriteLine($"    {s}");
             Console.Error.WriteLine(
                 "A shipped build resolves vendor SDKs ONLY through this pin table, so an " +
@@ -179,10 +240,6 @@ internal static class Program
     }
 
     /// <summary>
-    /// The commit the pin URL points at: the most recent one that touched this archive, so the
-    /// URL stays valid and byte-immutable even as the branch moves on.
-    /// </summary>
-    /// <summary>
     /// True when git can actually read history for <paramref name="pwizRoot"/>. Checks by asking
     /// for HEAD rather than by looking for a .git entry, because the failure this guards against
     /// is a .git that exists but cannot be followed.
@@ -214,7 +271,65 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// The commit the pin URL points at: the most recent one that touched this archive, so the
+    /// URL stays valid and byte-immutable even as the branch moves on. In a shallow clone it can
+    /// be the shallow boundary instead (see the class remarks).
+    /// </summary>
     private static string ResolvePinningCommit(string pwizRoot, string relPath)
+    {
+        var (exitCode, stdout, stderr) = RunGit(pwizRoot, "log", "-1", "--format=%H", "--", relPath);
+        if (exitCode != 0)
+            throw new InvalidOperationException($"git log failed for {relPath}: {stderr.Trim()}");
+
+        // Empty means "tracked path with no commits touching it" -- caller decides what to do.
+        return stdout.Trim();
+    }
+
+    /// <summary>
+    /// The git blob ID of the archive as committed at HEAD: the pin's Version. Empty when HEAD
+    /// does not contain the path.
+    /// </summary>
+    private static string ResolveCommittedBlob(string pwizRoot, string relPath)
+    {
+        // "./" resolves the path against the working directory, as git log's pathspec does,
+        // rather than against the top of the repository.
+        var (exitCode, stdout, _) = RunGit(pwizRoot, "rev-parse", "--verify", "--quiet", $"HEAD:./{relPath}");
+        return exitCode == 0 ? stdout.Trim() : string.Empty;
+    }
+
+    /// <summary>True when the working copy (and index) of the archive match HEAD.</summary>
+    private static bool MatchesHead(string pwizRoot, string relPath)
+    {
+        var (exitCode, _, stderr) = RunGit(pwizRoot, "diff", "--quiet", "--no-ext-diff", "HEAD", "--", relPath);
+        if (exitCode > 1)
+            throw new InvalidOperationException($"git diff failed for {relPath}: {stderr.Trim()}");
+        return exitCode == 0;
+    }
+
+    /// <summary>
+    /// The commits git treats as parentless because the clone is shallow; empty for a full clone.
+    /// <c>git log -1 -- path</c> returns one of these for every path not changed since.
+    /// </summary>
+    private static HashSet<string> ReadShallowBoundaries(string pwizRoot)
+    {
+        var boundaries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // --git-path, not .git/shallow: in a worktree the file lives in the common git dir.
+        var (exitCode, stdout, _) = RunGit(pwizRoot, "rev-parse", "--git-path", "shallow");
+        if (exitCode != 0)
+            return boundaries;
+        string shallowFile = Path.GetFullPath(Path.Combine(pwizRoot, stdout.Trim()));
+        if (!File.Exists(shallowFile))
+            return boundaries;
+        foreach (string line in File.ReadAllLines(shallowFile))
+        {
+            if (line.Trim().Length > 0)
+                boundaries.Add(line.Trim());
+        }
+        return boundaries;
+    }
+
+    private static (int ExitCode, string StdOut, string StdErr) RunGit(string pwizRoot, params string[] args)
     {
         var psi = new ProcessStartInfo("git")
         {
@@ -223,21 +338,17 @@ internal static class Program
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        psi.ArgumentList.Add("log");
-        psi.ArgumentList.Add("-1");
-        psi.ArgumentList.Add("--format=%H");
-        psi.ArgumentList.Add("--");
-        psi.ArgumentList.Add(relPath);
+        foreach (string arg in args)
+            psi.ArgumentList.Add(arg);
 
         using var proc = Process.Start(psi);
+        // Read stderr on another thread: reading the pipes one after the other deadlocks once
+        // the unread one fills its buffer.
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         string stdout = proc.StandardOutput.ReadToEnd();
-        string stderr = proc.StandardError.ReadToEnd();
+        string stderr = stderrTask.GetAwaiter().GetResult();
         proc.WaitForExit();
-        if (proc.ExitCode != 0)
-            throw new InvalidOperationException($"git log failed for {relPath}: {stderr.Trim()}");
-
-        // Empty means "tracked path with no commits touching it" -- caller decides what to do.
-        return stdout.Trim();
+        return (proc.ExitCode, stdout, stderr);
     }
 
     private static string Sha256Hex(string absPath)
@@ -251,14 +362,16 @@ internal static class Program
     /// Formats one vendor entry as a C# array-initializer element. Layout is kept aligned with
     /// the runtime source so diffs stay readable.
     /// </summary>
-    private static string FormatPin(string name, string commit, string sha256, string url,
+    private static string FormatPin(string name, string blob, string sha256, string url,
         string[] prefixes, string os)
     {
         string prefixCsv = string.Join(", ", prefixes.Select(p => $"\"{p}\""));
         var sb = new StringBuilder();
         sb.Append("    new VendorSdkPin(\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"        Name: \"{name}\",\r\n");
-        sb.Append(CultureInfo.InvariantCulture, $"        Version: \"{commit.AsSpan(0, 12)}\",\r\n");
+        // scripts/installer/build.ps1 reads Version back out of this file (Name then Version, on
+        // consecutive lines) to name its pre-extracted cache directories.
+        sb.Append(CultureInfo.InvariantCulture, $"        Version: \"{blob.AsSpan(0, 12)}\",\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"        Url: \"{url}\",\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"        Sha256: \"{sha256}\",\r\n");
         // Os is optional on the record, so emit it only when the vendor declares one - that

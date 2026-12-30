@@ -98,10 +98,11 @@ consumer meets all of them at once.
 **Vendor SDKs download on first use.** `VendorSdkLoader` ships no vendor SDK. When the JIT
 first binds a `ThermoFisher.*` / `Clearcore2.*` / `MIDAC.*` assembly, the resolver fetches a
 pinned archive from `raw.githubusercontent.com` into
-`%LOCALAPPDATA%\ProteoWizard\vendor\<Vendor>-<ShortSha>\`. So a native app that "just reads a
-Thermo file" acquires a network dependency and a per-user cache on first run. Offline or
-shared deployments should pre-populate the cache and point at it with
-`%PROGRAMDATA%\ProteoWizard\vendor-cache-root.txt`.
+`%LOCALAPPDATA%\ProteoWizard\vendor\<Vendor>-<Version>\`, where Version is the archive's short
+git blob ID. So a native app that "just reads a Thermo file" acquires a network dependency and
+a per-user cache on first run. Offline or shared deployments should pre-populate the cache and
+point at it with `%PROGRAMDATA%\ProteoWizard\vendor-cache-root.txt`. The cache is safe to delete
+while no pwiz-sharp process is running.
 
 **`pwiz_msdata_init` is mandatory here.** It installs that resolver, and it has to run before
 any vendor reader type is touched. The AOT backend doesn't need it (calling `open` directly

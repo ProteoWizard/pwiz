@@ -28,7 +28,7 @@ using pwiz.SkylineTestUtil;
 using System.Windows.Forms;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.SkylineTestFunctional
 {

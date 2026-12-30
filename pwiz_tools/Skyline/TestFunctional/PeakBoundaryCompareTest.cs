@@ -18,8 +18,11 @@
  */
 
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.EditUI;
@@ -29,8 +32,9 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
+using TestRunnerLib;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -56,6 +60,9 @@ namespace pwiz.SkylineTestFunctional
         {
             var documentBase = TestFilesDir.GetTestPath("AQUA4_Human_picked_napedro2_short.sky");
             var peakBoundariesFile = GetLocalizedFile("OpenSwathPeaks.csv");
+            // First, while the table holds only what Skyline's startup put there: the verification
+            // clears it, and everything the rest of this test adds must be left for TestRunner's check.
+            VerifyToolTipTableCheck();
             RunUI(() => SkylineWindow.OpenFile(documentBase));
             WaitForDocumentLoaded();
             AddTrainedModels();
@@ -65,6 +72,7 @@ namespace pwiz.SkylineTestFunctional
             AddModel(comparePeakPickingDlg, "skyline_default_plus");
             AddModel(comparePeakPickingDlg, "full model");
             CheckNumberComparisons(comparePeakPickingDlg, 3, 3, 3, 3);
+            CheckGridRowsShared(comparePeakPickingDlg);
 
             int numberResults = 0;
             RunUI(() =>
@@ -379,6 +387,103 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => addPeakCompareDlg.FilePath = peakBoundariesApex);
             MessageDlgError(addPeakCompareDlg.OkDialog, string.Format(Resources.AddPeakCompareDlg_OkDialog_Error_applying_imported_peak_boundaries___0_,
                 string.Format(Resources.PeakBoundaryImporter_Import_The_value___0___on_line__1__is_not_a_valid_time_, "bad_apex", 3)));
+        }
+
+        /// <summary>
+        /// The grids must be filled with a single binding reset. Filling them with one ItemAdded
+        /// notification per row gives every row its own cells, each registered with the WinForms
+        /// keyboard tooltip tracking, which slowed all later garbage collection in the process.
+        /// </summary>
+        private static void CheckGridRowsShared(ComparePeakPickingDlg comparePeakPickingDlg)
+        {
+            const int maxRowObjects = 10;
+            RunUI(() =>
+            {
+                Assert.IsTrue(comparePeakPickingDlg.CountDetailsGridEntries > 10 * maxRowObjects);
+                Assert.IsTrue(comparePeakPickingDlg.CountCompareGridEntries > 10 * maxRowObjects);
+                Assert.IsTrue(comparePeakPickingDlg.CountDetailsGridRowObjects <= maxRowObjects,
+                    string.Format("Details grid has {0} row objects for {1} rows",
+                        comparePeakPickingDlg.CountDetailsGridRowObjects, comparePeakPickingDlg.CountDetailsGridEntries));
+                Assert.IsTrue(comparePeakPickingDlg.CountCompareGridRowObjects <= maxRowObjects,
+                    string.Format("Compare grid has {0} row objects for {1} rows",
+                        comparePeakPickingDlg.CountCompareGridRowObjects, comparePeakPickingDlg.CountCompareGridEntries));
+            });
+        }
+
+        /// <summary>
+        /// Verifies that TestRunner itself can perform its keyboard tooltip table check
+        /// (<see cref="KeyboardToolTipTableCheck"/>), which runs after every test so that any grid
+        /// filled one ItemAdded notification per row fails the test that filled it, whatever the
+        /// dialog. The check reaches WinForms internals by reflection, so this proves on the current
+        /// WinForms that it can still read and clear the table, that it reports a bound grid filled
+        /// that way, and that it does not report one filled with a single binding reset. The grid
+        /// here is a throwaway, since the dialog above no longer fills its grids the bad way.
+        /// </summary>
+        private static void VerifyToolTipTableCheck()
+        {
+            const int maxCapacity = 1024;
+            RunUI(() =>
+            {
+                var saveMaxCapacity = KeyboardToolTipTableCheck.MaxCapacity;
+                var saveFailTests = KeyboardToolTipTableCheck.FailTests;
+                // Clearing the table must never erase growth that TestRunner would report.
+                var capacityBefore = KeyboardToolTipTableCheck.GetSize().Capacity;
+                Assert.IsTrue(capacityBefore < KeyboardToolTipTableCheck.LOG_CAPACITY,
+                    string.Format("Table already at {0} slots before the verification would clear it", capacityBefore));
+                try
+                {
+                    KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
+                    KeyboardToolTipTableCheck.FailTests = true;
+                    var message = FillGridAndCheck(false, out var capacity, out var logged);
+                    Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported. {1}", capacity, logged));
+                    Assert.IsTrue(KeyboardToolTipTableCheck.GetSize().Capacity <= maxCapacity, "Table was not cleared");
+                    message = FillGridAndCheck(true, out _, out _);
+                    Assert.IsNull(message, message);
+                }
+                finally
+                {
+                    KeyboardToolTipTableCheck.MaxCapacity = saveMaxCapacity;
+                    KeyboardToolTipTableCheck.FailTests = saveFailTests;
+                }
+            });
+        }
+
+        /// <summary>
+        /// Fills a throwaway bound grid and runs the check on it. What the check logs comes back in
+        /// logged, so that a check disabled by changed WinForms internals says why in the failure.
+        /// </summary>
+        private static string FillGridAndCheck(bool singleReset, out int capacity, out string logged)
+        {
+            const int rowCount = 1000;
+            using (var form = new Form())
+            {
+                var grid = new DataGridView { Dock = DockStyle.Fill, AllowUserToAddRows = false };
+                form.Controls.Add(grid);
+                var items = new BindingList<GridItem>();
+                grid.DataSource = new BindingSource { DataSource = items };
+                form.Show();
+                KeyboardToolTipTableCheck.Clear();
+                items.RaiseListChangedEvents = !singleReset;
+                for (int i = 0; i < rowCount; i++)
+                    items.Add(new GridItem { Name = @"Row" + i, Value = i });
+                if (singleReset)
+                {
+                    items.RaiseListChangedEvents = true;
+                    items.ResetBindings();
+                }
+                capacity = KeyboardToolTipTableCheck.GetSize().Capacity;
+                var log = new StringBuilder();
+                var message = KeyboardToolTipTableCheck.CheckAfterTest(@"FillGridAndCheck",
+                    (format, args) => log.AppendFormat(format, args));
+                logged = log.ToString();
+                return message;
+            }
+        }
+
+        public class GridItem
+        {
+            public string Name { get; set; }
+            public double Value { get; set; }
         }
 
         private static void CheckNumberResults(ComparePeakPickingDlg comparePeakPickingDlg, int numResults)

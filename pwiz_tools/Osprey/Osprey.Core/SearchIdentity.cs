@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -26,6 +27,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.Osprey.Core
 {
@@ -205,6 +207,9 @@ namespace pwiz.Osprey.Core
         /// paths) -- and so moving a file is free while editing it in place is not.
         /// Size and mtime are omitted for a path that does not exist, leaving the name to
         /// stand alone. Same recipe as Rust's <c>library_identity_hash</c>.
+        /// Size and mtime are those of the file a worker reads
+        /// (<see cref="PathEx.GetTargetFileInfo"/>), so independently staged links to one
+        /// file agree; the name is still the one supplied by the caller.
         /// </summary>
         private static string FileIdentityHash(string path)
         {
@@ -215,9 +220,9 @@ namespace pwiz.Osprey.Core
                     ? string.Empty
                     : Path.GetFileName(path);
                 sb.AppendFormat("file_name:{0}\n", fileName);
-                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                var info = PathEx.GetTargetFileInfo(path);
+                if (info != null)
                 {
-                    var info = new FileInfo(path);
                     sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
                         "size:{0}\n", info.Length);
                     // Unix seconds matching Rust's library_identity_hash

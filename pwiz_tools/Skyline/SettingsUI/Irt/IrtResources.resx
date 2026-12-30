@@ -283,6 +283,9 @@
   <data name="EditIrtCalcDlg_OkDialog_Click_the_Create_button_to_create_a_new_database_or_the_Open_button_to_open_an_existing_database_file" xml:space="preserve">
     <value>Click the Create button to create a new database or the Open button to open an existing database file.</value>
   </data>
+  <data name="EditIrtCalcDlg_OkDialog_Failed_to_save_the_iRT_database__0__" xml:space="preserve">
+    <value>Failed to save the iRT database {0}.</value>
+  </data>
   <data name="EditIrtCalcDlg_OkDialog_Failure_updating_peptides_in_the_iRT_database___The_database_may_be_out_of_synch_" xml:space="preserve">
     <value>Failure updating peptides in the iRT database. The database may be out of synch.</value>
   </data>

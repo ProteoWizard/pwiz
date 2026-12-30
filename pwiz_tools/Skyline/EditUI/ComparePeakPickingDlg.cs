@@ -30,9 +30,10 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.EditUI
@@ -72,7 +73,7 @@ namespace pwiz.Skyline.EditUI
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             // On .NET an anchored ZedGraphControl inside a TabPage comes out far too small at
             // high DPI (measured 422x362 at 150% whatever its designer size); sizing it below the
@@ -457,15 +458,8 @@ namespace pwiz.Skyline.EditUI
 
         public void UpdateDetailsGrid()
         {
-            _scoreGridViewDriver.Items.Clear();
             var comparer = comboBoxDetails.SelectedItem as ComparePeakBoundaries;
-            if (comparer != null)
-            {
-                foreach (var match in comparer.Matches)
-                {
-                    _scoreGridViewDriver.Items.Add(match);
-                }
-            }
+            _scoreGridViewDriver.Populate(comparer?.Matches ?? Enumerable.Empty<PeakBoundsMatch>());
         }
 
         public void UpdateComboBoxes()
@@ -499,7 +493,7 @@ namespace pwiz.Skyline.EditUI
 
         public void UpdateCompareGrid()
         {
-            _compareGridViewDriver.Items.Clear();
+            var matchPairs = new List<PeakBoundsMatchPair>();
             var comparer1 = comboBoxCompare1.SelectedItem as ComparePeakBoundaries;
             var comparer2 = comboBoxCompare2.SelectedItem as ComparePeakBoundaries;
             if (comparer1 != null && comparer2 != null)
@@ -513,10 +507,13 @@ namespace pwiz.Skyline.EditUI
                     // where one is correct and the other is incorrect
                     if (!checkBoxConflicts.Checked || matchPair.IsMatch1 != matchPair.IsMatch2)
                     {
-                        _compareGridViewDriver.Items.Add(matchPair);
+                        matchPairs.Add(matchPair);
                     }
                 }
             }
+            // Populate resets the binding once; adding to the bound list one item at a time would
+            // give every row its own cells (see SimpleGridViewDriver.DistinctRowObjectCount)
+            _compareGridViewDriver.Populate(matchPairs);
         }
 
         #endregion
@@ -796,6 +793,10 @@ namespace pwiz.Skyline.EditUI
         public int CountDetailsGridEntries { get { return _scoreGridViewDriver.Items.Count; } }
 
         public int CountCompareGridEntries { get { return _compareGridViewDriver.Items.Count; } }
+
+        public int CountDetailsGridRowObjects { get { return _scoreGridViewDriver.DistinctRowObjectCount; } }
+
+        public int CountCompareGridRowObjects { get { return _compareGridViewDriver.DistinctRowObjectCount; } }
 
         public bool CheckBoxConflicts
         {

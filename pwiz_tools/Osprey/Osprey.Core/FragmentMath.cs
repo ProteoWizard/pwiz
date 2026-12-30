@@ -22,7 +22,6 @@
  */
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -30,7 +29,7 @@ namespace pwiz.Osprey.Core
 {
     /// <summary>
     /// Stateless library-fragment m/z utilities: top-6 fragment selection
-    /// (memoized per library entry) and the top-N spectrum-match prefilter.
+    /// and the top-N spectrum-match prefilter.
     ///
     /// Relocated verbatim out of <c>AbstractScoringTask</c> (which had
     /// accreted these alongside its I/O and orchestration). The arithmetic
@@ -45,53 +44,9 @@ namespace pwiz.Osprey.Core
         /// Values <see cref="GetTopNFragmentWindows"/> writes at most: a lower and an upper
         /// bound for each of the top 6 fragments.
         /// </summary>
-        public const int TOP_N_WINDOW_VALUES = 12;
+        public const int TOP_N_WINDOW_VALUES = 2 * TOP_N;
 
-        /// <summary>
-        /// Cached top-6 fragment m/z values for an entry. Computed once,
-        /// reused across all prefilter calls for the same entry. Thread-safe
-        /// via ConcurrentDictionary.
-        /// </summary>
-        private static readonly ConcurrentDictionary<uint, double[]> _top6MzCache =
-            new ConcurrentDictionary<uint, double[]>();
-
-        /// <summary>
-        /// Drop the memoized top-6 table. Keyed by full entry Id and never evicted, it grows to
-        /// the size of the WHOLE library during Stages 3-4 - library-derived spectral data that
-        /// outlives the spectra themselves, on the order of a gigabyte at SEA-AD scale.
-        ///
-        /// <para>Safe to call at any time: this is a pure memo of
-        /// <see cref="LibraryEntry.Fragments"/>, so an entry that still holds its spectrum
-        /// recomputes the identical value on the next call. Called from the library-fragment
-        /// release, whose retained entries are the only ones that can be asked again.</para>
-        /// </summary>
-        public static void ClearTop6MzCache()
-        {
-            _top6MzCache.Clear();
-        }
-
-        private static double[] GetTop6FragmentMzs(LibraryEntry entry)
-        {
-            // Entry passed as the factory argument, not captured: a cache hit allocates nothing.
-            return _top6MzCache.GetOrAdd(entry.Id, static (_, e) =>
-            {
-                var frags = e.Fragments;
-                if (frags == null || frags.Count == 0)
-                    return new double[0];
-
-                int nTop = Math.Min(frags.Count, 6);
-                if (frags.Count <= 6)
-                {
-                    var mzs = new double[frags.Count];
-                    for (int i = 0; i < frags.Count; i++)
-                        mzs[i] = frags[i].Mz;
-                    return mzs;
-                }
-
-                // The same six the extraction takes (TopIndicesByIntensity).
-                return TopIndicesByIntensity(frags, nTop).Select(i => frags[i].Mz).ToArray();
-            }, entry);
-        }
+        private const int TOP_N = 6;
 
         /// <summary>
         /// Indices of the <paramref name="count"/> most intense of <paramref name="fragments"/>,
@@ -118,7 +73,7 @@ namespace pwiz.Osprey.Core
 
         /// <summary>
         /// Check if at least 2 of the top 6 library fragments have matching peaks
-        /// in the spectrum. Uses cached top-6 m/z values (no allocation per call).
+        /// in the spectrum.
         /// Port of has_topn_fragment_match in osprey-scoring/src/lib.rs:112.
         /// </summary>
         public static bool HasTopNFragmentMatch(
@@ -160,15 +115,72 @@ namespace pwiz.Osprey.Core
 
             // Per-fragment tolerance: in ppm mode, each fragment's Da window
             // depends on its own m/z. Matches Rust has_topn_fragment_match.
-            double[] top6Mzs = GetTop6FragmentMzs(entry);
-            for (int t = 0; t < top6Mzs.Length; t++)
+            Span<int> top = stackalloc int[TOP_N];
+            int nTop = SelectTopByIntensity(frags, top);
+            for (int t = 0; t < nTop; t++)
             {
-                double mz = top6Mzs[t];
+                double mz = frags[top[t]].Mz;
                 double tolDa = fragTol.ToleranceDa(mz);
                 windows[2 * t] = mz - tolDa;
                 windows[2 * t + 1] = mz + tolDa;
             }
-            return 2 * top6Mzs.Length;
+            return 2 * nTop;
+        }
+
+        /// <summary>
+        /// Write the indices of the most intense of <paramref name="fragments"/> into
+        /// <paramref name="top"/>, most intense first, and return how many were written: all
+        /// of them in library order when they fit, otherwise the ones
+        /// <see cref="TopIndicesByIntensity"/> picks, in its order. Allocates nothing, so the
+        /// windows are computed where they are needed rather than kept for every library
+        /// entry: a table of them held 0.7 GB at 6 million entries.
+        /// </summary>
+        private static int SelectTopByIntensity(IReadOnlyList<LibraryFragment> fragments, Span<int> top)
+        {
+            int count = fragments.Count;
+            if (count <= top.Length)
+            {
+                for (int i = 0; i < count; i++)
+                    top[i] = i;
+                return count;
+            }
+
+            int nTop = 0;
+            for (int i = 0; i < count; i++)
+            {
+                // Insert in rank order. A later fragment never precedes an earlier one it
+                // ties with on every key, which is the order a stable sort leaves them in.
+                int pos = nTop;
+                while (pos > 0 && RanksBefore(fragments[i], fragments[top[pos - 1]]))
+                    pos--;
+                if (pos >= top.Length)
+                    continue;
+                int last = Math.Min(nTop, top.Length - 1);
+                for (int j = last; j > pos; j--)
+                    top[j] = top[j - 1];
+                top[pos] = i;
+                if (nTop < top.Length)
+                    nTop++;
+            }
+            return nTop;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="a"/> ranks strictly before <paramref name="b"/> in the
+        /// order of <see cref="TopIndicesByIntensity"/>.
+        /// </summary>
+        private static bool RanksBefore(LibraryFragment a, LibraryFragment b)
+        {
+            int c = b.RelativeIntensity.CompareTo(a.RelativeIntensity);
+            if (c == 0)
+                c = a.Mz.CompareTo(b.Mz);
+            if (c == 0)
+                c = Comparer<IonType>.Default.Compare(a.Annotation.IonType, b.Annotation.IonType);
+            if (c == 0)
+                c = a.Annotation.Ordinal.CompareTo(b.Annotation.Ordinal);
+            if (c == 0)
+                c = a.Annotation.Charge.CompareTo(b.Annotation.Charge);
+            return c < 0;
         }
 
         /// <summary>

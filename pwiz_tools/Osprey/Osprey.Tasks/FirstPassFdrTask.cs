@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -193,11 +194,8 @@ namespace pwiz.Osprey.Tasks
         // prior outputs.
         //
         // Inputs are what a node running this task alone must be given, and nothing else: no
-        // data file and no spectra cache, since the join reads parquets. Each run's
-        // .calibration.json is one, though nothing fails without it - PerFileScoring's rehydrate
-        // reads it behind a File.Exists, for the RT calibrations the cross-run consensus is
-        // planned from, and the calibration view of --model-diagnostics reads it again. Left
-        // behind, the consensus silently changes.
+        // data file and no spectra cache, since the join reads parquets. PerFileScoring's rehydrate
+        // requires each run's calibration file because omitting one changes the consensus.
         public override IEnumerable<string> Inputs(PipelineContext ctx)
         {
             foreach (string libraryInput in ScoringTaskShared.LibraryInputs(ctx.Config))
@@ -376,9 +374,8 @@ namespace pwiz.Osprey.Tasks
             // product, and this one describes a single panel over an accumulator that was never
             // fed; stamping it would let a ten-minute measurement stand in for the hour-long
             // answer, silently and permanently.
-            // No model view: each run trained its own model in PerFileScoring, and there is no
-            // analysis-wide model to describe, so the Model tab keeps its explanatory note.
-            ModelDiagnosticsReport.WriteFromAccumulator(accumulator, null,
+            // The Model tab from each run's own model file, as the in-flight report takes it.
+            ModelDiagnosticsReport.WriteFromAccumulator(accumulator, BuildRunModelsView(ctx, fileNames),
                 BuildCalibrationData(ctx, fileNames), config, ctx, coAssignment,
                 coAssignOnly ? null : ValidityKey(ctx));
             if (coAssignOnly)
@@ -591,11 +588,11 @@ namespace pwiz.Osprey.Tasks
             // roundtrip is regression-exact. A file with no mapped
             // parquet path yields an empty row set, so its entries fall back to
             // basic features -- matching the pre-streaming builder's fallback.
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures = fileName =>
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures = fileName =>
             {
                 if (perFileParquetPaths.TryGetValue(fileName, out string scoresPath))
                     return ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
-                return Array.Empty<double[]>();
+                return Array.Empty<FeatureRow>();
             };
 
             // Issue #4355 step (b) increment ii: route the first-pass FDR peak through the thin
@@ -820,6 +817,42 @@ namespace pwiz.Osprey.Tasks
         /// row carries an entrapment FDP curve; MassUnit is the per-run unit the byproduct
         /// stashed at capture (the row does not carry it).
         /// </summary>
+        /// <summary>
+        /// The Model tab's views: each run trained its own first-pass model in PerFileScoring, so
+        /// they come from every run's model file (<see cref="FirstPassModelIO.RunModelPathFor"/>),
+        /// which carries the run's <see cref="RunModelSummary"/>. Read from disk whether or not this
+        /// process scored the runs, so a report asked for after the analysis is the one the flag
+        /// would have given up front (doc 00, P16). Null, leaving the tab its note, when a run's
+        /// file is missing or was written before the summary was saved.
+        /// </summary>
+        private static ModelDiagnosticsData.ModelView BuildRunModelsView(PipelineContext ctx,
+            IReadOnlyList<string> orderedFileNames)
+        {
+            var config = ctx.Config;
+            var inputByName = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (config.InputFiles != null)
+            {
+                foreach (string inputFile in config.InputFiles)
+                    inputByName[Path.GetFileNameWithoutExtension(inputFile)] = inputFile;
+            }
+            var featureMask = PinFeatureMask.For(config);
+            return ModelDiagnosticsData.ModelView.FromRunModels(
+                LoadRunModels(orderedFileNames, inputByName, featureMask), ScoringTaskShared.FdrFeatureInfos(config));
+        }
+
+        /// <summary>Each run's own model, loaded as it is asked for: one model is megabytes.</summary>
+        private static IEnumerable<KeyValuePair<string, RunFirstPassModel>> LoadRunModels(
+            IReadOnlyList<string> orderedFileNames, Dictionary<string, string> inputByName, PinFeatureSelection featureMask)
+        {
+            foreach (string name in orderedFileNames)
+            {
+                var runModel = inputByName.TryGetValue(name, out string inputFile)
+                    ? FirstPassModelIO.LoadRunModel(FirstPassModelIO.RunModelPathFor(inputFile), featureMask)
+                    : null;
+                yield return new KeyValuePair<string, RunFirstPassModel>(name, runModel);
+            }
+        }
+
         private static ModelDiagnosticsData.CalibrationData BuildCalibrationData(
             PipelineContext ctx,
             IReadOnlyList<string> orderedFileNames)
@@ -1436,7 +1469,7 @@ namespace pwiz.Osprey.Tasks
             List<LibraryEntry> fullLibrary,
             OspreyConfig config,
             PipelineContext ctx,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             FdrProjectionSet prebuiltProjections)
         {
             // The only path (issue #4397): PerFileScoring counted these rows from each
@@ -1510,16 +1543,12 @@ namespace pwiz.Osprey.Tasks
 
             // --model-diagnostics: build the streaming report accumulator (entrapment
             // classification from the searched library) and hand it to the score-pass sink, which
-            // folds every pre-compaction row into it; capture the trained model for the Model tab.
-            // Null off the report path, so byte-neutral there.
+            // folds every pre-compaction row into it. Null off the report path, so byte-neutral there.
             var mdiagAccumulator = config.ModelDiagnostics
                 ? BuildModelDiagnosticsAccumulator(projections.PerFile.ConvertAll(kv => kv.Key),
                     ctx.Get<LibraryById>().Value, config, ctx)
                 : null;
-            FeatureContributions mdiagContributions = null;
-            Action<FeatureContributions> captureContributions = null;
-            if (mdiagAccumulator != null)
-                captureContributions = c => mdiagContributions = c;
+
 
             // Collapses the score pass's EXPERIMENT-scope columns to one record per distinct
             // entry_id (format v5, issue #4486). Protein FDR fills its protein q below, then
@@ -1741,7 +1770,7 @@ namespace pwiz.Osprey.Tasks
             aborted = PercolatorEngine.RunFirstPassStreaming(
                 projections.PerFile.ConvertAll(kv => kv.Key), streamFileRows, loadFileFeatures,
                 config, featureInfos, ctx, sink, BuildPercolatorDiagnostics(ctx.Diagnostics),
-                @"First-pass", captureContributions, null, tryStreamCompletedScores,
+                @"First-pass", null, null, tryStreamCompletedScores,
                 null, flushFileRunScope, ctx.RunPlan.FirstPassFdrLanes, tryLoadFeatureSums,
                 null, true);
             // How many files' 1st-pass sidecars are on disk after the score pass - written by it
@@ -1771,8 +1800,8 @@ namespace pwiz.Osprey.Tasks
             // --model-diagnostics: emit the pass-1 HTML report from the streamed accumulator.
             // Placed here, after first-pass Percolator and BEFORE first-pass protein FDR, so
             // the report reads no protein q it does not use.
-            // The CAL view comes from the Stage-3 per-file byproduct; the Model tab from the
-            // captured first-pass contributions.
+            // The CAL view comes from the Stage-3 per-file byproduct; the Model tab from each
+            // run's own model file.
             if (mdiagAccumulator != null)
             {
                 var cal = BuildCalibrationData(ctx, projections.PerFile.ConvertAll(kv => kv.Key));
@@ -1790,8 +1819,8 @@ namespace pwiz.Osprey.Tasks
                     mdiagAccumulator.ClassByBaseId, ctx.Get<LibraryById>().Value,
                     experiment.Records, ctx);
                 ModelDiagnosticsReport.WriteFromAccumulator(
-                    mdiagAccumulator, ModelDiagnosticsData.ModelView.From(mdiagContributions), cal, config, ctx, coAssignment,
-                    ValidityKey(ctx));
+                    mdiagAccumulator, BuildRunModelsView(ctx, projections.PerFile.ConvertAll(kv => kv.Key)), cal, config,
+                    ctx, coAssignment, ValidityKey(ctx));
             }
 
             // First-pass protein FDR streamed off the per-file sidecar + parquet scalars
@@ -1869,6 +1898,18 @@ namespace pwiz.Osprey.Tasks
             ulong? shuffleSeed = OspreyEnvironment.ProteinBestShuffle ? OspreyEnvironment.FdrSeed ?? 42UL : null;
             return new ProteinBestRequest(ProteinBestMembership.FromLibrary(library, shuffleSeed),
                 OspreyEnvironment.PROTEIN_BEST_TOP_N, persistRun);
+        }
+
+        /// <summary>
+        /// The post-classifier protein bonus's request (<see cref="OspreyConfig.ProteinBonus"/>), or null
+        /// when it is off: the same membership as the protein-best column's, with the bonus settings.
+        /// </summary>
+        internal static ProteinBonusRequest BuildProteinBonusRequest(OspreyConfig config, List<LibraryEntry> library)
+        {
+            if (!config.ProteinBonus)
+                return null;
+            return new ProteinBonusRequest(ProteinBestMembership.FromLibrary(library),
+                OspreyEnvironment.ProteinBonusWeight(config), OspreyEnvironment.ProteinBonusSetQ);
         }
 
         /// <summary>

@@ -23,6 +23,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace pwiz.Osprey.Core
@@ -78,6 +79,10 @@ namespace pwiz.Osprey.Core
 
         private readonly Dictionary<string, string> _pool =
             new Dictionary<string, string>(StringComparer.Ordinal);
+        // One array per distinct list of pooled strings, for InternToArray; released by Freeze.
+        private Dictionary<string[], string[]> _arrays;
+        // One array per distinct list of modifications, for InternModifications; released by Freeze.
+        private Dictionary<Modification[], Modification[]> _modificationLists;
         private long _totalRefs;
         private long _frozenMisses;
         private bool _frozen;
@@ -134,6 +139,8 @@ namespace pwiz.Osprey.Core
         public void Freeze()
         {
             _frozen = true;
+            _arrays = null;
+            _modificationLists = null;
         }
 
         /// <summary>Whether <see cref="Freeze"/> has been called.</summary>
@@ -147,21 +154,77 @@ namespace pwiz.Osprey.Core
         public long FrozenMisses { get { return Interlocked.Read(ref _frozenMisses); } }
 
         /// <summary>
-        /// Intern every element of <paramref name="items"/> and return them as a
-        /// fresh array (null / empty -&gt; the shared empty array), preserving
+        /// Intern every element of <paramref name="items"/> and return them as an
+        /// array (null / empty -&gt; the shared empty array), preserving
         /// enumeration order. The array-backed form (rather than a <c>List</c>)
         /// drops the per-list growth slack, matching how the loaders and decoy
         /// generator fill <c>LibraryEntry</c> members. Values other than string
         /// identity are unchanged, so output stays byte-identical.
+        ///
+        /// <para>The array is SHARED: a second call with the same strings in the same order
+        /// returns the first call's array, so the many peptides of one protein hold one
+        /// accession list between them instead of one each. A caller must therefore never
+        /// write to the array it gets back. A frozen pool returns an array of its own.</para>
         /// </summary>
         public string[] InternToArray(ICollection<string> items)
         {
-            if (items == null || items.Count == 0)
+            return items == null ? Array.Empty<string>() : InternToArray(items, items.Count);
+        }
+
+        /// <summary><see cref="InternToArray(ICollection{string})"/> for a read-only list.</summary>
+        public string[] InternListToArray(IReadOnlyList<string> items)
+        {
+            return items == null ? Array.Empty<string>() : InternToArray(items, items.Count);
+        }
+
+        private string[] InternToArray(IEnumerable<string> items, int count)
+        {
+            if (count == 0)
                 return Array.Empty<string>();
-            var result = new string[items.Count];
+            var result = new string[count];
             int i = 0;
             foreach (var s in items)
                 result[i++] = Intern(s);
+            if (_frozen)
+                return result;
+            if (_arrays == null)
+                _arrays = new Dictionary<string[], string[]>(PooledArrayComparer.INSTANCE);
+            if (_arrays.TryGetValue(result, out var shared))
+                return shared;
+            _arrays.Add(result, result);
+            return result;
+        }
+
+        /// <summary>
+        /// Intern each modification's <see cref="Modification.Name"/>, in place, and return
+        /// the modifications as an array (null / empty -&gt; the shared empty array). Values
+        /// other than identity are unchanged.
+        ///
+        /// <para>The array is SHARED, as <see cref="InternToArray(ICollection{string})"/>'s
+        /// is: a second list with the same position, UniMod id, mass and name at every index
+        /// gets the first one's array and its <see cref="Modification"/> objects, so the many
+        /// peptides carrying, say, one carbamidomethyl cysteine at the third residue hold one
+        /// list between them. Neither the array nor its modifications may be written to
+        /// afterwards. A frozen pool returns an array of its own.</para>
+        /// </summary>
+        public Modification[] InternModifications(IReadOnlyList<Modification> modifications)
+        {
+            if (modifications == null || modifications.Count == 0)
+                return Array.Empty<Modification>();
+            var result = modifications as Modification[] ?? new Modification[modifications.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                var m = modifications[i];
+                m.Name = Intern(m.Name);
+                result[i] = m;
+            }
+            if (_frozen)
+                return result;
+            if (_modificationLists == null)
+                _modificationLists = new Dictionary<Modification[], Modification[]>(ModificationListComparer.INSTANCE);
+            if (_modificationLists.TryGetValue(result, out var shared))
+                return shared;
+            _modificationLists.Add(result, result);
             return result;
         }
 
@@ -208,6 +271,79 @@ namespace pwiz.Osprey.Core
             long collapsed = _totalRefs - _pool.Count;
             double pct = _totalRefs > 0 ? 100.0 * collapsed / _totalRefs : 0.0;
             logInfo(string.Format(format, _pool.Count, _totalRefs, pct));
+        }
+
+        /// <summary>
+        /// Modification lists as equal when every index has the same position, UniMod id, mass
+        /// (to the bit) and pooled name.
+        /// </summary>
+        private sealed class ModificationListComparer : IEqualityComparer<Modification[]>
+        {
+            public static readonly ModificationListComparer INSTANCE = new ModificationListComparer();
+
+            public bool Equals(Modification[] x, Modification[] y)
+            {
+                if (ReferenceEquals(x, y))
+                    return true;
+                if (x == null || y == null || x.Length != y.Length)
+                    return false;
+                for (int i = 0; i < x.Length; i++)
+                {
+                    var a = x[i];
+                    var b = y[i];
+                    if (a.Position != b.Position || a.UnimodId != b.UnimodId ||
+                        BitConverter.DoubleToInt64Bits(a.MassDelta) != BitConverter.DoubleToInt64Bits(b.MassDelta) ||
+                        !ReferenceEquals(a.Name, b.Name))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            public int GetHashCode(Modification[] list)
+            {
+                var hash = new HashCode();
+                foreach (var m in list)
+                {
+                    hash.Add(m.Position);
+                    hash.Add(m.UnimodId);
+                    hash.Add(BitConverter.DoubleToInt64Bits(m.MassDelta));
+                }
+                return hash.ToHashCode();
+            }
+        }
+
+        /// <summary>
+        /// Arrays of pooled strings as equal when they hold the same instances in the same
+        /// order. Pooled strings with equal values are one instance, so this is equality of
+        /// the lists by value without comparing a character.
+        /// </summary>
+        private sealed class PooledArrayComparer : IEqualityComparer<string[]>
+        {
+            public static readonly PooledArrayComparer INSTANCE = new PooledArrayComparer();
+
+            public bool Equals(string[] x, string[] y)
+            {
+                if (ReferenceEquals(x, y))
+                    return true;
+                if (x == null || y == null || x.Length != y.Length)
+                    return false;
+                for (int i = 0; i < x.Length; i++)
+                {
+                    if (!ReferenceEquals(x[i], y[i]))
+                        return false;
+                }
+                return true;
+            }
+
+            public int GetHashCode(string[] array)
+            {
+                var hash = new HashCode();
+                foreach (var s in array)
+                    hash.Add(RuntimeHelpers.GetHashCode(s));
+                return hash.ToHashCode();
+            }
         }
     }
 }

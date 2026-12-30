@@ -74,7 +74,7 @@ namespace pwiz.Osprey.Core
         /// The full informational version stamped by the build:
         /// <c>YEAR.ORDINAL.BRANCH.DOY-&lt;shorthash&gt;[-dirty]</c>. Mirrors the
         /// Skyline <c>AssemblyInformationalVersion</c> scheme (see
-        /// pwiz_tools/Skyline/Util/Install.cs) so a binary is always traceable to
+        /// pwiz_tools/Skyline/SkylineCore/Model/Util/Install.cs) so a binary is always traceable to
         /// its source commit -- the defect that made a build-vs-build FDRBench
         /// attribution impossible. The hash is
         /// stamped on every build path by pwiz_tools/Osprey/Directory.Build.targets;

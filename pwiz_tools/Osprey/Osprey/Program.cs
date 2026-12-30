@@ -76,15 +76,40 @@ namespace pwiz.Osprey
             // expects UTF-8, as in "--help html > help.html") arrives as '?' or mojibake. As in
             // SkylineCmd's EncodingManager, switch the console to UTF-8 for the run and put it back.
             Encoding startEncoding = UsesTranslatedText(args) ? SwitchConsoleEncoding(new UTF8Encoding(false)) : null;
+            _updateNotice = OspreyUpdate.BeginNotice();
             try
             {
-                return RunCommand(args, new CommandStatusWriter(Console.Error));
+                int exitCode = RunCommand(args, new CommandStatusWriter(Console.Error));
+                WriteUpdateNotice();
+                return exitCode;
             }
             finally
             {
                 if (startEncoding != null)
                     SwitchConsoleEncoding(startEncoding);
             }
+        }
+
+        // What to write the notice of a newer version with: for a released copy run at a
+        // terminal from Main, so never for a script, a cluster job or an in-process test
+        private static CommandLineUpdate _updateNotice;
+
+        /// <summary>
+        /// Writes the notice of a newer version, when there is one to give, last of all so
+        /// that it is what the user is left looking at. To the error stream itself, not the
+        /// run's log: it is about the program, not the run.
+        /// </summary>
+        internal static void WriteUpdateNotice()
+        {
+            try
+            {
+                _updateNotice?.WriteNotice(Console.Error);
+            }
+            catch (Exception)
+            {
+                // Telling of a newer version is a courtesy that must never cost a run
+            }
+            _updateNotice = null;
         }
 
         /// <summary>
@@ -142,7 +167,6 @@ namespace pwiz.Osprey
             // One command line is one run, however many a test runs in this process: nothing
             // keyed by library entry id may carry over, since the next run's library reuses them.
             FdrScoresSidecar.BeginRun();
-            FragmentMath.ClearTop6MzCache();
             // Before anything is written, so every line - a parse error included - is in the
             // requested culture. A test runs a command line in process, so the scope also puts
             // the caller's culture back.
@@ -288,6 +312,19 @@ namespace pwiz.Osprey
                 try
                 {
                     config = OspreyCommandArgs.ParseArgs(args, out librarySettings);
+                    // A command about a newer version of Osprey is the whole command line, and
+                    // refused beside other arguments rather than run without them
+                    if (config.UpdateCommand.HasValue)
+                    {
+                        if (config.UpdateCommandNotAlone != null)
+                        {
+                            CommandLineUpdate.WriteNotAlone(_out, config.UpdateCommandNotAlone, config.UpdateCommandOtherArguments);
+                            return EXIT_CODE_FAILURE_TO_START;
+                        }
+                        // What it says is the answer, so no notice of the same thing after it
+                        _updateNotice = null;
+                        return OspreyUpdate.RunCommand(config.UpdateCommand.Value, _out);
+                    }
                     // --install-cuda-runtime is a command of its own: the download, then exit, with
                     // no inputs, no output and no search to validate - but with --log-file honoured,
                     // since a cluster's login node keeps the record there.
@@ -636,6 +673,9 @@ namespace pwiz.Osprey
                 // Always printed, on or off: the default changed, so a log that did not name it could
                 // not tell which first pass trained, and a warm resume skips the stage that would.
                 LogInfo(OspreyEnvironment.DescribeProteinBest(config));
+                string proteinBonus = OspreyEnvironment.DescribeProteinBonus(config);
+                if (proteinBonus != null)
+                    LogInfo(proteinBonus);
                 // OSPREY_FDR_MODEL: abort on an unrecognized value, do not fall back. A run that
                 // asked for trees and trained the linear SVM is the #4491 defect, and its output
                 // reads exactly like a tree result. The classifier is named only when it is the
@@ -1106,6 +1146,13 @@ namespace pwiz.Osprey
             string buildErr = LibraryBuildError(config);
             if (buildErr != null)
                 return buildErr;
+            // Checked before the one command stages its search, which then reads the decoys its
+            // own build predicted (with this method).
+            if (config.DecoyMethodGiven && config.LibrarySuppliesDecoys)
+            {
+                return string.Format(OspreyResources.Program_ValidateArgs__0__does_not_apply_with__1___the_library_supplies_the_decoys_,
+                    OspreyCommandArgs.ARG_DECOY_METHOD.ArgumentText, OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY.ArgumentText);
+            }
             if (config.PrintTaskFiles && config.SelectedTask == null && config.LibraryBuild.Phase == null)
             {
                 return string.Format(OspreyResources.Program_LibraryBuildError__0__needs__1__,
@@ -1161,6 +1208,9 @@ namespace pwiz.Osprey
             string proteinBestErr = OspreyEnvironment.ValidateProteinBestSettings(config);
             if (proteinBestErr != null)
                 return proteinBestErr;
+            string proteinBonusErr = OspreyEnvironment.ValidateProteinBonusSettings(config);
+            if (proteinBonusErr != null)
+                return proteinBonusErr;
 
             // Every run is keyed on its input STEM - the per-file artifacts are
             // <stem>.<suffix>, and every per-run map in the pipeline is keyed the same way -

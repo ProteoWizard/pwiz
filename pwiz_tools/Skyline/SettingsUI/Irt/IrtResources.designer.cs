@@ -598,6 +598,15 @@ namespace pwiz.Skyline.SettingsUI.Irt {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Failed to save the iRT database {0}..
+        /// </summary>
+        public static string EditIrtCalcDlg_OkDialog_Failed_to_save_the_iRT_database__0__ {
+            get {
+                return ResourceManager.GetString("EditIrtCalcDlg_OkDialog_Failed_to_save_the_iRT_database__0__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Failure updating peptides in the iRT database. The database may be out of synch..
         /// </summary>
         public static string EditIrtCalcDlg_OkDialog_Failure_updating_peptides_in_the_iRT_database___The_database_may_be_out_of_synch_ {

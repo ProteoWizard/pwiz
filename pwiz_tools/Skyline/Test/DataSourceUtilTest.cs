@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
@@ -48,6 +49,17 @@ namespace pwiz.SkylineTest
         {
             TestContext.EnsureTestResultsDir();
             var root = Path.Combine(TestContext.GetTestResultsPath(), @"Prefetch");
+            Directory.CreateDirectory(root);
+
+            // Other operating systems always share the page cache between handles
+            var sharesPageCache = !OperatingSystem.IsWindows() || Kernel32.SharesPageCache(root);
+            if (OperatingSystem.IsWindows() && !sharesPageCache)
+            {
+                // If "SharesPageCache" is false for the test folder, make sure it's because we are on a network drive
+                Assert.AreEqual(DriveType.Network, GetDriveType(root), @"{0} should be a network drive because it does not share page cache", root);
+                // Make sure that SharesPageCache is true for at least some folder on the computer
+                Assert.IsTrue(Kernel32.SharesPageCache(Environment.SystemDirectory), @"The system folder {0} should share page cache", Environment.SystemDirectory);
+            }
 
             // A single file, beside a partial cache and an archive named for it and larger than it,
             // as when the document is saved in the same folder as the data
@@ -147,12 +159,14 @@ namespace pwiz.SkylineTest
             {
                 Assert.IsNotNull(prefetcher);
                 var waitStart = DateTime.UtcNow;
-                while (prefetcher.BytesRead == 0)
+                while (sharesPageCache && prefetcher.BytesRead == 0)
                 {
                     Assert.IsTrue(DateTime.UtcNow - waitStart < TimeSpan.FromSeconds(10),
                         @"The prefetch read nothing");
                     Thread.Sleep(10);
                 }
+                if (!sharesPageCache)
+                    Assert.AreEqual(0, prefetcher.BytesRead, @"The prefetcher should read zero bytes because the page cache is not shared");
             }
             // Any handle still open, whatever it shares, makes an exclusive open fail
             using (new FileStream(largeRaw, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -171,6 +185,15 @@ namespace pwiz.SkylineTest
         {
             AssertEx.AreEqualDeep(expectedPaths.Select(Path.GetFullPath).ToArray(),
                 RawFilePrefetcher.GetPrefetchFilePaths(dataPath, centroidedMs1, centroidedMs2), dataPath);
+        }
+
+        private static DriveType GetDriveType(string path)
+        {
+            var fullPath = Path.GetFullPath(path);
+            // A UNC path is a network share with no drive letter, and DriveInfo cannot be created for it
+            if (new Uri(fullPath).IsUnc)
+                return DriveType.Network;
+            return new DriveInfo(Path.GetPathRoot(fullPath)).DriveType;
         }
 
         private static string CreateSizedFile(string path, long length)

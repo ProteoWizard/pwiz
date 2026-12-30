@@ -31,9 +31,9 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestTutorial
@@ -44,6 +44,11 @@ namespace pwiz.SkylineTestTutorial
         [TestMethod]
         public void TestSrmTutorialLegacy()
         {
+            // The data is SCIEX's, with no mzML copy of it, so there is nothing to test when the
+            // SCIEX reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
+
             //Set true to look at tutorial screenshots
             //IsPauseForScreenShots = true;
             TestFilesZipPaths = new[]

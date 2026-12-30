@@ -74,6 +74,21 @@ public class ConverterTests
         return path;
     }
 
+    /// <summary>
+    /// The small input with the MS2 spectrum's m/z array made undecodable, so reading that one
+    /// spectrum with its binary data throws while the others read normally. The overwrite keeps
+    /// the length, so the mzML index offsets stay valid.
+    /// </summary>
+    private string WriteMzmlInputWithUnreadableSpectrum()
+    {
+        string path = WriteSmallMzmlInput();
+        string mzml = File.ReadAllText(path);
+        int binary = mzml.IndexOf("<binary>", mzml.IndexOf("id=\"scan=2\"", StringComparison.Ordinal), StringComparison.Ordinal)
+                     + "<binary>".Length;
+        File.WriteAllText(path, string.Concat(mzml.AsSpan(0, binary), "!!!!", mzml.AsSpan(binary + 4)));
+        return path;
+    }
+
     // ---- end-to-end cases ----
 
     [TestMethod]
@@ -203,6 +218,59 @@ public class ConverterTests
             Assert.IsTrue(isOn, $"ReaderConfig.{name} was not set from the command line");
             Assert.IsFalse(isOff, $"ReaderConfig.{name} defaults to true");
         }
+    }
+
+    /// <summary>
+    /// --continueOnError from the command line reaches the writer: the unreadable spectrum is
+    /// skipped and logged and the rest is written. Without it the file fails with the hint to
+    /// re-run with the flag.
+    /// </summary>
+    [TestMethod]
+    public void Run_ContinueOnErrorFromCommandLine_SkipsUnreadableSpectrum()
+    {
+        string input = WriteMzmlInputWithUnreadableSpectrum();
+        string outDir = Path.Combine(_tempDir, "out");
+        string output = Path.Combine(outDir, "input.mzML");
+
+        var log = new StringWriter();
+        int converted = new Converter(ArgParser.Parse(new[] { input, "-o", outDir }), log).Run();
+        Assert.AreEqual(0, converted);
+        Assert.IsFalse(File.Exists(output));
+        StringAssert.Contains(log.ToString(), "re-run with --continueOnError", StringComparison.Ordinal);
+
+        // The writers report each skip on stderr, which is msconvert's log.
+        log = new StringWriter();
+        var stderr = new StringWriter();
+        var originalStderr = Console.Error;
+        Console.SetError(stderr);
+        try
+        {
+            converted = new Converter(ArgParser.Parse(new[] { input, "-o", outDir, "--continueOnError" }), log).Run();
+        }
+        finally
+        {
+            Console.SetError(originalStderr);
+        }
+        Assert.AreEqual(1, converted, log.ToString());
+        StringAssert.Contains(stderr.ToString(), "Skipping spectrum 1 \"scan=2\"", StringComparison.Ordinal);
+        var written = new MzmlReader().Read(File.ReadAllText(output));
+        Assert.AreEqual(1, written.Run.SpectrumList!.Count);
+        Assert.AreEqual("scan=1", written.Run.SpectrumList.SpectrumIdentity(0).Id);
+    }
+
+    /// <summary>A file that fails does not stop the files after it, with or without --continueOnError.</summary>
+    [TestMethod]
+    public void Run_FailedInput_DoesNotStopLaterInputs()
+    {
+        string input = WriteSmallMzmlInput();
+        string outDir = Path.Combine(_tempDir, "out");
+
+        var log = new StringWriter();
+        int converted = new Converter(ArgParser.Parse(new[] { Path.Combine(_tempDir, "does-not-exist.mzML"), input, "-o", outDir }), log).Run();
+
+        Assert.AreEqual(1, converted, log.ToString());
+        StringAssert.Contains(log.ToString(), "error converting", StringComparison.Ordinal);
+        Assert.IsTrue(File.Exists(Path.Combine(outDir, "input.mzML")));
     }
 
     [TestMethod]

@@ -249,7 +249,8 @@ namespace ToolServiceTestHarness
             pipe.ReadMode = PipeTransmissionMode.Message;
 
             var request = new { jsonrpc = JsonToolConstants.JSONRPC_VERSION, method, @params = args, id = 1 };
-            byte[] requestBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, _snakeCaseOptions));
+            // One line of compact JSON and the newline that ends it, as every client sends
+            byte[] requestBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, _snakeCaseOptions) + "\n");
             pipe.Write(requestBytes, 0, requestBytes.Length);
             pipe.Flush();
             pipe.WaitForPipeDrain();

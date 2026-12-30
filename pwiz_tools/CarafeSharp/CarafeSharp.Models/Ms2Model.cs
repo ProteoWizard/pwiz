@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on Carafe (https://github.com/maccoss/carafe) src/main/resources/py/v2/models.py
  *   (pDeepModel), itself extracted from AlphaPeptDeep (https://github.com/MannLabs/alphapeptdeep),
@@ -217,12 +218,7 @@ namespace pwiz.CarafeSharp.Models
             {
                 var raw = Forward(batch).cpu();
                 long count = raw.shape[0];
-                // peptdeep: divide each precursor by its maximum over all 8 columns (1 when that
-                // maximum is not positive), then zero everything below 1e-4, negatives included.
-                var apex = raw.reshape(count, -1).amax(new long[] { 1 });
-                apex = apex.masked_fill(apex <= 0, 1);
-                var normalized = raw / apex.view(count, 1, 1);
-                normalized = normalized.masked_fill(normalized < PeptdeepConstants.MIN_INTENSITY, 0);
+                var normalized = NormalizeIntensities(raw);
                 float[] flat = normalized.contiguous().data<float>().ToArray();
                 int perPrecursor = (int)(flat.Length / count);
                 var result = new float[count][];
@@ -233,6 +229,21 @@ namespace pwiz.CarafeSharp.Models
                 }
                 return result;
             }
+        }
+
+        // Normalize each precursor over all fragment types. The caller owns the tensor dispose scope.
+        internal static Tensor NormalizeIntensities(Tensor raw)
+        {
+            // Scalars are not tracked by NewDisposeScope. Keep them alive through both the
+            // comparison and masked_fill calls (dotnet/TorchSharp#1583).
+            using Scalar zero = 0;
+            using Scalar one = 1;
+            using Scalar threshold = PeptdeepConstants.MIN_INTENSITY;
+            long count = raw.shape[0];
+            var apex = raw.reshape(count, -1).amax(new long[] { 1 });
+            apex = apex.masked_fill(apex <= zero, one);
+            var normalized = raw / apex.view(count, 1, 1);
+            return normalized.masked_fill(normalized < threshold, zero);
         }
     }
 }

@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Globalization;
 using pwiz.Osprey.Core;
 
@@ -35,9 +36,10 @@ namespace pwiz.Osprey.IO
         private readonly int[] _fdrIndices;
         private readonly bool[] _recorded;
         private readonly bool[] _computed;
+        private readonly int[] _vectorSlots;    // Per PIN feature, its slot in a scored row's vector, or -1
 
         internal PinFeatureSelection(ResolutionMode mode, OspreyFeatureSet? featureSetGiven, bool[] masked,
-            int[] fdrIndices, bool[] recorded, bool[] computed)
+            int[] fdrIndices, bool[] recorded, bool[] computed, int[] vectorSlots = null)
         {
             Mode = mode;
             FeatureSetGiven = featureSetGiven;
@@ -45,6 +47,18 @@ namespace pwiz.Osprey.IO
             _fdrIndices = fdrIndices;
             _recorded = recorded;
             _computed = computed;
+            _vectorSlots = vectorSlots ?? PinFeatureMask.VectorSlots(recorded);
+            int vectorLength = 0;
+            for (int f = 0; f < recorded.Length; f++)
+            {
+                if (_vectorSlots[f] >= 0)
+                    vectorLength++;
+            }
+            bool rowsAreFdrVectors = vectorLength == fdrIndices.Length;
+            for (int i = 0; i < fdrIndices.Length && rowsAreFdrVectors; i++)
+                rowsAreFdrVectors = _vectorSlots[fdrIndices[i]] == i;
+            VectorLength = vectorLength;
+            RowsAreFdrVectors = rowsAreFdrVectors;
         }
 
         /// <summary>The resolution of the search.</summary>
@@ -107,7 +121,8 @@ namespace pwiz.Osprey.IO
         {
             var recorded = new bool[_recorded.Length];
             recorded[0] = true;
-            return new PinFeatureSelection(Mode, FeatureSetGiven, _masked, _fdrIndices, recorded, _computed);
+            // The rows it writes were scored under this selection, so their vectors keep its layout
+            return new PinFeatureSelection(Mode, FeatureSetGiven, _masked, _fdrIndices, recorded, _computed, _vectorSlots);
         }
 
         /// <summary>
@@ -126,6 +141,50 @@ namespace pwiz.Osprey.IO
         public bool[] ComputedFeatureFlags()
         {
             return (bool[])_computed.Clone();
+        }
+
+        /// <summary>
+        /// The length of a scored row's feature vector (<c>FdrEntry.Features</c>): one slot for each
+        /// feature the scores parquet records, in PIN order, and none for the rest. A row holds
+        /// what is written and read back, not a zero for every feature there is: at 4.4 million
+        /// rows a file, the 39 features the default set leaves out were 1.4 GB of zeros.
+        /// </summary>
+        public int VectorLength { get; }
+
+        /// <summary>
+        /// True when a scored row's feature vector is already the FDR classifier's vector: every
+        /// recorded feature is one the classifier uses, so a row can be handed to it as it is.
+        /// </summary>
+        public bool RowsAreFdrVectors { get; }
+
+        /// <summary>
+        /// A copy of each PIN feature's slot in a scored row's feature vector, -1 for a feature
+        /// the vector does not hold, for the scorer, which cannot see this class.
+        /// </summary>
+        public int[] VectorSlots()
+        {
+            return (int[])_vectorSlots.Clone();
+        }
+
+        /// <summary>
+        /// Where each PIN feature sits in <paramref name="vector"/>, by PIN index, -1 for a feature
+        /// it does not hold: this selection's layout, for a vector of <see cref="VectorLength"/>.
+        /// Null for a null vector, which is a row with no features (a stub, a row not re-scored)
+        /// and for the caller to handle. A vector of any other length was not scored under this
+        /// selection and throws: read as no features it would be written, trained on or skipped
+        /// as zeros, and a row holding every feature belongs to a search that records every
+        /// feature. The array is shared: read it, do not write to it.
+        /// </summary>
+        public int[] SlotsOf(FeatureRow vector)
+        {
+            if (vector == null)
+                return null;
+            if (vector.Length == VectorLength)
+                return _vectorSlots;
+            // Exception text for internal diagnostics, not displayed to user
+            throw new ArgumentException(string.Format(
+                @"A feature vector of {0} values is not a scored row of this search, which holds {1}.",
+                vector.Length, VectorLength), nameof(vector));
         }
 
         /// <summary>

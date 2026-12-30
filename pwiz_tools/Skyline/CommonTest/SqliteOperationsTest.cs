@@ -16,7 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Database;
 using pwiz.SkylineTestUtil;
@@ -29,7 +29,7 @@ namespace CommonTest
         [TestMethod]
         public void TestTableExists()
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
             {
                 DataSource = ":memory:"
             }.ToString()))

@@ -28,7 +28,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI
 {
@@ -42,7 +42,7 @@ namespace pwiz.Skyline.FileUI
         public ChooseSchedulingReplicatesDlg(SkylineWindow skylineWindow)
         {
             InitializeComponent();
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             SkylineWindow = skylineWindow;
             double windowLength = SkylineWindow.Document.Settings.TransitionSettings.FullScan.RetentionTimeFilterLength;
             labelInstructions.Text = string.Format(labelInstructions.Text, windowLength);

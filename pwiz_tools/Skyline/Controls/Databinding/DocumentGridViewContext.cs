@@ -117,19 +117,7 @@ namespace pwiz.Skyline.Controls.Databinding
             {
                 return new SkylineDocNode[0];
             }
-            var bindingSource = dataGridView.DataSource as BindingListSource;
-            if (null == bindingSource)
-            {
-                return new SkylineDocNode[0];
-            }
-            var selectedRows = dataGridView.SelectedRows.Cast<DataGridViewRow>()
-                .Select(row => (RowItem) bindingSource[row.Index]).ToArray();
-            if (!selectedRows.Any() && bindingSource.Current is RowItem rowItem)
-            {
-                selectedRows = new[] {rowItem};
-            }
-
-            return selectedRows.Select(row => row.Value).OfType<SkylineDocNode>();
+            return dataGridView.GetSelectedRowItems().Select(row => row.Value).OfType<SkylineDocNode>();
         }
 
         /// <summary>

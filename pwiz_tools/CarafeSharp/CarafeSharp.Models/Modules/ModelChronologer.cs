@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on Chronologer (https://github.com/searlelab/chronologer) src/chronologer/model.py and
  *   src/chronologer/chronologer_utils/core_layers.py, Apache-2.0
@@ -24,6 +25,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using TorchSharp;
 using TorchSharp.Modules;
 using TorchSharp.Utils;
 using static TorchSharp.torch;
@@ -135,7 +137,8 @@ namespace pwiz.CarafeSharp.Models.Modules
 
         public override Tensor forward(Tensor x)
         {
-            return _activate.call(_processBlocks.call(x) + x);
+            using Scalar alpha = 1;
+            return _activate.call(_processBlocks.call(x).add(x, alpha));
         }
 
         private static Sequential ResnetUnit(int channels, int kernel, int dilation)

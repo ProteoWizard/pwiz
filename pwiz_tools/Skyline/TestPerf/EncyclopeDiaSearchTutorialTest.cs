@@ -30,12 +30,12 @@ using pwiz.SkylineTestUtil;
 using System.Drawing;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Util;
 using System;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.ToolsUI;
 
 namespace TestPerf
@@ -150,7 +150,7 @@ namespace TestPerf
 
         private void RunTest()
         {
-            if (Program.UseOriginalURLs && !HasKoinaServer())
+            if (ProgramContext.UseOriginalURLs && !HasKoinaServer())
             {
                 Console.Error.WriteLine($"NOTE: skipping {TestContext.TestName} because Koina is not configured");
                 return;
@@ -216,7 +216,7 @@ namespace TestPerf
 
             string workingDir = TestFilesDir.FullPath;
 
-            if (!Program.UseOriginalURLs)
+            if (!ProgramContext.UseOriginalURLs)
                 FileEx.HardLinkOrCopyFile(persistentBlibFilepath, tempBlibFilepath);
 
             RunUI(searchDlg.NextPage); // now on Koina settings
@@ -306,7 +306,7 @@ namespace TestPerf
             // starts on chromatogram page because we're using existing library
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.chromatograms_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.chromatograms_page);
                 //importPeptideSearchDlg.ClickNextButton();
             });
 
@@ -319,7 +319,7 @@ namespace TestPerf
             {
                 // modifications page is skipped 
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.transition_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
                 importPeptideSearchDlg.TransitionSettingsControl.MinIonCount = 3;
                 importPeptideSearchDlg.TransitionSettingsControl.IonCount = 5;
                 importPeptideSearchDlg.TransitionSettingsControl.IonMatchTolerance = 0.005;
@@ -331,7 +331,7 @@ namespace TestPerf
                 }
                 importPeptideSearchDlg.ClickNextButton();
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.full_scan_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
 
                 importPeptideSearchDlg.FullScanSettingsControl.SetRetentionTimeFilter(RetentionTimeFilterType.ms2_ids, 2);
                 if (_analysisValues.IsWholeProteome)
@@ -341,7 +341,7 @@ namespace TestPerf
                 }
                 importPeptideSearchDlg.ClickNextButton();
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
             });
 

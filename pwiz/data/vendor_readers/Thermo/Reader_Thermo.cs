@@ -35,6 +35,13 @@ public sealed class Reader_Thermo : IReader
     public string TypeName => "Thermo RAW";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Thermo_RAW_format;
 
     /// <inheritdoc/>

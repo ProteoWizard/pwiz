@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace pwiz.Common.PeakFinding
 {
@@ -140,34 +141,34 @@ namespace pwiz.Common.PeakFinding
             weights = newWeights;
         }
 
-        public List<float> SmoothVect(IList<float> rawVector)
+        public float[] SmoothVect(float[] rawVector)
         {
-            if (rawVector.Count <= half_window_size*2 + 1)
+            int halfWindowSize = half_window_size;
+            if (rawVector.Length <= halfWindowSize*2 + 1)
             {
-                return new List<float>(rawVector);
+                return (float[]) rawVector.Clone();
             }
-            var out_vec = new List<float>(new float[rawVector.Count]);
-                for (int i = 0; i < half_window_size; i++)
+            var out_vec = new float[rawVector.Length];
+            for (int i = 0; i < halfWindowSize; i++)
+            {
+                out_vec[i] = rawVector[i];
+            }
+            for (int i = rawVector.Length - halfWindowSize; i < rawVector.Length; i++)
+            {
+                out_vec[i] = rawVector[i];
+            }
+            /* we assume the weights are normalized */
+            var weightSpan = CollectionsMarshal.AsSpan(weights);
+            for (int i = halfWindowSize; i < rawVector.Length - halfWindowSize; i++)
+            {
+                var window = rawVector.AsSpan(i - halfWindowSize, weightSpan.Length);
+                double t = 0.0;
+                for (int offset = 0; offset < weightSpan.Length; offset++)
                 {
-                    out_vec[i] = rawVector[i];
+                    t += window[offset]*weightSpan[offset];
                 }
-                for (int i = rawVector.Count - half_window_size; i < rawVector.Count; i++)
-                {
-                    out_vec[i] = rawVector[i];
-                }
-                /* we assume the weights are normalized */
-                for (int i = half_window_size;
-                    i < rawVector.Count - half_window_size;
-                    i++)
-                {
-                    double t = 0.0;
-                    for (int offset = 0; offset < weights.Count; offset++)
-                    {
-                        int raw_idx = i - half_window_size + offset;
-                        t += rawVector[raw_idx]*weights[offset];
-                    }
-                    out_vec[i] = (float) t;
-                }
+                out_vec[i] = (float) t;
+            }
             return out_vec;
         }
     }

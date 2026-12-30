@@ -24,7 +24,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using Type = System.Type;
 
 namespace pwiz.Skyline.SettingsUI
@@ -65,12 +65,12 @@ namespace pwiz.Skyline.SettingsUI
         /// <summary>
         /// Handles "peptide" -> "molecule" translation as required by current UI mode
         /// </summary>
-        protected Helpers.ModeUIAwareFormHelper ModeUIHelper
+        protected ModeUIHelpers.ModeUIAwareFormHelper ModeUIHelper
         {
             get
             {
                 var formex = MessageParent as FormEx;
-                return formex?.GetModeUIHelper() ?? Helpers.ModeUIAwareFormHelper.DEFAULT;
+                return formex?.GetModeUIHelper() ?? ModeUIHelpers.ModeUIAwareFormHelper.DEFAULT;
             }
         }
 
@@ -102,7 +102,7 @@ namespace pwiz.Skyline.SettingsUI
         public bool HandleKeyDown(Keys keys, bool controlDown = false)
         {
             // Handle delete keys for single cell
-            if (_gridView.SelectedRows.Count == 0 && (keys == Keys.Delete || keys == Keys.Back))
+            if (_gridView.Rows.GetRowCount(DataGridViewElementStates.Selected) == 0 && (keys == Keys.Delete || keys == Keys.Back))
             {
                 var cell = _gridView.CurrentCell;
                 if (cell == null || cell.ReadOnly)
@@ -248,6 +248,21 @@ namespace pwiz.Skyline.SettingsUI
         public int RowCount
         {
             get { return _gridView.Rows.Count; }
+        }
+
+        /// <summary>
+        /// Number of distinct row objects behind the grid's rows. A bound grid normally shares one
+        /// row object among many rows, but a row added through its own ItemAdded notification gets
+        /// a row object and cells of its own, and each of those cells registers with the WinForms
+        /// keyboard tooltip tracking, which makes every later garbage collection slower.
+        /// </summary>
+        public int DistinctRowObjectCount
+        {
+            get
+            {
+                var rows = _gridView.Rows;
+                return Enumerable.Range(0, rows.Count).Select(i => rows.SharedRow(i)).Distinct().Count();
+            }
         }
 
         public int VisibleColumnCount

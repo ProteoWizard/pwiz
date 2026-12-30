@@ -199,6 +199,10 @@ namespace pwiz.Osprey.Test
             var afterCacheOff = Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_OFF, OspreyCommandArgs.ARG_PERF_STATS);
             Assert.IsFalse(afterCacheOff.SpectraCache);
             Assert.IsTrue(afterCacheOff.PerfStats);
+            // No spectra cache is written unless asked for.
+            Assert.IsFalse(Parse().SpectraCache);
+            Assert.AreEqual(OspreyArgNames.VALUE_OFF, OspreyCommandArgs.ARG_SPECTRA_CACHE.DefaultValue());
+            Assert.IsTrue(Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_ON).SpectraCache);
 
             // FDR + protein inference, including warn-and-default enums.
             // A number renders the way Osprey parses it - invariant culture, see the static
@@ -218,7 +222,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(FdrLevel.Precursor, Parse(OspreyCommandArgs.ARG_FDR_LEVEL, @"bogus").FdrLevel);     // warn -> default unchanged
             Assert.AreEqual(SharedPeptideMode.Razor, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES + @"razor").SharedPeptides);
             Assert.AreEqual(SharedPeptideMode.All, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES, @"bogus").SharedPeptides); // warn -> default
-            // --protein-boost: best and off are its values. Absent, the resolution chooses (best
+            // --protein-boost: best, bonus and off are its values. Absent, the resolution chooses (best
             // at both resolutions), so it declares no single default and is the legacy off until
             // a resolution is applied; given, it stands whatever the resolution. The classifier
             // follows the resolution the same way when OSPREY_FDR_MODEL is unset.
@@ -230,6 +234,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(ProteinBoost.best, Parse(hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.best, Parse(unitArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", unitArg).ProteinBoost);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(hramArg), null).FdrClassifier);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(unitArg), null).FdrClassifier);
@@ -253,6 +258,35 @@ namespace pwiz.Osprey.Test
             // The removed protein-compact second pass took its value with it.
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + @"compact");
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + OspreyArgNames.VALUE_ON);
+            // --protein-bonus: how strongly bonus boosts, 1-10, default 6 (weight 0.005 per step); the
+            // bounds are the measured range, so a value outside them is a usage error, not a clamp.
+            Assert.AreEqual(OspreyConfig.PROTEIN_BONUS_DEFAULT_LEVEL, io.ProteinBonusLevel);
+            Assert.IsFalse(io.ProteinBonusLevelGiven);
+            var bonus8 = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8);
+            Assert.AreEqual(8, bonus8.ProteinBonusLevel);
+            Assert.IsTrue(bonus8.ProteinBonusLevelGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonus8));
+            // Given alone, --protein-bonus implies bonus, which the resolution's default does not replace;
+            // an explicit --protein-boost stands in either order, and Program refuses best or off at startup.
+            var bonusAlone = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            Assert.AreEqual(ProteinBoost.bonus, bonusAlone.ProteinBoost);
+            Assert.IsFalse(bonusAlone.ProteinBoostGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonusAlone));
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, unitArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8).ProteinBoost);
+            var bestThenBonus = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"best", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            var bonusThenOff = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg);
+            Assert.AreEqual(ProteinBoost.best, bestThenBonus.ProteinBoost);
+            Assert.AreEqual(ProteinBoost.off, bonusThenOff.ProteinBoost);
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bestThenBonus),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.best.ToString()));
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonusThenOff),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.off.ToString()));
+            Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonusAlone));
+            Assert.AreEqual(1, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 1).ProteinBonusLevel);
+            Assert.AreEqual(10, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 10).ProteinBonusLevel);
+            foreach (string bad in new[] { @"0", @"11", @"0.03", @"high" })
+                Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, bad), bad);
 
             // FDRBench: --fdrbench records the path, --fdrbench-per-run is a flat flag,
             // --fdrbench-pass selects the pass(es) as a bitmask (default 2; 1, 2, or both;
@@ -266,7 +300,18 @@ namespace pwiz.Osprey.Test
                 Parse(OspreyCommandArgs.ARG_FDRBENCH_PASS + @"both").FdrBenchPass);
             Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_FDRBENCH_PASS, @"3"));
 
-            // Decoys.
+            // Decoys. --decoy-method chooses swap or reverse and records that it was given. Not
+            // given, generated decoys are swapped and a library build's predicted decoys reversed.
+            var defaultDecoys = Parse(OspreyCommandArgs.ARG_INPUT + @"a.mzML");
+            Assert.AreEqual(DecoyMethod.Swap, defaultDecoys.DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Reverse, defaultDecoys.LibraryBuildDecoyMethod);
+            Assert.IsFalse(defaultDecoys.DecoyMethodGiven);
+            var swap = Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_SWAP);
+            Assert.AreEqual(DecoyMethod.Swap, swap.DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Swap, swap.LibraryBuildDecoyMethod);
+            Assert.IsTrue(swap.DecoyMethodGiven);
+            Assert.AreEqual(DecoyMethod.Reverse, Parse(OspreyCommandArgs.ARG_DECOY_METHOD + OspreyCommandArgs.DECOY_METHOD_REVERSE).DecoyMethod);
+            Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_DECOY_METHOD, @"shuffle"));
             Assert.IsTrue(Parse(OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY).DecoysInLibrary);
             Assert.AreEqual(@"m.tsv", Parse(OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY, OspreyCommandArgs.ARG_DECOY_PAIRING_MANIFEST + @"m.tsv").DecoyPairingManifestPath);
             Assert.IsFalse(Parse(OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY).StripEntrapment);
@@ -692,6 +737,7 @@ namespace pwiz.Osprey.Test
                 OspreyArgNames.TORCH_RUNTIMES, OspreyArgNames.INSTALL_CUDA_RUNTIME, OspreyArgNames.ENTRAPMENT,
                 OspreyArgNames.ENTRAPMENT_FASTA, OspreyArgNames.ENTRAPMENT_IN_TARGETS, OspreyArgNames.TASK, OspreyArgNames.TRAINING_SEARCH,
                 OspreyArgNames.TASK_FILES, @"timestamp", @"memstamp", @"diskstamp", @"log-file", @"help", @"help-env", @"version", @"culture",
+                OspreyArgNames.CHECK_FOR_UPDATES, OspreyArgNames.UPDATE, OspreyArgNames.UPDATE_NOTICE,
                 // Developer options and outputs a user of a host's settings page has no use for
                 OspreyArgNames.DECOY_PAIRING_MANIFEST, OspreyArgNames.TRAINING_EXPORT, @"training-export-claimant-q",
                 @"training-export-xics", @"perf-stats", OspreyArgNames.KEEP_SCORES_PARQUET,
@@ -766,6 +812,25 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(@"ja", jaDocument.RootElement.GetProperty(OspreyProperties.FIELD_CULTURE).GetString());
                 Assert.AreEqual(exported.Count, jaDocument.RootElement.GetProperty(OspreyProperties.FIELD_PROPERTIES).GetArrayLength());
             }
+        }
+
+        /// <summary>
+        /// The help is laid out to the width of the terminal it is shown in, and to the
+        /// default width anywhere else or in a terminal too narrow for its tables.
+        /// </summary>
+        [TestMethod]
+        public void TestHelpWidth()
+        {
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(null));
+            Assert.AreEqual(119, OspreyCommandArgs.GetUsageWidth(120));
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(OspreyCommandArgs.MIN_USAGE_WIDTH));
+
+            const int wide = 119;
+            int MaxLineLength(string usage) => usage.Split('\n').Max(line => line.TrimEnd('\r').Length);
+            int defaultLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, OspreyCommandArgs.DEFAULT_USAGE_WIDTH));
+            int wideLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, wide));
+            Assert.IsTrue(defaultLength <= OspreyCommandArgs.DEFAULT_USAGE_WIDTH, defaultLength.ToString());
+            Assert.IsTrue(wideLength > OspreyCommandArgs.DEFAULT_USAGE_WIDTH && wideLength <= wide, wideLength.ToString());
         }
 
         [TestMethod]

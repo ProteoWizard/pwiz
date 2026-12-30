@@ -285,8 +285,17 @@ namespace pwiz.Osprey.Test
 
                 foreach (var config in new[] { tsvConfig, blibConfig })
                 {
-                    StringAssert.Contains(TaskKeys(config)[SecondPassFdrTask.TASK_NAME],
+                    var keys = TaskKeys(config);
+                    StringAssert.Contains(keys[SecondPassFdrTask.TASK_NAME],
                         @";blibout=" + BlibSpectrum.FORMAT_VERSION);
+                    // The tasks that plan reconciliation and report its boundaries key on the
+                    // reconciliation file's format version, so a new planner action reaches a
+                    // resume of the same build version; the tasks ahead of them do not.
+                    string reconTerm = @";reconfile=" + ReconciliationFile.CurrentFormatVersion.ToString(CultureInfo.InvariantCulture);
+                    StringAssert.Contains(keys[PerFileRescoreTask.TASK_NAME], reconTerm);
+                    StringAssert.Contains(keys[SecondPassFdrTask.TASK_NAME], reconTerm);
+                    Assert.IsFalse(keys[PerFileScoringTask.TASK_NAME].Contains(@";reconfile="));
+                    Assert.IsFalse(keys[FirstPassFdrTask.TASK_NAME].Contains(@";reconfile="));
                 }
             }
             finally

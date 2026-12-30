@@ -20,10 +20,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Proteome;
@@ -113,6 +113,15 @@ namespace pwiz.CarafeSharp.Test
                 @"ac249be7c8113b159eac1d9e80daf0af690ecfa828e2a5d200a950cf647a809c", @"e259ea7f20dc5452d43f1a0df7c09969534cbdf17288d07b1bda65e3866b1138"),
             new FixtureBuild(@"foreign", GUI + @" -entrapment -entrapment_db " + FOREIGN_PLACEHOLDER,
                 @"675b32e1ca27f12fe25833976605bf80da5ab6cac9a4d424cb7f1e82476ff329", @"3c8077c39011ca98308c16a45472b7f10e780f693300e54f43da34c30016550b"),
+            // Swap decoys (-swap_decoys, Osprey's --decoy-method swap) against the fork's.
+            new FixtureBuild(@"train-swap", GUI + @" -swap_decoys",
+                @"c601065d2877d06000aba3dbdfcfc540a64a8cead6db171e13a8d0196830d2f9", @"c16eef610508beaecc8ae04a899084cbe693537918f041f4963b7f811795fb62"),
+            new FixtureBuild(@"lib-swap", GUI + @" -entrapment -swap_decoys",
+                @"30e13efd81bf92d7f2698a332a526827249a95ec2db5de19b043a9cb5d18ca75", @"91d5bea00a11ed725380616d68f0f438ad538a78e67fb288c515bcba7493add0"),
+            new FixtureBuild(@"lib-nogate-swap", GUI + @" -entrapment -no_similarity_gate -swap_decoys",
+                @"07920ac4e8a9b3e03f315f37c0009c7fd80f49699091990bde11cc8af8f8a02e", @"e2f6a7c1eec05cf5a1a0dd12e6b64a6f36762ea1dac5147080a8e6fae7e00dce"),
+            new FixtureBuild(@"foreign-swap", GUI + @" -entrapment -swap_decoys -entrapment_db " + FOREIGN_PLACEHOLDER,
+                @"0e7c9cb2a0d926b9488ff6b2eae1f8eb4f6fa01f866cfc848c0d01ddfdfccf66", @"3ad3eb30cd00e4b01d06b763d3d77252be10d355e11765c954bfbf5fb05bcf70"),
             new FixtureBuild(@"foreign-r05-mz", GUI + @" -entrapment -entrapment_db " + FOREIGN_PLACEHOLDER +
                                                  @" -entrapment_ratio 0.5 -mz_filter -min_pep_mz 400 -max_pep_mz 900",
                 @"845d37260c295590d478f5bd2764b0f98413900a5d8edb622823784786dc4983", @"f0754959d5e25c85e31649cb46ab3b666a3932557e990810dd0f0944e628d957"),
@@ -555,21 +564,21 @@ namespace pwiz.CarafeSharp.Test
 
         private static void WriteBlib(string path, IEnumerable<string> sequences)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var create = new SQLiteCommand(@"CREATE TABLE RefSpectra (id INTEGER PRIMARY KEY, peptideSeq TEXT)", connection))
+                using (var create = new SqliteCommand(@"CREATE TABLE RefSpectra (id INTEGER PRIMARY KEY, peptideSeq TEXT)", connection))
                     create.ExecuteNonQuery();
                 foreach (string sequence in sequences)
                 {
-                    using (var insert = new SQLiteCommand(@"INSERT INTO RefSpectra (peptideSeq) VALUES (@seq)", connection))
+                    using (var insert = new SqliteCommand(@"INSERT INTO RefSpectra (peptideSeq) VALUES (@seq)", connection))
                     {
                         insert.Parameters.AddWithValue(@"@seq", sequence);
                         insert.ExecuteNonQuery();
                     }
                 }
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
         }
 
         /// <summary>An <see cref="ArgumentException"/> or a subclass, as Carafe exits with an error.</summary>

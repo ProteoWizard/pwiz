@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
+  <name>Osprey Linux .NET</name>
+  <description />
+  <settings>
+    <inherits>
+      <ref id="ProteoWizard_GitHubReportingConfig" />
+      <ref id="ProteoWizard_RemoteAccountTestParameters" />
+    </inherits>
+    <options>
+      <option name="artifactRules" value="# Configure artifacts in tcbuild.sh" />
+      <option name="checkoutMode" value="ON_AGENT" />
+    </options>
+    <build-runners>
+      <runner id="RUNNER_1" name="Build and test Osprey (Linux)" type="simpleRunner">
+        <parameters>
+          <param name="command.executable" value="pwiz_tools/Osprey/tcbuild.sh" />
+          <param name="command.parameters" value="--i-agree-to-the-vendor-licenses --require-vendor-support" />
+          <param name="teamcity.kubernetes.executor.pull.policy" value="" />
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <vcs-settings>
+      <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
+    </vcs-settings>
+    <requirements>
+      <contains id="RQ_1" name="teamcity.agent.jvm.os.name" value="Linux" />
+    </requirements>
+    <build-extensions>
+      <extension id="OSPREY_LINUX_SPOT" type="BuildFailureOnMessage">
+        <parameters>
+          <param name="buildFailureOnMessage.conditionType" value="contains" />
+          <param name="buildFailureOnMessage.messagePattern" value="The spot instance is scheduled for termination" />
+          <param name="buildFailureOnMessage.outputText" value="AWS terminated the spot instance early. Retrigger the build manually from TeamCity." />
+          <param name="buildFailureOnMessage.reverse" value="false" />
+          <param name="buildFailureOnMessage.stopBuildOnFailure" value="true" />
+        </parameters>
+      </extension>
+    </build-extensions>
+  </settings>
+</build-type>
+

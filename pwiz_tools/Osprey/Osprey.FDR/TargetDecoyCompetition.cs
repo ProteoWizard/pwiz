@@ -141,7 +141,7 @@ namespace pwiz.Osprey.FDR
             out uint[] winnerBaseIds)
         {
             // Compete pairs: higher score wins, ties go to decoy
-            var winners = new List<Tuple<int, double, bool, uint>>(targets.Count);
+            var winners = new List<Winner>(targets.Count);
             foreach (var kvp in targets)
             {
                 uint baseId = kvp.Key;
@@ -152,31 +152,31 @@ namespace pwiz.Osprey.FDR
                 if (decoys.TryGetValue(baseId, out decoyEntry))
                 {
                     if (tScore > decoyEntry.Value)
-                        winners.Add(Tuple.Create(tIdx, tScore, false, baseId));
+                        winners.Add(new Winner(tIdx, tScore, false, baseId));
                     else
-                        winners.Add(Tuple.Create(decoyEntry.Key, decoyEntry.Value, true, baseId));
+                        winners.Add(new Winner(decoyEntry.Key, decoyEntry.Value, true, baseId));
                 }
                 else
                 {
-                    winners.Add(Tuple.Create(tIdx, tScore, false, baseId));
+                    winners.Add(new Winner(tIdx, tScore, false, baseId));
                 }
             }
             // Unpaired decoys
             foreach (var kvp in decoys)
             {
                 if (!targets.ContainsKey(kvp.Key))
-                    winners.Add(Tuple.Create(kvp.Value.Key, kvp.Value.Value, true, kvp.Key));
+                    winners.Add(new Winner(kvp.Value.Key, kvp.Value.Value, true, kvp.Key));
             }
 
             // Sort by score desc, then base_id asc for deterministic tiebreaking.
-            // Array.Sort OK: the secondary key Item4 is the unique base_id, so the
+            // Array.Sort OK: the secondary key BaseId is the unique base_id, so the
             // comparator never returns 0 and the unstable-sort tie path is unreachable.
-            winners.Sort((a, b) => // Array.Sort OK: (see above) secondary key Item4 is unique base_id, comparator never ties
+            winners.Sort((a, b) => // Array.Sort OK: (see above) secondary key BaseId is unique base_id, comparator never ties
             {
-                int cmp = b.Item2.CompareTo(a.Item2);
+                int cmp = b.Score.CompareTo(a.Score);
                 if (cmp != 0)
                     return cmp;
-                return a.Item4.CompareTo(b.Item4);
+                return a.BaseId.CompareTo(b.BaseId);
             });
 
             winnerIndices = new int[winners.Count];
@@ -185,11 +185,32 @@ namespace pwiz.Osprey.FDR
             winnerBaseIds = new uint[winners.Count];
             for (int i = 0; i < winners.Count; i++)
             {
-                winnerIndices[i] = winners[i].Item1;
-                winnerScores[i] = winners[i].Item2;
-                winnerIsDecoy[i] = winners[i].Item3;
-                winnerBaseIds[i] = winners[i].Item4;
+                winnerIndices[i] = winners[i].Index;
+                winnerScores[i] = winners[i].Score;
+                winnerIsDecoy[i] = winners[i].IsDecoy;
+                winnerBaseIds[i] = winners[i].BaseId;
             }
+        }
+
+        /// <summary>
+        /// One competition winner. A struct, so the winners of a competition are one array
+        /// rather than an object each: the experiment-level competitions hold hundreds of
+        /// millions of them at once.
+        /// </summary>
+        private readonly struct Winner
+        {
+            public Winner(int index, double score, bool isDecoy, uint baseId)
+            {
+                Index = index;
+                Score = score;
+                IsDecoy = isDecoy;
+                BaseId = baseId;
+            }
+
+            public int Index { get; }
+            public double Score { get; }
+            public bool IsDecoy { get; }
+            public uint BaseId { get; }
         }
 
         internal static void CompeteAll(

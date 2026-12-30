@@ -24,6 +24,13 @@ public sealed class Reader_Bruker : IReader
     public string TypeName => "Bruker";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Bruker_BAF_format; // placeholder; Identify returns the specific format
 
     /// <inheritdoc/>

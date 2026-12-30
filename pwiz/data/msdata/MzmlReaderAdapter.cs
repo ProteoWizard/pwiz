@@ -72,7 +72,7 @@ public sealed class MzmlReaderAdapter : IReader
             var dpPwiz = MSDataFile.FillInCommonMetadata(filename, result);
             result.Run.SpectrumList = new SpectrumList_Mzml(filename, lazyReader,
                 idx.SpectrumIds, idx.SpectrumOffsets, dpPwiz,
-                config?.MzmlDecodeThreads ?? 1);
+                config?.MzmlDecodeThreads ?? 0, idx.EndOfSpectrumListByteOffset);
             ApplyIgnoreCalibrationScans(result, config);
             return;
         }

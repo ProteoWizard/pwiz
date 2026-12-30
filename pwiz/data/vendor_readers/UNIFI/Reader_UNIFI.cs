@@ -36,6 +36,13 @@ public sealed class Reader_UNIFI : IReader
     public string TypeName => "Waters UNIFI";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Waters_raw_format;
 
     /// <inheritdoc/>

@@ -32,10 +32,17 @@ namespace Pwiz.Data.MsData.MzXml;
 public sealed class MzxmlWriter
 #pragma warning restore CA1001
 {
+    /// <summary>Names the count a skip leaves too high, for the warning when it cannot be corrected.</summary>
+    private const string COUNTS_STILL_INCLUDE = "the msRun scanCount still includes";
+
     private readonly BinaryEncoderConfig _encoderConfig;
 
     private HashingCountingStream? _stream;
     private List<(int ScanNumber, long Offset)>? _scanOffsets;
+
+    // Spectra the current pass leaves out, and the ones it skips itself.
+    private SkippedItems _excluded = new();
+    private SkippedItems _skipped = new();
 
     /// <summary>When true, emit the <c>&lt;index&gt;</c> + <c>&lt;indexOffset&gt;</c> footer.
     /// Always emit a <c>&lt;sha1&gt;</c> trailer regardless (matches cpp).</summary>
@@ -44,6 +51,15 @@ public sealed class MzxmlWriter
     /// <summary>Optional listener registry that receives <see cref="IterationUpdate"/> messages
     /// once per scan during the scan-list write loop.</summary>
     public IterationListenerRegistry? IterationListenerRegistry { get; set; }
+
+    /// <summary>When true, a spectrum that fails to load is logged to <see cref="SkipLog"/> and
+    /// skipped; when false, the failure stops the write as an
+    /// <see cref="Pwiz.Util.Misc.EnumerationException"/>. See <see cref="Mzml.MzmlWriter.ContinueOnError"/>.</summary>
+    public bool ContinueOnError { get; set; }
+
+    /// <summary>Sink for skipped-spectrum diagnostics under <see cref="ContinueOnError"/>.
+    /// Defaults to <see cref="System.Console.Error"/>.</summary>
+    public TextWriter SkipLog { get; set; } = Console.Error;
 
     /// <summary>Creates a writer that encodes binary arrays per <paramref name="encoderConfig"/>.</summary>
     /// <remarks>
@@ -70,11 +86,34 @@ public sealed class MzxmlWriter
     }
 
     /// <summary>Writes <paramref name="msd"/> as mzXML XML to <paramref name="stream"/>.</summary>
+    /// <remarks>When <see cref="ContinueOnError"/> skips a spectrum, the msRun scanCount already
+    /// written is too high, so the output is rewritten from where it started without the skipped
+    /// spectra. That needs a seekable stream; otherwise the count is left overstated and a warning
+    /// goes to <see cref="SkipLog"/>.</remarks>
     public void Write(MSData msd, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(msd);
         ArgumentNullException.ThrowIfNull(stream);
 
+        ContinueOnErrorPolicy.WriteToStream(stream, (s, excluded) => WritePass(msd, s, excluded),
+            canRewrite: true, COUNTS_STILL_INCLUDE, SkipLog);
+    }
+
+    /// <summary>Writes to a fresh stream from <paramref name="openOutput"/> on every pass, so a
+    /// rewrite after a skip also works for output that cannot seek, such as gzip.</summary>
+    internal void Write(MSData msd, Func<Stream> openOutput)
+    {
+        ContinueOnErrorPolicy.WriteToFreshStreams(openOutput, (s, excluded) => WritePass(msd, s, excluded),
+            canRewrite: true, COUNTS_STILL_INCLUDE, SkipLog);
+    }
+
+    /// <summary>Writes the whole document once, leaving out the spectra in
+    /// <paramref name="excluded"/> and counting only the rest, and returns the spectra this pass
+    /// skipped itself.</summary>
+    private SkippedItems WritePass(MSData msd, Stream stream, SkippedItems excluded)
+    {
+        _excluded = excluded;
+        _skipped = new SkippedItems();
         _stream = new HashingCountingStream(stream);
         _scanOffsets = new List<(int, long)>();
         try
@@ -88,6 +127,7 @@ public sealed class MzxmlWriter
             _stream = null;
             _scanOffsets = null;
         }
+        return _skipped;
     }
 
     private static XmlWriter CreateWriter(Stream s) =>
@@ -115,20 +155,27 @@ public sealed class MzxmlWriter
 
         WriteMsRun(msd, w);
 
-        w.Flush();
-        long indexOffset = _stream!.BytesWritten;
         if (Indexed && _scanOffsets!.Count > 0)
         {
+            // <indexOffset> names the '<' of <index>. XmlWriter writes the indent before a start
+            // tag only together with the tag, so the byte count after a Flush here would name
+            // that indent; capture the tag's '<' instead.
+            w.Flush();
+            _stream!.ResetLastLt();
             WriteIndex(w);
+            w.Flush();
+            long indexOffset = _stream.LastLtPos;
             w.WriteStartElement("indexOffset");
             w.WriteString(indexOffset.ToString(CultureInfo.InvariantCulture));
             w.WriteEndElement();
         }
 
-        // Cpp always emits <sha1>, even without an index. Snapshot SHA-1 of bytes written so far,
-        // stop hashing, then emit the hex digest.
+        // Cpp always emits <sha1>, even without an index. The SHA-1 covers the file up to and
+        // including the open tag <sha1>, its '>' too. XmlWriter holds that '>' back until the
+        // content arrives, so add it to the hash, which then stops, and emit the hex digest.
         w.WriteStartElement("sha1");
         w.Flush();
+        _stream!.AppendToHash(">"u8);
         byte[] digest = _stream.GetCurrentHash();
         _stream.StopHashing();
         w.WriteString(ToHex(digest));
@@ -141,7 +188,7 @@ public sealed class MzxmlWriter
     private void WriteMsRun(MSData msd, XmlWriter w)
     {
         var sl = msd.Run.SpectrumList;
-        int scanCount = sl?.Count ?? 0;
+        int scanCount = (sl?.Count ?? 0) - _excluded.Spectra.Count;
         string startTime = "PT0S";
         string? endTime = null;
         if (sl is not null && sl.Count > 0)
@@ -308,19 +355,32 @@ public sealed class MzxmlWriter
         var registry = IterationListenerRegistry;
         for (int i = 0; i < count; i++)
         {
-            Spectrum spec;
-            try { spec = sl.GetSpectrum(i, getBinaryData: true); }
-            catch { registry?.Broadcast(new IterationUpdate(i, count, "writing spectra")); continue; }
+            // Before the fetch, so skipped and filtered spectra still report progress.
+            registry?.BroadcastOrCancel(new IterationUpdate(i, count, "writing spectra"));
+
+            // A spectrum an earlier pass skipped is left out without being fetched or logged again.
+            if (_excluded.Spectra.Contains(i))
+                continue;
+            var spec = ContinueOnErrorPolicy.GetSpectrumOrSkip(sl, i, ContinueOnError, SkipLog);
+            if (spec is null)
+            {
+                _skipped.Spectra.Add(i);
+                continue;
+            }
 
             // Skip Thermo non-MS spectra (cpp Serializer_mzXML.cpp:775-777).
             if (nativeIdFormat == CVID.MS_Thermo_nativeID_format
                 && !spec.Id.StartsWith("controllerType=0 controllerNumber=1", StringComparison.Ordinal))
-            { registry?.Broadcast(new IterationUpdate(i, count, "writing spectra")); continue; }
+            {
+                continue;
+            }
 
             // Skip spectra from a non-default source file.
             if (spec.SourceFile is not null && defaultSourceFile is not null
                 && !ReferenceEquals(spec.SourceFile, defaultSourceFile))
-            { registry?.Broadcast(new IterationUpdate(i, count, "writing spectra")); continue; }
+            {
+                continue;
+            }
 
             int scanNumber = ResolveScanNumber(nativeIdFormat, spec);
 
@@ -329,7 +389,6 @@ public sealed class MzxmlWriter
             RecordOffset(w, scanNumber, indentDepth: 2);
 
             WriteScan(w, spec, scanNumber, instrumentIndex);
-            registry?.Broadcast(new IterationUpdate(i, count, "writing spectra"));
         }
     }
 

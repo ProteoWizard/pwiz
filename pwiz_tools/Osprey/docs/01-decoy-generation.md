@@ -4,7 +4,8 @@
 
 Osprey builds a target/decoy library for FDR control using the target-decoy
 competition approach. Decoys are either **generated** by Osprey from the target
-library (enzyme-aware sequence reversal with a cycling fallback) or **supplied**
+library (enzyme-aware sequence reversal with a cycling fallback; `--decoy-method swap`
+first exchanges the 2nd and penultimate residues) or **supplied**
 by the input library (DIA-NN / EncyclopeDIA / Carafe output) and marked + paired
 in a post-load step. This stage runs inside `PerFileScoringTask` immediately
 after the library is loaded and before any scoring.
@@ -59,6 +60,51 @@ Generated and supplied decoys are concatenated onto the (valid) targets into
 
 ## Generated decoys
 
+### Residue swap (`--decoy-method swap`)
+
+`config.DecoyMethod` (`--decoy-method`, default `swap` for generated decoys) selects the
+first construction tried. Under `Swap`,
+`DecoyGenerator.Candidates` (`Osprey.Scoring/DecoyGenerator.cs`) first yields the target with one pair of residues exchanged, the pairs taken in the order
+of `SwapPositions`: (1, n-2), (2, n-2), (1, n-3), (2, n-3), 0-based, so the 2nd and
+penultimate residues first. Both termini stay in place, the composition and so the
+precursor m/z are the target's, and modifications move with their residues.
+`SwapSequence` returns no candidate for a pair of identical residues or of I and L, whose
+exchange would change no ion. `ACDEFGHK` becomes `AHDEFGCK`.
+
+These are the positions DIA-NN changes, but DIA-NN mutates the two residues rather than
+exchanging them. A mutation changes the precursor m/z; measured on SEA-AD (82 files,
+generated decoys, protein boost off), mutated decoys read 3.57% entrapment FDP at q 1%,
+reversed 2.34% and swapped 1.38%, with 2.5% more precursors at a measured FDP of 1% than
+reversed. With Carafe-predicted spectra, swapped and reversed
+decoys measured the same (0.86% and 0.85%), with 0.4% more detections for swap.
+
+**Why swap is the default for generated decoys, and reverse for predicted ones.** A
+generated decoy keeps its target's fragment intensities and only moves the fragment m/z, so
+its spectrum is realistic only as far as the decoy still resembles the target. Comparing a
+target's intensities, ion for ion, with Carafe's own prediction for its decoy sequence
+(SEA-AD library, about 77,000 precursor pairs): a swap leaves 83% of residues in place and
+a median cosine of 0.94 (10th percentile 0.55); a reversal leaves 18% and a median of 0.45
+(10th percentile 0.03). A reversed generated decoy is therefore an easier competitor than a
+real false match, and the reported q is optimistic. On 8 SEA-AD files (protein boost off)
+that is 2.19% entrapment FDP at q 1% reversed against 1.46% swapped with Arabidopsis
+entrapment, and 1.93% against 1.23% with shuffled entrapment; swap keeps 2.1% more
+precursors at a measured FDP of 1% under both, and about half the entrapment protein
+groups at protein q 1%. The same reasoning says a predicted decoy has nothing for a swap
+to fix: with library decoys predicted by Carafe, reversed and swapped read 1.17% and 1.03%
+(Arabidopsis) and 0.84% and 0.85% (shuffled), and swap passed 1.3 to 3.2% fewer protein
+groups with the same entrapment. So a `--fasta` library build reverses its decoys unless
+`--decoy-method swap` is given (`OspreyConfig.LibraryBuildDecoyMethod`).
+
+An inward swap leaves 6 of the 2(n-1) b/y ions in place, the first swap 4, so on peptides
+shorter than 9 residues the inward swaps fail the fragment-overlap gate (below) and a
+rejected first swap falls through to the reversal. On SEA-AD 98.75% of the generated
+decoys were swaps, 1.0% reversals and 0.2% cycles.
+
+With `--fasta`, the same setting reaches the library build: CarafeSharp's digest makes
+the decoys with the same rule (`EntrapmentFastaSettings.SwapDecoys`), they are predicted
+like the targets, and the search reads them from the library. A library that supplies its
+own decoys (`--decoys-in-library`) refuses `--decoy-method`.
+
 ### Enzyme-aware sequence reversal
 
 `DecoyGenerator.ReverseSequence` (`Osprey.Scoring/DecoyGenerator.cs`) reverses
@@ -98,20 +144,20 @@ approach:
 2. Generate decoys in parallel with `Parallel.For` (matches Rust `par_iter`;
    `DecoyGenerator.cs`). Targets that are already decoys or have no fragments
    are skipped (`kind = 0`, `DecoyGenerator.cs`).
-3. **Reversal first** (`kind = 1`): accept the reversed sequence if it differs from
-   the original **and** is not already a target sequence
+3. **Candidates in order** (`DecoyGenerator.Candidates`): under `Swap` the swaps
+   above, then the reversal, then cycle lengths `1..min(len, 10)` via
+   `CycleSequence(seq, cycleLength, ...)`. The first candidate that differs from the
+   original, collides with no target (I/L-normalized) and passes
+   `IsCandidateAcceptable` is taken, and its `DecoyKind` (`Swapped`, `Reversed`,
+   `Cycled`) is counted. Under `Reverse` the swaps are skipped.
+4. **Exclude**: if no candidate qualifies, drop the target from the analysis
    (`DecoyGenerator.cs`).
-4. **Cycling fallback** (`kind = 2`): try cycle lengths `1..min(len, 10)` via
-   `CycleSequence(seq, cycleLength, ...)`; accept the first cycled sequence that is
-   both distinct from the original and not a target (`DecoyGenerator.cs`).
-5. **Exclude** (`kind = 3`): if no unique decoy can be produced, drop the target
-   from the analysis (`DecoyGenerator.cs`).
 
 Results are collected sequentially to preserve order (`DecoyGenerator.cs`),
 so `validTargets` and `decoys` stay index-aligned and deterministic. Counters track
-reversed / cycled / excluded / skipped; the summary is logged as
-`Generated N decoys from M targets (K excluded due to collisions)`
-(`DecoyGenerator.cs`).
+swapped / reversed / cycled / excluded / skipped; the summary is logged as
+`Generated N decoys from M targets (K excluded due to collisions)` followed by
+`Decoy constructions: S swapped, R reversed, C cycled` (`DecoyGenerator.cs`).
 
 `CycleSequence` (`DecoyGenerator.cs`) rotates the internal residues by
 `cycleLength % middleLen` while preserving the same terminus as reversal
@@ -119,14 +165,15 @@ reversed / cycled / excluded / skipped; the summary is logged as
 fixed).
 
 The instance method `DecoyGenerator.Generate` (`DecoyGenerator.cs`) is a
-simpler single-entry API: it reverses, and if `reversed == original` cycles by 1,
-but does **not** check the reversed sequence against the target database. The
+simpler single-entry API: it takes the first candidate that differs from the original
+(cycling by 1 when none does), but does **not** check it against the target database or
+the fragment-overlap gate. The
 production pipeline uses the batch `GenerateAllWithCollisionDetection`, not
 `Generate`.
 
 ### Fragment m/z recalculation
 
-Because reversal moves residues, fragment m/z values must be recomputed.
+Because a swap or reversal moves residues, fragment m/z values must be recomputed.
 `RecalculateFragments` walks the target's fragments, with the decoy's own remapped
 modification list (the one the decoy entry carries), and:
 
@@ -371,25 +418,23 @@ All flags parsed in `Osprey/OspreyCommandArgs.cs`; defaults in
 | Flag / config | Default | Effect on this stage |
 |---|---|---|
 | `--decoys-in-library` (`config.DecoysInLibrary`) | off (`false`) | Trust decoys already in the library instead of generating them; runs mark + pair. Sets the flag to true (`OspreyCommandArgs.cs`). Hard error if no decoys are recognized. |
-| `config.DecoyMethod` | `Reverse` (`OspreyConfig.cs`) | Enum `{Reverse, Shuffle, FromLibrary}` (`OspreyConfig.cs`). `FromLibrary` is treated as a synonym for `DecoysInLibrary` (`OspreyConfig.LibrarySuppliesDecoys`). **No `--decoy-method` CLI flag exists** — only `Reverse` (default, via generation) and `FromLibrary` (via `--decoys-in-library`) are reachable. `Shuffle` is in the enum but not implemented (see divergences). |
+| `--decoy-method reverse\|swap` (`config.DecoyMethod`) | `swap` for generated decoys (`OspreyConfig.DEFAULT_DECOY_METHOD`), `reverse` for a `--fasta` build (`DEFAULT_LIBRARY_BUILD_DECOY_METHOD`) | Enum `{Reverse, FromLibrary, Swap}` (`OspreyConfig.cs`). Chooses the construction for generated decoys and, with `--fasta`, for the decoys the library build predicts (`LibraryBuildDecoyMethod`). Refused with `--decoys-in-library` (`Program.ValidateArgs`). `FromLibrary` is treated as a synonym for `DecoysInLibrary` (`OspreyConfig.LibrarySuppliesDecoys`) and has no command-line value. |
 | `config.DecoyPrefixes` | `["DECOY_", "rev_", "decoy_"]` (`OspreyConfig.cs`) | Case-insensitive protein-accession prefixes used by marking and by composition-fallback stripping. No CLI flag; config-file only. |
 | `config.DecoyPairMinFraction` | `0.80` (`OspreyConfig.cs`) | Minimum fraction of decoys that must pair with a target in library-decoy mode; below it Osprey errors out. Config-file only. |
 | `--decoy-pairing-manifest <manifest.tsv>` (`config.DecoyPairingManifestPath`) | unset (`null`) | FDRBench 5-column manifest for authoritative pairing + classification + protein-ID substitution (`OspreyCommandArgs.cs`). Requires `--decoys-in-library`; setting it without that flag is rejected during validation (`OspreyCommandArgs.cs`). |
 
 Generation is not otherwise flag-gated: with none of the above set, Osprey
-generates reverse decoys with the cycling fallback (the default path). No decoy
+generates swap decoys, falling back to the reversal and then the cycles (the default path). No decoy
 env vars are read by this stage. Fragment tolerance / resolution flags
 (`--resolution`, `--fragment-tolerance`) affect scoring, not decoy construction.
 
 ## Divergences from the Rust documentation
 
-- **[STALE-RUST-DOC] `Shuffle` decoy method is not implemented** — The Rust
-  "Configuration" section lists `decoy_method: Shuffle` as an option. The C#
-  `DecoyMethod` enum defines `Shuffle` (`Osprey.Core/OspreyConfig.cs`), but
-  `GenerateAllWithCollisionDetection` always performs reversal + cycling regardless
-  of `config.DecoyMethod` (it only logs the value; `Osprey.Scoring/DecoyGenerator.cs`). No code branch consumes `Shuffle`, and there is no CLI flag to select
-  it. Rust almost certainly behaves the same (both treat Shuffle as aspirational);
-  the reference datasets use reversal. Severity: minor.
+- **[INTENTIONAL-CSHARP-DESIGN] Swap decoys, and no `Shuffle`** — The Rust
+  "Configuration" section lists `decoy_method: Shuffle`, which neither implementation
+  ever built; the C# enum dropped it with the addition of `Swap`, an option Rust does not
+  have, and the default for generated decoys. With `--decoy-method reverse`, generated-decoy
+  output is what Rust's is. Severity: info.
 
 - **[INTENTIONAL-CSHARP-DESIGN] Batch generation always uses Trypsin, not
   per-peptide enzyme detection** — The Rust doc presents a 4-enzyme table
@@ -419,7 +464,7 @@ Everything else in the Rust doc — enzyme-aware reversal preserving the cleavag
 terminus, the position mapping, first-principles b/y mass recalculation with
 `PROTON = 1.007276` / `H2O = 18.010565`, modification remapping, precursor-mass
 conservation, `is_decoy` + `DECOY_ID_BIT (0x80000000)` + `DECOY_` prefixes on
-protein accessions and modified sequence, collision detection via reversal →
+protein accessions and modified sequence, collision detection via (swap →) reversal →
 cycling (lengths 1..10) → exclusion, the DIA-NN `Decoy`-column parsing rules, and
 the manifest/composition hybrid pairing with the `decoy_pair_min_fraction` hard
 gate — is implemented in the C# code as described and verified at the cited

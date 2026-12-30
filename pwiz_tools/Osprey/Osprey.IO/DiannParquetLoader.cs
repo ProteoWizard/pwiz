@@ -174,7 +174,7 @@ namespace pwiz.Osprey.IO
             if (group.FragmentType != null)
             {
                 string type = group.FragmentType[i];
-                ionType = type.Length == 1 ? IonTypeExtensions.FromChar(type[0]) : IonType.Unknown;
+                ionType = IonTypeExtensions.FromName(type);
                 if (ionType == IonType.Unknown)
                     AddInvalid(DiannLibraryColumns.fragment_type, type, rowNum, errors, ref valid);
             }

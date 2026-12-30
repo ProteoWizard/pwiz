@@ -40,6 +40,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestMsvcp140IsPinned()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"The app-local C runtime is a Windows DLL");
+                return;
+            }
             string appLocal = Path.Combine(AppContext.BaseDirectory, @"msvcp140.dll");
             Assert.IsTrue(File.Exists(appLocal), string.Format(@"No app-local runtime at {0}.", appLocal));
             Assert.IsFalse(AppLocalCrt.IsBelowMinimum(appLocal),
