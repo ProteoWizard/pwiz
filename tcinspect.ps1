@@ -268,12 +268,12 @@ try {
         Complete-Inspection 'error' 'The pre-build left no warnings log; build warnings not checked'
     }
     if ($warningCount -gt 0) { $verdict += "$warningCount build warnings" }
-    if ($total -gt 0) { $verdict += "$total inspections ($findings)" }
+    if ($total -gt 0) { $verdict += "$total inspection issues ($findings)" }
     if ($verdict.Count -gt 0) {
         Complete-Inspection 'failure' ($verdict -join '; ')
     }
     if ($inspect) {
-        Complete-Inspection 'success' "No build warnings and no inspections at $Severity or above"
+        Complete-Inspection 'success' "No build warnings and no inspection issues at $Severity or above"
     }
     Complete-Inspection 'success' 'No build warnings'
 } catch {
