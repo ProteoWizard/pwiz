@@ -37,6 +37,7 @@ using System.Globalization;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.SettingsUI;
+using ZedGraph;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -184,9 +185,12 @@ namespace pwiz.SkylineTestFunctional
             ClickBackward(33.23, 27.9);
             TestScale(452, 456, 0, 400);
 
-            // Check scan type selection.
+            // Check scan type selection. With a precursor selected, the magnified MS/MS view covers the precursor m/z,
+            // as the MS1 view does, and its fragments, without labeling the precursor.
             SetScanType(ChromSource.fragment, 33.24, 27.9);
-            TestScale(453, 457, 0, 80);
+            TestScale(453.2, 720.9, 0, 300);
+            TestPrecursorInMagnifiedRange(true);
+            TestNoPrecursorLabels();
             SetScanType(ChromSource.ms1, 33.23, 27.9);
             TestScale(452, 456, 0, 400);
 
@@ -336,6 +340,7 @@ namespace pwiz.SkylineTestFunctional
 
             ClickChromatogram(33.11, 15.055, PaneKey.PRODUCTS);
             TestScale(529, 533, 0, 50);
+            TestNoPrecursorLabels();
             TestPropertySheet(expectedPropertiesProduct);
             ClickChromatogram(33.06, 68.8, PaneKey.PRECURSORS);
             TestScale(452, 456, 0, 300);
@@ -475,6 +480,34 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(yAxisMax - yMax >= 0 &&
                               yAxisMax - yMax < (yMax - yMin)/4,
                               "Expected y maximum {0}, got {1}", yMax, yAxisMax);
+            });
+        }
+
+        /// <summary>
+        /// Checks whether the magnified m/z range reaches the m/z of the selected precursor, 453.26, below its
+        /// lowest fragment.
+        /// </summary>
+        private static void TestPrecursorInMagnifiedRange(bool expected)
+        {
+            RunUI(() => AssertEx.AreEqual(expected, SkylineWindow.GraphFullScan.XAxisMin < 453.2,
+                string.Format(@"Precursor in magnified range expected {0}, x minimum {1}", expected,
+                    SkylineWindow.GraphFullScan.XAxisMin)));
+        }
+
+        /// <summary>
+        /// Checks that the MS/MS view labels none of the precursor transitions, which are not extracted from it.
+        /// </summary>
+        private static void TestNoPrecursorLabels()
+        {
+            RunUI(() =>
+            {
+                var graph = SkylineWindow.GraphFullScan;
+                AssertEx.AreEqual(ChromSource.fragment, graph.MsDataFileScanHelper.Source);
+                var precursorNames = graph.MsDataFileScanHelper.ScanProvider.Transitions
+                    .Where(t => t.Source != ChromSource.fragment).Select(t => t.Name).ToHashSet();
+                var labelCount = graph.ZedGraphControl.GraphPane.GraphObjList.OfType<TextObj>()
+                    .Count(label => precursorNames.Contains(label.Text));
+                AssertEx.AreEqual(0, labelCount);
             });
         }
 
