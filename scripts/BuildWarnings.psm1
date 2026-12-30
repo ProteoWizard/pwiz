@@ -12,6 +12,11 @@
     GitHub commit status through Publish-GitHubStatus. Warnings turn that one check red; the
     TeamCity build and its own status are unaffected. Publish-BuildWarningInspections also lists
     each warning on the TeamCity build's Code Inspection tab, which does not fail the build either.
+
+    The rest is reporting both scripts share: Get-BuildWarningVerdict words the warnings for the
+    status description, Write-InspectionBuildStatus repeats a red verdict on the green build's
+    status text, Get-BuildWarningsLogUrl points the status at the published warnings log, and
+    Invoke-InspectCode runs inspectcode with its out-of-solution reference notes summed up.
 #>
 
 Set-StrictMode -Version Latest
@@ -73,6 +78,100 @@ function Get-BuildWarningGroups {
         $groups[$key].Count++
     }
     return @($groups.Values | Sort-Object -Property Count -Descending)
+}
+
+# '1 build warning', '80 build warnings'.
+function Format-Count([int] $Count, [string] $Noun) {
+    if ($Count -eq 1) { return "1 $Noun" }
+    return "$Count ${Noun}s"
+}
+
+# The build-warnings part of an inspection status for the $Count warnings in $LogPath, with the
+# largest groups from Get-BuildWarningGroups: '80 build warnings (NU1902: log4net 3.4.0 x80)'. At
+# most three groups are named, since GitHub cuts a status description at 140 characters; the
+# build log lists every warning. Hint is how to clear them when every one is a NuGet vulnerability
+# advisory - published against a package already in use, with no change to the code, and often
+# fixed on master first - and $null otherwise.
+function Get-BuildWarningVerdict {
+    param(
+        [Parameter(Mandatory)] [string] $LogPath,
+        [Parameter(Mandatory)] [int] $Count
+    )
+    $groups = @(Get-BuildWarningGroups -LogPath $LogPath)
+    $shown = @($groups | Select-Object -First 3 | ForEach-Object {
+        if ($_.Package) { "$($_.Code): $($_.Package) x$($_.Count)" } else { "$($_.Code) x$($_.Count)" }
+    })
+    if ($groups.Count -gt 3) { $shown += "$($groups.Count - 3) more" }
+    $text = Format-Count $Count 'build warning'
+    if ($shown.Count -gt 0) { $text += " ($($shown -join ', '))" }
+    $hint = $null
+    if ($groups.Count -gt 0 -and @($groups | Where-Object { -not $_.IsAdvisory }).Count -eq 0) {
+        $hint = 'update the package, or merge master if it is already updated there'
+    }
+    return [pscustomobject]@{ Text = $text; Hint = $hint }
+}
+
+# An inspection's GitHub status can go red while the TeamCity build that ran it stays green, so a
+# reader following the status link lands on a passing build. Appending the reason to the build's
+# status text says why on the TeamCity overview without failing the build. TeamCity fills
+# {build.status.text} in when the build finishes, so test counts and failures still lead.
+function Write-InspectionBuildStatus {
+    param(
+        [Parameter(Mandatory)] [string] $Context,
+        [Parameter(Mandatory)] [string] $State,
+        [Parameter(Mandatory)] [string] $Summary
+    )
+    if ($State -ne 'failure' -and $State -ne 'error') { return }
+    $label = if ($State -eq 'failure') { 'failed' } else { 'error' }
+    Write-Host "##teamcity[buildStatus text='{build.status.text}; $(Format-TcValue "$Context $label`: $Summary")']"
+}
+
+# Where a published build-warnings log can be downloaded, worked out from the build's overview
+# URL (https://server/buildConfiguration/<type>/<id>?guest=1, as INSPECTION_TARGET_URL gives it)
+# and the path it was published to. A URL in any other form is returned unchanged.
+function Get-BuildWarningsLogUrl {
+    param(
+        [string] $BuildUrl,
+        [Parameter(Mandatory)] [string] $ArtifactPath
+    )
+    if ($BuildUrl -match '^(?<server>https?://[^/]+)/buildConfiguration/(?<type>[^/?]+)/(?<id>\d+)/?(?<query>\?.*)?$') {
+        return "$($Matches['server'])/repository/download/$($Matches['type'])/$($Matches['id']):id/$ArtifactPath$($Matches['query'])"
+    }
+    return $BuildUrl
+}
+
+# Runs 'dotnet jb inspectcode' from the current directory and returns its exit code. inspectcode
+# notes every out-of-solution project reference it resolves through the referenced project's
+# output assembly - once per referencing project and again on each project model load, about 700
+# lines on stderr for Skyline.sln, which TeamCity shows as errors. A pre-build makes that fallback
+# the intended outcome, so those lines are counted and summed up in one line; every other line
+# passes through, stderr to stderr. Before PowerShell 7.2 a stderr line redirected into the
+# pipeline obeys $ErrorActionPreference, and under 'Stop' the first one would end the run, so the
+# call runs under 'Continue'.
+function Invoke-InspectCode {
+    param([Parameter(Mandatory)] [string[]] $Arguments)
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    $fallbackProjects = @{}
+    $fallbackMessages = 0
+    & dotnet jb inspectcode @Arguments 2>&1 | ForEach-Object {
+        $line = "$_"
+        if ($line -match "Referenced project '(?<name>[^']+)' not found in the solution, switched to output assembly") {
+            $fallbackProjects[$Matches['name']] = $true
+            $fallbackMessages++
+        } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
+            [Console]::Error.WriteLine($line)
+        } else {
+            Write-Host $line
+        }
+    }
+    $exitCode = $LASTEXITCODE
+    if ($fallbackMessages -gt 0) {
+        Write-Host ("inspectcode resolved {0} outside the solution through their output assemblies ({1}): {2}" -f
+                    (Format-Count $fallbackProjects.Count 'project'), (Format-Count $fallbackMessages 'message'),
+                    (($fallbackProjects.Keys | Sort-Object) -join ', '))
+    }
+    return $exitCode
 }
 
 # Prints the warnings in $LogPath and returns their count, or $null when there is no log - no
@@ -194,4 +293,6 @@ function Publish-GitHubStatus {
     }
 }
 
-Export-ModuleMember -Function Format-TcValue, Get-BuildWarningsLoggerArgs, Write-BuildWarnings, Get-BuildWarningGroups, Publish-BuildWarningInspections, Publish-GitHubStatus
+Export-ModuleMember -Function Format-TcValue, Format-Count, Get-BuildWarningsLoggerArgs, Write-BuildWarnings,
+    Get-BuildWarningGroups, Get-BuildWarningVerdict, Get-BuildWarningsLogUrl, Write-InspectionBuildStatus,
+    Invoke-InspectCode, Publish-BuildWarningInspections, Publish-GitHubStatus

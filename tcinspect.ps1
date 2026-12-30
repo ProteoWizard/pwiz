@@ -113,8 +113,9 @@ function Send-GitHubStatus([string] $state, [string] $description) {
 
 # Prints and publishes the build warnings log, lists each warning on the Code Inspection tab, and
 # returns the warning count ($null when there is no log).
+$ArtifactDir = '.teamcity/pwiz-sharp-inspect'
 function Report-BuildWarnings {
-    $count = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/pwiz-sharp-inspect'
+    $count = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $ArtifactDir
     if ($count -gt 0) {
         Publish-BuildWarningInspections -LogPath $BuildWarningsPath -RepoRoot $PSScriptRoot
     }
@@ -127,6 +128,7 @@ function Complete-Inspection([string] $state, [string] $summary) {
     # runs well past that, so cut it here where the tail can still be read in the build log.
     if ($summary.Length -gt 140) { $summary = $summary.Substring(0, 137) + '...' }
     Write-Host "${StatusContext}: $state - $summary"
+    Write-InspectionBuildStatus -Context $StatusContext -State $state -Summary $summary
     Send-GitHubStatus $state $summary
     exit 0
 }
@@ -196,8 +198,7 @@ try {
                     "--properties:$(($properties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
                 )
                 if ($Exclude.Count -gt 0) { $inspectArgs += "--exclude=$($Exclude -join ';')" }
-                & dotnet jb inspectcode @inspectArgs
-                $inspectExit = $LASTEXITCODE
+                $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
                 Write-Host "##teamcity[blockClosed name='inspectcode']"
             } finally {
                 Pop-Location
@@ -218,7 +219,7 @@ try {
         # Populate TeamCity's Inspections tab, and keep the raw report downloadable - the tab
         # summarises, the XML is what you diff.
         Write-Host ("##teamcity[importData type='ReSharperInspectCode' path='{0}']" -f (Format-TcValue $ReportPath))
-        Write-Host ("##teamcity[publishArtifacts '{0} =>.teamcity/pwiz-sharp-inspect']" -f (Format-TcValue $ReportPath))
+        Write-Host ("##teamcity[publishArtifacts '{0} =>{1}']" -f (Format-TcValue $ReportPath), $ArtifactDir)
 
         [xml] $report = Get-Content -LiteralPath $ReportPath -Raw
 
@@ -267,8 +268,22 @@ try {
     if ($null -eq $warningCount -and -not $UseExistingReport) {
         Complete-Inspection 'error' 'The pre-build left no warnings log; build warnings not checked'
     }
-    if ($warningCount -gt 0) { $verdict += "$warningCount build warnings" }
-    if ($total -gt 0) { $verdict += "$total inspection issues ($findings)" }
+    $hint = $null
+    if ($warningCount -gt 0) {
+        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $warningCount
+        $verdict += $warningVerdict.Text
+        $hint = $warningVerdict.Hint
+        # The warnings are what the reader needs; the build overview shows none of them.
+        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$ArtifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
+    }
+    if ($total -gt 0) {
+        $verdict += "$(Format-Count $total 'inspection issue') ($findings)"
+    } elseif ($inspect -and $verdict.Count -gt 0) {
+        # Said outright, so a red status that is only build warnings reads as that at a glance.
+        $verdict += '0 inspection issues'
+    }
+    # Last, where the 140-character cut takes it first.
+    if ($hint) { $verdict += $hint }
     if ($verdict.Count -gt 0) {
         Complete-Inspection 'failure' ($verdict -join '; ')
     }

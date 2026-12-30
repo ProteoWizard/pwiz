@@ -140,36 +140,9 @@ function Complete-Inspection([string] $state, [string] $summary) {
     # runs well past that, so cut it here where the tail can still be read in the build log.
     if ($summary.Length -gt 140) { $summary = $summary.Substring(0, 137) + '...' }
     Write-Host "Code inspection: $state - $summary"
-    # The build stays green while this status goes red, so a reader following the GitHub link
-    # lands on a passing build. Appending the reason to the build's status text says why on the
-    # TeamCity overview without failing the build. TeamCity fills {build.status.text} in when the
-    # build finishes, so test counts and failures still appear ahead of it.
-    if ($state -eq 'failure' -or $state -eq 'error') {
-        $label = if ($state -eq 'failure') { 'failed' } else { 'error' }
-        Write-Host "##teamcity[buildStatus text='{build.status.text}; $(Format-TcValue "$StatusContext $label`: $summary")']"
-    }
+    Write-InspectionBuildStatus -Context $StatusContext -State $state -Summary $summary
     Send-GitHubStatus $state $summary
     exit 0
-}
-
-# Where the published build-warnings log can be downloaded, worked out from TargetUrl, the build's
-# overview page (https://server/buildConfiguration/<type>/<id>?guest=1). A URL in any other form
-# is returned unchanged.
-function Get-BuildWarningsLogUrl([string] $buildUrl, [string] $artifactPath) {
-    if ($buildUrl -match '^(?<server>https?://[^/]+)/buildConfiguration/(?<type>[^/?]+)/(?<id>\d+)/?(?<query>\?.*)?$') {
-        return "$($Matches['server'])/repository/download/$($Matches['type'])/$($Matches['id']):id/$artifactPath$($Matches['query'])"
-    }
-    return $buildUrl
-}
-
-# 'NU1902: log4net 3.4.0 x80, CS0618 x3', at most three groups, for a description GitHub cuts at
-# 140 characters; the build log lists every warning.
-function Format-WarningGroups([object[]] $groups) {
-    $shown = @($groups | Select-Object -First 3 | ForEach-Object {
-        if ($_.Package) { "$($_.Code): $($_.Package) x$($_.Count)" } else { "$($_.Code) x$($_.Count)" }
-    })
-    if ($groups.Count -gt 3) { $shown += "$($groups.Count - 3) more" }
-    return $shown -join ', '
 }
 
 try {
@@ -252,31 +225,9 @@ try {
                 "--properties:$(($buildProperties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
             )
             if ($Exclude.Count -gt 0) { $inspectArgs += "--exclude=$($Exclude -join ';')" }
-            # inspectcode notes every out-of-solution project reference it resolves through the
-            # output assembly the pre-build made - once per referencing project and again on each
-            # project model load, about 700 lines on stderr that TeamCity shows as errors. That
-            # fallback is the intended outcome, so those lines are counted and summed up in one
-            # line; every other line passes through, stderr to stderr. Before PowerShell 7.2, a
-            # stderr line redirected into the pipeline obeys $ErrorActionPreference, and under
-            # 'Stop' the first one would end the inspection, so the call runs under 'Continue'.
-            $fallbackProjects = @{}
-            $fallbackMessages = 0
-            & { $ErrorActionPreference = 'Continue'; & dotnet jb inspectcode @inspectArgs 2>&1 } | ForEach-Object {
-                $line = "$_"
-                if ($line -match "Referenced project '(?<name>[^']+)' not found in the solution, switched to output assembly") {
-                    $fallbackProjects[$Matches['name']] = $true
-                    $fallbackMessages++
-                } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
-                    [Console]::Error.WriteLine($line)
-                } else {
-                    Write-Host $line
-                }
-            }
-            $inspectExit = $LASTEXITCODE
-            if ($fallbackMessages -gt 0) {
-                Write-Host ("inspectcode resolved {0} projects outside the solution through their output assemblies ({1} messages): {2}" -f
-                            $fallbackProjects.Count, $fallbackMessages, (($fallbackProjects.Keys | Sort-Object) -join ', '))
-            }
+            # The pre-build is what makes inspectcode's out-of-solution fallback succeed, so
+            # Invoke-InspectCode sums its ~700 notes about it up in one line.
+            $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
             Write-Host "##teamcity[blockClosed name='inspectcode']"
         } finally {
             Pop-Location
@@ -343,20 +294,16 @@ try {
     # -UseExistingReport may have no log to read, which only matters to whoever is iterating.
     if ($null -eq $buildWarningCount -and -not $UseExistingReport) { $verdict += 'build warnings not checked' }
     if ($buildWarningCount -gt 0) {
-        $warningGroups = @(Get-BuildWarningGroups -LogPath $BuildWarningsPath)
-        $verdict += "$buildWarningCount build warnings ($(Format-WarningGroups $warningGroups))"
-        # A NuGet advisory arrives with no change to the code - it is published against a
-        # package already in use - and is often fixed on master first, so say both ways out.
-        if (@($warningGroups | Where-Object { -not $_.IsAdvisory }).Count -eq 0) {
-            $hint = 'update the package, or merge master if it is already updated there'
-        }
+        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
+        $verdict += $warningVerdict.Text
+        $hint = $warningVerdict.Hint
         # The warnings are what the reader needs; the build overview shows none of them.
-        $TargetUrl = Get-BuildWarningsLogUrl $TargetUrl "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
+        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
     if ($total -gt 0) {
         $counts = ($bySeverity.GetEnumerator() | Sort-Object -Property Key |
                    ForEach-Object { "$($_.Value) $($_.Key.ToLowerInvariant())" }) -join ', '
-        $verdict += "$total inspection issues ($counts)"
+        $verdict += "$(Format-Count $total 'inspection issue') ($counts)"
     } elseif ($verdict.Count -gt 0) {
         # Said outright, so a red status that is only build warnings reads as that at a glance.
         $verdict += '0 inspection issues'
