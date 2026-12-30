@@ -80,6 +80,7 @@ function Complete-Inspection([string] $state, [string] $summary) {
 }
 
 try {
+    $artifactDir = '.teamcity/osprey-inspectcode'
     $solution = Join-Path $PSScriptRoot 'Osprey.sln'
     $dotSettings = Join-Path $PSScriptRoot 'Osprey.sln.DotSettings'
     $ReportPath = [System.IO.Path]::GetFullPath($ReportPath)
@@ -144,8 +145,9 @@ try {
                         "-e=$Severity"
                         "--properties:$(($buildProperties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
                     )
-                    & dotnet jb inspectcode @inspectArgs
-                    $inspectExit = $LASTEXITCODE
+                    # The pre-build is what makes inspectcode's out-of-solution fallback succeed,
+                    # so Invoke-InspectCode sums its notes about it up in one line.
+                    $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
                     Write-Host "##teamcity[blockClosed name='inspectcode']"
                     if ($inspectExit -ne 0) {
                         $notRun += "inspectcode exited with code $inspectExit"
@@ -168,7 +170,7 @@ try {
         # Populate TeamCity's Inspections tab and keep the raw report downloadable.
         if ($TeamCity) {
             Write-Host ("##teamcity[importData type='ReSharperInspectCode' path='{0}']" -f (Format-TcValue $ReportPath))
-            Write-Host ("##teamcity[publishArtifacts '{0} => .teamcity/osprey-inspectcode']" -f (Format-TcValue $ReportPath))
+            Write-Host ("##teamcity[publishArtifacts '{0} => {1}']" -f (Format-TcValue $ReportPath), $artifactDir)
         }
         [xml] $report = Get-Content -LiteralPath $ReportPath -Raw
         $severityOfType = @{}
@@ -200,17 +202,31 @@ try {
 
     $buildWarningCount = 0
     if ($BuildWarningsPath) {
-        $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/osprey-inspectcode'
+        $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $artifactDir
         # No log means no build ran under the logger: no evidence the build is warning-free.
         if ($null -eq $buildWarningCount) { $notRun += 'build warnings not checked (no log)' }
     }
 
     $verdict = @($notRun)
-    if ($buildWarningCount -gt 0) { $verdict += "$buildWarningCount build warnings" }
-    if ($findings -gt 0) { $verdict += "$findings inspections ($counts)" }
+    $hint = $null
+    if ($buildWarningCount -gt 0) {
+        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
+        $verdict += $warningVerdict.Text
+        $hint = $warningVerdict.Hint
+        # The warnings are what the reader needs; the build overview shows none of them.
+        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
+    }
+    if ($findings -gt 0) {
+        $verdict += "$(Format-Count $findings 'inspection issue') ($counts)"
+    } elseif ($inspected -and $verdict.Count -gt 0) {
+        # Said outright, so a failure that is only build warnings reads as that at a glance.
+        $verdict += '0 inspection issues'
+    }
+    # Last, where GitHub's 140-character cut takes it first.
+    if ($hint) { $verdict += $hint }
     if ($notRun.Count -gt 0) { Complete-Inspection 'error' ($verdict -join '; ') }
     if ($verdict.Count -gt 0) { Complete-Inspection 'failure' ($verdict -join '; ') }
-    $checked = if ($BuildWarningsPath) { 'No build warnings and no inspections' } else { 'No inspections' }
+    $checked = if ($BuildWarningsPath) { 'No build warnings and no inspection issues' } else { 'No inspection issues' }
     Complete-Inspection 'success' "$checked at $Severity or above"
 } catch {
     Complete-Inspection 'error' "code inspection threw: $($_.Exception.Message)"
