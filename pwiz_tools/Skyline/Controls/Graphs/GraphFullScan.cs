@@ -53,6 +53,7 @@ namespace pwiz.Skyline.Controls.Graphs
         private const int MIN_DOT_RADIUS = 4;
         private const int MAX_DOT_RADIUS = 13;
         private const string TAG_IM_FILTER_BAND = "IMFilterBand";
+        private const double MAGNIFIED_RANGE_MARGIN = 0.05; // fraction of a magnified m/z range added at each end
 
         private readonly IDocumentUIContainer _documentContainer;
         private readonly GraphHelper _graphHelper;
@@ -2339,9 +2340,11 @@ namespace pwiz.Skyline.Controls.Graphs
             if (magnifyBtn.Checked)
             {
                 GetMagnifiedMzRange(out var mzMin, out var mzMax);
+                // A margin in proportion to a wide range keeps the labels of the peaks at its ends inside the plot
+                var margin = (mzMax - mzMin) * MAGNIFIED_RANGE_MARGIN;
                 xScale.MinAuto = xScale.MaxAuto = false;
-                xScale.Min = mzMin - 1.5;
-                xScale.Max = mzMax + 3.5;
+                xScale.Min = mzMin - Math.Max(1.5, margin);
+                xScale.Max = mzMax + Math.Max(3.5, margin);
             }
             else if (_requestedRange != null && _requestedRange.Max > _requestedRange.Min)
             {
@@ -2359,26 +2362,26 @@ namespace pwiz.Skyline.Controls.Graphs
 
         /// <summary>
         /// Gets the m/z range to magnify: the precursor m/z of the selected transition in the MS1 view, and its
-        /// product m/z in the MS/MS view. When a precursor transition is selected in the MS/MS view, its product
-        /// m/z is a precursor isotope that the MS/MS scan does not show, so the range spans the fragments of that
-        /// same precursor instead.
+        /// product m/z in the MS/MS view. When a precursor transition is selected in the MS/MS view, the range
+        /// is the one the MS1 view magnifies, the precursor m/z, expanded to the fragments of that precursor.
         /// </summary>
         private void GetMagnifiedMzRange(out double mzMin, out double mzMax)
         {
             var transitions = _msDataFileScanHelper.ScanProvider.Transitions;
             var source = _msDataFileScanHelper.Source;
             var selected = transitions[_msDataFileScanHelper.TransitionIndex];
-            mzMin = mzMax = source == ChromSource.ms1 ? selected.PrecursorMz.Value : selected.ProductMz.Value;
-            if (source != ChromSource.fragment || selected.Source == ChromSource.fragment)
-                return;
-
-            var fragmentMzs = transitions.Where(t => t.Source == ChromSource.fragment && Equals(t.PrecursorMz, selected.PrecursorMz))
-                .Select(t => t.ProductMz.Value).ToArray();
-            if (fragmentMzs.Length > 0)
+            if (source == ChromSource.fragment && selected.Source != ChromSource.fragment)
             {
-                mzMin = fragmentMzs.Min();
-                mzMax = fragmentMzs.Max();
+                mzMin = mzMax = selected.PrecursorMz.Value;
+                foreach (var fragment in transitions.Where(t =>
+                             t.Source == ChromSource.fragment && Equals(t.PrecursorMz, selected.PrecursorMz)))
+                {
+                    mzMin = Math.Min(mzMin, fragment.ProductMz.Value);
+                    mzMax = Math.Max(mzMax, fragment.ProductMz.Value);
+                }
+                return;
             }
+            mzMin = mzMax = source == ChromSource.ms1 ? selected.PrecursorMz.Value : selected.ProductMz.Value;
         }
 
         public void SetMzScale(MzRange range)
