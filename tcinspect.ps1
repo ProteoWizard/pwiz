@@ -262,28 +262,30 @@ try {
 
     $warningCount = Report-BuildWarnings
 
-    $verdict = @()
     # No log after a pre-build means no evidence the build is warning-free, so it cannot pass.
     # -UseExistingReport may have no log to read, which only matters to whoever is iterating.
     if ($null -eq $warningCount -and -not $UseExistingReport) {
         Complete-Inspection 'error' 'The pre-build left no warnings log; build warnings not checked'
     }
-    $hint = $null
+    $warnings = $null
     if ($warningCount -gt 0) {
-        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $warningCount
-        $verdict += $warningVerdict.Text
-        $hint = $warningVerdict.Hint
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $warningCount
         # The warnings are what the reader needs; the build overview shows none of them.
         $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$ArtifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
+    # The inspection count first and the hint last: GitHub cuts the description at 140
+    # characters, and the warning groups between them can run long.
+    $verdict = @()
     if ($total -gt 0) {
         $verdict += "$(Format-Count $total 'inspection issue') ($findings)"
-    } elseif ($inspect -and $verdict.Count -gt 0) {
+    } elseif ($inspect -and $warnings) {
         # Said outright, so a red status that is only build warnings reads as that at a glance.
         $verdict += '0 inspection issues'
     }
-    # Last, where the 140-character cut takes it first.
-    if ($hint) { $verdict += $hint }
+    if ($warnings) {
+        $verdict += $warnings.Text
+        if ($warnings.Hint) { $verdict += $warnings.Hint }
+    }
     if ($verdict.Count -gt 0) {
         Complete-Inspection 'failure' ($verdict -join '; ')
     }

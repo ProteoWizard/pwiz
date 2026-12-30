@@ -288,27 +288,30 @@ try {
     $artifactDir = '.teamcity/skyline-inspectcode'
     $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $artifactDir
 
-    $verdict = @()
+    $warningVerdict = @()
     $hint = $null
     # No log after a pre-build means no evidence the build is warning-free, so it cannot pass.
     # -UseExistingReport may have no log to read, which only matters to whoever is iterating.
-    if ($null -eq $buildWarningCount -and -not $UseExistingReport) { $verdict += 'build warnings not checked' }
+    if ($null -eq $buildWarningCount -and -not $UseExistingReport) { $warningVerdict += 'build warnings not checked' }
     if ($buildWarningCount -gt 0) {
-        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
-        $verdict += $warningVerdict.Text
-        $hint = $warningVerdict.Hint
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
+        $warningVerdict += $warnings.Text
+        $hint = $warnings.Hint
         # The warnings are what the reader needs; the build overview shows none of them.
         $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
+    # The inspection count first and the hint last: GitHub cuts the description at 140
+    # characters, and the warning groups between them can run long.
+    $verdict = @()
     if ($total -gt 0) {
         $counts = ($bySeverity.GetEnumerator() | Sort-Object -Property Key |
                    ForEach-Object { "$($_.Value) $($_.Key.ToLowerInvariant())" }) -join ', '
         $verdict += "$(Format-Count $total 'inspection issue') ($counts)"
-    } elseif ($verdict.Count -gt 0) {
+    } elseif ($warningVerdict.Count -gt 0) {
         # Said outright, so a red status that is only build warnings reads as that at a glance.
         $verdict += '0 inspection issues'
     }
-    # Last, where the 140-character cut takes it first.
+    $verdict += $warningVerdict
     if ($hint) { $verdict += $hint }
 
     # Ahead of the rest of the verdict: GitHub cuts the description at 140 characters.

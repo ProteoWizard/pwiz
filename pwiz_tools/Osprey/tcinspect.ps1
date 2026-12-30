@@ -207,23 +207,25 @@ try {
         if ($null -eq $buildWarningCount) { $notRun += 'build warnings not checked (no log)' }
     }
 
-    $verdict = @($notRun)
-    $hint = $null
+    $warnings = $null
     if ($buildWarningCount -gt 0) {
-        $warningVerdict = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
-        $verdict += $warningVerdict.Text
-        $hint = $warningVerdict.Hint
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
         # The warnings are what the reader needs; the build overview shows none of them.
         $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
+    # What did not run, then the inspection count, then the warnings, then the hint: GitHub cuts
+    # the description at 140 characters, and the warning groups can run long.
+    $verdict = @($notRun)
     if ($findings -gt 0) {
         $verdict += "$(Format-Count $findings 'inspection issue') ($counts)"
-    } elseif ($inspected -and $verdict.Count -gt 0) {
+    } elseif ($inspected -and ($notRun.Count -gt 0 -or $warnings)) {
         # Said outright, so a failure that is only build warnings reads as that at a glance.
         $verdict += '0 inspection issues'
     }
-    # Last, where GitHub's 140-character cut takes it first.
-    if ($hint) { $verdict += $hint }
+    if ($warnings) {
+        $verdict += $warnings.Text
+        if ($warnings.Hint) { $verdict += $warnings.Hint }
+    }
     if ($notRun.Count -gt 0) { Complete-Inspection 'error' ($verdict -join '; ') }
     if ($verdict.Count -gt 0) { Complete-Inspection 'failure' ($verdict -join '; ') }
     $checked = if ($BuildWarningsPath) { 'No build warnings and no inspection issues' } else { 'No inspection issues' }
