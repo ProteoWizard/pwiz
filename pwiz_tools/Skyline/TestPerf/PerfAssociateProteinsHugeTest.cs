@@ -35,6 +35,7 @@ namespace TestPerf
         private String _fastaFile;
 
         [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Doesn't do well on slower VMs
+        [MaxToolTipTableCapacity(131072, "Opens a document of 57,431 proteins, two SequenceTree nodes each")]
         public void TestHugeAssociateProteins()
         {
             TestFilesZip = GetPerfTestDataURL(@"PerfAssociateProteinsHugeTest.zip");

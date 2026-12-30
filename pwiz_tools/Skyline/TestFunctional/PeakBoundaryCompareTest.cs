@@ -425,7 +425,6 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 var saveMaxCapacity = KeyboardToolTipTableCheck.MaxCapacity;
-                var saveFailTests = KeyboardToolTipTableCheck.FailTests;
                 // Clearing the table must never erase growth that TestRunner would report.
                 var capacityBefore = KeyboardToolTipTableCheck.GetSize().Capacity;
                 Assert.IsTrue(capacityBefore < KeyboardToolTipTableCheck.LOG_CAPACITY,
@@ -433,26 +432,30 @@ namespace pwiz.SkylineTestFunctional
                 try
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = maxCapacity;
-                    KeyboardToolTipTableCheck.FailTests = true;
-                    var message = FillGridAndCheck(false, out var capacity, out var logged);
+                    var message = FillGridAndCheck(false, null, out var capacity, out var logged);
                     Assert.IsNotNull(message, string.Format("Table reached {0} slots without being reported. {1}", capacity, logged));
                     Assert.IsTrue(KeyboardToolTipTableCheck.GetSize().Capacity <= maxCapacity, "Table was not cleared");
-                    message = FillGridAndCheck(true, out _, out _);
+                    // A test's own limit, as the MaxToolTipTableCapacity attribute gives one, replaces the default.
+                    message = FillGridAndCheck(false, capacity * 2, out _, out _);
+                    Assert.IsNull(message, message);
+                    message = FillGridAndCheck(false, capacity / 2, out _, out _);
+                    Assert.IsNotNull(message, "Table over a test's own limit was not reported");
+                    message = FillGridAndCheck(true, null, out _, out _);
                     Assert.IsNull(message, message);
                 }
                 finally
                 {
                     KeyboardToolTipTableCheck.MaxCapacity = saveMaxCapacity;
-                    KeyboardToolTipTableCheck.FailTests = saveFailTests;
                 }
             });
         }
 
         /// <summary>
-        /// Fills a throwaway bound grid and runs the check on it. What the check logs comes back in
-        /// logged, so that a check disabled by changed WinForms internals says why in the failure.
+        /// Fills a throwaway bound grid and runs the check on it, with testMaxCapacity as the test's
+        /// own limit when not null. What the check logs comes back in logged, so that a check
+        /// disabled by changed WinForms internals says why in the failure.
         /// </summary>
-        private static string FillGridAndCheck(bool singleReset, out int capacity, out string logged)
+        private static string FillGridAndCheck(bool singleReset, int? testMaxCapacity, out int capacity, out string logged)
         {
             const int rowCount = 1000;
             using (var form = new Form())
@@ -474,7 +477,7 @@ namespace pwiz.SkylineTestFunctional
                 capacity = KeyboardToolTipTableCheck.GetSize().Capacity;
                 var log = new StringBuilder();
                 var message = KeyboardToolTipTableCheck.CheckAfterTest(@"FillGridAndCheck",
-                    (format, args) => log.AppendFormat(format, args));
+                    (format, args) => log.AppendFormat(format, args), testMaxCapacity);
                 logged = log.ToString();
                 return message;
             }

@@ -36,10 +36,10 @@ namespace TestRunnerLib
     /// Skyline equally slow until they close it.
     ///
     /// <para>In a functional test Skyline's UI thread is the thread that runs the tests, so the
-    /// table this reads after a test is the one that test filled. The check reports a test that
-    /// took the table past <see cref="MaxCapacity"/>, then clears the table so the next test
-    /// starts from an empty one. It reports before it clears: clearing alone would hide the
-    /// growth, and the user's Skyline has no TestRunner to clear it.</para>
+    /// table this reads after a test is the one that test filled. The check fails a test that
+    /// took the table past <see cref="MaxCapacity"/> (or the test's own limit), then clears the
+    /// table so the next test starts from an empty one. It reports before it clears: clearing
+    /// alone would hide the growth, and the user's Skyline has no TestRunner to clear it.</para>
     ///
     /// <para>The table is reached by reflection on WinForms internals. If a WinForms update
     /// renames any of the fields, the check logs that once and turns itself off.</para>
@@ -47,14 +47,10 @@ namespace TestRunnerLib
     public static class KeyboardToolTipTableCheck
     {
         /// <summary>
-        /// Table capacity a single test may reach before it is reported.
+        /// Table capacity a single test may reach before it fails, unless the test sets its own
+        /// limit with the MaxToolTipTableCapacity attribute.
         /// </summary>
         public static int MaxCapacity { get; set; } = 65536;
-
-        /// <summary>
-        /// While false, a test over <see cref="MaxCapacity"/> is logged but does not fail.
-        /// </summary>
-        public static bool FailTests { get; set; }
 
         /// <summary>
         /// Tests whose table reached at least this capacity are logged even when under the limit,
@@ -70,10 +66,11 @@ namespace TestRunnerLib
 
         /// <summary>
         /// Call after a test, on the thread that ran it. Returns a failure message when the test
-        /// took the table past <see cref="MaxCapacity"/> and <see cref="FailTests"/> is set,
-        /// otherwise null. The table is cleared either way.
+        /// took the table past its limit, otherwise null. The limit is maxCapacity when the test
+        /// sets one (the MaxToolTipTableCapacity test attribute), otherwise <see cref="MaxCapacity"/>.
+        /// The table is cleared either way.
         /// </summary>
-        public static string CheckAfterTest(string testName, Action<string, object[]> log)
+        public static string CheckAfterTest(string testName, Action<string, object[]> log, int? maxCapacity = null)
         {
             var table = GetTable(log);
             if (table == null)
@@ -81,14 +78,15 @@ namespace TestRunnerLib
 
             var size = ReadSize(table, log);
             ClearTable(table);
-            if (size.Capacity < LOG_CAPACITY && size.Capacity <= MaxCapacity)
+            int limit = maxCapacity ?? MaxCapacity;
+            if (size.Capacity < LOG_CAPACITY && size.Capacity <= limit)
                 return null;
 
             // One summary line: "#" when only logged, "!!!" when the test fails, in which case the
             // full explanation follows in TestRunner's FAILED block.
-            bool fail = FailTests && size.Capacity > MaxCapacity;
+            bool fail = size.Capacity > limit;
             log("{0} {1} GC-COST keyboard tooltip table {2} slots ({3} in use), limit {4}\n",
-                new object[] { fail ? @"!!!" : @"#", testName, size.Capacity, size.InUse, MaxCapacity });
+                new object[] { fail ? @"!!!" : @"#", testName, size.Capacity, size.InUse, limit });
             if (!fail)
                 return null;
 
@@ -105,8 +103,11 @@ namespace TestRunnerLib
                 @"bound list and calling Add for each item), which gives every row its own row object and cells instead " +
                 @"of sharing one. Fill the list with RaiseListChangedEvents off and call ResetBindings once, as " +
                 @"SimpleGridViewDriver.Populate does. To find the grid, look for one whose Rows.SharedRow(i) objects " +
-                @"are all distinct.",
-                size.Capacity, size.InUse, MaxCapacity);
+                @"are all distinct. If the test's UI legitimately needs this many entries (a document with tens of " +
+                @"thousands of proteins puts two SequenceTree nodes per protein in the table), raise this test's own " +
+                @"limit instead by adding [MaxToolTipTableCapacity({0}, ""<what the test creates>"")] to the test " +
+                @"method. The capacity only doubles, so {0} is the smallest limit this test passes.",
+                size.Capacity, size.InUse, limit);
         }
 
         /// <summary>
