@@ -356,10 +356,10 @@ try {
     if ($total -gt 0) {
         $counts = ($bySeverity.GetEnumerator() | Sort-Object -Property Key |
                    ForEach-Object { "$($_.Value) $($_.Key.ToLowerInvariant())" }) -join ', '
-        $verdict += "$total inspections ($counts)"
+        $verdict += "$total inspection issues ($counts)"
     } elseif ($verdict.Count -gt 0) {
         # Said outright, so a red status that is only build warnings reads as that at a glance.
-        $verdict += '0 inspections'
+        $verdict += '0 inspection issues'
     }
     # Last, where the 140-character cut takes it first.
     if ($hint) { $verdict += $hint }
@@ -370,7 +370,7 @@ try {
         Complete-Inspection 'error' ($verdict -join '; ')
     }
     if ($verdict.Count -eq 0) {
-        Complete-Inspection 'success' "No build warnings and no inspections at $Severity or above"
+        Complete-Inspection 'success' "No build warnings and no inspection issues at $Severity or above"
     }
     Complete-Inspection 'failure' ($verdict -join '; ')
 } catch {
