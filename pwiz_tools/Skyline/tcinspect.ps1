@@ -225,9 +225,8 @@ try {
                 "--properties:$(($buildProperties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
             )
             if ($Exclude.Count -gt 0) { $inspectArgs += "--exclude=$($Exclude -join ';')" }
-            # The pre-build is what makes inspectcode's out-of-solution fallback succeed, so
-            # Invoke-InspectCode sums its ~700 notes about it up in one line.
-            $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
+            & dotnet jb inspectcode @inspectArgs
+            $inspectExit = $LASTEXITCODE
             Write-Host "##teamcity[blockClosed name='inspectcode']"
         } finally {
             Pop-Location

@@ -198,7 +198,8 @@ try {
                     "--properties:$(($properties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
                 )
                 if ($Exclude.Count -gt 0) { $inspectArgs += "--exclude=$($Exclude -join ';')" }
-                $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
+                & dotnet jb inspectcode @inspectArgs
+                $inspectExit = $LASTEXITCODE
                 Write-Host "##teamcity[blockClosed name='inspectcode']"
             } finally {
                 Pop-Location

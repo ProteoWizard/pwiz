@@ -15,8 +15,7 @@
 
     The rest is reporting both scripts share: Get-BuildWarningVerdict words the warnings for the
     status description, Write-InspectionBuildStatus repeats a red verdict on the green build's
-    status text, Get-BuildWarningsLogUrl points the status at the published warnings log, and
-    Invoke-InspectCode runs inspectcode with its out-of-solution reference notes summed up.
+    status text, and Get-BuildWarningsLogUrl points the status at the published warnings log.
 #>
 
 Set-StrictMode -Version Latest
@@ -140,40 +139,6 @@ function Get-BuildWarningsLogUrl {
     return $BuildUrl
 }
 
-# Runs 'dotnet jb inspectcode' from the current directory and returns its exit code. inspectcode
-# notes every out-of-solution project reference it resolves through the referenced project's
-# output assembly - once per referencing project and again on each project model load, about 700
-# lines on stderr for Skyline.sln, which TeamCity shows as errors. A pre-build makes that fallback
-# the intended outcome, so those lines are counted and summed up in one line; every other line
-# passes through, stderr to stderr. Before PowerShell 7.2 a stderr line redirected into the
-# pipeline obeys $ErrorActionPreference, and under 'Stop' the first one would end the run, so the
-# call runs under 'Continue'.
-function Invoke-InspectCode {
-    param([Parameter(Mandatory)] [string[]] $Arguments)
-    $ErrorActionPreference = 'Continue'
-    $PSNativeCommandUseErrorActionPreference = $false
-    $fallbackProjects = @{}
-    $fallbackMessages = 0
-    & dotnet jb inspectcode @Arguments 2>&1 | ForEach-Object {
-        $line = "$_"
-        if ($line -match "Referenced project '(?<name>[^']+)' not found in the solution, switched to output assembly") {
-            $fallbackProjects[$Matches['name']] = $true
-            $fallbackMessages++
-        } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
-            [Console]::Error.WriteLine($line)
-        } else {
-            Write-Host $line
-        }
-    }
-    $exitCode = $LASTEXITCODE
-    if ($fallbackMessages -gt 0) {
-        Write-Host ("inspectcode resolved {0} outside the solution through their output assemblies ({1}): {2}" -f
-                    (Format-Count $fallbackProjects.Count 'project'), (Format-Count $fallbackMessages 'message'),
-                    (($fallbackProjects.Keys | Sort-Object) -join ', '))
-    }
-    return $exitCode
-}
-
 # Prints the warnings in $LogPath and returns their count, or $null when there is no log - no
 # build ran under the logger, so there is no evidence either way. Restore warnings are logged
 # twice - by the restore and again when the build replays them - and a source file shared between
@@ -295,4 +260,4 @@ function Publish-GitHubStatus {
 
 Export-ModuleMember -Function Format-TcValue, Format-Count, Get-BuildWarningsLoggerArgs, Write-BuildWarnings,
     Get-BuildWarningGroups, Get-BuildWarningVerdict, Get-BuildWarningsLogUrl, Write-InspectionBuildStatus,
-    Invoke-InspectCode, Publish-BuildWarningInspections, Publish-GitHubStatus
+    Publish-BuildWarningInspections, Publish-GitHubStatus

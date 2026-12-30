@@ -145,9 +145,8 @@ try {
                         "-e=$Severity"
                         "--properties:$(($buildProperties.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')"
                     )
-                    # The pre-build is what makes inspectcode's out-of-solution fallback succeed,
-                    # so Invoke-InspectCode sums its notes about it up in one line.
-                    $inspectExit = Invoke-InspectCode -Arguments $inspectArgs
+                    & dotnet jb inspectcode @inspectArgs
+                    $inspectExit = $LASTEXITCODE
                     Write-Host "##teamcity[blockClosed name='inspectcode']"
                     if ($inspectExit -ne 0) {
                         $notRun += "inspectcode exited with code $inspectExit"
