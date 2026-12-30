@@ -118,6 +118,12 @@ namespace pwiz.Osprey.Test
                     OspreyUpdate.PRODUCT_NAME, zipUrl));
                 Assert.IsNull(checker.InstallerDownloaded);
 
+                // A test build looks among the test releases, and OSPREY_INSTALL_URL moves either kind
+                Assert.AreEqual(OspreyUpdate.INSTALL_URL, OspreyUpdate.GetInstallUrl(null, false));
+                Assert.AreEqual(OspreyUpdate.INSTALL_URL + OspreyUpdate.TEST_FOLDER, OspreyUpdate.GetInstallUrl(string.Empty, true));
+                Assert.AreEqual(INSTALL_URL, OspreyUpdate.GetInstallUrl(INSTALL_URL, false));
+                Assert.AreEqual(INSTALL_URL, OspreyUpdate.GetInstallUrl(INSTALL_URL, true));
+
                 // A copy without its own .NET runtime is sent to the zip file without one
                 var withRuntimeName = update.GetDownloadFileName;
                 checker.NoNetRuntime = true;

@@ -64,6 +64,11 @@
 .PARAMETER IncludePdb
     Keep *.pdb files in the package. Default: stripped (leaner release artifact).
 
+.PARAMETER TestRelease
+    Mark the Windows packages as a test build (-p:OspreyTestRelease=true): the installed copy
+    looks for newer versions in the test subfolder of the release folder, where "Osprey -
+    Release" publishes a test release, with no OSPREY_INSTALL_URL set. Never for a release.
+
 .PARAMETER Sign
     Authenticode-sign Osprey.exe, the Setup.exe and its uninstaller with the University of
     Washington certificate in DigiCert KeyLocker, through scripts/misc/Sign-WithKeyLocker.ps1
@@ -112,6 +117,7 @@ param(
     [string]$LinuxPackageDir,
     [switch]$NoZip,
     [switch]$IncludePdb,
+    [switch]$TestRelease,
     [switch]$Sign,
     [string]$SignKeyAlias,
     [string]$SignCertFile,
@@ -232,6 +238,8 @@ function New-OspreyStage {
         # Marks the copy as a released one, which tells its user of a newer version
         # (OspreyUpdate); a build from source does not
         '-p:OspreyPackage=true',
+        # A test build looks for newer versions among the test releases
+        "-p:OspreyTestRelease=$(if ($TestRelease) { 'true' } else { 'false' })",
         # No -p:Version: as in build.ps1, a global property would also stamp the shared
         # libraries (BiblioSpec.IO) with Osprey's version. Directory.Build.targets stamps
         # the Osprey projects with $version from the same version.ps1; checked below.

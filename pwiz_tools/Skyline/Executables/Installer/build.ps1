@@ -22,9 +22,12 @@ Packaging pipeline on top of the Skyline build (build.bat):
      one executable, the command line under a name of the product's own (SkylineCmd,
      SkylineDailyCmd), which runs the SkylineCmd beside Skyline; the installer offers
      to put that folder on the PATH.
-  5. Zip each stage, the installed tree under a <ProductName> folder, for running
-     Skyline without installing it: <ProductName>-<version>.zip with the private
-     runtime, <ProductName>-NoNetRuntime-<version>.zip without. Copy
+  5. Zip each stage, the installed tree under one folder, for running Skyline
+     without installing it: <ProductName>-<version>.zip with the private runtime,
+     holding the folder <ProductName>-<version>-win-x64, and
+     <ProductName>-NoNetRuntime-<version>.zip without, holding the folder
+     <ProductName>-NoNetRuntime-<version>-win-x64. The folder is named as in every
+     other zip file of Skyline and Osprey, so that versions unzip side by side. Copy
      DownloadPage.html beside them as <ProductName>.html.
   6. Compile Setup.iss twice: <ProductName>-Setup-<version>.exe from the
      private-runtime stage, which needs no runtime on the machine and so never
@@ -334,18 +337,18 @@ Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir $cmdLauncher) -
 Sign-StageExecutables $privateStageDir
 Sign-StageExecutables $stagingDir
 
-# 5. Portable zips: the tree the installer puts in {app}, under a top-level <product>\
-#    folder, to extract and run <channel>.exe without installing (what the ClickOnce
+# 5. Portable zips: the tree the installer puts in {app}, under one top-level folder
+#    named for the product, the version and the platform, to extract and run <channel>.exe without installing (what the ClickOnce
 #    "unplugged" zip offered), one with the private runtime and one that needs the
 #    .NET 10 Desktop Runtime installed. No shortcuts, file associations or InstallDir
 #    record, and Skyline's update check stays off outside a registered install folder.
 Write-Host "`n==> portable zips" -ForegroundColor Cyan
-function New-PortableZip([string] $stageDir, [string] $zipPath) {
+function New-PortableZip([string] $stageDir, [string] $zipPath, [string] $folderName) {
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
     try {
         Get-ChildItem $stageDir -Recurse -File | ForEach-Object {
-            $entry = "$productName/" + $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
+            $entry = "$folderName/" + $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
             [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry, 'Optimal') | Out-Null
         }
     }
@@ -355,8 +358,8 @@ function New-PortableZip([string] $stageDir, [string] $zipPath) {
 # The download page links to all four files by these names.
 $zipPath      = Join-Path $OutputDir "$productName-$appVersion.zip"
 $lightZipPath = Join-Path $OutputDir "$productName-NoNetRuntime-$appVersion.zip"
-New-PortableZip $privateStageDir $zipPath
-New-PortableZip $stagingDir $lightZipPath
+New-PortableZip $privateStageDir $zipPath "$productName-$appVersion-win-x64"
+New-PortableZip $stagingDir $lightZipPath "$productName-NoNetRuntime-$appVersion-win-x64"
 # The download page works out the product from its own name and the version from the
 # manifest beside it, so the same file serves every product and version unedited.
 $downloadPagePath = Join-Path $OutputDir "$productName.html"

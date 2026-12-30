@@ -41,8 +41,12 @@ namespace pwiz.Skyline.Model.Lib
         public const string PRODUCT_NAME = @"Osprey";
         public const string INSTALL_URL = @"https://skyline.ms/_webdav/home/software/Osprey/installers/%40files/";
         /// <summary>
-        /// The variable that points Osprey's update check at another folder, such as the one
-        /// test releases are published to. Skyline follows it too, so that one setting moves both.
+        /// The subfolder test releases are published to, of Osprey's folder and of Skyline's.
+        /// </summary>
+        public const string TEST_FOLDER = @"test/";
+        /// <summary>
+        /// The variable that points Osprey's update check at another folder. Skyline follows
+        /// it too, so that one setting moves both.
         /// </summary>
         public const string INSTALL_URL_VARIABLE = @"OSPREY_INSTALL_URL";
         public const string PLATFORM = @"win-x64";
@@ -261,10 +265,25 @@ namespace pwiz.Skyline.Model.Lib
             }
         }
 
+        /// <summary>
+        /// The folder Osprey is downloaded from: the one OSPREY_INSTALL_URL names, or else the
+        /// folder of Osprey's releases, and of its test releases for a test build of Skyline,
+        /// which gets its own updates from the test folder (<paramref name="skylineInstallUrl"/>).
+        /// </summary>
+        public static string GetInstallUrl(string environmentUrl, string skylineInstallUrl)
+        {
+            if (!string.IsNullOrEmpty(environmentUrl))
+                return environmentUrl;
+            bool testBuild = skylineInstallUrl != null &&
+                             skylineInstallUrl.EndsWith(@"/" + TEST_FOLDER, StringComparison.OrdinalIgnoreCase);
+            return testBuild ? INSTALL_URL + TEST_FOLDER : INSTALL_URL;
+        }
+
         private static PublishedVersionChecker CreateDefaultChecker()
         {
-            string installUrl = Environment.GetEnvironmentVariable(INSTALL_URL_VARIABLE);
-            return new PublishedVersionChecker(PRODUCT_NAME, string.IsNullOrEmpty(installUrl) ? INSTALL_URL : installUrl, null)
+            string installUrl = GetInstallUrl(Environment.GetEnvironmentVariable(INSTALL_URL_VARIABLE),
+                Settings.Default.InstallUrl);
+            return new PublishedVersionChecker(PRODUCT_NAME, installUrl, null)
             {
                 NoNetRuntime = true
             };

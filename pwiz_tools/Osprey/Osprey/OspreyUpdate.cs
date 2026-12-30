@@ -50,6 +50,13 @@ namespace pwiz.Osprey
         /// of the package as its value.
         /// </summary>
         public const string PACKAGE_METADATA = "OspreyPackage";
+        /// <summary>
+        /// The subfolder of <see cref="INSTALL_URL"/> test releases are published to, and the
+        /// assembly metadata the packaging gives a test build (package.ps1 -TestRelease), which
+        /// then looks there for newer versions, as a test build of Skyline looks in its own.
+        /// </summary>
+        public const string TEST_FOLDER = "test/";
+        public const string TEST_RELEASE_METADATA = "OspreyTestRelease";
 
         private const string RID_WINDOWS = "win-x64";
         private const string RID_LINUX = "linux-x64";
@@ -139,7 +146,7 @@ namespace pwiz.Osprey
             string folder = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             var version = typeof(OspreyVersion).Assembly.GetName().Version;
             var installation = UninstallRegistry.FindEntry(folder);
-            var checker = new PublishedVersionChecker(PRODUCT_NAME, OspreyEnvironment.InstallUrl ?? INSTALL_URL, version)
+            var checker = new PublishedVersionChecker(PRODUCT_NAME, GetInstallUrl(OspreyEnvironment.InstallUrl, IsTestRelease), version)
             {
                 CurrentCommit = OspreyVersion.GitHash,
                 // A copy without its own .NET runtime is updated to one without, so it stays small
@@ -210,12 +217,30 @@ namespace pwiz.Osprey
 
         private static string PackageRuntime
         {
-            get
-            {
-                string value = typeof(OspreyUpdate).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                    .FirstOrDefault(attribute => attribute.Key == PACKAGE_METADATA)?.Value;
-                return string.IsNullOrEmpty(value) ? null : value;
-            }
+            get { return GetMetadata(PACKAGE_METADATA); }
+        }
+
+        private static bool IsTestRelease
+        {
+            get { return GetMetadata(TEST_RELEASE_METADATA) != null; }
+        }
+
+        /// <summary>
+        /// The folder newer versions are looked for in: the one OSPREY_INSTALL_URL names, or
+        /// else the one this copy was released to, which for a test build is the test folder.
+        /// </summary>
+        internal static string GetInstallUrl(string environmentUrl, bool testRelease)
+        {
+            if (!string.IsNullOrEmpty(environmentUrl))
+                return environmentUrl;
+            return testRelease ? INSTALL_URL + TEST_FOLDER : INSTALL_URL;
+        }
+
+        private static string GetMetadata(string key)
+        {
+            string value = typeof(OspreyUpdate).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(attribute => attribute.Key == key)?.Value;
+            return string.IsNullOrEmpty(value) ? null : value;
         }
 
         /// <summary>

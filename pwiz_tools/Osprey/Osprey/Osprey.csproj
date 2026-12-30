@@ -30,6 +30,12 @@
     <AssemblyMetadata Include="OspreyPackage" Value="$(RuntimeIdentifier)" />
   </ItemGroup>
 
+  <!-- Marks a test build, which package.ps1 -TestRelease publishes with OspreyTestRelease=true:
+       it looks for newer versions in the folder test releases are published to (OspreyUpdate). -->
+  <ItemGroup Condition="'$(OspreyTestRelease)' == 'true'">
+    <AssemblyMetadata Include="OspreyTestRelease" Value="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
     <ProjectReference Include="..\..\CarafeSharp\CarafeSharp.Contracts\CarafeSharp.Contracts.csproj" />

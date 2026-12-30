@@ -631,6 +631,13 @@ namespace pwiz.SkylineTestFunctional
         private void VerifyInstallGate(RunPeptideSearchDlg dlg)
         {
             const string bogusPath = @"C:\__osprey_not_installed__\Osprey.exe";
+            // A test build of Skyline downloads the Osprey test release, unless the variable says where from
+            const string skylineFolder = @"https://skyline.example.org/installers/";
+            const string namedFolder = @"https://osprey.example.org/installers/";
+            Assert.AreEqual(OspreyPackage.INSTALL_URL, OspreyPackage.GetInstallUrl(null, skylineFolder));
+            Assert.AreEqual(OspreyPackage.INSTALL_URL + OspreyPackage.TEST_FOLDER,
+                OspreyPackage.GetInstallUrl(string.Empty, skylineFolder + OspreyPackage.TEST_FOLDER));
+            Assert.AreEqual(namedFolder, OspreyPackage.GetInstallUrl(namedFolder, skylineFolder + OspreyPackage.TEST_FOLDER));
             var version = new Version(OspreyHelpers.OSPREY_VERSION);
             var checker = new TestPackageChecker(TestFilesDir.GetTestPath(@"OspreyRelease"), version);
             var createCheckerBefore = OspreyPackage.CreateChecker;
