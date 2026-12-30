@@ -6,9 +6,13 @@
 ;   /DStagingDir=<self-contained win-x64 publish folder>
 ;   /DMyAppVersion=<YEAR.ORDINAL.BRANCH.DOY>       (Get-OspreyVersion)
 ;   /DOutputDir=..., /DOutputBaseFilename=Osprey-Setup-<version>
+;   /DNoNetRuntime                                 (with the stage that has no runtime)
 ;
-; The payload is self-contained (its own .NET runtime), so unlike the
-; ProteoWizard-Sharp and Skyline installers there is no runtime prerequisite.
+; The default payload is self-contained (its own .NET runtime), so unlike the
+; ProteoWizard-Sharp installer there is no runtime prerequisite. The NoNetRuntime
+; variant (Osprey-NoNetRuntime-Setup-<version>.exe) is compiled from a publish
+; without the runtime and refuses to install unless .NET 10 is installed, as
+; Skyline's NoNetRuntime installer does.
 ;
 ; What the installer does, mirroring ProteoWizard-Sharp minus its Explorer
 ; context-menu verbs (Osprey is a command-line tool):
@@ -117,6 +121,16 @@ Name: "{group}\Osprey Command Prompt"; Filename: "{cmd}"; \
     Comment: "Command prompt with Osprey {#MyAppVersion} on the PATH"
 Name: "{group}\Osprey Documentation"; Filename: "{app}\Documentation\CommandLine.html"; \
     Tasks: startmenu; Comment: "Osprey command-line reference"
+
+; NoNetRuntime: stop with a download link when .NET is missing. Osprey is a console
+; program, so the base runtime is enough; the Desktop Runtime brings it too.
+#ifdef NoNetRuntime
+#define DotNetMajor "10"
+#define DotNetSharedFramework "Microsoft.NETCore.App"
+#define DotNetRuntimeName "Runtime"
+#define ProductDisplayName MyAppName
+#include "..\..\..\scripts\installer\common\DotNetDesktopRuntime.iss"
+#endif
 
 [Registry]
 ; Where the standard install lives, for tools that want to find Osprey without

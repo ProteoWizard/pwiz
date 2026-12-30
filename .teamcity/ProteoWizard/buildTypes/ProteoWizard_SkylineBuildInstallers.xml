@@ -51,12 +51,13 @@ call pwiz_tools\Skyline\build.bat Release --build-only --i-agree-to-the-vendor-l
 REM Signing covers Skyline's executables, the uninstallers and the Setup.exes: always for a release
 REM candidate, on request for a test build. Either way build.ps1 records what it built in
 REM release-info.json, which "Skyline - Release" checks the files against.
+REM The SkylineCmd package for Linux comes from "Core Linux x86_64" of this commit (linux-package).
 set IDENTITY_ARGS=-TestName %skyline.test.name%
 if "%skyline.release.candidate%"=="true" set IDENTITY_ARGS=-Official
 set SIGN_ARGS=
 if "%skyline.sign%"=="true" set SIGN_ARGS=-SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
 if "%skyline.release.candidate%"=="true" set SIGN_ARGS=-SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
-pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\build.ps1 -Commit %build.vcs.number% %%IDENTITY_ARGS%% %%SIGN_ARGS%%]]></param>
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\build.ps1 -Commit %build.vcs.number% -LinuxPackageDir linux-package %%IDENTITY_ARGS%% %%SIGN_ARGS%%]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>
@@ -83,6 +84,21 @@ exit /b 0]]></param>
     <requirements>
       <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
     </requirements>
+    <artifact-dependencies>
+      <dependency id="ARTIFACT_DEPENDENCY_skyline_linux_package" sourceBuildTypeId="bt17" cleanDestination="true">
+        <revisionRule name="sameChainOrLastFinished" revision="latest.sameChainOrLastFinished" />
+        <artifact sourcePath="Skyline*-linux-x64.zip =&gt; linux-package" />
+      </dependency>
+    </artifact-dependencies>
+    <dependencies>
+      <depend-on sourceBuildTypeId="bt17">
+        <options>
+          <option name="run-build-if-dependency-failed" value="MAKE_FAILED_TO_START" />
+          <option name="take-started-build-with-same-revisions" value="true" />
+          <option name="take-successful-builds-only" value="true" />
+        </options>
+      </depend-on>
+    </dependencies>
     <cleanup>
       <policy type="days" cleanup-level="ARTIFACTS">
         <parameters>

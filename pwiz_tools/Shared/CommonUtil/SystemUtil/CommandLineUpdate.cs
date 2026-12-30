@@ -464,7 +464,7 @@ namespace pwiz.Common.SystemUtil
                 return _checker.GetPublishedUri(_checker.GetInstallerFileName(newer));
             string fileName = DownloadPlatform == null
                 ? null
-                : newer.GetFileName(PublishedFile.KIND_ZIP, DownloadPlatform, false);
+                : newer.GetFileName(PublishedFile.KIND_ZIP, DownloadPlatform, _checker.NoNetRuntime);
             return _checker.GetPublishedUri(fileName ?? GetDownloadFileName?.Invoke(newer.Version) ??
                                             _checker.GetInstallerFileName(newer));
         }

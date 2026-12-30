@@ -154,7 +154,7 @@ namespace pwiz.Common.SystemUtil
         /// The name must be a file name alone: one with a folder in it, as a name taken from a
         /// manifest could have, would be written outside the temporary folder.
         /// </summary>
-        public string DownloadPublishedFile(IProgressMonitor progressMonitor, string fileName)
+        public virtual string DownloadPublishedFile(IProgressMonitor progressMonitor, string fileName)
         {
             if (string.IsNullOrEmpty(fileName) || !Equals(fileName, Path.GetFileName(fileName)))
                 throw new ArgumentException($@"Not a file name: {fileName}", nameof(fileName));
@@ -282,10 +282,12 @@ namespace pwiz.Common.SystemUtil
 
         private readonly Dictionary<string, PublishedFile> _filesByName;
 
-        private PublishedManifest(PublishedRelease current, Dictionary<string, PublishedFile> filesByName)
+        private PublishedManifest(PublishedRelease current, Dictionary<string, PublishedFile> filesByName,
+            IEnumerable<PublishedRelease> releases)
         {
             Current = current;
             _filesByName = filesByName;
+            Releases = releases.ToArray();
         }
 
         public Version Version { get { return Current.Version; } }
@@ -294,6 +296,23 @@ namespace pwiz.Common.SystemUtil
         /// The release the manifest names as current. Never null.
         /// </summary>
         public PublishedRelease Current { get; }
+
+        /// <summary>
+        /// Every release the manifest lists with its files, in the order it lists them. Empty
+        /// for an older manifest, which names only a version.
+        /// </summary>
+        public IList<PublishedRelease> Releases { get; }
+
+        /// <summary>
+        /// The release of a version still published: the current one when it is of that
+        /// version, else the first one the manifest lists, or null when it lists none.
+        /// </summary>
+        public PublishedRelease FindRelease(Version version)
+        {
+            if (Equals(Current.Version, version))
+                return Current;
+            return Releases.FirstOrDefault(release => Equals(release.Version, version));
+        }
 
         /// <summary>
         /// The SHA-256 the manifest gives for a file, in hexadecimal, or null when it lists
@@ -330,12 +349,15 @@ namespace pwiz.Common.SystemUtil
             var filesByName = new Dictionary<string, PublishedFile>(StringComparer.OrdinalIgnoreCase);
             IList<PublishedFile> currentFiles = null;
             var earlierCommits = new List<string>();
+            var releases = new List<PublishedRelease>();
             foreach (var release in (manifest[RELEASES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
             {
                 var files = ((release[FILES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
                     .Select(PublishedFile.FromJson).Where(file => file != null).ToList();
                 foreach (var file in files)
                     filesByName[file.Name] = file;
+                if (Version.TryParse(ReadString(release, PublishedVersionChecker.VERSION_PROPERTY), out var listedVersion))
+                    releases.Add(new PublishedRelease(listedVersion, ReadString(release, COMMIT_PROPERTY), null, files));
                 // The releases of the current version: the current one, which the manifest
                 // names by its commit or else lists first, and those it took the place of
                 if (!Version.TryParse(ReadString(release, PublishedVersionChecker.VERSION_PROPERTY), out var releaseVersion) ||
@@ -351,7 +373,7 @@ namespace pwiz.Common.SystemUtil
                 else if (!string.IsNullOrEmpty(releaseCommit))
                     earlierCommits.Add(releaseCommit);
             }
-            return new PublishedManifest(new PublishedRelease(version, commit, earlierCommits, currentFiles), filesByName);
+            return new PublishedManifest(new PublishedRelease(version, commit, earlierCommits, currentFiles), filesByName, releases);
         }
 
         internal static string ReadString(JObject json, string property)

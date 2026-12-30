@@ -20,11 +20,18 @@
       * %25%25ci -> MSBuild decodes %25 to '%', the batch runner collapses %% to
         '%', so git receives %ci (ISO committer date). %cs would be cleaner but
         needs git >= 2.20.
+      * Off Windows the command runs in sh, which keeps both percent signs, so git
+        would print the text %ci and the version would silently take the current
+        date. There the format is written with one percent sign.
       * Falls back to the current UTC date when git is unavailable (shallow clone,
         no git, or non-date output), matching the Jam fallback to JAMDATE.
   -->
   <Target Name="ComputePwizBuildVersion">
-    <Exec Command="git log -1 --format=%25%25ci HEAD"
+    <PropertyGroup>
+      <_PwizGitDateFormat>%25%25ci</_PwizGitDateFormat>
+      <_PwizGitDateFormat Condition="'$(OS)' != 'Windows_NT'">%25ci</_PwizGitDateFormat>
+    </PropertyGroup>
+    <Exec Command="git log -1 --format=$(_PwizGitDateFormat) HEAD"
           ConsoleToMSBuild="true"
           EchoOff="true"
           StandardOutputImportance="low"

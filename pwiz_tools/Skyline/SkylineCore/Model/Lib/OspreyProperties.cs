@@ -27,6 +27,7 @@ using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Lib
@@ -359,6 +360,9 @@ namespace pwiz.Skyline.Model.Lib
                     RedirectStandardOutput = true,
                     StandardOutputEncoding = Encoding.UTF8,
                 };
+                // The package Skyline downloads runs on the .NET runtime Skyline has
+                if (!new ToolDotNetRuntimes().PrepareToStart(psi, new SilentProgressMonitor()))
+                    throw new IOException(string.Format(ModelResources.OspreyProperties_Run_Osprey_at__0__could_not_be_run_, ospreyExe));
                 using (var process = Process.Start(psi))
                 {
                     if (process == null)

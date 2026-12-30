@@ -98,6 +98,16 @@ for arg in "$@"; do
         for name in "ProteoWizard-linux-x64-$PKG_VERSION.tar.gz" "ProteoWizard-NoNetRuntime-linux-x64-$PKG_VERSION.tar.gz"; do
             [ -f "$PKG_DIR/$name" ] || fail "Linux package $name was not built"
         done
+        # The SkylineCmd package for Linux, which "Skyline - Build installers" takes from this
+        # build of its commit and releases with the Windows installers. After build.sh, so
+        # only a commit whose tests passed here has one.
+        echo "##teamcity[progressMessage 'Skyline package-linux.sh']"
+        SKYLINE_PKG_ARGS=(--teamcity --i-agree-to-the-vendor-licenses --output-dir "$SCRIPT_DIR/pwiz_tools/Skyline/bin/installer")
+        for automated in "$@"; do
+            [ "$automated" = "--automated" ] && SKYLINE_PKG_ARGS+=(--automated)
+        done
+        bash "$SCRIPT_DIR/pwiz_tools/Skyline/Executables/Installer/package-linux.sh" "${SKYLINE_PKG_ARGS[@]}" \
+            || fail "Skyline package-linux.sh failed"
         break
     fi
 done

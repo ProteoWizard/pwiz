@@ -75,10 +75,31 @@ function Get-OspreyInformationalVersion {
     # A -dirty marker so a modified build can never masquerade as a clean commit.
     # Untracked files (build artifacts, .tmp scratch) are ignored -- only tracked
     # modifications change what compiles.
-    $dirty = & git -C $RepoPath status --porcelain --untracked-files=no 2>$null
-    # A git-status failure (nonzero exit) leaves the tree state unknown; mark
-    # -dirty rather than let an unverifiable tree masquerade as a clean commit.
-    $suffix = if ($LASTEXITCODE -eq 0 -and [string]::IsNullOrWhiteSpace($dirty)) { '' } else { '-dirty' }
+    # A git-status failure leaves the tree state unknown; mark -dirty rather than
+    # let an unverifiable tree masquerade as a clean commit.
+    $suffix = if (Get-OspreyTreeChanges -RepoPath $RepoPath) { '-dirty' } else { '' }
 
     return "$numeric-$shortHash$suffix"
+}
+
+function Get-OspreyTreeChanges {
+    <#
+    .SYNOPSIS
+        What makes the informational version carry -dirty: the tracked files git
+        reports as modified, or one line saying that git status failed. Nothing
+        for a clean tree.
+    .DESCRIPTION
+        Get-OspreyInformationalVersion decides the -dirty marker from this, and
+        package.ps1 prints it, so a build log shows why a package is marked.
+    #>
+    param(
+        [Parameter(Mandatory = $true)] [string]$RepoPath
+    )
+
+    $changes = @(& git -C $RepoPath status --porcelain --untracked-files=no 2>$null |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($LASTEXITCODE -ne 0) {
+        return @("git status failed (exit $LASTEXITCODE)")
+    }
+    return $changes
 }

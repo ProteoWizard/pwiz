@@ -1722,6 +1722,42 @@ namespace pwiz.Skyline {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Osprey {0} is available. Skyline has {1}. Skyline can download it (about {2} MB) to its Tools folder.
+        /// </summary>
+        public static string OspreyInstaller_EnsureInstalled_Osprey__0__is_available__Skyline_has__1___Skyline_can_download_it__about__2__MB__to_its_Tools_folder_ {
+            get {
+                return ResourceManager.GetString("OspreyInstaller_EnsureInstalled_Osprey__0__is_available__Skyline_has__1___Skyline_can_download_it__about__2__MB__to_its_Tools_folder_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Osprey {0} is not published at {1}.
+        /// </summary>
+        public static string OspreyPackage_Find_Osprey__0__is_not_published_at__1__ {
+            get {
+                return ResourceManager.GetString("OspreyPackage_Find_Osprey__0__is_not_published_at__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The Osprey {0} release at {1} has no package for Skyline.
+        /// </summary>
+        public static string OspreyPackage_Find_The_Osprey__0__release_at__1__has_no_package_for_Skyline_ {
+            get {
+                return ResourceManager.GetString("OspreyPackage_Find_The_Osprey__0__release_at__1__has_no_package_for_Skyline_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The downloaded file {0} is not the Osprey package that was published.
+        /// </summary>
+        public static string OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_ {
+            get {
+                return ResourceManager.GetString("OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Error: An unknown error occurred trying to verify access to Panorama folder &apos;{0}&apos; on the server {1}.
         ///{2}.
         /// </summary>

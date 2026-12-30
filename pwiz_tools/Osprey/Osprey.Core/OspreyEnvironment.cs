@@ -278,14 +278,14 @@ namespace pwiz.Osprey.Core
         public static int? HeapReportDelay => ParseIntOrNull(ENV_HEAP_REPORT_DELAY);
 
         private static readonly EnvVar ENV_INSTALL_URL = new EnvVar(@"OSPREY_INSTALL_URL", EnvVarGroup.harness,
-            @"The folder newer versions of Osprey are looked for in, instead of the one releases are " +
-            @"published to: for trying an upgrade against a test release.")
+            @"The folder newer versions of Osprey are looked for in, instead of the one this copy was " +
+            @"released to (a test build looks in the folder of test releases without it).")
             { ValueExample = @"<URL>" };
 
         /// <summary>
         /// OSPREY_INSTALL_URL: where --check-for-updates, --update and the notice of a newer
-        /// version look, for testing them against a folder of test releases; null for the
-        /// folder releases are published to.
+        /// version look, instead of the folder this copy was released to (for a test build,
+        /// the folder of test releases); null for that folder.
         /// </summary>
         public static string InstallUrl => string.IsNullOrEmpty(ENV_INSTALL_URL.Value) ? null : ENV_INSTALL_URL.Value;
 

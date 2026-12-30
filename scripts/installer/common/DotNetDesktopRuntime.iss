@@ -10,6 +10,11 @@
 ;                         (absolute, or relative to the product script's directory)
 ;   ProductDisplayName    name used in the "runtime is missing" message
 ;   NoNetRuntime          (optional) build the lightweight variant that bundles no runtime
+;   DotNetSharedFramework (optional) the shared framework the product runs on. Default
+;                         Microsoft.WindowsDesktop.App; a console program (Osprey) passes
+;                         Microsoft.NETCore.App, which every .NET runtime installer brings
+;   DotNetRuntimeName     (optional) what the "runtime is missing" message calls it.
+;                         Default "Desktop Runtime"
 ;
 ; Two variants come out of one script:
 ;   default        Bundles the runtime installer. If .NET <major> is missing at install
@@ -23,6 +28,12 @@
 #endif
 #ifndef ProductDisplayName
   #error ProductDisplayName must be defined before including DotNetDesktopRuntime.iss
+#endif
+#ifndef DotNetSharedFramework
+  #define DotNetSharedFramework "Microsoft.WindowsDesktop.App"
+#endif
+#ifndef DotNetRuntimeName
+  #define DotNetRuntimeName "Desktop Runtime"
 #endif
 #ifndef NoNetRuntime
   #ifndef DotNetRuntimeExePath
@@ -56,7 +67,7 @@ Filename: "{tmp}\{#DotNetRuntimeExeName}"; \
 
 [Code]
 { The x64 runtime is installed iff a <major>.* directory exists under
-  <root>\shared\Microsoft.WindowsDesktop.App\ - that is what the x64 apphost walks
+  <root>\shared\{#DotNetSharedFramework}\ - that is what the x64 apphost walks
   at startup, so it is the authoritative signal regardless of how the runtime got
   there (runtime EXE, dotnet-install.ps1, enterprise MSI). <root> is resolved the
   way the apphost resolves it: DOTNET_ROOT_X64, then DOTNET_ROOT, then the default
@@ -84,7 +95,7 @@ var
   found: Boolean;
 begin
   Result := False;
-  baseDir := AddBackslash(DotNetDesktopRuntimeRoot()) + 'shared\Microsoft.WindowsDesktop.App';
+  baseDir := AddBackslash(DotNetDesktopRuntimeRoot()) + 'shared\{#DotNetSharedFramework}';
   if not DirExists(baseDir) then
     Exit;
   found := FindFirst(baseDir + '\*', rec);
@@ -118,7 +129,7 @@ begin
   if not IsDotNetDesktopInstalled() then
   begin
     rc := SuppressibleMsgBox(
-      '{#ProductDisplayName} requires the .NET {#DotNetMajor} Desktop Runtime (x64), which is not installed on this machine.' + #13#10#13#10 +
+      '{#ProductDisplayName} requires the .NET {#DotNetMajor} {#DotNetRuntimeName} (x64), which is not installed on this machine.' + #13#10#13#10 +
       'Click OK to open the Microsoft download page in your browser, then re-run this installer after installing the runtime.' + #13#10#13#10 +
       'If you prefer an installer that bundles the runtime, use the full {#ProductDisplayName} installer instead.',
       mbError, MB_OKCANCEL, IDCANCEL);

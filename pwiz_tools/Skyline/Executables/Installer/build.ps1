@@ -22,9 +22,12 @@ Packaging pipeline on top of the Skyline build (build.bat):
      one executable, the command line under a name of the product's own (SkylineCmd,
      SkylineDailyCmd), which runs the SkylineCmd beside Skyline; the installer offers
      to put that folder on the PATH.
-  5. Zip each stage, the installed tree under a <ProductName> folder, for running
-     Skyline without installing it: <ProductName>-<version>.zip with the private
-     runtime, <ProductName>-NoNetRuntime-<version>.zip without. Copy
+  5. Zip each stage, the installed tree under one folder, for running Skyline
+     without installing it: <ProductName>-<version>.zip with the private runtime,
+     holding the folder <ProductName>-<version>-win-x64, and
+     <ProductName>-NoNetRuntime-<version>.zip without, holding the folder
+     <ProductName>-NoNetRuntime-<version>-win-x64. The folder is named as in every
+     other zip file of Skyline and Osprey, so that versions unzip side by side. Copy
      DownloadPage.html beside them as <ProductName>.html.
   6. Compile Setup.iss twice: <ProductName>-Setup-<version>.exe from the
      private-runtime stage, which needs no runtime on the machine and so never
@@ -67,6 +70,13 @@ Unsigned when omitted.
 .PARAMETER SignCertFile
 The public certificate (.crt) of that key.
 
+.PARAMETER LinuxPackageDir
+A folder holding Skyline[-daily]-<version>-linux-x64.zip, the SkylineCmd package that
+package-linux.sh makes on a Linux build of the same commit. It is checked (the version of
+this build, an executable SkylineCmd, no Windows files) and copied beside the installers
+under this build's product name, so that it is released with them. A Linux package is
+never built here: BlibBuild, BlibFilter and the vendor libraries follow the build machine.
+
 .USAGE
     pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1
     pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1 -Official `
@@ -81,7 +91,8 @@ param(
     [ValidatePattern('^[A-Za-z0-9]*$')] [string] $TestName,
     [string] $Commit,
     [string] $SignKeyAlias,
-    [string] $SignCertFile
+    [string] $SignCertFile,
+    [string] $LinuxPackageDir
 )
 $ErrorActionPreference = 'Stop'
 
@@ -326,18 +337,18 @@ Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir $cmdLauncher) -
 Sign-StageExecutables $privateStageDir
 Sign-StageExecutables $stagingDir
 
-# 5. Portable zips: the tree the installer puts in {app}, under a top-level <product>\
-#    folder, to extract and run <channel>.exe without installing (what the ClickOnce
+# 5. Portable zips: the tree the installer puts in {app}, under one top-level folder
+#    named for the product, the version and the platform, to extract and run <channel>.exe without installing (what the ClickOnce
 #    "unplugged" zip offered), one with the private runtime and one that needs the
 #    .NET 10 Desktop Runtime installed. No shortcuts, file associations or InstallDir
 #    record, and Skyline's update check stays off outside a registered install folder.
 Write-Host "`n==> portable zips" -ForegroundColor Cyan
-function New-PortableZip([string] $stageDir, [string] $zipPath) {
+function New-PortableZip([string] $stageDir, [string] $zipPath, [string] $folderName) {
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
     try {
         Get-ChildItem $stageDir -Recurse -File | ForEach-Object {
-            $entry = "$productName/" + $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
+            $entry = "$folderName/" + $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
             [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry, 'Optimal') | Out-Null
         }
     }
@@ -347,8 +358,8 @@ function New-PortableZip([string] $stageDir, [string] $zipPath) {
 # The download page links to all four files by these names.
 $zipPath      = Join-Path $OutputDir "$productName-$appVersion.zip"
 $lightZipPath = Join-Path $OutputDir "$productName-NoNetRuntime-$appVersion.zip"
-New-PortableZip $privateStageDir $zipPath
-New-PortableZip $stagingDir $lightZipPath
+New-PortableZip $privateStageDir $zipPath "$productName-$appVersion-win-x64"
+New-PortableZip $stagingDir $lightZipPath "$productName-NoNetRuntime-$appVersion-win-x64"
 # The download page works out the product from its own name and the version from the
 # manifest beside it, so the same file serves every product and version unedited.
 $downloadPagePath = Join-Path $OutputDir "$productName.html"
@@ -404,6 +415,37 @@ $setupName      = "$productName-Setup-$appVersion"
 $lightSetupName = "$productName-NoNetRuntime-Setup-$appVersion"
 Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
 Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
+
+# The SkylineCmd package of the Linux build of this commit, released with the installers.
+# The build is named for its channel, never for a test: a test build renames the file, and
+# the folder inside it keeps the channel's name.
+if ($LinuxPackageDir) {
+    $linuxSuffix = "-$appVersion-linux-x64"
+    $linuxFound = @(Get-ChildItem -LiteralPath $LinuxPackageDir -Filter '*-linux-x64.zip' -File -ErrorAction SilentlyContinue)
+    $linuxExpected = "$appName$linuxSuffix.zip"
+    if ($linuxFound.Count -ne 1 -or $linuxFound[0].Name -ne $linuxExpected) {
+        throw "Expected $linuxExpected alone in $LinuxPackageDir, found: $(($linuxFound | ForEach-Object Name) -join ', ')"
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $linuxZip = [System.IO.Compression.ZipFile]::OpenRead($linuxFound[0].FullName)
+    try {
+        # Unix permissions are the high 16 bits; 0x49 is execute for anyone
+        foreach ($program in 'SkylineCmd', 'BlibBuild', 'BlibFilter') {
+            $entry = $linuxZip.GetEntry("$appName$linuxSuffix/$program")
+            if (-not $entry -or (($entry.ExternalAttributes -shr 16) -band 0x49) -eq 0) {
+                throw "$linuxExpected has no executable ${program}: it was not built on Linux"
+            }
+        }
+        $windowsFiles = @($linuxZip.Entries | Where-Object { $_.Name -in 'timsdata.dll', 'MassLynxRaw.dll', 'baf2sql_c.dll' -or $_.Name -like '*.exe' })
+        if ($windowsFiles) { throw "$linuxExpected carries Windows files: $(($windowsFiles | ForEach-Object Name) -join ', ')" }
+        if (-not ($linuxZip.Entries | Where-Object { $_.Name -eq 'libtimsdata.so' })) {
+            throw "$linuxExpected has no Linux vendor libraries (libtimsdata.so is missing)"
+        }
+    }
+    finally { $linuxZip.Dispose() }
+    Copy-Item -LiteralPath $linuxFound[0].FullName -Destination (Join-Path $OutputDir "$productName$linuxSuffix.zip") -Force
+    Write-Host "==> $productName$linuxSuffix.zip from $LinuxPackageDir" -ForegroundColor Cyan
+}
 
 # 7. Record what was built, and report.
 #    Only a product named in letters, digits and hyphens can be released on TeamCity; a

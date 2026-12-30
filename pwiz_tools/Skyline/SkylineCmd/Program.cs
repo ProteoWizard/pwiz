@@ -66,8 +66,10 @@ namespace pwiz.SkylineCmd
         {
             try
             {
-                // ReSharper disable once LocalizableElement
-                argsList.Insert(0, @"--sw=" + (Console.BufferWidth - 1));
+                // Off Windows a redirected output has a width of zero, where Windows throws
+                int width = Console.BufferWidth - 1;
+                if (width > 0)
+                    argsList.Insert(0, @"--sw=" + width);
             }
             catch
             {

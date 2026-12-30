@@ -1232,6 +1232,18 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   <data name="OspreyInstaller_EnsureInstalled_Looking_for_the_latest_Osprey_build" xml:space="preserve">
     <value>Looking for the latest Osprey build</value>
   </data>
+  <data name="OspreyInstaller_EnsureInstalled_Osprey__0__is_available__Skyline_has__1___Skyline_can_download_it__about__2__MB__to_its_Tools_folder_" xml:space="preserve">
+    <value>Osprey {0} is available. Skyline has {1}. Skyline can download it (about {2} MB) to its Tools folder.</value>
+  </data>
+  <data name="OspreyPackage_Find_Osprey__0__is_not_published_at__1__" xml:space="preserve">
+    <value>Osprey {0} is not published at {1}</value>
+  </data>
+  <data name="OspreyPackage_Find_The_Osprey__0__release_at__1__has_no_package_for_Skyline_" xml:space="preserve">
+    <value>The Osprey {0} release at {1} has no package for Skyline.</value>
+  </data>
+  <data name="OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_" xml:space="preserve">
+    <value>The downloaded file {0} is not the Osprey package that was published.</value>
+  </data>
   <data name="SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_" xml:space="preserve">
     <value>Failed to download Osprey.</value>
   </data>
