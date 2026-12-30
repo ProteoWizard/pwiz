@@ -284,8 +284,7 @@ try {
         if ($total -gt 100) { Write-Host "  ... and $($total - 100) more; see the Inspections tab" }
     }
 
-    $artifactDir = '.teamcity/skyline-inspectcode'
-    $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $artifactDir
+    $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/skyline-inspectcode'
 
     $warningVerdict = @()
     $hint = $null
@@ -296,8 +295,6 @@ try {
         $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
         $warningVerdict += $warnings.Text
         $hint = $warnings.Hint
-        # The warnings are what the reader needs; the build overview shows none of them.
-        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
     # The inspection count first and the hint last: GitHub cuts the description at 140
     # characters, and the warning groups between them can run long.

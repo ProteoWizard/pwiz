@@ -113,9 +113,8 @@ function Send-GitHubStatus([string] $state, [string] $description) {
 
 # Prints and publishes the build warnings log, lists each warning on the Code Inspection tab, and
 # returns the warning count ($null when there is no log).
-$ArtifactDir = '.teamcity/pwiz-sharp-inspect'
 function Report-BuildWarnings {
-    $count = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $ArtifactDir
+    $count = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/pwiz-sharp-inspect'
     if ($count -gt 0) {
         Publish-BuildWarningInspections -LogPath $BuildWarningsPath -RepoRoot $PSScriptRoot
     }
@@ -220,7 +219,7 @@ try {
         # Populate TeamCity's Inspections tab, and keep the raw report downloadable - the tab
         # summarises, the XML is what you diff.
         Write-Host ("##teamcity[importData type='ReSharperInspectCode' path='{0}']" -f (Format-TcValue $ReportPath))
-        Write-Host ("##teamcity[publishArtifacts '{0} =>{1}']" -f (Format-TcValue $ReportPath), $ArtifactDir)
+        Write-Host ("##teamcity[publishArtifacts '{0} =>.teamcity/pwiz-sharp-inspect']" -f (Format-TcValue $ReportPath))
 
         [xml] $report = Get-Content -LiteralPath $ReportPath -Raw
 
@@ -271,8 +270,6 @@ try {
     $warnings = $null
     if ($warningCount -gt 0) {
         $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $warningCount
-        # The warnings are what the reader needs; the build overview shows none of them.
-        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$ArtifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
     # The inspection count first and the hint last: GitHub cuts the description at 140
     # characters, and the warning groups between them can run long.

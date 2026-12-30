@@ -15,7 +15,7 @@
 
     The rest is reporting both scripts share: Get-BuildWarningVerdict words the warnings for the
     status description, Write-InspectionBuildStatus repeats a red verdict on the green build's
-    status text, and Get-BuildWarningsLogUrl points the status at the published warnings log.
+    status text.
 #>
 
 Set-StrictMode -Version Latest
@@ -123,20 +123,6 @@ function Write-InspectionBuildStatus {
     if ($State -ne 'failure' -and $State -ne 'error') { return }
     $label = if ($State -eq 'failure') { 'failed' } else { 'error' }
     Write-Host "##teamcity[buildStatus text='{build.status.text}; $(Format-TcValue "$Context $label`: $Summary")']"
-}
-
-# Where a published build-warnings log can be downloaded, worked out from the build's overview
-# URL (https://server/buildConfiguration/<type>/<id>?guest=1, as INSPECTION_TARGET_URL gives it)
-# and the path it was published to. A URL in any other form is returned unchanged.
-function Get-BuildWarningsLogUrl {
-    param(
-        [string] $BuildUrl,
-        [Parameter(Mandatory)] [string] $ArtifactPath
-    )
-    if ($BuildUrl -match '^(?<server>https?://[^/]+)/buildConfiguration/(?<type>[^/?]+)/(?<id>\d+)/?(?<query>\?.*)?$') {
-        return "$($Matches['server'])/repository/download/$($Matches['type'])/$($Matches['id']):id/$ArtifactPath$($Matches['query'])"
-    }
-    return $BuildUrl
 }
 
 # Prints the warnings in $LogPath and returns their count, or $null when there is no log - no
@@ -259,5 +245,5 @@ function Publish-GitHubStatus {
 }
 
 Export-ModuleMember -Function Format-TcValue, Format-Count, Get-BuildWarningsLoggerArgs, Write-BuildWarnings,
-    Get-BuildWarningGroups, Get-BuildWarningVerdict, Get-BuildWarningsLogUrl, Write-InspectionBuildStatus,
+    Get-BuildWarningGroups, Get-BuildWarningVerdict, Write-InspectionBuildStatus,
     Publish-BuildWarningInspections, Publish-GitHubStatus

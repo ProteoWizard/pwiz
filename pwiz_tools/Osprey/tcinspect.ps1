@@ -80,7 +80,6 @@ function Complete-Inspection([string] $state, [string] $summary) {
 }
 
 try {
-    $artifactDir = '.teamcity/osprey-inspectcode'
     $solution = Join-Path $PSScriptRoot 'Osprey.sln'
     $dotSettings = Join-Path $PSScriptRoot 'Osprey.sln.DotSettings'
     $ReportPath = [System.IO.Path]::GetFullPath($ReportPath)
@@ -169,7 +168,7 @@ try {
         # Populate TeamCity's Inspections tab and keep the raw report downloadable.
         if ($TeamCity) {
             Write-Host ("##teamcity[importData type='ReSharperInspectCode' path='{0}']" -f (Format-TcValue $ReportPath))
-            Write-Host ("##teamcity[publishArtifacts '{0} => {1}']" -f (Format-TcValue $ReportPath), $artifactDir)
+            Write-Host ("##teamcity[publishArtifacts '{0} => .teamcity/osprey-inspectcode']" -f (Format-TcValue $ReportPath))
         }
         [xml] $report = Get-Content -LiteralPath $ReportPath -Raw
         $severityOfType = @{}
@@ -201,7 +200,7 @@ try {
 
     $buildWarningCount = 0
     if ($BuildWarningsPath) {
-        $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir $artifactDir
+        $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/osprey-inspectcode'
         # No log means no build ran under the logger: no evidence the build is warning-free.
         if ($null -eq $buildWarningCount) { $notRun += 'build warnings not checked (no log)' }
     }
@@ -209,8 +208,6 @@ try {
     $warnings = $null
     if ($buildWarningCount -gt 0) {
         $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
-        # The warnings are what the reader needs; the build overview shows none of them.
-        $TargetUrl = Get-BuildWarningsLogUrl -BuildUrl $TargetUrl -ArtifactPath "$artifactDir/$(Split-Path -Leaf $BuildWarningsPath)"
     }
     # What did not run, then the inspection count, then the warnings, then the hint: GitHub cuts
     # the description at 140 characters, and the warning groups can run long.
