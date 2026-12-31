@@ -1096,6 +1096,38 @@ public class BuildTests
             },
             inputFilenames: new[] { "test.msms.txt" },
             outputBlibName: "maxquant-spectrum-file-not-found.blib");
+        AssertMissingSpectrumFilesAreRawFiles(fixture, "test.msms.txt");
+    }
+
+    /// <summary>
+    /// The spectrum files reported missing must be exactly the values of the Raw File column. In
+    /// test.msms.txt that column comes after Evidence ID, another column the reader uses.
+    /// </summary>
+    private static void AssertMissingSpectrumFilesAreRawFiles(GoldenFileFixture fixture, string msmsName)
+    {
+        string msmsPath = fixture.InputFile(msmsName);
+        var rows = File.ReadAllLines(msmsPath).Select(line => line.Split('\t')).ToArray();
+        int rawFileColumn = Array.IndexOf(rows[0], "Raw File");
+        int evidenceIdColumn = Array.IndexOf(rows[0], "Evidence ID");
+        Assert.IsTrue(evidenceIdColumn >= 0 && evidenceIdColumn < rawFileColumn,
+            $"{msmsName} no longer has Evidence ID before Raw File, so it does not test the column lookup.");
+        var rawFiles = rows.Skip(1).Select(row => row[rawFileColumn])
+            .Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+        int exitCode = ExecuteBlib.Execute(BlibTool.BlibBuild,
+            new[] { "-o", "-p", fixture.InputFile("mqpar1.xml"), msmsPath, fixture.OutputFile("maxquant-missing-raw-files.blib") },
+            fixture.OutputDir, out _, out string stderr);
+        Assert.AreNotEqual(0, exitCode, "BlibBuild should fail when the spectrum files are missing.");
+
+        // The names follow the line that ends with the list of extensions, up to a blank line
+        const string errorPrefix = "ERROR:";
+        var missingFiles = stderr.Split('\n')
+            .Select(line => line.StartsWith(errorPrefix, StringComparison.Ordinal) ? line.Substring(errorPrefix.Length).Trim() : line.Trim())
+            .SkipWhile(line => !line.EndsWith("):", StringComparison.Ordinal)).Skip(1)
+            .TakeWhile(line => line.Length > 0).ToArray();
+        CollectionAssert.AreEqual(rawFiles, missingFiles,
+            $"Expected the {rawFiles.Length} raw files to be reported missing, got {missingFiles.Length} names starting with: "
+            + string.Join(", ", missingFiles.Take(5)));
     }
 
     /// <summary>Jamfile.jam:291 — <c>maxquant-targeted</c>.</summary>
