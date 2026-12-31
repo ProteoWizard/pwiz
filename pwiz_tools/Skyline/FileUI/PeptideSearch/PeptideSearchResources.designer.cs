@@ -963,6 +963,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
 
 
         /// <summary>
+        ///   Looks up a localized string similar to The model {0} is the file this fine-tune writes. Add a copy of it to the model list, or choose another model..
+        /// </summary>
+        public static string OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_ {
+            get {
+                return ResourceManager.GetString("OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Browse for Runs to Fine-Tune On.
         /// </summary>
         public static string OspreySearchDlg_BrowseTuningFiles_Browse_for_Runs_to_Fine_Tune_On {

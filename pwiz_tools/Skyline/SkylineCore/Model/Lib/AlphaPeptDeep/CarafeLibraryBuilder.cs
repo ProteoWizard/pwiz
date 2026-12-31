@@ -142,6 +142,16 @@ namespace pwiz.Skyline.Model.Lib.AlphaPeptDeep
         /// </summary>
         public string CarafeModelName { get; set; }
 
+        /// <summary>
+        /// The model files a fine-tune writes: Osprey's in the working folder, and the copy beside
+        /// the library (<see cref="TunedModelPath"/>). A fine-tune cannot start from either.
+        /// </summary>
+        public string[] WrittenModelPaths => new[]
+        {
+            TunedModelPath,
+            OspreyHelpers.GetTunedModelPath(Path.Combine(OspreyWorkDirectory, OSPREY_OUTPUT_FILE_NAME), OspreyWorkDirectory)
+        };
+
         /// <summary>True when <paramref name="modelPath"/> names the model beside this library, <see cref="TunedModelPath"/>.</summary>
         private bool IsTunedModelPath(string modelPath)
         {

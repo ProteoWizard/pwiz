@@ -379,6 +379,8 @@ namespace pwiz.Skyline.SettingsUI
                 EntrapmentTargets = _entrapmentTargets,
                 EntrapmentProteinIds = _entrapmentProteinIds
             };
+            if (builder.IsTuning && !OspreyLibraryModelControl.ValidateTuningModel(this, carafeModel, builder.WrittenModelPaths))
+                return false;
             // Asked here, while this form is still up, so that Cancel returns to it rather than to
             // Peptide Settings with everything chosen here gone
             string warning = builder.GetWarning();
@@ -860,8 +862,7 @@ namespace pwiz.Skyline.SettingsUI
 
         private void cbCarafeFineTune_CheckedChanged(object sender, EventArgs e)
         {
-            // The tuning starts from the pretrained models, and the runs page enables its list
-            _carafeModelCombo.SetTuning(cbCarafeFineTune.Checked);
+            // The tuning starts from the model in the combo, and the runs page enables its list
             LibraryModelControl.UseExistingModel = UseExistingModel;
             UpdateNextButton();
         }

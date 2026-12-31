@@ -553,6 +553,9 @@ Check your settings and try again.</value>
   <data name="OspreySearchDlg_ValidateCurrentPage_The_tuning_run__0__does_not_exist_" xml:space="preserve">
     <value>The tuning run {0} does not exist.</value>
   </data>
+  <data name="OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_" xml:space="preserve">
+    <value>The model {0} is the file this fine-tune writes. Add a copy of it to the model list, or choose another model.</value>
+  </data>
   <data name="OspreyFastaControl_BrowseFasta_FASTA_files" xml:space="preserve">
     <value>FASTA files</value>
   </data>

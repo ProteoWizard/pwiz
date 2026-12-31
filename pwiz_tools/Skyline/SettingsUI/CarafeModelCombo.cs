@@ -1,7 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
+ * AI assistance: Claude Code (Claude Fable 5.2) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -30,15 +30,13 @@ namespace pwiz.Skyline.SettingsUI
     /// Library Model page share: the pretrained models, the saved fine-tuned models, Add...,
     /// Edit current... and Edit list..., over the document's Carafe model list. The list is
     /// filled when first asked for, since each saved model's display name reads its file, and a
-    /// form may never show the combo. A fine-tune starts from the pretrained models, so while one
-    /// is chosen the combo shows them, disabled, and the model chosen before comes back when the
-    /// fine-tune is given up.
+    /// form may never show the combo. The model chosen is predicted with as it is, or is the model
+    /// a new fine-tune starts from.
     /// </summary>
     public class CarafeModelCombo
     {
         private readonly ComboBox _combo;
         private SettingsListComboDriver<CarafeModelSpec> _driver;
-        private CarafeModelSpec _modelBeforeTuning;
 
         public CarafeModelCombo(ComboBox combo)
         {
@@ -66,8 +64,7 @@ namespace pwiz.Skyline.SettingsUI
 
         /// <summary>
         /// The model chosen: the default, the pretrained AlphaPeptDeep models, or a saved
-        /// fine-tuned model from the list; the default while a new model is fine-tuned. Setting
-        /// it selects that model in the combo.
+        /// fine-tuned model from the list. Setting it selects that model in the combo.
         /// </summary>
         public CarafeModelSpec Model
         {
@@ -87,28 +84,6 @@ namespace pwiz.Skyline.SettingsUI
                 return false;
             _driver.SelectedIndexChangedEvent(sender, e);
             return true;
-        }
-
-        /// <summary>
-        /// Fine-tuning starts from the pretrained models: the combo is set to them and disabled,
-        /// so the form says what the tuning starts from, and the model chosen before comes back
-        /// when the fine-tune is given up. (Osprey can tune a saved model further, but chaining
-        /// fine-tunes compounds their drift, so it is not offered.)
-        /// </summary>
-        public void SetTuning(bool tune)
-        {
-            if (tune && _combo.Enabled)
-            {
-                _modelBeforeTuning = Model;
-                Model = CarafeModelSpec.DEFAULT;
-                _combo.Enabled = false;
-            }
-            else if (!tune && !_combo.Enabled)
-            {
-                _combo.Enabled = true;
-                if (_modelBeforeTuning != null && Settings.Default.CarafeModelList.Contains(_modelBeforeTuning))
-                    Model = _modelBeforeTuning;
-            }
         }
 
         /// <summary>
