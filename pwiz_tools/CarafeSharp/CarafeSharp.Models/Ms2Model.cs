@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -67,24 +67,39 @@ namespace pwiz.CarafeSharp.Models
         }
 
         /// <summary>
-        /// Loads a model saved with <see cref="Save"/>. Its own metadata says whether its modloss
-        /// branch runs, because a model fine-tuned in one mode must predict in that mode;
-        /// <paramref name="maskModloss"/> stands in for a model saved before the key existed.
+        /// Loads a model saved with <see cref="Save"/>. <paramref name="maskModloss"/> null takes
+        /// the mode the model was saved in, so a model fine-tuned in one mode predicts in that
+        /// mode; a caller that knows the mode its run asks for passes it, since that is what the
+        /// library it predicts must hold.
         /// </summary>
-        public static Ms2Model FromSafetensors(string path, Device device, bool maskModloss = true)
+        public static Ms2Model FromSafetensors(string path, Device device, bool? maskModloss = null)
         {
             var metadata = StateDict.ReadSafetensorsMetadata(path);
-            if (metadata.TryGetValue(MASK_MODLOSS_KEY, out string saved))
-                maskModloss = bool.Parse(saved);
-            return Create(StateDict.ReadSafetensors(path), device, AcquisitionVocabulary.FromMetadata(metadata), maskModloss);
+            return Create(StateDict.ReadSafetensors(path), device, AcquisitionVocabulary.FromMetadata(metadata),
+                maskModloss ?? ReadMaskModloss(metadata) ?? true);
         }
 
         /// <summary>Loads a <c>.safetensors</c> model, or else a PyTorch checkpoint.</summary>
-        public static Ms2Model FromFile(string path, Device device, bool maskModloss = true)
+        public static Ms2Model FromFile(string path, Device device, bool? maskModloss = null)
         {
             return ModelFiles.IsSafetensors(path)
                 ? FromSafetensors(path, device, maskModloss)
-                : FromPthFile(path, device, maskModloss);
+                : FromPthFile(path, device, maskModloss ?? true);
+        }
+
+        /// <summary>
+        /// The mode a saved model records, or null where it records none: a PyTorch checkpoint, or
+        /// a model saved before the key existed. For a caller reporting the mode it overrides.
+        /// </summary>
+        public static bool? ReadSavedMaskModloss(string path)
+        {
+            return ModelFiles.IsSafetensors(path) ? ReadMaskModloss(StateDict.ReadSafetensorsMetadata(path)) : null;
+        }
+
+        /// <summary><see cref="MASK_MODLOSS_KEY"/> of a saved model's metadata, or null.</summary>
+        private static bool? ReadMaskModloss(Dictionary<string, string> metadata)
+        {
+            return metadata.TryGetValue(MASK_MODLOSS_KEY, out string saved) ? bool.Parse(saved) : null;
         }
 
         /// <param name="weights">The state dict.</param>

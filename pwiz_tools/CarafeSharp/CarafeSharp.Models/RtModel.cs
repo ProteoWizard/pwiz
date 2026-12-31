@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -41,9 +41,16 @@ namespace pwiz.CarafeSharp.Models
     {
         public const int DEFAULT_BATCH_SIZE = 1024;
 
-        public static RtModel FromPretrained(PretrainedModels pretrained, Device device)
+        /// <param name="pretrained">The archive the checkpoint is read from.</param>
+        /// <param name="device">Where the model runs.</param>
+        /// <param name="phospho">
+        /// Take <see cref="PretrainedModels.RT_PHOSPHO_ENTRY"/>, the checkpoint peptdeep's phospho
+        /// mode loads, rather than the generic one.
+        /// </param>
+        public static RtModel FromPretrained(PretrainedModels pretrained, Device device, bool phospho = false)
         {
-            return Create(StateDict.ReadPthFromZip(pretrained.ZipPath, PretrainedModels.RT_ENTRY), device);
+            string entry = phospho ? PretrainedModels.RT_PHOSPHO_ENTRY : PretrainedModels.RT_ENTRY;
+            return Create(StateDict.ReadPthFromZip(pretrained.ZipPath, entry), device);
         }
 
         /// <summary>Loads a PyTorch checkpoint, such as Carafe's fine-tuned <c>rt_model.pt</c>.</summary>

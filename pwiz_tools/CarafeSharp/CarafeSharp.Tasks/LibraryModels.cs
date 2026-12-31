@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
@@ -93,21 +93,39 @@ namespace pwiz.CarafeSharp.Tasks
 
         /// <summary>
         /// The MS2 model: the model folder's fine-tuned one for <paramref name="settings"/>'
-        /// training type, else the pretrained one.
+        /// training type, else the pretrained one. <c>-mode</c> decides whether its neutral-loss
+        /// branch runs, whichever mode the model was fine-tuned in, since the library carries the
+        /// fragments the run asks for; a model trained in the other mode is reported.
         /// </summary>
         public static Ms2Model LoadMs2Model(LibrarySettings settings, CarafeModelDirectory modelDirectory, Device device,
             Func<PretrainedModels> pretrained, Action<string> log)
         {
+            bool maskModloss = !settings.PredictsModloss;
             string path = modelDirectory.GetMs2ModelPath(settings.TrainingType);
             if (path != null)
             {
                 log((Path.GetFileName(path) == ModelFiles.MS2_BASE_SAFETENSORS
                         ? @"Using the base model's MS2 model, which the fine-tuned one did not beat, "
                         : @"Using fine-tuned MS2 model ") + path);
-                return Ms2Model.FromFile(path, device);
+                LogModeMismatch(Ms2Model.ReadSavedMaskModloss(path), maskModloss, log);
+                return Ms2Model.FromFile(path, device, maskModloss);
             }
             log(@"Using the pretrained MS2 model");
-            return Ms2Model.FromPretrained(pretrained(), device);
+            return Ms2Model.FromPretrained(pretrained(), device, maskModloss);
+        }
+
+        /// <summary>
+        /// Says that a fine-tuned MS2 model was trained in the mode this run does not predict in,
+        /// so its neutral-loss channels are not the ones the mode implies; nothing where the model
+        /// records no mode, or records this one.
+        /// </summary>
+        private static void LogModeMismatch(bool? saved, bool maskModloss, Action<string> log)
+        {
+            if (!saved.HasValue || saved.Value == maskModloss)
+                return;
+            log(saved.Value
+                ? @"That model was fine-tuned in general mode, which leaves the neutral-loss channels untrained: this library predicts them with the pretrained model's weights."
+                : @"That model was fine-tuned in phosphorylation mode: this library leaves its neutral-loss fragments out.");
         }
 
         /// <summary>
@@ -128,6 +146,7 @@ namespace pwiz.CarafeSharp.Tasks
                 RtMax = settings.RtMax,
                 UserRtMax = settings.UserRtMax,
                 RtReference = settings.RtReference,
+                Phospho = settings.PredictsModloss,
                 Log = log,
             }.Load();
         }

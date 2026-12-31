@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -54,6 +54,7 @@ namespace pwiz.CarafeSharp.Proteome
         }
 
         private readonly CarafeFragmentSelector _selector;
+        private readonly bool _includeModloss;
         private readonly int _minFragments;
         private readonly bool _fast;
         private readonly string _decoyPrefix;
@@ -66,7 +67,8 @@ namespace pwiz.CarafeSharp.Proteome
         public LibrarySpectrumBuilder(LibrarySettings settings, LibraryOutputs outputs, IReadOnlyDictionary<string, string> peptideToProteins)
         {
             _selector = new CarafeFragmentSelector(settings.MinFragmentMz, settings.MaxFragmentMz, settings.TopFragments,
-                settings.MinFragmentNumber);
+                settings.MinFragmentNumber, settings.PredictsModloss);
+            _includeModloss = settings.PredictsModloss;
             _minFragments = settings.MinFragments;
             _fast = settings.Fast;
             _decoyPrefix = settings.DecoyPrefix;
@@ -142,7 +144,7 @@ namespace pwiz.CarafeSharp.Proteome
         /// <summary>The selected fragments of a precursor, or null when fewer than <c>-lf_min_n_frag</c> pass.</summary>
         private List<LibraryFragment> SelectFragments(PrecursorForm precursor, float[] intensities, int stride)
         {
-            var fragments = _selector.Select(intensities, stride, AlphabaseFragmentMz.Calculate(precursor));
+            var fragments = _selector.Select(intensities, stride, AlphabaseFragmentMz.Calculate(precursor, _includeModloss));
             return fragments.Count < _minFragments ? null : fragments;
         }
 

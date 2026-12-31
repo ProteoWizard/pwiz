@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -166,7 +166,24 @@ namespace pwiz.CarafeSharp.Test
             Assert.ThrowsException<ArgumentException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--ms", @"a.mzML" }));
             Assert.ThrowsException<NotSupportedException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--lf-type", @"mzSpecLib", @"--fast" }));
             Assert.ThrowsException<NotSupportedException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.tsv" }));
-            Assert.ThrowsException<NotSupportedException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--mode", @"phosphorylation" }));
+            Assert.ThrowsException<NotSupportedException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--mode", @"ubiquitination" }));
+
+            // -mode: general unless named, Carafe's placeholder included, and phosphorylation predicts loss ions.
+            Assert.AreEqual(CarafeMode.general, CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta" }).LibrarySettings.Mode);
+            Assert.AreEqual(CarafeMode.general, CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--mode", @"-" }).LibrarySettings.Mode);
+            Assert.IsFalse(CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta" }).LibrarySettings.PredictsModloss);
+            var phospho = CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--mode", @"Phosphorylation", @"--var-mod", @"7" });
+            Assert.AreEqual(CarafeMode.phosphorylation, phospho.LibrarySettings.Mode);
+            Assert.IsTrue(phospho.LibrarySettings.PredictsModloss);
+            Assert.AreEqual(0, phospho.Warnings.Count);
+            // Without a modification that carries a loss, the mode predicts general mode's library.
+            var noLoss = CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--mode", @"phosphorylation" });
+            Assert.AreEqual(1, noLoss.Warnings.Count);
+            StringAssert.Contains(noLoss.Warnings[0], @"without a phospho modification");
+            // Training reads the same option, and its library follows the mode it trains in.
+            var phosphoTraining = CarafeCommandLine.Parse(new[] { @"--i", @"a.training.parquet", @"--db", @"x.fasta", @"--mode", @"phosphorylation" }).TrainingSettings;
+            Assert.AreEqual(CarafeMode.phosphorylation, phosphoTraining.Mode);
+            Assert.AreEqual(CarafeMode.phosphorylation, phosphoTraining.Library.Mode);
             Assert.ThrowsException<ArgumentException>(() => CarafeCommandLine.Parse(new[] { @"--db", @"x.fasta", @"--min-pep-charge", @"3", @"--max-pep-charge", @"2" }));
 
             // The device and the modifications are checked with the other options, before any work.
@@ -333,6 +350,36 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// <c>-mode phosphorylation</c> end to end: a library of phosphopeptides carries the H3PO4
+        /// neutral-loss fragments the mode predicts, with the TSV's FragmentLossType and the .blib's
+        /// annotation suffix naming the loss, and general mode over the same peptides carries none.
+        /// </summary>
+        [TestMethod]
+        public void TestPhosphorylationModeLibrary()
+        {
+            string folder = Path.Combine(TestContext.TestRunDirectory ?? Path.GetTempPath(), @"Phospho_" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var general = PredictPhosphoLibrary(folder, @"general", CarafeMode.general);
+                var phospho = PredictPhosphoLibrary(folder, @"phospho", CarafeMode.phosphorylation);
+                // The same peptides, so the mode adds fragments rather than changing which precursors are predicted.
+                Assert.AreEqual(general.Spectra, phospho.Spectra);
+                Assert.AreEqual(0, general.TsvLosses);
+                Assert.AreEqual(0, general.BlibLosses);
+                Assert.IsTrue(phospho.TsvLosses > 0, @"Phosphorylation mode wrote no neutral-loss fragment to the TSV");
+                Assert.AreEqual(phospho.TsvLosses, phospho.BlibLosses);
+                // The loss ions are added to the ladder, not substituted for it.
+                Assert.IsTrue(phospho.Fragments > general.Fragments);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -1028,6 +1075,43 @@ namespace pwiz.CarafeSharp.Test
             using (var rt = new ModelRtLstmCnn())
                 StateDict.WriteSafetensors(rt, Path.Combine(folder, ModelFiles.RT_SAFETENSORS));
             File.WriteAllText(Path.Combine(folder, ModelFiles.METRICS), "{\"ms2\":{\"use_finetuned_for_prediction\":true}}");
+        }
+
+        /// <summary>
+        /// A library of phosphopeptides predicted in <paramref name="mode"/>, as a TSV and a .blib
+        /// in a subfolder of <paramref name="folder"/>: how many spectra and fragments it holds, and
+        /// how many of those fragments each writer marks as a neutral loss.
+        /// </summary>
+        private static (int Spectra, int Fragments, int TsvLosses, int BlibLosses) PredictPhosphoLibrary(string folder, string name, CarafeMode mode)
+        {
+            string modeFolder = Path.Combine(folder, name);
+            var settings = CreateGeneratorSettings(modeFolder, LibraryOutputs.BLIB_FORMAT + @",DIA-NN");
+            // The pretrained model, whose neutral-loss branch is trained; randomly initialized
+            // weights would say nothing about which fragments the mode predicts.
+            settings.ModelDirectory = null;
+            settings.Mode = mode;
+            // Phospho of S and of T, the two modifications alphabase keeps a neutral loss for.
+            settings.Modifications.VariableModifications = @"7,8";
+            settings.Modifications.MaxVariableModifications = 2;
+            var generator = new LibraryGenerator(settings, null, PretrainedModels.Open());
+            generator.Run();
+            int fragments = 0, tsvLosses = 0;
+            foreach (string line in File.ReadAllLines(generator.TsvPath).Skip(1))
+            {
+                fragments++;
+                if (line.EndsWith("\t" + LibraryFragment.PHOSPHO_LOSS, StringComparison.Ordinal))
+                    tsvLosses++;
+            }
+            int blibLosses = 0;
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                       { DataSource = generator.BlibPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+            {
+                connection.Open();
+                using (var command = new SqliteCommand(@"SELECT COUNT(*) FROM RefSpectraPeakAnnotations WHERE name LIKE '%-" +
+                                                       LibraryFragment.PHOSPHO_LOSS + @"'", connection))
+                    blibLosses = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+            return (generator.SpectrumCount, fragments, tsvLosses, blibLosses);
         }
 
         /// <summary>

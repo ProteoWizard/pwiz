@@ -858,8 +858,6 @@ namespace pwiz.CarafeSharp.Proteome
                 throw new ArgumentException(@"Training requires Osprey's results via " + ARG_I.ArgumentText + @" (its blib, or its .training.parquet exports)");
             if (TryGet(ARG_SE, out string searchEngine) && !string.Equals(searchEngine, @"Osprey", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException(ARG_SE.ArgumentText + @" " + searchEngine + @" is not supported by CarafeSharp, which trains on Osprey's training export (" + ARG_SE.ArgumentText + @" Osprey)");
-            if (TryGet(ARG_MODE, out string mode) && mode != @"-" && !string.Equals(mode, @"general", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; only general");
             CheckAiVersion();
             if (Has(ARG_USER_VAR_MODS) || Has(ARG_MOD2MASS))
                 throw new NotSupportedException(ARG_USER_VAR_MODS.ArgumentText + @" and " + ARG_MOD2MASS.ArgumentText + @" are not supported by CarafeSharp");
@@ -898,6 +896,7 @@ namespace pwiz.CarafeSharp.Proteome
                     : Array.Empty<string>(),
                 RequireTopIonValid = Has(ARG_VALID),
                 NoMasking = Has(ARG_NO_MASKING),
+                Mode = InterpretMode(),
             };
             if (TryGet(ARG_O, out string output))
                 settings.OutputDirectory = output;
@@ -986,8 +985,6 @@ namespace pwiz.CarafeSharp.Proteome
         {
             if (Has(ARG_USER_VAR_MODS) || Has(ARG_MOD2MASS))
                 throw new NotSupportedException(ARG_USER_VAR_MODS.ArgumentText + @" and " + ARG_MOD2MASS.ArgumentText + @" are not supported by CarafeSharp");
-            if (TryGet(ARG_MODE, out string mode) && mode != @"-" && !string.Equals(mode, @"general", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; only general");
             if (TryGet(ARG_LF_FORMAT, out string fileFormat) && string.Equals(fileFormat, @"parquet", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException(ARG_LF_FORMAT.ArgumentText + @" parquet is not supported by CarafeSharp");
             CheckAiVersion();
@@ -1006,7 +1003,14 @@ namespace pwiz.CarafeSharp.Proteome
                 MaxPrecursorMz = maxMz,
                 Fast = Has(ARG_FAST),
                 PredictIonMobility = Has(ARG_CCS),
+                Mode = InterpretMode(),
             };
+            if (settings.PredictsModloss && !variableModifications.Concat(fixedModifications).Any(m => m.HasNeutralLoss))
+            {
+                Warnings.Add(ARG_MODE.ArgumentText + @" " + CarafeMode.phosphorylation + @" without a phospho modification (" +
+                             ARG_VAR_MOD.ArgumentText + @" or " + ARG_FIX_MOD.ArgumentText +
+                             @"): no precursor carries a neutral loss, so the library is general mode's.");
+            }
             if (TryGet(ARG_O, out string output))
                 settings.OutputDirectory = output;
             int minCharge = TryGet(ARG_MIN_PEP_CHARGE, out string minZ) ? ParseInt(ARG_MIN_PEP_CHARGE, minZ) : LibrarySettings.DEFAULT_MIN_CHARGE;
@@ -1324,6 +1328,24 @@ namespace pwiz.CarafeSharp.Proteome
         private static RtModelType ParseRtModel(string value)
         {
             return ParseName<RtModelType>(ARG_RT_MODEL, value);
+        }
+
+        /// <summary>
+        /// <c>-mode</c>: general when it is absent or Carafe's placeholder <c>-</c>, else the
+        /// named <see cref="CarafeMode"/>. Carafe's other modes are refused by name rather than
+        /// run as general, which would silently predict a library without the ions asked for.
+        /// </summary>
+        private CarafeMode InterpretMode()
+        {
+            if (!TryGet(ARG_MODE, out string mode) || mode.Length == 0 || mode == @"-")
+                return CarafeMode.general;
+            string name = Enum.GetNames<CarafeMode>().FirstOrDefault(n => string.Equals(n, mode, StringComparison.OrdinalIgnoreCase));
+            if (name == null)
+            {
+                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; " +
+                                                string.Join(@" or ", Enum.GetNames<CarafeMode>()));
+            }
+            return Enum.Parse<CarafeMode>(name);
         }
 
         /// <summary>An option's value naming one of <typeparamref name="T"/>'s members (case-insensitive; not a number).</summary>

@@ -92,8 +92,12 @@ The help's last section lists them. Each is accepted so a Carafe command line ru
   reported and ignored; the fragment matches, XICs and peak boundaries come from Osprey's
   training export (`pwiz_tools/Osprey/docs/22-training-export.md`).
 - Diagnostic files (`--ez`, `--xic`, `--export-mgf`, `--skyline`): reported and ignored.
-- Checked for the one value supported: `--se Osprey`, `--mode general`, `--ai-version v2`,
-  `--na 0`; `--lf-format parquet` and `--lf-type mzSpecLib` are refused.
+- Checked for the one value supported: `--se Osprey`, `--ai-version v2`, `--na 0`;
+  `--lf-format parquet` and `--lf-type mzSpecLib` are refused.
+- `--mode`: `general` (the default) and `phosphorylation`; Carafe's other modes are refused by
+  name. `phosphorylation` runs the MS2 model's neutral-loss branch, so the library carries the
+  H3PO4 loss ions of phosphopeptides, and a pretrained AlphaPeptDeep RT model is peptdeep's
+  `phospho/rt_phos.pth`. See `02-masking.md`.
 - Not ported, refused: `--print-ptm`, `--build-koina-library`, `--mod2mass`, `--user-var-mods`,
   and for training `--cs`, `--use-all-peaks`, `--y1`.
 - Silently ignored, as Carafe ignores them in these modes: `--ptm-site-prob`,

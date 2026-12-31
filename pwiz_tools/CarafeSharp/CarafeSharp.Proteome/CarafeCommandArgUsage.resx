@@ -308,7 +308,7 @@
     <value>Flanking spectra; only 0 is supported.</value>
   </data>
   <data name="_mode" xml:space="preserve">
-    <value>Carafe's mode; only general is supported.</value>
+    <value>Carafe's mode: general, or phosphorylation to predict H3PO4 neutral-loss fragments.</value>
   </data>
   <data name="_ai_version" xml:space="preserve">
     <value>Carafe's Python version; only v2 is ported.</value>

@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using pwiz.CarafeSharp.Core;
 
 namespace pwiz.CarafeSharp.Proteome
@@ -86,6 +87,23 @@ namespace pwiz.CarafeSharp.Proteome
 
         /// <summary><c>-no_masking</c>: train on every ion of the kept spectra.</summary>
         public bool NoMasking { get; set; }
+
+        /// <summary>
+        /// <c>-mode</c>: <see cref="CarafeMode.phosphorylation"/> fine-tunes the MS2 model's
+        /// neutral-loss channels as well as its b and y ions, and predicts the library that
+        /// follows the fine-tune in the same mode (<see cref="LibrarySettings.Mode"/>). Left out
+        /// of the validity key in general mode, whose output it does not change, so a model
+        /// fine-tuned before the mode existed is still current.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public CarafeMode Mode { get; set; } = CarafeMode.general;
+
+        /// <summary>True where the fine-tune and its library carry neutral-loss fragments.</summary>
+        [JsonIgnore]
+        public bool PredictsModloss
+        {
+            get { return Mode == CarafeMode.phosphorylation; }
+        }
 
         /// <summary><c>-tf</c>: all, ms2 or rt.</summary>
         public string TrainingType { get; set; } = LibrarySettings.DEFAULT_TRAINING_TYPE;
