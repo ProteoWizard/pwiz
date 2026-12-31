@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -118,6 +118,11 @@ namespace pwiz.CarafeSharp.Models
         /// denominator, as Carafe's loss does) and masked OUT when the branch runs: an export
         /// without neutral-loss ions is no evidence that the peptide has none, and training the
         /// channels towards zero on it would undo what the pretrained model knows.
+        ///
+        /// <para>A masked branch reads only the four lossless columns of an example that carries
+        /// eight. Its loss channels predict an exact zero whatever the evidence says, so an
+        /// observed loss ion there is not a target the model can be trained towards - only a
+        /// residual in every batch holding a phosphopeptide.</para>
         /// </summary>
         /// <param name="example">The spectrum, in its own <see cref="Ms2TrainingExample.FragmentTypes"/> layout.</param>
         /// <param name="observed">Receives the intensities.</param>
@@ -128,12 +133,15 @@ namespace pwiz.CarafeSharp.Models
         {
             int rows = example.Precursor.Peptide.Length - 1;
             int columns = PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+            int read = maskModloss
+                ? Math.Min(example.FragmentTypes, Ms2TrainingExample.FRAGMENT_TYPES)
+                : example.FragmentTypes;
             for (int row = 0; row < rows; row++)
             {
                 for (int col = 0; col < columns; col++)
                 {
                     int target = offset + row * columns + col;
-                    if (col < example.FragmentTypes)
+                    if (col < read)
                     {
                         int source = row * example.FragmentTypes + col;
                         observed[target] = (float)example.Intensities[source];

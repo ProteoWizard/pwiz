@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -989,20 +989,24 @@ namespace pwiz.CarafeSharp.Test
             withLossInvalid[AlphabaseFragmentMz.B_Z1] = 1;
             var wide = new Ms2TrainingExample(precursor, 30, @"Lumos", withLoss, withLossInvalid);
             Assert.AreEqual(PeptdeepConstants.CHARGED_FRAG_TYPES.Length, wide.FragmentTypes);
-            foreach (bool maskModloss in new[] { true, false })
+            // With the branch running the export's loss ions are the targets.
+            Ms2Metrics.FillObserved(wide, observed, mask, 0, false);
+            for (int row = 0; row < rows; row++)
             {
-                Ms2Metrics.FillObserved(wide, observed, mask, 0, maskModloss);
-                for (int row = 0; row < rows; row++)
-                {
-                    int offset = row * PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
-                    Assert.AreEqual(0.25f, observed[offset + AlphabaseFragmentMz.Y_MODLOSS_Z1]);
-                    Assert.AreEqual(0f, observed[offset + AlphabaseFragmentMz.B_MODLOSS_Z1]);
-                    for (int col = Ms2TrainingExample.FRAGMENT_TYPES; col < PeptdeepConstants.CHARGED_FRAG_TYPES.Length; col++)
-                        Assert.AreEqual(1f, mask[offset + col], @"A loss column the export carries is in the loss");
-                }
-                // The b1 the export masked stays masked, whichever mode reads it.
-                Assert.AreEqual(0f, mask[AlphabaseFragmentMz.B_Z1]);
+                int offset = row * PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+                Assert.AreEqual(0.25f, observed[offset + AlphabaseFragmentMz.Y_MODLOSS_Z1]);
+                Assert.AreEqual(0f, observed[offset + AlphabaseFragmentMz.B_MODLOSS_Z1]);
+                for (int col = Ms2TrainingExample.FRAGMENT_TYPES; col < PeptdeepConstants.CHARGED_FRAG_TYPES.Length; col++)
+                    Assert.AreEqual(1f, mask[offset + col], @"A loss column the export carries is in the loss");
             }
+            Assert.AreEqual(0f, mask[AlphabaseFragmentMz.B_Z1], @"the b1 the export masked stays masked");
+
+            // With it masked the network predicts an exact zero there whatever the export holds, so
+            // the same example reads as general mode's four columns and four unmasked zeros - not as
+            // evidence against a channel that cannot move.
+            Ms2Metrics.FillObserved(wide, observed, mask, 0, true);
+            AssertColumns(observed, mask, rows, 0.5f, 1f);
+            Assert.AreEqual(0f, mask[AlphabaseFragmentMz.B_Z1], @"and stays masked in general mode too");
         }
 
         /// <summary>

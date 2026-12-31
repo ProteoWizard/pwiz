@@ -296,6 +296,7 @@ Each is also a `--task` of its own on a cluster (see "The library build on a clu
 | `--training-export-max-q` | `<q>` | `--run-fdr` | With `--training-export`: the run precursor q-value a target must reach (second pass where `PerFileRescoring` wrote one, else first; [22](22-training-export.md)). |
 | `--training-export-claimant-q` | `<q>` | 0.01 | With `--training-export`: the run q-value at which another target counts as a claimant of a shared peak. |
 | `--training-export-xics` | - | off | With `--training-export`: also write each precursor's per-ion XIC matrix over its final peak. |
+| `--training-export-neutral-loss` | - | off | With `--training-export`: also measure a phosphopeptide's H3PO4 loss ions, doubling its record's ion slots. |
 
 ### Performance
 

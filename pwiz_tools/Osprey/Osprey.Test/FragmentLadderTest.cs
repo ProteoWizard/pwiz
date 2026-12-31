@@ -224,6 +224,65 @@ namespace pwiz.Osprey.Test
             }
         }
 
+        /// <summary>
+        /// The neutral-loss ladder of a phosphopeptide: eight slots per position, each loss slot
+        /// its lossless ion less H3PO4 at that charge, and NaN where no phosphorylation falls
+        /// inside the ion, following alphabase's nearest-modification rule. A peptide without one
+        /// keeps the four-slot ladder, whether or not the loss ions are asked for.
+        /// </summary>
+        [TestMethod]
+        public void TestNeutralLossLadder()
+        {
+            const string sequence = @"SLSMEEPK";
+            int length = sequence.Length;
+            double loss = NeutralLoss.H3PO4Mass;
+
+            // Phospho on S3 (0-based position 2): b3 onward carry the loss, y6 onward carry it.
+            var mods = new[] { new Modification { Position = 2, UnimodId = 21, MassDelta = 79.96633 } };
+            var plain = FragmentLadder.Build(sequence, mods, 2);
+            var withLoss = FragmentLadder.Build(sequence, mods, 2, true);
+            Assert.AreEqual(FragmentLadder.TYPES_PER_POSITION, FragmentLadder.TypesPerPosition(plain.Length, length));
+            Assert.AreEqual(FragmentLadder.TYPES_PER_POSITION_WITH_LOSS, FragmentLadder.TypesPerPosition(withLoss.Length, length));
+
+            for (int position = 0; position < length - 1; position++)
+            {
+                int wide = position * FragmentLadder.TYPES_PER_POSITION_WITH_LOSS;
+                for (int type = 0; type < FragmentLadder.TYPES_PER_POSITION; type++)
+                {
+                    // The lossless slots are the four-slot ladder's, bit for bit.
+                    double lossless = plain[position * FragmentLadder.TYPES_PER_POSITION + type];
+                    Assert.AreEqual(lossless, withLoss[wide + type], 0.0);
+                    double lossMz = withLoss[wide + FragmentLadder.TYPES_PER_POSITION + type];
+                    int charge = type % 2 == 0 ? 1 : 2;
+                    // b(position + 1) reaches S3 from position 2 on; y(length - 1 - position) reaches it from position 1 back.
+                    bool reaches = type < 2 ? position >= 2 : position <= 1;
+                    if (!reaches || double.IsNaN(lossless))
+                    {
+                        Assert.IsTrue(double.IsNaN(lossMz), string.Format(@"slot {0} type {1}", position, type));
+                        continue;
+                    }
+                    Assert.AreEqual(lossless - loss / charge, lossMz, 1e-9, string.Format(@"slot {0} type {1}", position, type));
+                }
+            }
+
+            // A 1+ precursor has no charge 2 ion, loss or not, and an unphosphorylated peptide no loss slots.
+            var singly = FragmentLadder.Build(sequence, mods, 1, true);
+            for (int position = 0; position < length - 1; position++)
+            {
+                int wide = position * FragmentLadder.TYPES_PER_POSITION_WITH_LOSS;
+                Assert.IsTrue(double.IsNaN(singly[wide + 1]) && double.IsNaN(singly[wide + 3]));
+                Assert.IsTrue(double.IsNaN(singly[wide + 5]) && double.IsNaN(singly[wide + 7]));
+            }
+            Assert.AreEqual(FragmentLadder.SlotCount(length), FragmentLadder.Build(sequence, null, 2, true).Length);
+            // Phospho of Y keeps no loss in alphabase's table, and neither does oxidation of M.
+            var other = new[]
+            {
+                new Modification { Position = 3, UnimodId = 35, MassDelta = 15.994915 },
+            };
+            Assert.AreEqual(FragmentLadder.SlotCount(length), FragmentLadder.Build(sequence, other, 2, true).Length);
+            Assert.IsNull(FragmentLadder.PhosphoLossSites(sequence, other));
+        }
+
         private static FragmentAnnotation Annotation(IonType ionType, int ordinal, int charge)
         {
             return new FragmentAnnotation { IonType = ionType, Ordinal = (byte)ordinal, Charge = (byte)charge };

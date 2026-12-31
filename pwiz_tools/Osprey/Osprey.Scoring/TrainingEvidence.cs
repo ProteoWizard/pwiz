@@ -68,7 +68,7 @@ namespace pwiz.Osprey.Scoring
             var tolerance = settings.SearchConfig.FragmentTolerance;
             string sequence = entry.Sequence ?? string.Empty;
             int length = sequence.Length;
-            double[] ladder = FragmentLadder.Build(sequence, entry.Modifications, entry.Charge);
+            double[] ladder = FragmentLadder.Build(sequence, entry.Modifications, entry.Charge, settings.IncludeNeutralLoss);
             int nSlots = ladder.Length;
 
             var record = NewRecord(entry, row, nSlots, ladder);
@@ -312,7 +312,7 @@ namespace pwiz.Osprey.Scoring
                 }
                 else
                 {
-                    slot = FragmentLadder.SlotOf(annotation, length);
+                    slot = FragmentLadder.SlotOf(annotation, length, FragmentLadder.TypesPerPosition(ladder.Length, length));
                     if (slot >= 0 && double.IsNaN(ladder[slot]))
                         slot = -1;
                     flag = libraryStatesTypes ? TrainingIonFlags.LIBRARY_ANNOTATED : TrainingIonFlags.LIBRARY_MZ_MATCHED;
@@ -623,8 +623,18 @@ namespace pwiz.Osprey.Scoring
     {
         private readonly double[] _sortedLadder;
 
+        /// <param name="entry">The claimant's library entry.</param>
+        /// <param name="row">Its identification.</param>
+        /// <param name="runQ">Its run precursor q-value.</param>
+        /// <param name="score">Its score.</param>
+        /// <param name="window">The isolation window both were identified in.</param>
+        /// <param name="tolerance">The MS2-calibrated fragment tolerance.</param>
+        /// <param name="includeNeutralLoss">
+        /// <see cref="TrainingEvidenceSettings.IncludeNeutralLoss"/>: a phosphopeptide claimant's
+        /// H3PO4 ions share peaks too, so the run that measures them must see them here as well.
+        /// </param>
         public TrainingClaimant(LibraryEntry entry, FdrEntry row, double runQ, double score,
-            TrainingEvidenceWindow window, FragmentToleranceConfig tolerance)
+            TrainingEvidenceWindow window, FragmentToleranceConfig tolerance, bool includeNeutralLoss = false)
         {
             EntryId = row.EntryId;
             ModifiedSequence = entry.ModifiedSequence ?? string.Empty;
@@ -633,7 +643,7 @@ namespace pwiz.Osprey.Scoring
             ScanNumber = row.ScanNumber;
             StartRt = row.StartRt;
             EndRt = row.EndRt;
-            var ladder = FragmentLadder.Build(entry.Sequence, entry.Modifications, entry.Charge);
+            var ladder = FragmentLadder.Build(entry.Sequence, entry.Modifications, entry.Charge, includeNeutralLoss);
             _sortedLadder = ladder.Where(mz => !double.IsNaN(mz)).OrderBy(mz => mz).ToArray();
             ApexPeakIndices = new HashSet<int>();
             if (window.TryGetScanIndex(row.ScanNumber, out int apexIdx))
@@ -691,6 +701,15 @@ namespace pwiz.Osprey.Scoring
         /// <summary>Also return the per-ion XIC matrix.</summary>
         public bool WriteXics { get; set; }
 
+        /// <summary>
+        /// Measure the H3PO4 neutral-loss ions of a phosphopeptide as well, which widens its
+        /// record to <see cref="FragmentLadder.TYPES_PER_POSITION_WITH_LOSS"/> slots per position
+        /// (a peptide carrying no phosphorylation keeps four, whatever this says). A library
+        /// prediction fine-tuned on the export then has the evidence to train those channels;
+        /// without it they are unknown rather than observed zeros.
+        /// </summary>
+        public bool IncludeNeutralLoss { get; set; }
+
         /// <summary>These settings with <paramref name="ms2ScanWindow"/> as the scan window.</summary>
         public TrainingEvidenceSettings WithMs2ScanWindow(double[] ms2ScanWindow)
         {
@@ -699,6 +718,7 @@ namespace pwiz.Osprey.Scoring
                 SearchConfig = SearchConfig,
                 Ms2ScanWindow = ms2ScanWindow,
                 WriteXics = WriteXics,
+                IncludeNeutralLoss = IncludeNeutralLoss,
             };
         }
     }

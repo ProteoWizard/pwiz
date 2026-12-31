@@ -48,7 +48,7 @@ namespace pwiz.CarafeSharp.Contracts
         public const string EXT = @".training.parquet";
 
         /// <summary>Written to the footer as <see cref="TrainingExportKeys.FORMAT_VERSION"/>.</summary>
-        public const int FORMAT_VERSION = 3;
+        public const int FORMAT_VERSION = 4;
 
         /// <summary><see cref="FORMAT_VERSION"/> as the footer carries it.</summary>
         public static readonly string FORMAT_VERSION_TEXT = FORMAT_VERSION.ToString(CultureInfo.InvariantCulture);
@@ -61,7 +61,7 @@ namespace pwiz.CarafeSharp.Contracts
         /// trained on any of these, and a column the schema no longer names is skipped, so all
         /// three formats read the same.
         /// </summary>
-        private static readonly int[] READABLE_FORMAT_VERSIONS = { 1, 2, FORMAT_VERSION };
+        private static readonly int[] READABLE_FORMAT_VERSIONS = { 1, 2, 3, FORMAT_VERSION };
 
         /// <summary>Rows per parquet row group by default; the per-ion blobs make rows wide.</summary>
         public const int ROWS_PER_GROUP = 20_000;
@@ -213,10 +213,16 @@ namespace pwiz.CarafeSharp.Contracts
             }
         }
 
-        /// <summary>Every per-ion array holds one value per slot of the ladder, <c>4 * (L - 1)</c>.</summary>
+        /// <summary>
+        /// Every per-ion array holds one value per slot of the ladder: <c>4 * (L - 1)</c>, or
+        /// <c>8 * (L - 1)</c> where the record carries the neutral-loss ions of a phosphopeptide.
+        /// </summary>
         private static void RequireLadder(string path, TrainingRecord record)
         {
-            int expected = record.Sequence == null ? 0 : 4 * Math.Max(0, record.Sequence.Length - 1);
+            int positions = record.Sequence == null ? 0 : Math.Max(0, record.Sequence.Length - 1);
+            int expected = record.NSlots == TrainingRecord.TYPES_PER_POSITION_WITH_LOSS * positions
+                ? record.NSlots
+                : TrainingRecord.TYPES_PER_POSITION * positions;
             if (record.NSlots != expected || record.IonFlags.Length != expected || record.ApexIntensity.Length != expected)
             {
                 throw new InvalidDataException(string.Format(

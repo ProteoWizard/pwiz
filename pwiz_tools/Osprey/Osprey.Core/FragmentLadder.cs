@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace pwiz.Osprey.Core
 {
@@ -42,6 +43,22 @@ namespace pwiz.Osprey.Core
         /// <summary>Ion-type slots per cleavage position.</summary>
         public const int TYPES_PER_POSITION = 4;
 
+        /// <summary>
+        /// Ion-type slots per cleavage position with the neutral-loss ions: the four above, then
+        /// <c>4 b-H3PO4(z=1), 5 b-H3PO4(z=2), 6 y-H3PO4(z=1), 7 y-H3PO4(z=2)</c>, AlphaPeptDeep's
+        /// modloss columns in its order.
+        /// </summary>
+        public const int TYPES_PER_POSITION_WITH_LOSS = 8;
+
+        /// <summary>UniMod id of phosphorylation, the one modification whose loss the ladder carries.</summary>
+        public const int PHOSPHO_UNIMOD_ID = 21;
+
+        /// <summary>Monoisotopic mass of phosphorylation, for a library that gave no UniMod id.</summary>
+        public const double PHOSPHO_MASS = 79.96633;
+
+        /// <summary>How far a modification's mass may sit from <see cref="PHOSPHO_MASS"/> and still be one.</summary>
+        public const double PHOSPHO_MASS_TOLERANCE = 0.001;
+
         /// <summary>The highest fragment charge the ladder carries.</summary>
         public const int MAX_FRAGMENT_CHARGE = 2;
 
@@ -49,6 +66,43 @@ namespace pwiz.Osprey.Core
         public static int SlotCount(int length)
         {
             return length < 2 ? 0 : TYPES_PER_POSITION * (length - 1);
+        }
+
+        /// <summary>
+        /// Ion-type slots per cleavage position in a ladder of <paramref name="slotCount"/> slots
+        /// for a peptide of <paramref name="length"/> residues: <see cref="TYPES_PER_POSITION"/>,
+        /// or <see cref="TYPES_PER_POSITION_WITH_LOSS"/> where it carries the loss ions. How a
+        /// consumer reads a ladder, or a training export's per-ion arrays, without being told.
+        /// </summary>
+        public static int TypesPerPosition(int slotCount, int length)
+        {
+            return length < 2 ? 0 : slotCount / (length - 1);
+        }
+
+        /// <summary>
+        /// The H3PO4 loss of each ion of <paramref name="sequence"/>, laid out as alphabase's
+        /// <c>calc_modloss_mass</c> lays it out: index 0 the N terminus, 1 to <c>L</c> the
+        /// residues, and <c>L + 1</c> the C terminus. 0 where no phosphorylation sits. Null when
+        /// none does, which is why a ladder of an unmodified peptide stays four slots wide.
+        /// </summary>
+        public static double[] PhosphoLossSites(string sequence, IEnumerable<Modification> modifications)
+        {
+            if (string.IsNullOrEmpty(sequence) || modifications == null)
+                return null;
+            int length = sequence.Length;
+            var sites = new double[length + 2];
+            bool any = false;
+            foreach (var m in modifications)
+            {
+                if (m.Position < 0 || m.Position >= length || !IsPhospho(m) ||
+                    (sequence[m.Position] != 'S' && sequence[m.Position] != 'T'))
+                {
+                    continue;
+                }
+                sites[m.Position + 1] = NeutralLoss.H3PO4Mass;
+                any = true;
+            }
+            return any ? sites : null;
         }
 
         /// <summary>
@@ -70,8 +124,23 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static int SlotOf(FragmentAnnotation annotation, int length)
         {
+            return SlotOf(annotation, length, TYPES_PER_POSITION);
+        }
+
+        /// <summary>
+        /// The slot an annotation names in a ladder <paramref name="typesPerPosition"/> wide. In a
+        /// ladder with the loss slots an H3PO4 annotation names one of them; every other neutral
+        /// loss has no slot in either width.
+        /// </summary>
+        public static int SlotOf(FragmentAnnotation annotation, int length, int typesPerPosition)
+        {
+            int offset = 0;
             if (annotation.HasNeutralLoss)
-                return -1;
+            {
+                if (typesPerPosition != TYPES_PER_POSITION_WITH_LOSS || annotation.NeutralLoss != NeutralLossCode.H3PO4)
+                    return -1;
+                offset = TYPES_PER_POSITION;
+            }
             if (annotation.Charge < 1 || annotation.Charge > MAX_FRAGMENT_CHARGE)
                 return -1;
             int ordinal = annotation.Ordinal;
@@ -80,9 +149,9 @@ namespace pwiz.Osprey.Core
             switch (annotation.IonType)
             {
                 case IonType.B:
-                    return SlotOf(ordinal - 1, IonType.B, annotation.Charge);
+                    return (ordinal - 1) * typesPerPosition + offset + TypeIndex(IonType.B, annotation.Charge);
                 case IonType.Y:
-                    return SlotOf(length - 1 - ordinal, IonType.Y, annotation.Charge);
+                    return (length - 1 - ordinal) * typesPerPosition + offset + TypeIndex(IonType.Y, annotation.Charge);
                 default:
                     return -1;
             }
@@ -121,14 +190,28 @@ namespace pwiz.Osprey.Core
         /// time is what makes typing a library's peaks cheap - a 242,841-precursor library spent
         /// over two seconds in the per-ion form - and <c>FragmentTypingTest</c> pins the two
         /// equal.</para>
+        ///
+        /// <para>With <paramref name="includeNeutralLoss"/> the ladder is widened to
+        /// <see cref="TYPES_PER_POSITION_WITH_LOSS"/> slots per position where the peptide carries
+        /// a phosphorylation (<see cref="PhosphoLossSites"/>): each loss slot is its lossless ion
+        /// less the H3PO4 of the nearest phosphorylation at or inside that end of the ion, NaN
+        /// where no phosphorylation falls within it, as alphabase zeroes those columns. A peptide
+        /// carrying none keeps the four-slot ladder, so only a phosphopeptide pays for the slots;
+        /// read the width back with <see cref="TypesPerPosition"/>.</para>
         /// </summary>
         public static double[] Build(string sequence, IEnumerable<Modification> modifications,
-            int precursorCharge)
+            int precursorCharge, bool includeNeutralLoss = false)
         {
             int length = sequence?.Length ?? 0;
-            var mzs = new double[SlotCount(length)];
+            // Read once: the caller's sequence may be a query, and both passes below walk it.
+            var mods = modifications as IReadOnlyList<Modification> ?? modifications?.ToArray();
+            var lossSites = includeNeutralLoss ? PhosphoLossSites(sequence, mods) : null;
+            int stride = lossSites != null ? TYPES_PER_POSITION_WITH_LOSS : TYPES_PER_POSITION;
+            var mzs = new double[length < 2 ? 0 : stride * (length - 1)];
             if (string.IsNullOrEmpty(sequence) || mzs.Length == 0)
                 return mzs;
+            var bLoss = lossSites != null ? CarryLoss(lossSites, length, IonType.B) : null;
+            var yLoss = lossSites != null ? CarryLoss(lossSites, length, IonType.Y) : null;
             for (int slot = 0; slot < mzs.Length; slot++)
                 mzs[slot] = double.NaN;
             int maxCharge = Math.Min(Math.Max(precursorCharge, 1), MAX_FRAGMENT_CHARGE);
@@ -148,9 +231,9 @@ namespace pwiz.Osprey.Core
             }
             var modMasses = new double[length];
             var hasMod = new bool[length];
-            if (modifications != null)
+            if (mods != null)
             {
-                foreach (var m in modifications)
+                foreach (var m in mods)
                 {
                     if (m.Position < 0 || m.Position >= length)
                         continue;
@@ -171,7 +254,9 @@ namespace pwiz.Osprey.Core
                     continue;
                 double ionMass = bMass;
                 ionMass += PeptideFragmentMass.PROTON_MASS;
-                SetSlots(mzs, ordinal - 1, IonType.B, ionMass, maxCharge);
+                SetSlots(mzs, ordinal - 1, IonType.B, ionMass, maxCharge, stride, false);
+                if (bLoss != null && bLoss[ordinal - 1] > 0)
+                    SetSlots(mzs, ordinal - 1, IonType.B, ionMass - bLoss[ordinal - 1], maxCharge, stride, true);
             }
             // y(ordinal) spans residues length-ordinal .. length-1, summed from its first residue.
             // Position length-1-ordinal holds it.
@@ -188,7 +273,10 @@ namespace pwiz.Osprey.Core
                         yMass += modMasses[i];
                 }
                 yMass += PeptideFragmentMass.H2O_MASS + PeptideFragmentMass.PROTON_MASS;
-                SetSlots(mzs, length - 1 - ordinal, IonType.Y, yMass, maxCharge);
+                int position = length - 1 - ordinal;
+                SetSlots(mzs, position, IonType.Y, yMass, maxCharge, stride, false);
+                if (yLoss != null && yLoss[position] > 0)
+                    SetSlots(mzs, position, IonType.Y, yMass - yLoss[position], maxCharge, stride, true);
             }
             return mzs;
         }
@@ -199,10 +287,54 @@ namespace pwiz.Osprey.Core
         /// in the slots of <paramref name="position"/>, as <see cref="PeptideFragmentMass.CalculateFragmentMz"/>
         /// computes it from the same mass.
         /// </summary>
-        private static void SetSlots(double[] mzs, int position, IonType ionType, double ionMass, int maxCharge)
+        private static void SetSlots(double[] mzs, int position, IonType ionType, double ionMass, int maxCharge,
+            int stride, bool neutralLoss)
         {
+            int offset = neutralLoss ? TYPES_PER_POSITION : 0;
             for (int charge = 1; charge <= maxCharge; charge++)
-                mzs[SlotOf(position, ionType, charge)] = (ionMass + (charge - 1.0) * PeptideFragmentMass.PROTON_MASS) / charge;
+            {
+                mzs[position * stride + offset + TypeIndex(ionType, charge)] =
+                    (ionMass + (charge - 1.0) * PeptideFragmentMass.PROTON_MASS) / charge;
+            }
+        }
+
+        /// <summary>
+        /// The loss carried to each cleavage position, forward-filled from one terminus as
+        /// alphabase's <c>calc_modloss_mass</c> fills it: the loss of the phosphorylation nearest
+        /// that end of the ion, 0 where the ion reaches none.
+        /// </summary>
+        private static double[] CarryLoss(double[] sites, int length, IonType ionType)
+        {
+            var losses = new double[length - 1];
+            if (ionType == IonType.B)
+            {
+                // b(ordinal) spans residues 1 .. ordinal: the nearest phosphorylation to its C-terminal end.
+                double carried = sites[0];
+                for (int ordinal = 1; ordinal < length; ordinal++)
+                {
+                    if (sites[ordinal] != 0)
+                        carried = sites[ordinal];
+                    losses[ordinal - 1] = carried;
+                }
+                return losses;
+            }
+            // y(ordinal) spans residues length-ordinal+1 .. length, held at position length-1-ordinal.
+            double carriedY = sites[length + 1];
+            for (int residue = length; residue >= 2; residue--)
+            {
+                if (sites[residue] != 0)
+                    carriedY = sites[residue];
+                losses[residue - 2] = carriedY;
+            }
+            return losses;
+        }
+
+        /// <summary>True for a phosphorylation, by UniMod id where the library gave one, else by mass.</summary>
+        private static bool IsPhospho(Modification modification)
+        {
+            return modification.UnimodId.HasValue
+                ? modification.UnimodId.Value == PHOSPHO_UNIMOD_ID
+                : Math.Abs(modification.MassDelta - PHOSPHO_MASS) < PHOSPHO_MASS_TOLERANCE;
         }
 
         private static int TypeIndex(IonType ionType, int fragmentCharge)

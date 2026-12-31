@@ -335,11 +335,13 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(0.01, noExport.EffectiveMaxQ(0.01));
             Assert.AreEqual(TrainingExportConfig.DEFAULT_CLAIMANT_Q, noExport.EffectiveClaimantQ);
             var export = Parse(OspreyCommandArgs.ARG_TRAINING_EXPORT, OspreyCommandArgs.ARG_TRAINING_EXPORT_MAX_Q + 0.05,
-                OspreyCommandArgs.ARG_TRAINING_EXPORT_CLAIMANT_Q + 0.02, OspreyCommandArgs.ARG_TRAINING_EXPORT_XICS).TrainingExport;
+                OspreyCommandArgs.ARG_TRAINING_EXPORT_CLAIMANT_Q + 0.02, OspreyCommandArgs.ARG_TRAINING_EXPORT_XICS,
+                OspreyCommandArgs.ARG_TRAINING_EXPORT_NEUTRAL_LOSS).TrainingExport;
             Assert.IsTrue(export.Enabled);
             Assert.AreEqual(0.05, export.EffectiveMaxQ(0.01));
             Assert.AreEqual(0.02, export.EffectiveClaimantQ);
             Assert.IsTrue(export.WriteXics);
+            Assert.IsTrue(export.IncludeNeutralLoss);
 
             // Performance: --parallel-files has an OPTIONAL value. Absent =
             // sequential default; no value = auto; <N> = explicit. The optional
@@ -740,7 +742,8 @@ namespace pwiz.Osprey.Test
                 OspreyArgNames.CHECK_FOR_UPDATES, OspreyArgNames.UPDATE, OspreyArgNames.UPDATE_NOTICE,
                 // Developer options and outputs a user of a host's settings page has no use for
                 OspreyArgNames.DECOY_PAIRING_MANIFEST, OspreyArgNames.TRAINING_EXPORT, @"training-export-claimant-q",
-                @"training-export-xics", @"perf-stats", OspreyArgNames.KEEP_SCORES_PARQUET,
+                @"training-export-xics", @"training-export-neutral-loss", @"perf-stats",
+                OspreyArgNames.KEEP_SCORES_PARQUET,
                 // CarafeSharp's, hosted: the training seed
                 CarafeCommandLine.ARG_SEED.Name,
             };

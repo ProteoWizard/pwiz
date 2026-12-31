@@ -644,10 +644,13 @@ namespace pwiz.Osprey
             { DescriptionArgs = () => new object[] { ARG_TRAINING_EXPORT.ArgumentText, TrainingExportConfig.DEFAULT_CLAIMANT_Q } };
         public static readonly OspreyArgument ARG_TRAINING_EXPORT_XICS = new OspreyArgument(@"training-export-xics",
             (c, p) => c._config.TrainingExport.WriteXics = true) { DescriptionArgs = () => new object[] { ARG_TRAINING_EXPORT.ArgumentText } };
+        public static readonly OspreyArgument ARG_TRAINING_EXPORT_NEUTRAL_LOSS = new OspreyArgument(@"training-export-neutral-loss",
+            (c, p) => c._config.TrainingExport.IncludeNeutralLoss = true) { DescriptionArgs = () => new object[] { ARG_TRAINING_EXPORT.ArgumentText } };
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_TRAINING_EXPORT =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Training_Export, true,
-                ARG_TRAINING_EXPORT, ARG_TRAINING_EXPORT_MAX_Q, ARG_TRAINING_EXPORT_CLAIMANT_Q, ARG_TRAINING_EXPORT_XICS);
+                ARG_TRAINING_EXPORT, ARG_TRAINING_EXPORT_MAX_Q, ARG_TRAINING_EXPORT_CLAIMANT_Q, ARG_TRAINING_EXPORT_XICS,
+                ARG_TRAINING_EXPORT_NEUTRAL_LOSS);
 
         // --- Distributed / HPC ------------------------------------------------------------
         // --task is resolved + validated by Program, which reads it with FindValue before the

@@ -36,9 +36,10 @@ namespace pwiz.CarafeSharp.Test
     /// </summary>
     internal static class OspreyTestRecords
     {
-        public static TrainingRecord NewRecord(string sequence, int charge)
+        public static TrainingRecord NewRecord(string sequence, int charge, bool withLoss = false)
         {
-            int slots = AlphabaseFragmentMz.COLUMN_COUNT * Math.Max(0, sequence.Length - 1);
+            int columns = withLoss ? TrainingRecord.TYPES_PER_POSITION_WITH_LOSS : AlphabaseFragmentMz.COLUMN_COUNT;
+            int slots = columns * Math.Max(0, sequence.Length - 1);
             var record = new TrainingRecord
             {
                 FileName = @"run",
@@ -92,16 +93,35 @@ namespace pwiz.CarafeSharp.Test
             record.CorrReference[slot] = correlation;
         }
 
-        /// <summary>Matches every charge 1 ion of the ladder with a clean profile, intensity rising with the slot.</summary>
-        public static TrainingRecord CleanRecord(string sequence, int charge)
+        /// <summary>
+        /// Matches every charge 1 ion of the ladder with a clean profile, intensity rising with
+        /// the slot. <paramref name="withLoss"/> gives the record the eight-slot ladder of a
+        /// phosphopeptide measured with its neutral-loss ions.
+        /// </summary>
+        public static TrainingRecord CleanRecord(string sequence, int charge, bool withLoss = false)
         {
-            var record = NewRecord(sequence, charge);
+            var record = NewRecord(sequence, charge, withLoss);
             for (int slot = 0; slot < record.NSlots; slot++)
             {
                 if (!IsChargeTwo(slot))
                     Match(record, slot, 100 + slot, 0.95f);
             }
             return record;
+        }
+
+        /// <summary>The slot of the H3PO4 loss of the ion at <paramref name="slot"/> of an eight-slot record.</summary>
+        public static int LossSlot(int slot)
+        {
+            int position = slot / AlphabaseFragmentMz.COLUMN_COUNT;
+            return position * TrainingRecord.TYPES_PER_POSITION_WITH_LOSS + AlphabaseFragmentMz.COLUMN_COUNT +
+                   slot % AlphabaseFragmentMz.COLUMN_COUNT;
+        }
+
+        /// <summary>The slot of <paramref name="slot"/>'s ion in an eight-slot record.</summary>
+        public static int WideSlot(int slot)
+        {
+            int position = slot / AlphabaseFragmentMz.COLUMN_COUNT;
+            return position * TrainingRecord.TYPES_PER_POSITION_WITH_LOSS + slot % AlphabaseFragmentMz.COLUMN_COUNT;
         }
 
         /// <summary>The slot of b<paramref name="ordinal"/> at <paramref name="fragmentCharge"/>.</summary>

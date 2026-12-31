@@ -36,6 +36,14 @@ namespace pwiz.CarafeSharp.Contracts
     /// array and 0 in every integer array, and no <see cref="TrainingIonFlags.APPLICABLE"/>
     /// bit.</para>
     ///
+    /// <para>A phosphopeptide measured with its neutral-loss ions carries
+    /// <c>8 * (L - 1)</c> slots instead, <c>slot = p * 8 + t</c> with t = 4..7 the H3PO4 losses
+    /// of the same four ions, AlphaPeptDeep's modloss columns in its order. The width is the
+    /// record's own (<see cref="NSlots"/> over <c>L - 1</c>), not the export's: a peptide
+    /// carrying no phosphorylation keeps four slots in the same file. A loss slot of an ion no
+    /// phosphorylation falls inside is not applicable, as the lossless slots of an impossible
+    /// charge are.</para>
+    ///
     /// <para>Modifications: <see cref="ModPositions"/> are 0-based residue positions. An
     /// N-terminal modification and one of the first residue both sit at position 0
     /// (<c>(UniMod:1)M(UniMod:35)</c>), listed separately and in that order, so only the
@@ -43,6 +51,12 @@ namespace pwiz.CarafeSharp.Contracts
     /// </summary>
     public sealed class TrainingRecord
     {
+        /// <summary>Ion slots per cleavage position without the neutral-loss ions.</summary>
+        public const int TYPES_PER_POSITION = 4;
+
+        /// <summary>Ion slots per cleavage position with them.</summary>
+        public const int TYPES_PER_POSITION_WITH_LOSS = 8;
+
         // ---- Identity -------------------------------------------------------------------
         public uint EntryId { get; set; }
         public bool IsDecoy { get; set; }

@@ -126,6 +126,7 @@ namespace pwiz.Osprey.Tasks
             {
                 SearchConfig = searchConfig,
                 WriteXics = settings.WriteXics,
+                IncludeNeutralLoss = settings.IncludeNeutralLoss,
             };
 
             // This run's targets that the library still describes; decoys are never exported.
@@ -456,7 +457,8 @@ namespace pwiz.Osprey.Tasks
             var windowSettings = settings.WithMs2ScanWindow(evidenceWindow.ObservedMzRange);
             var tolerance = windowSettings.SearchConfig.FragmentTolerance;
             var claimants = members.Where(t => t.RunQ <= claimantQ)
-                .Select(t => new TrainingClaimant(t.Entry, t.Row, t.RunQ, t.Score, evidenceWindow, tolerance))
+                .Select(t => new TrainingClaimant(t.Entry, t.Row, t.RunQ, t.Score, evidenceWindow, tolerance,
+                    windowSettings.IncludeNeutralLoss))
                 .ToList();
             foreach (var target in members)
             {
