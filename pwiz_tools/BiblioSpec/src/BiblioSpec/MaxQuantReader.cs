@@ -133,6 +133,8 @@ public sealed class MaxQuantReader : BuildParser
     // Cached separator array for CA1861 (prefer static readonly over constant arrays).
     private static readonly char[] _modParenChars = { '(', ')' };
 
+    private const string RawFileColumn = "Raw File";
+
     private readonly string _tsvName;
     private readonly string _modsPath;
     private readonly string _paramsPath;
@@ -301,7 +303,7 @@ public sealed class MaxQuantReader : BuildParser
 
     private void InitTargetColumns()
     {
-        _targetColumns.Add(new MaxQuantColumnTranslator("Raw File", -1, MaxQuantLine.InsertRawFile));
+        _targetColumns.Add(new MaxQuantColumnTranslator(RawFileColumn, -1, MaxQuantLine.InsertRawFile));
         _targetColumns.Add(new MaxQuantColumnTranslator("Scan Number", -1, MaxQuantLine.InsertScanNumber));
         _targetColumns.Add(new MaxQuantColumnTranslator("Sequence", -1, MaxQuantLine.InsertSequence));
         _targetColumns.Add(new MaxQuantColumnTranslator("m/z", -1, MaxQuantLine.InsertMz));
@@ -657,7 +659,9 @@ public sealed class MaxQuantReader : BuildParser
     {
         // cpp parity: MaxQuantReader.cpp:581. Walk every row, pull just the Raw File column,
         // bucket into _fileMap keys.
-        int rawFilePos = _targetColumns[0].Position;
+        // The columns are sorted by position, and Raw File need not come first: some MaxQuant
+        // versions write Evidence ID before it.
+        int rawFilePos = _targetColumns.First(column => column.Name == RawFileColumn).Position;
         string lastFilename = string.Empty;
 
         for (int i = 0; i < dataLines.Count; i++)
