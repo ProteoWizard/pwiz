@@ -238,7 +238,9 @@ namespace pwiz.Skyline.Model
 
         public IProgressStatus LastProgress { get; private set; }
 
-        private object _lastProgressSender; // The loader whose status last changed LastProgress
+        // The status each loader was last traced for (see UpdateProgress), guarded by CHANGE_EVENT_LOCK
+        private readonly Dictionary<BackgroundLoader, IProgressStatus> _lastTracedProgress =
+            new Dictionary<BackgroundLoader, IProgressStatus>();
 
         private void UpdateProgress(object sender, ProgressUpdateEventArgs e)
         {
@@ -266,17 +268,16 @@ namespace pwiz.Skyline.Model
                         LastProgress = !status.IsComplete ? status : null;
                 }
 
-                if (!ReferenceEquals(previous, LastProgress))
+                if (!ReferenceEquals(previous, LastProgress) && sender is BackgroundLoader loader)
                 {
-                    // Trace a takeover by another loader or a change of state. Not every change of
-                    // operation: files importing in parallel under one loader take turns at this
-                    // status, and tracing each turn would push the lifecycle entries out of the ring.
-                    var previousSender = _lastProgressSender;
-                    _lastProgressSender = sender;
-                    if (previous == null || LastProgress == null || previous.State != LastProgress.State ||
-                        !ReferenceEquals(previousSender, sender))
+                    // Trace each loader's operations and changes of state once each, never a
+                    // percent step: two loaders posting at once alternate at this status, and
+                    // tracing every alternation would push the lifecycle entries out of the ring.
+                    if (!_lastTracedProgress.TryGetValue(loader, out var traced) ||
+                        !ReferenceEquals(traced.Id, status.Id) || traced.State != status.State)
                     {
-                        (sender as BackgroundLoader)?.TraceProgress(status);
+                        _lastTracedProgress[loader] = status;
+                        loader.TraceProgress(status);
                     }
                 }
 

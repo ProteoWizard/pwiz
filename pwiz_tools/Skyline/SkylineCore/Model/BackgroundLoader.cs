@@ -196,8 +196,8 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
-        /// Records a progress status from this loader that took over a container's last progress
-        /// from another loader, or changed its state - not each percent or each file of one load.
+        /// Records a progress status from this loader that changed a container's last progress and
+        /// starts a new operation or a new state for this loader - not each percent of one operation.
         /// A load that finishes on a non-complete status is otherwise silent about who posted it:
         /// the status names neither its loader nor when it arrived, and the lifecycle entries say
         /// nothing about progress at all.
@@ -211,6 +211,8 @@ namespace pwiz.Skyline.Model
                 message = @"progress id={0} canceled";
             else if (status.IsError)
                 message = @"progress id={0} error";
+            else if (status.State == ProgressState.begin)
+                message = @"progress id={0} begin at {2}%";
             else
                 message = @"progress id={0} running at {2}%";
             LoaderTrace(message, GetTraceId(status), -1, status.PercentComplete);
