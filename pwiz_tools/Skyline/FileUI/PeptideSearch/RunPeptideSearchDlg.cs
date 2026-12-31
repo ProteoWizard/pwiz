@@ -576,6 +576,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             if (IsOspreySearch && !ValidateOspreySearch())
                 return false;
+            // A preset chosen after the Library Model page may have changed the training type
+            if (IsOspreySearch && OspreyPredictsLibrary && !LibraryModelControl.UseExistingModel &&
+                !OspreyLibraryModelControl.ValidateTrainingType(this, LibraryModelControl.Model, GetOspreyConfig().AdditionalSettings))
+            {
+                return false;
+            }
 
             // DIA-Umpire splits the spectra by the isolation windows of the full-scan settings
             if (WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire &&
