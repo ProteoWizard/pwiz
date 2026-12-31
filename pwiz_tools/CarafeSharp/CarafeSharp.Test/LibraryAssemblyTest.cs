@@ -193,6 +193,97 @@ namespace pwiz.CarafeSharp.Test
         }
 
         [TestMethod]
+        public void TestModlossFragments()
+        {
+            // alphabase create_fragment_mz_dataframe over the eight charged_frag_types, float32:
+            // b_modloss_z1, b_modloss_z2, y_modloss_z1, y_modloss_z2 of SLSMEEPK 2+ with
+            // Phospho@S on the second S. The loss reaches b3 onward and y7 and y6, and a position
+            // it does not reach has m/z 0 rather than the lossless m/z.
+            var phosphoS3 = ModlossMz(@"SLSMEEPK", @"Phospho@S", @"3", 2);
+            var expectedS3 = new[]
+            {
+                new[] { 0.0, 0.0, 815.39678955078125, 408.2020263671875 },
+                new[] { 0.0, 0.0, 702.31268310546875, 351.66000366210938 },
+                new[] { 270.14483642578125, 135.5760498046875, 0.0, 0.0 },
+                new[] { 401.185302734375, 201.09629821777344, 0.0, 0.0 },
+                new[] { 530.2279052734375, 265.61758422851562, 0.0, 0.0 },
+                new[] { 659.2705078125, 330.13888549804688, 0.0, 0.0 },
+                new[] { 756.3232421875, 378.665283203125, 0.0, 0.0 },
+            };
+            for (int row = 0; row < expectedS3.Length; row++)
+            {
+                for (int k = 0; k < AlphabaseFragmentMz.COLUMN_COUNT; k++)
+                {
+                    Assert.AreEqual((float)expectedS3[row][k],
+                        phosphoS3[row * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z1 + k],
+                        string.Format(@"row {0} modloss column {1}", row, k));
+                }
+            }
+            // The first four columns are the general-mode values, unchanged.
+            var general = AlphabaseFragmentMz.ToFloat32(AlphabaseFragmentMz.Calculate(
+                new PrecursorForm(PeptideForm.FromAlphabase(@"SLSMEEPK", @"Phospho@S", @"3"), 2)));
+            for (int row = 0; row < expectedS3.Length; row++)
+            {
+                for (int k = 0; k < AlphabaseFragmentMz.COLUMN_COUNT; k++)
+                {
+                    Assert.AreEqual(general[row * AlphabaseFragmentMz.COLUMN_COUNT + k],
+                        phosphoS3[row * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + k], string.Format(@"row {0} column {1}", row, k));
+                }
+            }
+
+            // A C-terminal site: only b8 carries the loss, and only y1 does not.
+            var phosphoT8 = ModlossMz(@"LGGNEQVTR", @"Phospho@T", @"8", 2);
+            for (int row = 0; row < 8; row++)
+            {
+                AssertModlossPresence(phosphoT8, row, row == 7, row != 7);
+                if (row == 7)
+                {
+                    // b8 of 879.36078 less H3PO4.
+                    Assert.AreEqual(781.383911f, phosphoT8[row * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z1]);
+                    Assert.AreEqual(391.195587f, phosphoT8[row * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z2]);
+                }
+            }
+
+            // Oxidation@M keeps no loss at alphabase's default importance level, so with Phospho
+            // on the first residue every b ion loses H3PO4 and no y ion does.
+            var phosphoS1OxM4 = ModlossMz(@"SLSMEEPK", @"Phospho@S;Oxidation@M", @"1;4", 2);
+            for (int row = 0; row < 7; row++)
+                AssertModlossPresence(phosphoS1OxM4, row, true, false);
+            Assert.AreEqual(183.112808f, phosphoS1OxM4[AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z1]);
+
+            // A 1+ precursor has no charge-2 column, in the modloss columns as in the others.
+            var singly = ModlossMz(@"SLSMEEPK", @"Phospho@S", @"3", 1);
+            Assert.AreEqual(0f, singly[2 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z2]);
+            Assert.AreEqual(270.144836f, singly[2 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z1]);
+
+            // Selection over the eight columns: a loss fragment competes with the rest on
+            // intensity, carries the H3PO4 loss type, and keeps the ion number of its own ion.
+            var mz = AlphabaseFragmentMz.Calculate(new PrecursorForm(PeptideForm.FromAlphabase(@"SLSMEEPK", @"Phospho@S", @"3"), 2), true);
+            var intensities = new float[7 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT];
+            intensities[2 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.Y_Z1] = 1.0f;
+            intensities[0 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.Y_MODLOSS_Z1] = 0.8f;
+            intensities[2 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.B_MODLOSS_Z1] = 0.4f;
+            // A position with no loss is never a candidate, whatever intensity it is given.
+            intensities[6 * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT + AlphabaseFragmentMz.Y_MODLOSS_Z1] = 0.9f;
+            var selected = new CarafeFragmentSelector(200, 1800, 20, 2, true).Select(intensities,
+                AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT, mz);
+            CollectionAssert.AreEqual(new[] { @"y5^1", @"y7^1", @"b3^1" }, selected.Select(f => f.ToString()).ToArray());
+            CollectionAssert.AreEqual(new[] { LibraryFragment.NO_LOSS, LibraryFragment.PHOSPHO_LOSS, LibraryFragment.PHOSPHO_LOSS },
+                selected.Select(f => f.LossType).ToArray());
+            CollectionAssert.AreEqual(new[] { false, true, true }, selected.Select(f => f.HasLoss).ToArray());
+            Assert.AreEqual(@"y7-H3PO4", BlibLibraryWriter.AnnotationName(selected[1]));
+            Assert.AreEqual((float)815.39678955078125, selected[1].Mz);
+
+            // The same intensities over four columns keep only the lossless ion: general mode is
+            // the selection it was.
+            var lossless = new CarafeFragmentSelector(200, 1800, 20, 2).Select(intensities,
+                AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT, AlphabaseFragmentMz.Calculate(
+                    new PrecursorForm(PeptideForm.FromAlphabase(@"SLSMEEPK", @"Phospho@S", @"3"), 2)));
+            CollectionAssert.AreEqual(new[] { @"y5^1" }, lossless.Select(f => f.ToString()).ToArray());
+            Assert.AreEqual(LibraryFragment.NO_LOSS, lossless.Single().LossType);
+        }
+
+        [TestMethod]
         public void TestModifiedPeptideNotation()
         {
             var settings = new ModificationSettings { FixedModifications = @"1", VariableModifications = @"2,3,5,10", MaxVariableModifications = 4 };
@@ -282,6 +373,23 @@ namespace pwiz.CarafeSharp.Test
             var builder = new LibrarySpectrumBuilder(notFast, LibraryOutputs.FromFormat(notFast.LibraryFormat, false), proteins);
             var missing = Assert.ThrowsException<InvalidDataException>(() => builder.Build(isoform, precursor, predicted, 4, 10, null));
             Assert.AreEqual(string.Format(LibrarySpectrumBuilder.PEPTIDE_NOT_FOUND_FORMAT, isoform.Sequence), missing.Message);
+        }
+
+        /// <summary>The float32 eight-column fragment m/z of one precursor.</summary>
+        private static float[] ModlossMz(string sequence, string mods, string sites, int charge)
+        {
+            var precursor = new PrecursorForm(PeptideForm.FromAlphabase(sequence, mods, sites), charge);
+            return AlphabaseFragmentMz.ToFloat32(AlphabaseFragmentMz.Calculate(precursor, true));
+        }
+
+        /// <summary>Asserts which of a row's b and y modloss columns hold an m/z rather than 0.</summary>
+        private static void AssertModlossPresence(float[] mz, int row, bool bLoss, bool yLoss)
+        {
+            int offset = row * AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT;
+            Assert.AreEqual(bLoss, mz[offset + AlphabaseFragmentMz.B_MODLOSS_Z1] > 0, @"b row " + row);
+            Assert.AreEqual(bLoss, mz[offset + AlphabaseFragmentMz.B_MODLOSS_Z2] > 0, @"b^2 row " + row);
+            Assert.AreEqual(yLoss, mz[offset + AlphabaseFragmentMz.Y_MODLOSS_Z1] > 0, @"y row " + row);
+            Assert.AreEqual(yLoss, mz[offset + AlphabaseFragmentMz.Y_MODLOSS_Z2] > 0, @"y^2 row " + row);
         }
 
         private static void AssertFragmentRow(string sequence, string mods, string sites, int charge, int row, params int[] expectedBits)

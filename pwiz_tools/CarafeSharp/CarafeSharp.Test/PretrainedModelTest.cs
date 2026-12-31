@@ -277,6 +277,78 @@ namespace pwiz.CarafeSharp.Test
             }
         }
 
+        /// <summary>
+        /// Phosphorylation mode's neutral-loss branch (<c>mask_modloss=False</c>) against peptdeep's
+        /// own <c>pDeepModel</c> over the same pinned <c>generic/ms2.pth</c>, whose
+        /// <c>param.yaml</c> records that it was trained with the branch running. General mode over
+        /// the same precursor still predicts the four columns as exact zeros, and a saved model
+        /// carries its mode back.
+        /// </summary>
+        [TestMethod]
+        public void TestPhosphorylationModePrediction()
+        {
+            var pretrained = PretrainedModels.Open();
+            // LGGNEQVTR with Phospho@T, 2+, Lumos, NCE 27: eight rows of b_z1, b_z2, y_z1, y_z2
+            // and their modloss counterparts. The loss ion of y8 is the base peak.
+            var phosphoT = new PeptideForm(@"LGGNEQVTR", new[] { @"Phospho@T" }, new[] { 8 });
+            float[] expected =
+            {
+                0f, 0f, 0.408464819f, 0.00234923488f, 0f, 0f, 1f, 0.125988275f,
+                0.245983675f, 0f, 0.152051032f, 0f, 0f, 0f, 0.396944761f, 0.0411354043f,
+                0.0912620276f, 0f, 0.0397057757f, 0f, 0f, 0f, 0.118665203f, 0.0270438045f,
+                0.0769084245f, 0f, 0.0931815803f, 0f, 0f, 0f, 0.258532614f, 0f,
+                0.0557244234f, 0f, 0.0951561332f, 0f, 0f, 0f, 0.301885545f, 0f,
+                0.00245779241f, 0f, 0.0683802217f, 0f, 0f, 0f, 0.284479648f, 0f,
+                0.0021686221f, 0f, 0.0814936012f, 0f, 0f, 0f, 0.160412505f, 0f,
+                0f, 0f, 0.154726878f, 0f, 0f, 0f, 0f, 0f,
+            };
+            using (var phospho = Ms2Model.FromPretrained(pretrained, CPU, false))
+            {
+                Assert.IsFalse(phospho.MaskModloss);
+                AssertPredictionEquals(expected, phospho, new PrecursorForm(phosphoT, 2));
+                // An unmodified peptide carries no loss: every modloss prediction falls under the
+                // 1e-4 floor, as it does in peptdeep.
+                var plain = phospho.Predict(new[]
+                    { new Ms2Request(new PrecursorForm(new PeptideForm(@"LGGNEQVTR"), 2), 27, @"Lumos") }).Single();
+                for (int row = 0; row < plain.RowCount; row++)
+                {
+                    for (int col = PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES; col < PeptdeepConstants.CHARGED_FRAG_TYPES.Length; col++)
+                        Assert.AreEqual(0f, plain.Get(row, col), @"unmodified row " + row + @" column " + col);
+                }
+
+                // The mode travels with a saved model, so a library is predicted the way its model
+                // was fine-tuned whatever the caller asks for.
+                string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + @".safetensors");
+                try
+                {
+                    phospho.Save(path);
+                    using (var reloaded = Ms2Model.FromFile(path, CPU))
+                    {
+                        Assert.IsFalse(reloaded.MaskModloss);
+                        AssertPredictionEquals(expected, reloaded, new PrecursorForm(phosphoT, 2));
+                    }
+                }
+                finally
+                {
+                    File.Delete(path);
+                }
+            }
+
+            // General mode masks the branch on the very same phosphopeptide.
+            using (var general = Ms2Model.FromPretrained(pretrained, CPU))
+            {
+                Assert.IsTrue(general.MaskModloss);
+                var prediction = general.Predict(new[] { new Ms2Request(new PrecursorForm(phosphoT, 2), 27, @"Lumos") }).Single();
+                for (int row = 0; row < prediction.RowCount; row++)
+                {
+                    for (int col = PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES; col < PeptdeepConstants.CHARGED_FRAG_TYPES.Length; col++)
+                        Assert.AreEqual(0f, prediction.Get(row, col), @"row " + row + @" column " + col);
+                }
+                // Masking the branch renormalizes to the most intense b or y ion instead.
+                Assert.AreEqual(1f, prediction.Intensities.Max());
+            }
+        }
+
         [TestMethod]
         public void TestPyroGluPrediction()
         {
@@ -391,6 +463,22 @@ namespace pwiz.CarafeSharp.Test
             finally
             {
                 Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>Asserts a precursor's eight-column prediction at Lumos, NCE 27, row-major.</summary>
+        private static void AssertPredictionEquals(float[] expected, Ms2Model model, PrecursorForm precursor)
+        {
+            var prediction = model.Predict(new[] { new Ms2Request(precursor, 27, @"Lumos") }).Single();
+            int columns = PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+            Assert.AreEqual(expected.Length, prediction.RowCount * columns);
+            for (int row = 0; row < prediction.RowCount; row++)
+            {
+                for (int col = 0; col < columns; col++)
+                {
+                    Assert.AreEqual(expected[row * columns + col], prediction.Get(row, col), PYRO_GLU_TOLERANCE,
+                        string.Format(@"{0} row {1} {2}", precursor, row, PeptdeepConstants.CHARGED_FRAG_TYPES[col]));
+                }
             }
         }
 

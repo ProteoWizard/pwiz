@@ -37,9 +37,10 @@ namespace pwiz.CarafeSharp.Models.Modules
     /// b_z1, b_z2, y_z1, y_z2 and their four modloss counterparts; row r is b(r+1) and
     /// y(nAA-1-r).
     ///
-    /// The modloss branch (<c>modloss_nn</c>) is built so the checkpoint's keys load, but as in
-    /// peptdeep's general mode (<c>mask_modloss</c>, the only mode CarafeSharp ports) its
-    /// columns are exact zeros and it takes no part in the forward pass or in training.
+    /// The modloss branch (<c>modloss_nn</c>) runs only when <see cref="MaskModloss"/> is false
+    /// (peptdeep's <c>mask_modloss=False</c>, CarafeSharp's <c>-mode phosphorylation</c>). Masked,
+    /// as in general mode, its columns are exact zeros and it takes no part in the forward pass or
+    /// in training, and it is built only so the checkpoint's keys load.
     /// </summary>
     internal sealed class ModelMs2Bert : nn.Module<Tensor, Tensor, Tensor, Tensor, Tensor, Tensor>
     {
@@ -61,17 +62,17 @@ namespace pwiz.CarafeSharp.Models.Modules
         private readonly HiddenHFaceTransformer _hiddenNn;
         [ComponentName(Name = @"output_nn")]
         private readonly DecoderLinear _outputNn;
-        // peptdeep's modloss_nn = ModuleList([Hidden_HFace_Transformer(1 layer), Decoder_Linear]),
-        // registered only so the checkpoint's modloss keys load.
-        // ReSharper disable once NotAccessedField.Local
+        // peptdeep's modloss_nn = ModuleList([Hidden_HFace_Transformer(1 layer), Decoder_Linear]).
         [ComponentName(Name = @"modloss_nn")]
         private readonly ModuleList<nn.Module<Tensor, Tensor>> _modlossNn;
 
         /// <param name="dropout">The dropout rate.</param>
         /// <param name="acquisitionWidth">The acquisition layer's input columns (<see cref="AcquisitionVocabulary.Width"/>).</param>
-        public ModelMs2Bert(double dropout = 0.1, int acquisitionWidth = -1)
+        /// <param name="maskModloss">peptdeep's <c>mask_modloss</c>: true (general mode) predicts the four modloss columns as zeros.</param>
+        public ModelMs2Bert(double dropout = 0.1, int acquisitionWidth = -1, bool maskModloss = true)
             : base(nameof(ModelMs2Bert))
         {
+            MaskModloss = maskModloss;
             _dropout = nn.Dropout(dropout);
             _inputNn = new InputAaModPositionalEncoding(HIDDEN - META_DIM);
             _metaNn = new MetaEmbedding(META_DIM, acquisitionWidth < 0 ? AcquisitionVocabulary.DEFAULT.Width : acquisitionWidth);
@@ -82,6 +83,12 @@ namespace pwiz.CarafeSharp.Models.Modules
                 new DecoderLinear(HIDDEN, PeptdeepConstants.NUM_MODLOSS_FRAG_TYPES));
             RegisterComponents();
         }
+
+        /// <summary>
+        /// peptdeep's <c>mask_modloss</c>: true leaves the four modloss columns at exactly zero,
+        /// false runs <c>modloss_nn</c> over the same hidden states (<c>-mode phosphorylation</c>).
+        /// </summary>
+        public bool MaskModloss { get; }
 
         /// <param name="aaIndices">The amino acid indices.</param>
         /// <param name="modX">The modification features.</param>
@@ -99,8 +106,12 @@ namespace pwiz.CarafeSharp.Models.Modules
             var hiddenX = _dropout.call(_hiddenNn.call(inX).add(inX * scale, alpha));
             var outX = _outputNn.call(hiddenX);
 
-            var modloss = zeros(outX.shape[0], outX.shape[1], PeptdeepConstants.NUM_MODLOSS_FRAG_TYPES,
-                dtype: outX.dtype, device: outX.device);
+            // peptdeep: modloss_nn[0] reads the input, not the hidden states, and the hidden states
+            // are added to its output before the decoder.
+            var modloss = MaskModloss
+                ? zeros(outX.shape[0], outX.shape[1], PeptdeepConstants.NUM_MODLOSS_FRAG_TYPES,
+                    dtype: outX.dtype, device: outX.device)
+                : _modlossNn[1].call(_modlossNn[0].call(inX).add(hiddenX));
             outX = cat(new[] { outX, modloss }, 2);
             return outX[TensorIndex.Colon, TensorIndex.Slice(OUTPUT_OFFSET), TensorIndex.Colon];
         }
