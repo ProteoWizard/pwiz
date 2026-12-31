@@ -317,7 +317,9 @@ namespace pwiz.CarafeSharp.Proteome
             ARG_CS, ARG_EZ, ARG_SKYLINE, ARG_USE_ALL_PEAKS, ARG_RF, ARG_XIC, ARG_EXPORT_MGF, ARG_Y1, ARG_TORCH_COMPILE)
         {
             Preamble = () => @"Carafe 2.2.0 options these modes do not read. Each is accepted so a Carafe command line " +
-                             @"runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored, as Carafe ignores them."
+                             @"runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored. Carafe ignores " +
+                             @"them too, with one exception it warns about: its site-localization filters, which it applies in " +
+                             @"phosphorylation mode."
         };
 
         /// <summary>
@@ -1345,7 +1347,17 @@ namespace pwiz.CarafeSharp.Proteome
                 throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; " +
                                                 string.Join(@" or ", Enum.GetNames<CarafeMode>()));
             }
-            return Enum.Parse<CarafeMode>(name);
+            var parsed = Enum.Parse<CarafeMode>(name);
+            if (parsed == CarafeMode.phosphorylation && (Has(ARG_PTM_SITE_PROB) || Has(ARG_PTM_SITE_QVALUE)))
+            {
+                // Carafe reads these from DIA-NN's PTM columns. CarafeSharp trains on Osprey's own
+                // export, which has no site localization in it, so the filters are not ported and a
+                // command line carrying them would otherwise train on every phosphopeptide silently.
+                Warnings.Add(ARG_PTM_SITE_PROB.ArgumentText + @" and " + ARG_PTM_SITE_QVALUE.ArgumentText +
+                             @" are not ported: Carafe filters phosphopeptides on DIA-NN's site localization, which " +
+                             @"CarafeSharp's training input does not carry, so every identified phosphopeptide is used.");
+            }
+            return parsed;
         }
 
         /// <summary>An option's value naming one of <typeparamref name="T"/>'s members (case-insensitive; not a number).</summary>

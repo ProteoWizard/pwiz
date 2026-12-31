@@ -31,7 +31,11 @@ namespace pwiz.CarafeSharp.Core
         /// <summary>
         /// The loss type of a modloss fragment: H3PO4, the only non-zero neutral loss alphabase's
         /// table keeps at its default importance level (Phospho@S and Phospho@T). Osprey reads this
-        /// spelling from a TSV library's FragmentLossType and from a .blib annotation's suffix.
+        /// spelling from a TSV library's FragmentLossType (<c>DiannTsvLoader</c>, through
+        /// <c>NeutralLoss.Parse</c>). It does NOT read it back from a .blib: <c>BlibLoader</c>
+        /// leaves <c>RefSpectraPeakAnnotations</c> alone and types every peak from m/z, so the
+        /// <c>-H3PO4</c> suffix written there is for other readers of the library, Skyline among
+        /// them, not for Osprey's own loader.
         /// </summary>
         public const string PHOSPHO_LOSS = @"H3PO4";
 

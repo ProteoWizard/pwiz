@@ -131,7 +131,8 @@ namespace pwiz.CarafeSharp.Contracts
         /// <summary>
         /// Read a training export back into records, with its footer. Refused: a format
         /// version this build does not read, a missing column of the schema, and a record whose
-        /// per-ion arrays do not hold <c>4 * (L - 1)</c> slots. The optional XIC matrix is left
+        /// per-ion arrays hold neither <c>4 * (L - 1)</c> nor <c>8 * (L - 1)</c> slots (a
+        /// phosphopeptide measured with its loss ions). The optional XIC matrix is left
         /// null when the file does not carry it.
         /// </summary>
         public static List<TrainingRecord> Read(string path, out Dictionary<string, string> metadata)

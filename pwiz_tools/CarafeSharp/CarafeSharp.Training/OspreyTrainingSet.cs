@@ -44,6 +44,13 @@ namespace pwiz.CarafeSharp.Training
         public bool IncludeEntrapment { get; set; }
 
         /// <summary>
+        /// The network's <c>mask_modloss</c>: true (general mode) reads an export's neutral-loss
+        /// slots as if they were not there, since the branch predicts an exact zero whatever they
+        /// hold. False (phosphorylation mode) trains them.
+        /// </summary>
+        public bool MaskModloss { get; set; } = true;
+
+        /// <summary>
         /// Added to a run's last MS2 retention time to give its <c>rt_max</c>, as Carafe's is
         /// (the last MS2 RT + 0.1).
         /// </summary>
@@ -130,6 +137,8 @@ namespace pwiz.CarafeSharp.Training
         public double RtMax { get; set; }
         public int Ms2Candidates { get; set; }
         public int Ms2Rows { get; set; }
+        /// <summary>Rows carrying the neutral-loss slots, which only a phosphorylation-mode run trains.</summary>
+        public int Ms2ModlossRows { get; set; }
         public Dictionary<string, int> Ms2Rejected { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
         public long Slots { get; set; }
         public long MatchedSlots { get; set; }
@@ -271,7 +280,16 @@ namespace pwiz.CarafeSharp.Training
             foreach (var candidate in best)
             {
                 stats.Ms2Candidates++;
-                var masked = policy.Apply(candidate.Record);
+                // A run whose modloss branch is masked trains the four lossless columns alone, so
+                // it reads an eight-slot record as the four-slot one it would have been: the top
+                // ion and the intensity every target is divided by are its own columns. Reading
+                // all eight here would scale a phosphopeptide whose base peak is a loss ion to
+                // that peak, leaving its lossless targets below 1 while every other spectrum
+                // reaches it.
+                var record = options.MaskModloss ? candidate.Record.WithoutNeutralLoss() : candidate.Record;
+                if (!options.MaskModloss && record.NSlots > AlphabaseFragmentMz.COLUMN_COUNT * (record.Sequence.Length - 1))
+                    stats.Ms2ModlossRows++;
+                var masked = policy.Apply(record);
                 stats.Slots += masked.SlotCount;
                 stats.MatchedSlots += masked.MatchedCount;
                 stats.ValidMatchedSlots += masked.ValidMatchedCount;
@@ -284,7 +302,7 @@ namespace pwiz.CarafeSharp.Training
                         (stats.Ms2Rejected.TryGetValue(masked.RejectReason, out int n) ? n : 0) + 1;
                     continue;
                 }
-                ms2.Add(new Ms2TrainingExample(new PrecursorForm(candidate.Peptide, candidate.Record.Charge),
+                ms2.Add(new Ms2TrainingExample(new PrecursorForm(candidate.Peptide, record.Charge),
                     candidate.Energy.Nce, candidate.Instrument, masked.Intensities,
                     options.UseMasking ? masked.Invalid : new double[masked.SlotCount], candidate.Activation, candidate.Analyzer));
                 rowEnergies.Add(candidate.Energy);

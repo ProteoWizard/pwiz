@@ -110,11 +110,15 @@ namespace pwiz.Osprey.Core
         /// ladder has no slot for: another ion type, or a charge outside 1 to
         /// <see cref="MAX_FRAGMENT_CHARGE"/>.
         /// </summary>
-        public static int SlotOf(int position, IonType ionType, int fragmentCharge)
+        public static int SlotOf(int position, IonType ionType, int fragmentCharge,
+            int typesPerPosition = TYPES_PER_POSITION, bool neutralLoss = false)
         {
             if ((ionType != IonType.B && ionType != IonType.Y) || fragmentCharge < 1 || fragmentCharge > MAX_FRAGMENT_CHARGE)
                 return -1;
-            return position * TYPES_PER_POSITION + TypeIndex(ionType, fragmentCharge);
+            if (neutralLoss && typesPerPosition != TYPES_PER_POSITION_WITH_LOSS)
+                return -1;
+            return position * typesPerPosition + (neutralLoss ? TYPES_PER_POSITION : 0) +
+                   TypeIndex(ionType, fragmentCharge);
         }
 
         /// <summary>
@@ -157,10 +161,16 @@ namespace pwiz.Osprey.Core
             }
         }
 
-        /// <summary>Ion type of a slot.</summary>
-        public static IonType IonTypeOf(int slot)
+        /// <summary>Ion type of a slot of a ladder <paramref name="typesPerPosition"/> wide.</summary>
+        public static IonType IonTypeOf(int slot, int typesPerPosition = TYPES_PER_POSITION)
         {
-            return slot % TYPES_PER_POSITION < 2 ? IonType.B : IonType.Y;
+            return slot % typesPerPosition % TYPES_PER_POSITION < 2 ? IonType.B : IonType.Y;
+        }
+
+        /// <summary>True for a slot holding an ion's H3PO4 loss rather than the ion.</summary>
+        public static bool IsNeutralLoss(int slot, int typesPerPosition)
+        {
+            return slot % typesPerPosition >= TYPES_PER_POSITION;
         }
 
         /// <summary>Fragment charge of a slot.</summary>
@@ -169,11 +179,15 @@ namespace pwiz.Osprey.Core
             return slot % 2 == 0 ? 1 : 2;
         }
 
-        /// <summary>Ordinal (residues in the ion) of a slot in a peptide of <paramref name="length"/>.</summary>
-        public static int OrdinalOf(int slot, int length)
+        /// <summary>
+        /// Ordinal (residues in the ion) of a slot in a peptide of <paramref name="length"/>, in a
+        /// ladder <paramref name="typesPerPosition"/> wide. A loss slot reports the ordinal of the
+        /// ion it comes from.
+        /// </summary>
+        public static int OrdinalOf(int slot, int length, int typesPerPosition = TYPES_PER_POSITION)
         {
-            int position = slot / TYPES_PER_POSITION;
-            return IonTypeOf(slot) == IonType.B ? position + 1 : length - 1 - position;
+            int position = slot / typesPerPosition;
+            return IonTypeOf(slot, typesPerPosition) == IonType.B ? position + 1 : length - 1 - position;
         }
 
         /// <summary>

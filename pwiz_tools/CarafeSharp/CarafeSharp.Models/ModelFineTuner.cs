@@ -116,8 +116,9 @@ namespace pwiz.CarafeSharp.Models
         {
             log = log ?? (_ => { });
             // Every parameter, as Carafe passes model.parameters(); the LSTM's frozen initial
-            // states (requires_grad false) and the unused modloss branch get no gradient, so Adam
-            // leaves them alone. StateDict.Load keeps each parameter's requires_grad.
+            // states (requires_grad false) get no gradient, so Adam leaves them alone, and nor does
+            // the modloss branch while it is masked - in phosphorylation mode it is in the forward
+            // pass and its weights are exactly what the run is there to train. StateDict.Load keeps each parameter's requires_grad.
             var parameters = network.parameters().ToArray();
             var optimizer = optim.Adam(parameters, settings.LearningRate);
             var scheduler = optim.lr_scheduler.LambdaLR(optimizer, settings.LearningRateFactor);

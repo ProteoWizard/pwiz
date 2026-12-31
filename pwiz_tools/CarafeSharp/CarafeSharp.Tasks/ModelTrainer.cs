@@ -129,6 +129,7 @@ namespace pwiz.CarafeSharp.Tasks
                 Analyzer = _settings.Analyzer,
                 RtMax = _settings.RtMax,
                 UseMasking = !_settings.NoMasking,
+                MaskModloss = !_settings.PredictsModloss,
                 Masking = new OspreyMaskingSettings
                 {
                     MinCorrelation = _settings.MinCorrelation,
@@ -357,6 +358,13 @@ namespace pwiz.CarafeSharp.Tasks
                     .OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + @" " + p.Value)));
                 if (_settings.NoMasking)
                     Log(CarafeCommandLine.ARG_NO_MASKING.ArgumentText + @": training on every ion of the kept spectra");
+                if (_settings.PredictsModloss && trainingSet.Stats.Ms2ModlossRows == 0)
+                {
+                    // Osprey measures the loss ions only when asked to, so a run in this mode over an
+                    // export written without them would train the branch on nothing at all, quietly.
+                    Log(@"WARNING: no training row carries neutral-loss ions, so the loss channels are " +
+                        @"the pretrained model's. Export them with Osprey's --training-export-neutral-loss.");
+                }
                 foreach (var export in exports)
                 {
                     var energy = trainingSet.GetCollisionEnergy(export);

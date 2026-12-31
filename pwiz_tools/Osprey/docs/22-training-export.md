@@ -98,7 +98,7 @@ checked; for an opt-in product that has not been worth it.
 | `--training-export-neutral-loss` | off | Also measure a phosphopeptide's H3PO4 loss ions (The neutral-loss slots) |
 | `--task TrainingExport` | | The same request as `--training-export`, as a selector: the whole pipeline with the export on. It is not a stage, so on a finished analysis it writes only the missing exports |
 
-The three settings are refused without the export (they would be silently inert), and a q
+The four settings are refused without the export (they would be silently inert), and a q
 outside (0, 1] is refused.
 
 ---

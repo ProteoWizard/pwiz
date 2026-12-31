@@ -101,6 +101,34 @@ namespace pwiz.CarafeSharp.Test
             record.IonFlags[y5Loss] = 0;
             record.ApexIntensity[y5Loss] = 0;
             AssertMaskedBy(Apply(settings, record), y5Loss, OspreyMaskingPolicy.RULE_NOT_APPLICABLE);
+
+            TestNarrowedToLossless();
+        }
+
+        /// <summary>
+        /// A general-mode run reads the same record without its loss slots, so a phosphopeptide
+        /// whose base peak is a loss ion still normalizes to the top of the four columns it does
+        /// train - the scale every other spectrum of the run is on.
+        /// </summary>
+        private static void TestNarrowedToLossless()
+        {
+            var settings = new OspreyMaskingSettings();
+            var record = CleanRecord(PEPTIDE, 2, true);
+            int b7 = BSlot(7);
+            int y5Loss = LossSlot(YSlot(PEPTIDE, 5));
+            record.ApexIntensity[WideSlot(b7)] = 400;
+            record.ApexIntensity[y5Loss] = 1000;
+
+            var wide = Apply(settings, record);
+            Assert.AreEqual(y5Loss, wide.TopSlot, @"the loss ion is the record's base peak");
+            Assert.AreEqual(0.4, wide.Intensities[WideSlot(b7)], 1e-9, @"which b7 is read against");
+
+            var narrow = record.WithoutNeutralLoss();
+            Assert.AreEqual(TrainingRecord.TYPES_PER_POSITION * (PEPTIDE.Length - 1), narrow.NSlots);
+            Assert.AreEqual(400, narrow.ApexIntensity[b7], @"every lossless value kept, at its own slot");
+            var masked = Apply(settings, narrow);
+            Assert.AreEqual(b7, masked.TopSlot);
+            Assert.AreEqual(1.0, masked.Intensities[b7], 1e-9, @"the top of what this run trains");
         }
 
         private static void TestCorrelationThreshold()

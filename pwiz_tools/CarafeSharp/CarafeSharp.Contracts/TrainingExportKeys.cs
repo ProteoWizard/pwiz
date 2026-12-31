@@ -43,6 +43,8 @@ namespace pwiz.CarafeSharp.Contracts
         /// <summary><c>2</c> or <c>1</c>: the pass whose run q-values the rows were selected on.</summary>
         public const string RUN_Q_PASS = @"osprey.training_export.run_q_pass";
         public const string XICS = @"osprey.training_export.xics";
+        /// <summary><c>true</c> when a phosphopeptide's H3PO4 loss ions were measured, which widens its row.</summary>
+        public const string NEUTRAL_LOSS = @"osprey.training_export.neutral_loss";
         public const string SLOT_ORDER = @"osprey.training_export.slot_order";
         public const string MP_COSINE_PARITY = @"osprey.training_export.mp_cosine_parity";
         public const string MP_COSINE_PARITY_FITTED = @"osprey.training_export.mp_cosine_parity_fitted";
