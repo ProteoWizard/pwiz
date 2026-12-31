@@ -28,38 +28,17 @@ namespace pwiz.Skyline.SettingsUI
     /// <summary>
     /// The Carafe model combo that Build Library's first page and the Osprey Search wizard's
     /// Library Model page share: the pretrained models, the saved fine-tuned models, Add...,
-    /// Edit current... and Edit list..., over the document's Carafe model list. The list is
-    /// filled when first asked for, since each saved model's display name reads its file, and a
-    /// form may never show the combo. The model chosen is predicted with as it is, or is the model
-    /// a new fine-tune starts from.
+    /// Edit current... and Edit list..., over the document's Carafe model list. The model chosen
+    /// is predicted with as it is, or is the model a new fine-tune starts from.
     /// </summary>
     public class CarafeModelCombo
     {
-        private readonly ComboBox _combo;
-        private SettingsListComboDriver<CarafeModelSpec> _driver;
+        private readonly SettingsListComboDriver<CarafeModelSpec> _driver;
 
         public CarafeModelCombo(ComboBox combo)
         {
-            _combo = combo;
-        }
-
-        private SettingsListComboDriver<CarafeModelSpec> Driver
-        {
-            get
-            {
-                if (_driver == null)
-                {
-                    _driver = new SettingsListComboDriver<CarafeModelSpec>(_combo, Settings.Default.CarafeModelList);
-                    _driver.LoadList(null);
-                }
-                return _driver;
-            }
-        }
-
-        /// <summary>Fills the combo, for a form about to show it.</summary>
-        public void Load()
-        {
-            var unused = Driver;
+            _driver = new SettingsListComboDriver<CarafeModelSpec>(combo, Settings.Default.CarafeModelList);
+            _driver.LoadList(null);
         }
 
         /// <summary>
@@ -68,9 +47,9 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         public CarafeModelSpec Model
         {
-            get => Driver.SelectedItem ?? CarafeModelSpec.DEFAULT;
+            get => _driver.SelectedItem ?? CarafeModelSpec.DEFAULT;
             // The driver selects by the combo's text, which is the display name, not the key
-            set => Driver.LoadList(Settings.Default.CarafeModelList.GetDisplayName(value));
+            set => _driver.LoadList(Settings.Default.CarafeModelList.GetDisplayName(value));
         }
 
         /// <summary>
@@ -80,7 +59,7 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         public bool SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_driver == null || _driver.IsInSelectedIndexChangedEvent)
+            if (_driver.IsInSelectedIndexChangedEvent)
                 return false;
             _driver.SelectedIndexChangedEvent(sender, e);
             return true;
@@ -92,13 +71,13 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         public void AddItem()
         {
-            Driver.AddItem();
+            _driver.AddItem();
         }
 
         /// <summary>The combo's Edit list..., for tests: opens the grid of models.</summary>
         public void EditList()
         {
-            Driver.EditList();
+            _driver.EditList();
         }
     }
 }

@@ -44,6 +44,9 @@ namespace pwiz.Skyline.Model.Lib
         public static readonly OspreyPropertyScope[] ALL_SCOPES =
             { OspreyPropertyScope.search, OspreyPropertyScope.library, OspreyPropertyScope.digest, OspreyPropertyScope.tuning };
 
+        /// <summary>The argument that names the models a fine-tune trains: both, or one of the two.</summary>
+        public const string TRAINING_TYPE = @"tf";
+
         /// <summary>
         /// The scopes a run configured as <paramref name="config"/> is: a search of data files or of
         /// tuning runs; a predicted library (from a FASTA or a precursor table); a FASTA digest; a
@@ -90,6 +93,16 @@ namespace pwiz.Skyline.Model.Lib
         public IEnumerable<AbstractDdaSearchEngine.Setting> ChangedSettings
         {
             get { return Properties.Properties.Select(p => Settings.TryGetValue(p.Name, out var s) ? s : null).Where(s => s != null && !s.IsDefault); }
+        }
+
+        /// <summary>
+        /// The training type when it names one model to fine-tune and not both (the default), else
+        /// null. Osprey fine-tunes a saved model with both of its models only, and refuses the run
+        /// otherwise, so a host checks this before a fine-tune that starts from a saved model.
+        /// </summary>
+        public AbstractDdaSearchEngine.Setting SingleModelTrainingType
+        {
+            get { return Settings.TryGetValue(TRAINING_TYPE, out var setting) && !setting.IsDefault ? setting : null; }
         }
 
         /// <summary>The property of a setting from <see cref="Settings"/>.</summary>

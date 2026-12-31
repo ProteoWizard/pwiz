@@ -432,8 +432,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void EnterLibraryModelPage()
         {
             _libraryModelPageEntered = true;
-            // Only now, since each saved model's name reads its file
-            LibraryModelControl.LoadModels();
             // The files to search may have changed since the list was last filled
             LibraryModelControl.SyncSearchedTuningFiles();
             // Only now, so the NVIDIA driver is not loaded for a search that predicts nothing
@@ -461,6 +459,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 return false;
             }
+            if (!OspreyLibraryModelControl.ValidateTrainingType(this, LibraryModelControl.Model, GetOspreyConfig().AdditionalSettings))
+                return false;
             if (File.Exists(documentModelPath))
             {
                 var choice = MultiButtonMsgDlg.Show(this, string.Format(

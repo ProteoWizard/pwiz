@@ -24,6 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.AlphaPeptDeep;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -120,7 +121,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void comboModel_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_modelCombo.SelectedIndexChanged(sender, e))
+            // Filling the list as the combo is created fires this before the field is set
+            if (_modelCombo != null && _modelCombo.SelectedIndexChanged(sender, e))
                 ModelChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -128,12 +130,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public int ModelChoiceCount => comboModel.Items.Count;
         public string ModelChoiceText => comboModel.Text;
         public bool ModelChoiceEnabled => comboModel.Enabled;
-
-        /// <summary>Fills the model combo, for a host showing the page.</summary>
-        public void LoadModels()
-        {
-            _modelCombo.Load();
-        }
 
         /// <summary>
         /// The combo's Add..., for tests: opens the model editor, which names a model file (the
@@ -422,6 +418,23 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             MessageDlg.Show(parent, string.Format(
                 PeptideSearchResources.OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_,
                 model.FilePath));
+            return false;
+        }
+
+        /// <summary>
+        /// A saved model is fine-tuned with both of its models: Osprey refuses a training type that
+        /// names one of them, since the new model would lose the other. Refused here, naming the
+        /// additional setting and the value that works, so the run does not start and fail.
+        /// </summary>
+        public static bool ValidateTrainingType(Control parent, CarafeModelSpec model, OspreyAdditionalSettings additionalSettings)
+        {
+            var trainingType = model == null || model.IsDefault ? null : additionalSettings?.SingleModelTrainingType;
+            if (trainingType == null)
+                return true;
+            var property = additionalSettings.GetProperty(trainingType);
+            MessageDlg.Show(parent, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_,
+                model.Name, property.Label, trainingType.Value, property.Default));
             return false;
         }
 

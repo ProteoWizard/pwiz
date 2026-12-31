@@ -217,6 +217,27 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqual(savedModel, searchDlg.LibraryModelControl.Model);
                 searchDlg.LibraryModelControl.AddTuningFiles(tuningRuns);
                 VerifyCommandLine(searchDlg.GetOspreyConfig(), searchedRuns, tuningRuns, existingModelPath);
+            });
+            // A saved model is tuned with both of its models: a training type naming one is refused
+            // on Next, where Osprey would refuse the run, and both models tune again once it is reset
+            var additionalSettings = RunUIFunc(() => searchDlg.GetOspreyConfig().AdditionalSettings);
+            Assert.IsNotNull(additionalSettings, @"the search settings page did not read Osprey's additional settings");
+            var trainingType = additionalSettings.Settings[OspreyAdditionalSettings.TRAINING_TYPE];
+            var trainingTypeProperty = additionalSettings.GetProperty(trainingType);
+            string oneModel = trainingTypeProperty.Values.First(v => !Equals(v, trainingTypeProperty.Default));
+            RunUI(() =>
+            {
+                Assert.IsNull(additionalSettings.SingleModelTrainingType);
+                additionalSettings.SetValue(trainingType, oneModel);
+                Assert.AreSame(trainingType, additionalSettings.SingleModelTrainingType);
+            });
+            ShowAndDismissMessage(searchDlg, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_,
+                SAVED_MODEL_NAME, trainingTypeProperty.Label, oneModel, trainingTypeProperty.Default));
+            RunUI(() =>
+            {
+                additionalSettings.SetValue(trainingType, trainingTypeProperty.Default);
+                Assert.IsNull(additionalSettings.SingleModelTrainingType);
                 // The search here tunes the pretrained models, as scenario 1 did
                 searchDlg.LibraryModelControl.Model = CarafeModelSpec.DEFAULT;
                 AssertEx.IsTrue(searchDlg.LibraryModelControl.Model.IsDefault);
