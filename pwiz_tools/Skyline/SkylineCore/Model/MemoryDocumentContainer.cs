@@ -238,9 +238,10 @@ namespace pwiz.Skyline.Model
 
         public IProgressStatus LastProgress { get; private set; }
 
-        // The status each loader was last traced for (see UpdateProgress), guarded by CHANGE_EVENT_LOCK
-        private readonly Dictionary<BackgroundLoader, IProgressStatus> _lastTracedProgress =
-            new Dictionary<BackgroundLoader, IProgressStatus>();
+        // The status id and state each loader was last traced for (see UpdateProgress), guarded by
+        // CHANGE_EVENT_LOCK. Only the id and state are kept, so per-file progress data is not held.
+        private readonly Dictionary<BackgroundLoader, Tuple<object, ProgressState>> _lastTracedProgress =
+            new Dictionary<BackgroundLoader, Tuple<object, ProgressState>>();
 
         private void UpdateProgress(object sender, ProgressUpdateEventArgs e)
         {
@@ -268,15 +269,18 @@ namespace pwiz.Skyline.Model
                         LastProgress = !status.IsComplete ? status : null;
                 }
 
-                if (!ReferenceEquals(previous, LastProgress) && sender is BackgroundLoader loader)
+                // The loader trace records only in tests, so skip this work everywhere else
+                if (ProgramContext.UnitTest && !ReferenceEquals(previous, LastProgress) &&
+                    sender is BackgroundLoader loader)
                 {
                     // Trace each loader's operations and changes of state once each, never a
                     // percent step: two loaders posting at once alternate at this status, and
                     // tracing every alternation would push the lifecycle entries out of the ring.
+                    var state = status.State;
                     if (!_lastTracedProgress.TryGetValue(loader, out var traced) ||
-                        !ReferenceEquals(traced.Id, status.Id) || traced.State != status.State)
+                        !ReferenceEquals(traced.Item1, status.Id) || traced.Item2 != state)
                     {
-                        _lastTracedProgress[loader] = status;
+                        _lastTracedProgress[loader] = Tuple.Create(status.Id, state);
                         loader.TraceProgress(status);
                     }
                 }
