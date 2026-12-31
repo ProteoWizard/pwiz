@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -210,12 +210,12 @@ namespace pwiz.CarafeSharp.Models
             var observed = new float[batch.Count * width];
             var mask = new float[batch.Count * width];
             for (int i = 0; i < batch.Count; i++)
-                Ms2Metrics.FillObserved(batch[i], observed, mask, i * width);
+                Ms2Metrics.FillObserved(batch[i], observed, mask, i * width, model.MaskModloss);
             var shape = new long[] { batch.Count, rows, PeptdeepConstants.CHARGED_FRAG_TYPES.Length };
             var target = tensor(observed, shape).to(model.Device);
             var weight = tensor(mask, shape).to(model.Device);
-            // Carafe: L1Loss(reduction='sum')(mask * pred, mask * target) / mask.sum(). The four
-            // zero modloss columns are unmasked, so they count in the denominator.
+            // Carafe: L1Loss(reduction='sum')(mask * pred, mask * target) / mask.sum(). In general
+            // mode the four zero modloss columns are unmasked, so they count in the denominator.
             return (weight * predicted - weight * target).abs().sum() / weight.sum();
         }
 

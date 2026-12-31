@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -61,9 +61,9 @@ namespace pwiz.CarafeSharp.Models
 
     /// <summary>
     /// Carafe's masked MS2 similarity metrics. Each spectrum is flattened over all eight
-    /// fragment columns (the four modloss columns are zeros on both sides but still count in
-    /// the Pearson mean and the ranks, as in Carafe), ions with a positive invalid count are
-    /// masked, and the per-spectrum values are summarized by their medians.
+    /// fragment columns (in general mode the four modloss columns are zeros on both sides but
+    /// still count in the Pearson mean and the ranks, as in Carafe), ions with a positive invalid
+    /// count are masked, and the per-spectrum values are summarized by their medians.
     /// </summary>
     public static class Ms2Metrics
     {
@@ -85,7 +85,7 @@ namespace pwiz.CarafeSharp.Models
                 {
                     var example = test[rows[r]];
                     Array.Copy(predictions[rows[r]].Intensities, 0, predicted, r * width, width);
-                    FillObserved(example, observed, mask, r * width);
+                    FillObserved(example, observed, mask, r * width, model.MaskModloss);
                 }
                 using (NewDisposeScope())
                 {
@@ -112,10 +112,19 @@ namespace pwiz.CarafeSharp.Models
         }
 
         /// <summary>
-        /// Observed intensities and the loss mask in the eight-column layout: modloss columns
-        /// are 0 with mask 1.
+        /// Observed intensities and the loss mask in the eight-column layout the network emits.
+        /// A column the example does not carry is 0, unmasked when the network masks its modloss
+        /// branch (where it predicts 0 too, so it adds nothing to the numerator but counts in the
+        /// denominator, as Carafe's loss does) and masked OUT when the branch runs: an export
+        /// without neutral-loss ions is no evidence that the peptide has none, and training the
+        /// channels towards zero on it would undo what the pretrained model knows.
         /// </summary>
-        internal static void FillObserved(Ms2TrainingExample example, float[] observed, float[] mask, int offset)
+        /// <param name="example">The spectrum, in its own <see cref="Ms2TrainingExample.FragmentTypes"/> layout.</param>
+        /// <param name="observed">Receives the intensities.</param>
+        /// <param name="mask">Receives 1 where the ion enters the loss, 0 where it does not.</param>
+        /// <param name="offset">Where this spectrum starts in both arrays.</param>
+        /// <param name="maskModloss">The network's <see cref="Ms2Model.MaskModloss"/>.</param>
+        internal static void FillObserved(Ms2TrainingExample example, float[] observed, float[] mask, int offset, bool maskModloss)
         {
             int rows = example.Precursor.Peptide.Length - 1;
             int columns = PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
@@ -124,16 +133,16 @@ namespace pwiz.CarafeSharp.Models
                 for (int col = 0; col < columns; col++)
                 {
                     int target = offset + row * columns + col;
-                    if (col < Ms2TrainingExample.FRAGMENT_TYPES)
+                    if (col < example.FragmentTypes)
                     {
-                        int source = row * Ms2TrainingExample.FRAGMENT_TYPES + col;
+                        int source = row * example.FragmentTypes + col;
                         observed[target] = (float)example.Intensities[source];
                         mask[target] = example.Invalid[source] <= 0 ? 1 : 0;
                     }
                     else
                     {
                         observed[target] = 0;
-                        mask[target] = 1;
+                        mask[target] = maskModloss ? 1 : 0;
                     }
                 }
             }

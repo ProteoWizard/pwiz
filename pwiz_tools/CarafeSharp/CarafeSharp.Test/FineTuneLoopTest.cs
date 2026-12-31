@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -945,6 +945,85 @@ namespace pwiz.CarafeSharp.Test
             // A training row of the wrong width is refused.
             Assert.ThrowsException<ArgumentException>(() => new Ms2TrainingExample(new PrecursorForm(new PeptideForm(@"PEPTIDEK"), 2),
                 30, @"Lumos", new double[4], new double[4]));
+        }
+
+        /// <summary>
+        /// What the loss and the metrics make of the four neutral-loss columns, which a training
+        /// export carries only in phosphorylation mode: in general mode they are zero targets that
+        /// count in the loss denominator, as Carafe's do; with the branch running they are the
+        /// export's own values, and an export without them is left out of the loss rather than
+        /// training the channels towards zero.
+        /// </summary>
+        [TestMethod]
+        public void TestModlossTrainingColumns()
+        {
+            const string sequence = @"PEPTIDEK";
+            int rows = sequence.Length - 1;
+            int width = rows * PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+            var precursor = new PrecursorForm(new PeptideForm(sequence), 2);
+
+            // Four columns, as every export written so far holds them.
+            var lossless = new double[rows * Ms2TrainingExample.FRAGMENT_TYPES];
+            var losslessInvalid = new double[lossless.Length];
+            for (int row = 0; row < rows; row++)
+                lossless[row * Ms2TrainingExample.FRAGMENT_TYPES + AlphabaseFragmentMz.Y_Z1] = 0.5;
+            losslessInvalid[AlphabaseFragmentMz.B_Z1] = 1;
+            var narrow = new Ms2TrainingExample(precursor, 30, @"Lumos", lossless, losslessInvalid);
+            Assert.AreEqual(Ms2TrainingExample.FRAGMENT_TYPES, narrow.FragmentTypes);
+
+            var observed = new float[width];
+            var mask = new float[width];
+            Ms2Metrics.FillObserved(narrow, observed, mask, 0, true);
+            AssertColumns(observed, mask, rows, 0.5f, 1f);
+            Ms2Metrics.FillObserved(narrow, observed, mask, 0, false);
+            AssertColumns(observed, mask, rows, 0.5f, 0f);
+
+            // Eight columns, as a phosphorylation-mode export holds them: the mode no longer decides.
+            var withLoss = new double[width];
+            var withLossInvalid = new double[width];
+            for (int row = 0; row < rows; row++)
+            {
+                withLoss[row * PeptdeepConstants.CHARGED_FRAG_TYPES.Length + AlphabaseFragmentMz.Y_Z1] = 0.5;
+                withLoss[row * PeptdeepConstants.CHARGED_FRAG_TYPES.Length + AlphabaseFragmentMz.Y_MODLOSS_Z1] = 0.25;
+            }
+            withLossInvalid[AlphabaseFragmentMz.B_Z1] = 1;
+            var wide = new Ms2TrainingExample(precursor, 30, @"Lumos", withLoss, withLossInvalid);
+            Assert.AreEqual(PeptdeepConstants.CHARGED_FRAG_TYPES.Length, wide.FragmentTypes);
+            foreach (bool maskModloss in new[] { true, false })
+            {
+                Ms2Metrics.FillObserved(wide, observed, mask, 0, maskModloss);
+                for (int row = 0; row < rows; row++)
+                {
+                    int offset = row * PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+                    Assert.AreEqual(0.25f, observed[offset + AlphabaseFragmentMz.Y_MODLOSS_Z1]);
+                    Assert.AreEqual(0f, observed[offset + AlphabaseFragmentMz.B_MODLOSS_Z1]);
+                    for (int col = Ms2TrainingExample.FRAGMENT_TYPES; col < PeptdeepConstants.CHARGED_FRAG_TYPES.Length; col++)
+                        Assert.AreEqual(1f, mask[offset + col], @"A loss column the export carries is in the loss");
+                }
+                // The b1 the export masked stays masked, whichever mode reads it.
+                Assert.AreEqual(0f, mask[AlphabaseFragmentMz.B_Z1]);
+            }
+        }
+
+        /// <summary>
+        /// Every row of a four-column example widened to eight: the y1+ intensity where the export
+        /// put it, zeros in the four loss columns, and <paramref name="lossMask"/> over them.
+        /// </summary>
+        private static void AssertColumns(float[] observed, float[] mask, int rows, float yIntensity, float lossMask)
+        {
+            int columns = PeptdeepConstants.CHARGED_FRAG_TYPES.Length;
+            for (int row = 0; row < rows; row++)
+            {
+                int offset = row * columns;
+                Assert.AreEqual(yIntensity, observed[offset + AlphabaseFragmentMz.Y_Z1]);
+                for (int col = Ms2TrainingExample.FRAGMENT_TYPES; col < columns; col++)
+                {
+                    Assert.AreEqual(0f, observed[offset + col]);
+                    Assert.AreEqual(lossMask, mask[offset + col]);
+                }
+            }
+            // The b1 the export masked out of the loss, which the widening does not touch.
+            Assert.AreEqual(0f, mask[AlphabaseFragmentMz.B_Z1]);
         }
 
         /// <summary>

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -145,6 +145,7 @@ namespace pwiz.CarafeSharp.Tasks
             {
                 Seed = _settings.Seed, Device = device, Ms2Model = _settings.Ms2Model,
                 RtModelType = _settings.RtModelType ?? LibrarySettings.DEFAULT_RT_MODEL,
+                MaskModloss = !_settings.PredictsModloss,
             };
             ConfigureFineTune?.Invoke(fineTune);
             OspreyTrainingSet trainingSet;
@@ -335,8 +336,8 @@ namespace pwiz.CarafeSharp.Tasks
                 options.CalibrateNce = rows =>
                 {
                     startModel ??= fineTune.Ms2Model != null
-                        ? Ms2Model.FromFile(fineTune.Ms2Model, fineTune.Device)
-                        : Ms2Model.FromPretrained(pretrained, fineTune.Device);
+                        ? Ms2Model.FromFile(fineTune.Ms2Model, fineTune.Device, fineTune.MaskModloss)
+                        : Ms2Model.FromPretrained(pretrained, fineTune.Device, fineTune.MaskModloss);
                     return NceCalibration.Calibrate(startModel, rows);
                 };
                 if (_settings.RtAlignment == RtAlignmentType.kde)

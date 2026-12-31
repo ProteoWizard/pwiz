@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
@@ -27,7 +27,8 @@ namespace pwiz.CarafeSharp.Models
     /// One observed spectrum to fine-tune the MS2 model on: the precursor, the collision
     /// energy and instrument it was acquired with, and the matched intensity of every b and y
     /// ion at fragment charges 1 and 2, laid out like the network output
-    /// (row r = b(r+1) and y(nAA-1-r); columns b_z1, b_z2, y_z1, y_z2). An ion with a positive
+    /// (row r = b(r+1) and y(nAA-1-r); columns b_z1, b_z2, y_z1, y_z2, and then the four
+    /// neutral-loss columns where the export carries them). An ion with a positive
     /// <see cref="Invalid"/> count is masked out of the loss; a zero intensity with count 0
     /// teaches the model that the ion is absent.
     /// </summary>
@@ -38,12 +39,16 @@ namespace pwiz.CarafeSharp.Models
         public Ms2TrainingExample(PrecursorForm precursor, double nce, string instrument,
             double[] intensities, double[] invalid, string activation = null, string analyzer = null)
         {
-            int expected = (precursor.Peptide.Length - 1) * FRAGMENT_TYPES;
-            if (intensities.Length != expected || invalid.Length != expected)
+            int rows = precursor.Peptide.Length - 1;
+            int columns = rows > 0 ? intensities.Length / rows : 0;
+            if (intensities.Length != invalid.Length || rows <= 0 || intensities.Length != rows * columns ||
+                (columns != FRAGMENT_TYPES && columns != PeptdeepConstants.CHARGED_FRAG_TYPES.Length))
             {
-                throw new ArgumentException(string.Format(@"{0} needs {1} fragment values, got {2} and {3}.",
-                    precursor, expected, intensities.Length, invalid.Length));
+                throw new ArgumentException(string.Format(@"{0} needs {1} or {2} fragment values, got {3} and {4}.",
+                    precursor, rows * FRAGMENT_TYPES, rows * PeptdeepConstants.CHARGED_FRAG_TYPES.Length,
+                    intensities.Length, invalid.Length));
             }
+            FragmentTypes = columns;
             Precursor = precursor;
             Nce = nce;
             Instrument = instrument;
@@ -65,10 +70,16 @@ namespace pwiz.CarafeSharp.Models
         /// <summary>The analyzer that read the spectrum out (<see cref="AcquisitionVocabulary"/>), or null.</summary>
         public string Analyzer { get; }
 
-        /// <summary>Observed intensities, row-major <c>[nAA - 1, 4]</c>.</summary>
+        /// <summary>
+        /// Values per fragment row: <see cref="FRAGMENT_TYPES"/>, or all eight when the export
+        /// carries the neutral-loss ions as well (<c>-mode phosphorylation</c>).
+        /// </summary>
+        public int FragmentTypes { get; }
+
+        /// <summary>Observed intensities, row-major <c>[nAA - 1, <see cref="FragmentTypes"/>]</c>.</summary>
         public double[] Intensities { get; }
 
-        /// <summary>Masking counts, row-major <c>[nAA - 1, 4]</c>; positive means excluded.</summary>
+        /// <summary>Masking counts, in <see cref="Intensities"/>' layout; positive means excluded.</summary>
         public double[] Invalid { get; }
 
         public string Sequence
