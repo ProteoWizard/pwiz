@@ -963,6 +963,24 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
 
 
         /// <summary>
+        ///   Looks up a localized string similar to The saved model {0} is fine-tuned with both of its models, but the additional setting {1} is {2}. Set it to {3}, or fine-tune the default model..
+        /// </summary>
+        public static string OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_ {
+            get {
+                return ResourceManager.GetString("OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The model {0} is the file this fine-tune writes. Add a copy of it to the model list, or choose another model..
+        /// </summary>
+        public static string OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_ {
+            get {
+                return ResourceManager.GetString("OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Browse for Runs to Fine-Tune On.
         /// </summary>
         public static string OspreySearchDlg_BrowseTuningFiles_Browse_for_Runs_to_Fine_Tune_On {

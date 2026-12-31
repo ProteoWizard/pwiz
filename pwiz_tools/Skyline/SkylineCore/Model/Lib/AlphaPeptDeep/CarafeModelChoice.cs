@@ -19,7 +19,6 @@
  */
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using pwiz.CarafeSharp.Proteome;
@@ -32,8 +31,8 @@ namespace pwiz.Skyline.Model.Lib.AlphaPeptDeep
     /// <summary>
     /// What a fine-tuned Carafe model file says it was trained on - instrument, gradient,
     /// precursor m/z, NCE, fragmentation, training runs, held-out scores and date - read from the
-    /// file for the model list's display names and the grid that edits the list, so a user can
-    /// pick the model that matches the instrument and method the library is for.
+    /// file for the grid that edits the model list, so a user can pick the model that matches
+    /// the instrument and method the library is for.
     /// </summary>
     public class CarafeModelChoice
     {
@@ -53,18 +52,6 @@ namespace pwiz.Skyline.Model.Lib.AlphaPeptDeep
                     throw;
                 return null;
             }
-        }
-
-        /// <summary>
-        /// The name a list shows for <paramref name="spec"/>: its name, with the instrument,
-        /// gradient and NCE its file records when the file can be read, as the enzyme list shows
-        /// each enzyme with its cleavage.
-        /// </summary>
-        public static string GetDisplayName(CarafeModelSpec spec)
-        {
-            var choice = spec.IsDefault ? null : Read(spec.FilePath);
-            string summary = choice?.Summary;
-            return string.IsNullOrEmpty(summary) ? spec.Name : TextUtil.SpaceSeparate(spec.Name, @"(" + summary + @")");
         }
 
         private CarafeModelChoice(CarafeModelFile model)
@@ -132,28 +119,6 @@ namespace pwiz.Skyline.Model.Lib.AlphaPeptDeep
                 var culture = LocalizationHelper.CurrentCulture;
                 return string.Format(LibResources.CarafeModelChoice_PrecursorMzRange__0___1_,
                     PrecursorMzMin.Value.ToString(@"0", culture), PrecursorMzMax.Value.ToString(@"0", culture));
-            }
-        }
-
-        /// <summary>
-        /// The instrument, gradient and NCE, comma separated: what tells one model from another
-        /// in a list of names.
-        /// </summary>
-        public string Summary
-        {
-            get
-            {
-                var culture = LocalizationHelper.CurrentCulture;
-                var parts = new List<string>();
-                if (!string.IsNullOrEmpty(Instrument))
-                    parts.Add(Instrument);
-                if (GradientMinutes.HasValue)
-                {
-                    parts.Add(string.Format(LibResources.CarafeModelChoice_GetDetails__0__min_gradient,
-                        GradientMinutes.Value.ToString(@"0.#", culture)));
-                }
-                parts.Add(string.Format(LibResources.CarafeModelChoice_GetDetails_NCE__0_, Nce.ToString(@"0.#", culture)));
-                return parts.CommaSeparateListItems();
             }
         }
 

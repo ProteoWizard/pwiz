@@ -1,7 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
+ * AI assistance: Claude Code (Claude Fable 5.2) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -24,6 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.AlphaPeptDeep;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -109,8 +110,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         /// <summary>
         /// The model to predict the library with: the default, the pretrained AlphaPeptDeep models,
-        /// or a saved fine-tuned model from the list; the default while a new model is fine-tuned,
-        /// since the tuning starts from the pretrained models. Setting it selects that model in the combo.
+        /// or a saved fine-tuned model from the list. A new fine-tune starts from it, so a saved
+        /// model can be tuned further. Setting it selects that model in the combo.
         /// </summary>
         public CarafeModelSpec Model
         {
@@ -120,15 +121,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void comboModel_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_modelCombo.SelectedIndexChanged(sender, e))
+            // Filling the list as the combo is created fires this before the field is set
+            if (_modelCombo != null && _modelCombo.SelectedIndexChanged(sender, e))
                 ModelChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Fills the model combo, for a host showing the page.</summary>
-        public void LoadModels()
-        {
-            _modelCombo.Load();
-        }
+        /// <summary>The model combo as it stands, for tests: its item count, its text and whether a model can be chosen.</summary>
+        public int ModelChoiceCount => comboModel.Items.Count;
+        public string ModelChoiceText => comboModel.Text;
+        public bool ModelChoiceEnabled => comboModel.Enabled;
 
         /// <summary>
         /// The combo's Add..., for tests: opens the model editor, which names a model file (the
@@ -215,15 +216,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         /// <summary>
-        /// Fine-tuning starts from the pretrained models, which the combo then shows, disabled
-        /// (<see cref="CarafeModelCombo.SetTuning"/>), and enables the tuning list.
+        /// Fine-tuning enables the tuning list. The model combo stays as it is: the model it
+        /// shows is the one the tuning starts from.
         /// </summary>
         private void UpdateTuningControls()
         {
             bool tune = !UseExistingModel;
-            // A hidden combo is never filled: each saved model's name reads its file, and the host's own combo did that
-            if (!_modelChoiceHidden)
-                _modelCombo.SetTuning(tune);
             listTuningFiles.Enabled = btnBrowseTuningFiles.Enabled = cbChooseFromSearchedFiles.Enabled = tune;
         }
 
@@ -406,6 +404,38 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 }
             }
             return ValidateNoStemClash(WizardForm, searched.Concat(tuningFiles));
+        }
+
+        /// <summary>
+        /// A fine-tune cannot start from a file it writes: the run would replace its own starting
+        /// model, a model list entry naming that file would come to mean another model, and a
+        /// repeat of the run would tune again from the last result. Refused here, naming the file.
+        /// </summary>
+        public static bool ValidateTuningModel(Control parent, CarafeModelSpec model, params string[] writtenModelPaths)
+        {
+            if (model == null || model.IsDefault || !writtenModelPaths.Any(p => PathsEqual(p, model.FilePath)))
+                return true;
+            MessageDlg.Show(parent, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_,
+                model.FilePath));
+            return false;
+        }
+
+        /// <summary>
+        /// A saved model is fine-tuned with both of its models: Osprey refuses a training type that
+        /// names one of them, since the new model would lose the other. Refused here, naming the
+        /// additional setting and the value that works, so the run does not start and fail.
+        /// </summary>
+        public static bool ValidateTrainingType(Control parent, CarafeModelSpec model, OspreyAdditionalSettings additionalSettings)
+        {
+            var trainingType = model == null || model.IsDefault ? null : additionalSettings?.SingleModelTrainingType;
+            if (trainingType == null)
+                return true;
+            var property = additionalSettings.GetProperty(trainingType);
+            MessageDlg.Show(parent, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_,
+                model.Name, property.Label, trainingType.Value, property.Default));
+            return false;
         }
 
         /// <summary>

@@ -56,6 +56,7 @@ namespace pwiz.SkylineTestFunctional
         private const string PREDICTED_LIBRARY_SUFFIX = @".predicted";
         /// <summary>The name a test gives the document's fine-tuned model when it adds it to the model list.</summary>
         private const string SAVED_MODEL_NAME = @"Stellar subset, tuned";
+        private const string DOCUMENT_MODEL_NAME = @"Stellar subset, this document";
 
         /// <summary>
         /// The run, experiment and protein FDR of every search here. Each subset run is one isolation
@@ -119,6 +120,11 @@ namespace pwiz.SkylineTestFunctional
             var searchDlg = OpenWizardOnLibraryModelPage(diaFilePaths, fastaFilepath);
             RunUI(() =>
             {
+                // The combo is filled when the page is shown: the pretrained models, chosen, and
+                // Add..., Edit current... and Edit list...
+                AssertEx.AreEqual(4, searchDlg.LibraryModelControl.ModelChoiceCount);
+                AssertEx.AreEqual(Settings.Default.CarafeModelList.GetDisplayName(CarafeModelSpec.DEFAULT),
+                    searchDlg.LibraryModelControl.ModelChoiceText);
                 // The defaults: the pretrained models, used as they are, no tuning runs, and the CPU
                 // (a test's Tools folder has no CUDA runtime)
                 AssertEx.IsTrue(searchDlg.LibraryModelControl.UseExistingModel);
@@ -182,8 +188,9 @@ namespace pwiz.SkylineTestFunctional
         /// Browsed runs are listed at the top, checked, in the order chosen, and the searched-files
         /// checkbox neither lists a browsed run twice nor takes it away. The run not searched is
         /// tuned on and absent from the output. On the way: a model file joins the list through the
-        /// combo's Add..., fine-tuning starts from the pretrained models whatever the combo held, and
-        /// a model already beside the document is overwritten only after the user agrees. Returns
+        /// combo's Add..., a fine-tune starts from the model the combo holds (the saved one, then the
+        /// pretrained models, which the search here tunes), and a model already beside the document
+        /// is overwritten only after the user agrees. Returns
         /// the document's fine-tuned model.
         /// </summary>
         private string TuneOnBrowsedRuns(string[] searchedRuns, string[] tuningRuns, string fastaFilepath, string existingModelPath)
@@ -204,15 +211,36 @@ namespace pwiz.SkylineTestFunctional
                 var savedModel = searchDlg.LibraryModelControl.Model;
                 AssertEx.AreEqual(SAVED_MODEL_NAME, savedModel.Name);
                 AssertEx.AreEqual(existingModelPath, savedModel.FilePath);
-                // Fine-tuning starts from the pretrained models whatever the combo held, which
-                // comes back with "Use this model"
+                // A fine-tune starts from the model the combo holds, which stays there to choose
                 searchDlg.LibraryModelControl.UseExistingModel = false;
-                AssertEx.IsTrue(searchDlg.LibraryModelControl.Model.IsDefault);
-                searchDlg.LibraryModelControl.UseExistingModel = true;
+                AssertEx.IsTrue(searchDlg.LibraryModelControl.ModelChoiceEnabled);
                 AssertEx.AreEqual(savedModel, searchDlg.LibraryModelControl.Model);
-                searchDlg.LibraryModelControl.UseExistingModel = false;
-                AssertEx.IsTrue(searchDlg.LibraryModelControl.Model.IsDefault);
                 searchDlg.LibraryModelControl.AddTuningFiles(tuningRuns);
+                VerifyCommandLine(searchDlg.GetOspreyConfig(), searchedRuns, tuningRuns, existingModelPath);
+            });
+            // A saved model is tuned with both of its models: a training type naming one is refused
+            // on Next, where Osprey would refuse the run, and both models tune again once it is reset
+            var additionalSettings = RunUIFunc(() => searchDlg.GetOspreyConfig().AdditionalSettings);
+            Assert.IsNotNull(additionalSettings, @"the search settings page did not read Osprey's additional settings");
+            var trainingType = additionalSettings.Settings[OspreyAdditionalSettings.TRAINING_TYPE];
+            var trainingTypeProperty = additionalSettings.GetProperty(trainingType);
+            string oneModel = trainingTypeProperty.Values.First(v => !Equals(v, trainingTypeProperty.Default));
+            RunUI(() =>
+            {
+                Assert.IsNull(additionalSettings.SingleModelTrainingType);
+                additionalSettings.SetValue(trainingType, oneModel);
+                Assert.AreSame(trainingType, additionalSettings.SingleModelTrainingType);
+            });
+            ShowAndDismissMessage(searchDlg, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTrainingType_The_saved_model__0__is_fine_tuned_with_both_of_its_models__but_the_additional_setting__1__is__2___Set_it_to__3___or_fine_tune_the_default_model_,
+                SAVED_MODEL_NAME, trainingTypeProperty.Label, oneModel, trainingTypeProperty.Default));
+            RunUI(() =>
+            {
+                additionalSettings.SetValue(trainingType, trainingTypeProperty.Default);
+                Assert.IsNull(additionalSettings.SingleModelTrainingType);
+                // The search here tunes the pretrained models, as scenario 1 did
+                searchDlg.LibraryModelControl.Model = CarafeModelSpec.DEFAULT;
+                AssertEx.IsTrue(searchDlg.LibraryModelControl.Model.IsDefault);
                 AssertEx.AreEqualDeep(tuningRuns, searchDlg.LibraryModelControl.TuningFileItems);
                 AssertEx.AreEqualDeep(tuningRuns, searchDlg.LibraryModelControl.TuningFiles);
                 searchDlg.LibraryModelControl.ChooseFromSearchedFiles = true;
@@ -225,6 +253,24 @@ namespace pwiz.SkylineTestFunctional
             // A fine-tuned model already beside this document: Next asks, and Cancel stays on the page
             string documentModelPath = OspreyHelpers.GetDocumentModelPath(docPath);
             File.Copy(existingModelPath, documentModelPath);
+            // That file cannot be the model the fine-tune starts from, since the run writes it
+            RunDlg<EditCarafeModelDlg>(searchDlg.LibraryModelControl.AddModel, dlg =>
+            {
+                dlg.ModelName = DOCUMENT_MODEL_NAME;
+                dlg.ModelPath = documentModelPath;
+                dlg.OkDialog();
+            });
+            RunUI(() => AssertEx.AreEqual(documentModelPath, searchDlg.LibraryModelControl.Model.FilePath));
+            ShowAndDismissMessage(searchDlg, string.Format(
+                PeptideSearchResources.OspreyLibraryModelControl_ValidateTuningModel_The_model__0__is_the_file_this_fine_tune_writes__Add_a_copy_of_it_to_the_model_list__or_choose_another_model_,
+                documentModelPath));
+            RunUI(() =>
+            {
+                var documentModel = searchDlg.LibraryModelControl.Model;
+                Settings.Default.CarafeModelList = Settings.Default.CarafeModelList.ChangeRemove(documentModel);
+                searchDlg.LibraryModelControl.Model = CarafeModelSpec.DEFAULT;
+                AssertEx.AreEqual(2, Settings.Default.CarafeModelList.Count);
+            });
             var overwritePrompt = ShowDialog<MultiButtonMsgDlg>(() => searchDlg.ClickNextButton());
             AssertEx.AreEqual(string.Format(
                 PeptideSearchResources.OspreySearchDlg_ValidateLibraryModelPage_The_document_s_fine_tuned_model__0__already_exists__Continuing_will_overwrite_it_with_the_model_this_search_fine_tunes_,

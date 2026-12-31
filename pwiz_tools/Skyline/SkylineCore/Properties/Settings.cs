@@ -1970,7 +1970,7 @@ namespace pwiz.Skyline.Properties
         {
             if (item.IsDefault)
                 return PropertiesResources.CarafeModelList_GetDisplayName_Default__AlphaPeptDeep_;
-            return CarafeModelChoice.GetDisplayName(item);
+            return base.GetDisplayName(item);
         }
 
         public override CarafeModelSpec CopyItem(CarafeModelSpec item)

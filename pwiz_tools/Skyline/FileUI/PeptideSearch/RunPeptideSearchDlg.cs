@@ -453,6 +453,14 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             if (LibraryModelControl.UseExistingModel)
                 return true;
             string documentModelPath = OspreyHelpers.GetDocumentModelPath(DocumentFilePath);
+            var engine = new OspreySearchEngine(DocumentFilePath);
+            if (!OspreyLibraryModelControl.ValidateTuningModel(this, LibraryModelControl.Model, documentModelPath,
+                    OspreyHelpers.GetTunedModelPath(engine.OutputPath, engine.WorkDirectory)))
+            {
+                return false;
+            }
+            if (!OspreyLibraryModelControl.ValidateTrainingType(this, LibraryModelControl.Model, GetOspreyConfig().AdditionalSettings))
+                return false;
             if (File.Exists(documentModelPath))
             {
                 var choice = MultiButtonMsgDlg.Show(this, string.Format(
@@ -477,7 +485,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 .Select(a => a.AdductCharge).ToList();
             bool predictsLibrary = ConverterSettingsControl.PredictLibrary;
             string libraryPath = predictsLibrary ? null : ConverterSettingsControl.ExistingLibraryPath;
-            var model = predictsLibrary && LibraryModelControl.UseExistingModel ? LibraryModelControl.Model : null;
+            // The model predicted with as it is, or the one a fine-tune starts from
+            var model = predictsLibrary ? LibraryModelControl.Model : null;
             var config = new OspreyConfig
             {
                 DataFiles = BuildPepSearchLibControl.DdaSearchDataSources.Select(f => f.GetFilePath()).ToList(),
@@ -567,6 +576,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             if (IsOspreySearch && !ValidateOspreySearch())
                 return false;
+            // A preset chosen after the Library Model page may have changed the training type
+            if (IsOspreySearch && OspreyPredictsLibrary && !LibraryModelControl.UseExistingModel &&
+                !OspreyLibraryModelControl.ValidateTrainingType(this, LibraryModelControl.Model, GetOspreyConfig().AdditionalSettings))
+            {
+                return false;
+            }
 
             // DIA-Umpire splits the spectra by the isolation windows of the full-scan settings
             if (WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire &&

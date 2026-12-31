@@ -379,6 +379,10 @@ namespace pwiz.Skyline.SettingsUI
                 EntrapmentTargets = _entrapmentTargets,
                 EntrapmentProteinIds = _entrapmentProteinIds
             };
+            if (builder.IsTuning && !OspreyLibraryModelControl.ValidateTuningModel(this, carafeModel, builder.WrittenModelPaths))
+                return false;
+            if (builder.IsTuning && !OspreyLibraryModelControl.ValidateTrainingType(this, carafeModel, builder.TuningConfig.AdditionalSettings))
+                return false;
             // Asked here, while this form is still up, so that Cancel returns to it rather than to
             // Peptide Settings with everything chosen here gone
             string warning = builder.GetWarning();
@@ -843,7 +847,8 @@ namespace pwiz.Skyline.SettingsUI
 
         private void comboCarafeModel_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_carafeModelCombo.SelectedIndexChanged(sender, e))
+            // Filling the list as the combo is created fires this before the field is set
+            if (_carafeModelCombo != null && _carafeModelCombo.SelectedIndexChanged(sender, e))
                 UpdateModificationWarning();
         }
 
@@ -860,8 +865,7 @@ namespace pwiz.Skyline.SettingsUI
 
         private void cbCarafeFineTune_CheckedChanged(object sender, EventArgs e)
         {
-            // The tuning starts from the pretrained models, and the runs page enables its list
-            _carafeModelCombo.SetTuning(cbCarafeFineTune.Checked);
+            // The tuning starts from the model in the combo, and the runs page enables its list
             LibraryModelControl.UseExistingModel = UseExistingModel;
             UpdateNextButton();
         }
@@ -1591,11 +1595,9 @@ namespace pwiz.Skyline.SettingsUI
                 {
                     tabControlDataSource.SelectedIndex = (int)DataSourcePages.alpha;
                     // Only now, so Osprey is not downloaded for the other library sources. Its
-                    // package lists the CUDA runtime the Use GPU box checks for; the box, the
-                    // model list (each saved model's name reads its file) and the modification
-                    // warning follow, for the same reason.
+                    // package lists the CUDA runtime the Use GPU box checks for; the box and the
+                    // modification warning follow, for the same reason.
                     OspreyInstaller.EnsureInstalled(this);
-                    _carafeModelCombo.Load();
                     UpdateUseGpu();
                     UpdateModificationWarning();
                 }

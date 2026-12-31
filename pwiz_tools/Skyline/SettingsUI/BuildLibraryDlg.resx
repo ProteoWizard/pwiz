@@ -1167,7 +1167,7 @@ library will be created.</value>
     <value>0</value>
   </data>
   <data name="labelLibraryModel.Text" xml:space="preserve">
-    <value>The DIA runs the model is fine-tuned on. They are searched against the protein FASTA of the next page first, and the pretrained models are tuned on what is found.</value>
+    <value>The DIA runs the model is fine-tuned on. They are searched against the protein FASTA of the next page first, and the chosen model is tuned on what is found.</value>
   </data>
   <data name="&gt;&gt;labelLibraryModel.Name" xml:space="preserve">
     <value>labelLibraryModel</value>

@@ -321,24 +321,6 @@ namespace pwiz.Skyline.Model.Lib {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} min gradient.
-        /// </summary>
-        public static string CarafeModelChoice_GetDetails__0__min_gradient {
-            get {
-                return ResourceManager.GetString("CarafeModelChoice_GetDetails__0__min_gradient", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to NCE {0}.
-        /// </summary>
-        public static string CarafeModelChoice_GetDetails_NCE__0_ {
-            get {
-                return ResourceManager.GetString("CarafeModelChoice_GetDetails_NCE__0_", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to {0}-{1}.
         /// </summary>
         public static string CarafeModelChoice_PrecursorMzRange__0___1_ {

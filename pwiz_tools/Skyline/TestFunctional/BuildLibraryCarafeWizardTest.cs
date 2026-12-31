@@ -25,7 +25,6 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Core;
 using pwiz.CarafeSharp.Proteome;
-using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
@@ -400,10 +399,8 @@ namespace pwiz.SkylineTestFunctional
                 var models = Settings.Default.CarafeModelList;
                 AssertEx.AreEqual(2, models.Count);
                 AssertEx.IsTrue(buildLibraryDlg.CarafeModel.IsDefault);
-                // The list's model is offered by name, with what it was trained on
-                AssertEx.Contains(models.GetDisplayName(models[1]), SAVED_MODEL_NAME, choice.Instrument,
-                    string.Format(LibResources.CarafeModelChoice_GetDetails__0__min_gradient,
-                        choice.GradientMinutes.Value.ToString(@"0.#", LocalizationHelper.CurrentCulture)));
+                // The list's model is offered by the name it was given
+                AssertEx.AreEqual(SAVED_MODEL_NAME, models.GetDisplayName(models[1]));
                 buildLibraryDlg.CarafeModel = models[1];
                 AssertEx.AreEqual(SAVED_MODEL_NAME, buildLibraryDlg.CarafeModel.Name);
                 AssertEx.AreEqual(tunedModelPath, buildLibraryDlg.CarafeModelPath);
