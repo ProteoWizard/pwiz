@@ -238,6 +238,8 @@ namespace pwiz.Skyline.Model
 
         public IProgressStatus LastProgress { get; private set; }
 
+        private object _lastProgressSender; // The loader whose status last changed LastProgress
+
         private void UpdateProgress(object sender, ProgressUpdateEventArgs e)
         {
             var status = e.Progress;
@@ -247,6 +249,8 @@ namespace pwiz.Skyline.Model
             // Unblock the waiting thread, if there was a cancel or error
             lock (CHANGE_EVENT_LOCK)
             {
+                var previous = LastProgress;
+
                 // Keep track of last progress, but do not overwrite an error, unless
                 // this is a MultiProgressStatus, where useful information may be added
                 // even after the first error.
@@ -260,6 +264,20 @@ namespace pwiz.Skyline.Model
                 {
                     if (IsProgressIdChanging(status) || !LastProgress.IsError)
                         LastProgress = !status.IsComplete ? status : null;
+                }
+
+                if (!ReferenceEquals(previous, LastProgress))
+                {
+                    // Trace a takeover by another loader or a change of state. Not every change of
+                    // operation: files importing in parallel under one loader take turns at this
+                    // status, and tracing each turn would push the lifecycle entries out of the ring.
+                    var previousSender = _lastProgressSender;
+                    _lastProgressSender = sender;
+                    if (previous == null || LastProgress == null || previous.State != LastProgress.State ||
+                        !ReferenceEquals(previousSender, sender))
+                    {
+                        (sender as BackgroundLoader)?.TraceProgress(status);
+                    }
                 }
 
                 if (status.IsCanceled || status.IsError)
