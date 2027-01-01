@@ -190,8 +190,8 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
   one peak, so a library listing `b2` and `b4^2` as two peaks at one m/z gets the two ions.
 - **Preference:** the nearest, counting candidates within 1e-5 Th of each other as equally near
   (isobaric ions differ only by floating-point rounding; distinct ions of tryptic peptides come
-  within 1e-4 Th); then an ion with no loss over an H3PO4 loss; then the lower fragment charge (`b2` over `b4^2`); then y before b, then the
-  shorter ion, so the choice is always made. A peak with a candidate in reach is never left
+  within 1e-4 Th); then an ion with no loss over an H3PO4 loss; then the lower fragment charge
+  (`b2` over `b4^2`); then y before b, then the shorter ion, so the choice is always made. A peak with a candidate in reach is never left
   untyped: Unknown says the peak was not produced by the peptide's fragmentation at all, which is
   worse than a possibly wrong choice between ions that each could have produced it. A peak no
   unclaimed candidate reaches stays Unknown, and decoy generation copies it unchanged.
@@ -199,9 +199,12 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
   ion that spans the site as candidates too, at either fragment charge; equally near, the ion with
   no loss is preferred. Any other peptide is typed from the primary ions alone. Before reader
   version 6 these peaks stayed Unknown in every library format, so a generated decoy kept its
-  target's loss ions.
+  target's loss ions. One case still does: a `.blib` writes a phosphorylated first residue and an
+  N-terminal modification as one summed mass, which is recognized only when the N-terminal
+  modification is one `UniMod.Match` knows (acetyl, TMT and the like, not propionyl or iTRAQ 8-plex).
 - **Logged:** one line with the peaks typed, of all peaks, and the tolerance.
-- **What typing changes:** the consecutive-ion feature, generated decoys (`DecoyGenerator`
+- **What typing changes:** the consecutive-ion feature and the hyperscore, which count a typed
+  H3PO4 loss as its b or y ion, in targets and decoys alike; generated decoys (`DecoyGenerator`
   recomputes typed fragments' m/z for the permuted sequence), and the training export's
   library flags ([22](22-training-export.md)).
 - **Resume and cache safety:** every blib search adds `;blibreader=6` to every task validity key,
