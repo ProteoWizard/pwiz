@@ -546,6 +546,8 @@ public sealed class MzmlReader
         var errors = new List<Exception>();
         var spectrum = ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false, errors);
         spectrum.BinaryDataError = errors.FirstOrDefault();
+        if (spectrum.BinaryDataError is not null)
+            ClearData(spectrum.BinaryDataArrays, spectrum.IntegerDataArrays);
         return spectrum;
     }
 
@@ -734,6 +736,16 @@ public sealed class MzmlReader
         ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, chrom.DefaultArrayLength,
             skipBinaryData: false, errors);
         chrom.BinaryDataError = errors.FirstOrDefault();
+        if (chrom.BinaryDataError is not null)
+            ClearData(chrom.BinaryDataArrays, chrom.IntegerDataArrays);
+    }
+
+    /// <summary>Empties every array of an item with a damaged one, so that its metadata comes
+    /// with no data, as from a reader that skips the data, and not with only some of it.</summary>
+    private static void ClearData(List<BinaryDataArray> doubleArrays, List<IntegerDataArray> integerArrays)
+    {
+        foreach (var array in doubleArrays) array.Data.Clear();
+        foreach (var array in integerArrays) array.Data.Clear();
     }
 
     private void ReadBinaryDataArrayListImpl(XmlReader r,
@@ -802,9 +814,6 @@ public sealed class MzmlReader
 
         // An array states its own length only when it may differ from the default.
         string? arrayLengthAttr = r.GetAttribute("arrayLength");
-        int arrayLength = arrayLengthAttr is null
-            ? defaultArrayLength
-            : int.Parse(arrayLengthAttr, CultureInfo.InvariantCulture);
 
         if (MzmlXml.MoveToFirstChildElement(r))
         {
@@ -912,7 +921,7 @@ public sealed class MzmlReader
                 try
                 {
                     long[] decoded = new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length));
-                    CheckArrayLength(decoded.Length, arrayLength);
+                    CheckArrayLength(decoded.Length, arrayLengthAttr, defaultArrayLength);
                     arr.Data.AddRange(decoded);
                 }
                 catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
@@ -931,7 +940,7 @@ public sealed class MzmlReader
                 try
                 {
                     var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
-                    CheckArrayLength(decoded.Length, arrayLength);
+                    CheckArrayLength(decoded.Length, arrayLengthAttr, defaultArrayLength);
                     arr.Data.Attach(decoded, decoded.Length);
                 }
                 catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
@@ -946,9 +955,14 @@ public sealed class MzmlReader
 
     /// <summary>Refuses an array that did not decode to the length the file states. This is the
     /// only sign of a payload that was cut short: decompression returns the values before the
-    /// break without an error.</summary>
-    private static void CheckArrayLength(int decodedLength, int statedLength)
+    /// break without an error. <paramref name="arrayLengthAttr"/> is the array's own length, or
+    /// null when it has the default one.</summary>
+    private static void CheckArrayLength(int decodedLength, string? arrayLengthAttr, int defaultArrayLength)
     {
+        int statedLength = defaultArrayLength;
+        if (arrayLengthAttr is not null &&
+            !int.TryParse(arrayLengthAttr, NumberStyles.Integer, CultureInfo.InvariantCulture, out statedLength))
+            throw new InvalidDataException($"Cannot read the binary data array length \"{arrayLengthAttr}\".");
         if (decodedLength != statedLength)
             throw new InvalidDataException($"Expected a binary data array of {statedLength} values, but it decoded to {decodedLength}.");
     }

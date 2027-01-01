@@ -1,4 +1,7 @@
 using Pwiz.Analysis.PeakPicking;
+using Pwiz.Data.Common.Cv;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Mzml;
 using Pwiz.Data.MsData.Spectra;
 using Pwiz.Util.Misc;
 
@@ -221,6 +224,39 @@ public class PeakPickingTests
         new LocalMaximumPeakDetector(3).Detect(
             Array.Empty<double>(), Array.Empty<double>(), xPeaks, yPeaks);
         Assert.AreEqual(0, xPeaks.Count);
+    }
+
+    /// <summary>
+    /// A spectrum with one damaged array still gives its metadata through the picker, and
+    /// refuses only a request for its peaks.
+    /// </summary>
+    [TestMethod]
+    public void SpectrumList_PeakPicker_DamagedSpectrumStillGivesMetadata()
+    {
+        var spectrum = new Spectrum { Index = 0, Id = "scan=1", DefaultArrayLength = 5 };
+        spectrum.Params.Set(CVID.MS_ms_level, 1);
+        spectrum.Params.Set(CVID.MS_profile_spectrum);
+        spectrum.SetMZIntensityArrays(new[] { 100.0, 100.1, 100.2, 100.3, 100.4 }, new[] { 1.0, 2.0, 5.0, 2.0, 1.0 },
+            CVID.MS_number_of_detector_counts);
+        var spectra = new SpectrumListSimple();
+        spectra.Spectra.Add(spectrum);
+        var msd = new MSData { Id = "damaged" };
+        msd.CVs.AddRange(MSData.DefaultCVList);
+        msd.Run.SpectrumList = spectra;
+        string xml = new MzmlWriter { Indexed = false }.Write(msd);
+
+        // Cut the intensity array short and leave the m/z array intact.
+        int open = xml.LastIndexOf("<binary>", StringComparison.Ordinal) + "<binary>".Length;
+        int close = xml.IndexOf("</binary>", open, StringComparison.Ordinal);
+        byte[] payload = Convert.FromBase64String(xml.Substring(open, close - open));
+        string damaged = string.Concat(xml.AsSpan(0, open), Convert.ToBase64String(payload, 0, 8), xml.AsSpan(close));
+
+        var picker = new SpectrumList_PeakPicker(new MzmlReader().Read(damaged).Run.SpectrumList!,
+            new LocalMaximumPeakDetector(3), preferVendorPeakPicking: false, "1-");
+        var metadata = picker.GetSpectrum(0);
+        Assert.AreEqual("scan=1", metadata.Id);
+        Assert.IsTrue(metadata.Params.HasCVParam(CVID.MS_centroid_spectrum));
+        Assert.ThrowsException<InvalidDataException>(() => picker.GetSpectrum(0, getBinaryData: true));
     }
 
     [TestMethod]

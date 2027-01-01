@@ -237,17 +237,30 @@ public class MzmlRoundTripTests
                      {
                          ("defaultArrayLength=\"4\"", "defaultArrayLength=\"5\""), // Spectrum
                          (" arrayLength=\"3\"", " arrayLength=\"4\""),             // Integer array
+                         (" arrayLength=\"3\"", " arrayLength=\"x\""),             // Not a number
+                         (" arrayLength=\"3\"", " arrayLength=\"99999999999\""),   // Too large
                      })
             {
                 StringAssert.Contains(xml, stated, StringComparison.Ordinal);
                 // Without an index every spectrum is parsed while the file is opened, so a damaged
                 // one must wait to be asked for, as it does in a file with an index.
-                string what = $"{compression}: {stated}";
+                string what = $"{compression}: {wrong}";
                 var damagedList = new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)).Run.SpectrumList!;
-                Assert.AreEqual(spectra[0].Id, damagedList.GetSpectrum(0).Id, what);
+                var metadata = damagedList.GetSpectrum(0);
+                Assert.AreEqual(spectra[0].Id, metadata.Id, what);
+                Assert.IsTrue(metadata.BinaryDataArrays.All(a => a.Data.Count == 0), what); // Not only some of the arrays
                 Assert.ThrowsException<InvalidDataException>(() => damagedList.GetSpectrum(0, getBinaryData: true), what);
                 Assert.AreEqual(500.0, damagedList.GetSpectrum(1, getBinaryData: true).GetMZArray()!.Data[0], what);
             }
+
+            // With an index, a spectrum's metadata is read without looking at its array lengths.
+            WithMzmlFile(xml.Replace(" arrayLength=\"3\"", " arrayLength=\"x\"", StringComparison.Ordinal), msdIndexed =>
+            {
+                var indexedList = msdIndexed.Run.SpectrumList!;
+                Assert.IsInstanceOfType<SpectrumList_Mzml>(indexedList);
+                Assert.AreEqual(spectra[0].Id, indexedList.GetSpectrum(0).Id);
+                Assert.ThrowsException<InvalidDataException>(() => indexedList.GetSpectrum(0, getBinaryData: true));
+            });
 
             const string ticLength = "id=\"TIC\" defaultArrayLength=\"2\"";
             StringAssert.Contains(xml, ticLength, StringComparison.Ordinal);
@@ -276,20 +289,26 @@ public class MzmlRoundTripTests
     /// Chromatograms are parsed while the file is opened, so a damaged one must not stop the
     /// rest of the file from being read. It throws only when its data is asked for.
     /// </summary>
-    private static void AssertOnlyTheDamagedChromatogramThrows(string xml, string what)
-    {
-        string path = Path.Combine(Path.GetTempPath(), $"pwiz-chromatogram-{Guid.NewGuid():N}.mzML");
-        try
+    private static void AssertOnlyTheDamagedChromatogramThrows(string xml, string what) =>
+        WithMzmlFile(xml, msd =>
         {
-            File.WriteAllText(path, xml);
-            using var msd = new MSData();
-            ReaderList.Default.Read(path, msd);
             Assert.AreEqual(4, msd.Run.SpectrumList!.GetSpectrum(0, getBinaryData: true).BinaryDataArrays[0].Data.Count, what);
             var list = msd.Run.ChromatogramList!;
             Assert.AreEqual(2, list.Count, what);
             Assert.AreEqual("TIC", list.GetChromatogram(0).Id, what);
             Assert.ThrowsException<InvalidDataException>(() => list.GetChromatogram(0, getBinaryData: true), what);
             Assert.AreEqual(7.0, list.GetChromatogram(1, getBinaryData: true).BinaryDataArrays[0].Data[0], what);
+        });
+
+    private static void WithMzmlFile(string xml, Action<MSData> check)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"pwiz-damaged-{Guid.NewGuid():N}.mzML");
+        try
+        {
+            File.WriteAllText(path, xml);
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            check(msd);
         }
         finally
         {
