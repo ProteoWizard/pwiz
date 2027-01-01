@@ -81,7 +81,7 @@ public class MzmlParallelDecodeTests
         var simple = new SpectrumListSimple();
         for (int i = 0; i < 8; i++)
         {
-            var spectrum = new Spectrum { Index = i, Id = $"scan={i + 1}" };
+            var spectrum = new Spectrum { Index = i, Id = $"scan={i + 1}", DefaultArrayLength = 32 };
             spectrum.Params.Set(CVID.MS_ms_level, 1);
             var mz = new BinaryDataArray();
             mz.Params.Set(CVID.MS_m_z_array);

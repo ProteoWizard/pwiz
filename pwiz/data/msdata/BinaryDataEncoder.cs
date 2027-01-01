@@ -655,17 +655,22 @@ public sealed class BinaryDataEncoder
 
     private static byte[] ZlibDecompress(byte[] compressed)
     {
-        using var input = new MemoryStream(compressed);
-        using var z = new ZLibStream(input, CompressionMode.Decompress);
-        using var output = new MemoryStream();
-        z.CopyTo(output);
-        return output.ToArray();
+        byte[] raw = ZlibDecompressPooled(compressed, compressed.Length, out int rawLength);
+        try
+        {
+            return raw.AsSpan(0, rawLength).ToArray();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(raw);
+        }
     }
 
     /// <summary>Inflates the first <paramref name="length"/> bytes of
     /// <paramref name="compressed"/> into a buffer rented from <see cref="ArrayPool{T}.Shared"/>,
     /// which the caller returns. The first <paramref name="rawLength"/> bytes of it are the
-    /// data.</summary>
+    /// data. A stream that stops early is not an error here: it gives the bytes before the
+    /// break, so a caller that knows the expected length must check it.</summary>
     private static byte[] ZlibDecompressPooled(byte[] compressed, int length, out int rawLength)
     {
         using var input = new MemoryStream(compressed, 0, length, writable: false);
@@ -685,7 +690,7 @@ public sealed class BinaryDataEncoder
                     ArrayPool<byte>.Shared.Return(output);
                     output = bigger;
                 }
-                int n = z.Read(output, total, output.Length - total);
+                int n = ReadZlib(z, output.AsSpan(total));
                 if (n == 0)
                     break;
                 total += n;
@@ -698,6 +703,23 @@ public sealed class BinaryDataEncoder
         }
         rawLength = total;
         return output;
+    }
+
+    /// <summary>Reads from <paramref name="z"/>, reporting damaged data as an
+    /// <see cref="InvalidDataException"/> that says so. ZLibStream itself throws
+    /// an <see cref="IOException"/> for some damage (a header asking for a preset dictionary),
+    /// and for the rest a message about archive entries. The streams read here are in memory,
+    /// so an IOException can only be about the data.</summary>
+    private static int ReadZlib(ZLibStream z, Span<byte> buffer)
+    {
+        try
+        {
+            return z.Read(buffer);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            throw new InvalidDataException("A zlib-compressed binary data array is damaged and cannot be decompressed.", ex);
+        }
     }
 
     // ---------- base64 from char span ----------

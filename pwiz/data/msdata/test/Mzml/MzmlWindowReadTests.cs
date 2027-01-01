@@ -1,5 +1,7 @@
 using System.IO;
+using System.IO.Compression;
 using Pwiz.Data.Common.Cv;
+using Pwiz.Data.MsData.Encoding;
 using Pwiz.Data.MsData.Mzml;
 using Pwiz.Data.MsData.Readers;
 using Pwiz.Data.MsData.Spectra;
@@ -339,6 +341,44 @@ public class MzmlWindowReadTests
     }
 
     /// <summary>
+    /// A zlib stream that stops early inflates without an exception to the values before the
+    /// break. When those end on a whole value, only the array length the file states shows that
+    /// peaks are missing, so the reader must compare the two and refuse the spectrum.
+    /// </summary>
+    [TestMethod]
+    public void Window_TruncatedZlibArrayThrows()
+    {
+        string path = WriteFixture(config: new BinaryEncoderConfig { Compression = BinaryCompression.Zlib });
+        try
+        {
+            var expected = ReadEager(path);
+            const int broken = 70; // In the second window, not at its edge
+            TruncateZlibBinaryOf(path, broken, expected[broken].Mz.Length);
+
+            Assert.ThrowsException<InvalidDataException>(() => ReadEager(path), "eager");
+            foreach (int threads in new[] { 1, 8 })
+            {
+                using var msd = new MSData();
+                var list = OpenLazy(path, msd, threads);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (i == broken)
+                    {
+                        Assert.ThrowsException<InvalidDataException>(() => list.GetSpectrum(broken, getBinaryData: true),
+                            $"threads {threads}");
+                        continue;
+                    }
+                    AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), $"around a truncated array, threads {threads}");
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// Left alone, the setting chooses a thread count for the machine, and a null config means
     /// the same; a count that is asked for is the count used.
     /// </summary>
@@ -428,7 +468,8 @@ public class MzmlWindowReadTests
     /// differ in length - with an integer array on some, a precursor on the MS2 ones, and
     /// one spectrum with no peaks at all.
     /// </summary>
-    private static string WriteFixture(int spectrumCount = SpectrumCount, int peaksPerSpectrum = 0)
+    private static string WriteFixture(int spectrumCount = SpectrumCount, int peaksPerSpectrum = 0,
+        BinaryEncoderConfig? config = null)
     {
         var msd = new MSData();
         var simple = new SpectrumListSimple();
@@ -472,7 +513,7 @@ public class MzmlWindowReadTests
         msd.Run.SpectrumList = simple;
 
         string path = Path.Combine(Path.GetTempPath(), $"pwiz-window-read-{Guid.NewGuid():N}.mzML");
-        File.WriteAllText(path, new MzmlWriter().Write(msd));
+        File.WriteAllText(path, new MzmlWriter(config).Write(msd));
         return path;
     }
 
@@ -482,17 +523,51 @@ public class MzmlWindowReadTests
     /// </summary>
     private static void CorruptBinaryOf(string path, int spectrumIndex)
     {
+        byte[] bytes = FindFirstBinaryOf(path, spectrumIndex, out int open, out _);
+        for (int i = open; i < open + 8; i++)
+            bytes[i] = (byte)'!';
+        File.WriteAllBytes(path, bytes);
+    }
+
+    /// <summary>
+    /// Cuts short the zlib stream of one spectrum's first array (64-bit m/z), at a point that
+    /// leaves some of its values, whole. Spaces, which base64 ignores, fill the rest of the
+    /// element, so every offset in the index still holds.
+    /// </summary>
+    private static void TruncateZlibBinaryOf(string path, int spectrumIndex, int valueCount)
+    {
+        byte[] bytes = FindFirstBinaryOf(path, spectrumIndex, out int open, out int close);
+        byte[] payload = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(bytes, open, close - open));
+        int cut = payload.Length - 1;
+        while (cut > 0 && !LeavesWholeValues(payload, cut, valueCount))
+            cut--;
+        Assert.IsTrue(cut > 0, "no cut leaves a whole number of values");
+        string truncated = Convert.ToBase64String(payload, 0, cut).PadRight(close - open);
+        System.Text.Encoding.ASCII.GetBytes(truncated).CopyTo(bytes, open);
+        File.WriteAllBytes(path, bytes);
+    }
+
+    private static bool LeavesWholeValues(byte[] payload, int length, int valueCount)
+    {
+        using var zlib = new ZLibStream(new MemoryStream(payload, 0, length), CompressionMode.Decompress);
+        using var inflated = new MemoryStream();
+        zlib.CopyTo(inflated);
+        return inflated.Length > 0 && inflated.Length < valueCount * sizeof(double) && inflated.Length % sizeof(double) == 0;
+    }
+
+    /// <summary>Reads the file and finds the text of one spectrum's first &lt;binary&gt; element:
+    /// bytes <paramref name="open"/> up to <paramref name="close"/>.</summary>
+    private static byte[] FindFirstBinaryOf(string path, int spectrumIndex, out int open, out int close)
+    {
         var index = MzmlIndexFooter.TryRead(path);
         Assert.IsNotNull(index);
         byte[] bytes = File.ReadAllBytes(path);
         int start = (int)index.Value.SpectrumOffsets[spectrumIndex];
-        int open = IndexOf(bytes, System.Text.Encoding.ASCII.GetBytes("<binary>"), start) + "<binary>".Length;
-        int close = IndexOf(bytes, System.Text.Encoding.ASCII.GetBytes("</binary>"), open);
+        open = IndexOf(bytes, System.Text.Encoding.ASCII.GetBytes("<binary>"), start) + "<binary>".Length;
+        close = IndexOf(bytes, System.Text.Encoding.ASCII.GetBytes("</binary>"), open);
         Assert.IsTrue(open > start && close > open + 8 && close < index.Value.SpectrumOffsets[spectrumIndex + 1],
             "did not find a payload inside the spectrum");
-        for (int i = open; i < open + 8; i++)
-            bytes[i] = (byte)'!';
-        File.WriteAllBytes(path, bytes);
+        return bytes;
     }
 
     private static int IndexOf(byte[] haystack, byte[] needle, int from)

@@ -194,6 +194,57 @@ public class MzmlRoundTripTests
         Assert.IsTrue(combinedMz.HasCVParam(CVID.MS_MS_Numpress_linear_prediction_compression_followed_by_zlib_compression));
     }
 
+    /// <summary>
+    /// An array that does not decode to its stated length is refused, for spectra and
+    /// chromatograms, floating point and integer, and damaged zlib data is always reported as an
+    /// InvalidDataException.
+    /// </summary>
+    [TestMethod]
+    public void Read_ArrayOfWrongLengthOrDamagedZlibThrows()
+    {
+        var msd = BuildSynthetic();
+        var charges = new IntegerDataArray();
+        charges.Params.Set(CVID.MS_charge_array);
+        charges.Data.AddRange(new long[] { 1, 2, 3 }); // States its own length, unlike m/z
+        ((SpectrumListSimple)msd.Run.SpectrumList!).Spectra[0].IntegerDataArrays.Add(charges);
+        var chromatogram = new Chromatogram { Index = 0, Id = "TIC", DefaultArrayLength = 2 };
+        var times = new BinaryDataArray();
+        times.Params.Set(CVID.MS_time_array);
+        times.Data.AddRange(new[] { 1.0, 2.0 });
+        chromatogram.BinaryDataArrays.Add(times);
+        var chromatograms = new ChromatogramListSimple();
+        chromatograms.Chromatograms.Add(chromatogram);
+        msd.Run.ChromatogramList = chromatograms;
+
+        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib })
+        {
+            string xml = new MzmlWriter(new BinaryEncoderConfig { Compression = compression }).Write(msd);
+            var read = new MzmlReader().Read(xml);
+            Assert.AreEqual(3, read.Run.SpectrumList!.GetSpectrum(0).IntegerDataArrays[0].Data.Count);
+
+            foreach (var (stated, wrong) in new[]
+                     {
+                         ("defaultArrayLength=\"4\"", "defaultArrayLength=\"5\""), // Spectrum
+                         ("defaultArrayLength=\"2\"", "defaultArrayLength=\"3\""), // Chromatogram
+                         (" arrayLength=\"3\"", " arrayLength=\"4\""),             // Integer array
+                     })
+            {
+                StringAssert.Contains(xml, stated, StringComparison.Ordinal);
+                Assert.ThrowsException<InvalidDataException>(
+                    () => new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)),
+                    $"{compression}: {stated}");
+            }
+        }
+
+        // 78 BB asks for a preset dictionary, which ZLibStream reports as an IOException.
+        var encoder = new BinaryDataEncoder(new BinaryEncoderConfig { Compression = BinaryCompression.Zlib });
+        byte[] payload = Convert.FromBase64String(encoder.Encode(new[] { 1.0, 2.0, 3.0 }));
+        payload[1] = 0xBB;
+        string damaged = Convert.ToBase64String(payload);
+        Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged));
+        Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged.AsSpan()));
+    }
+
     [TestMethod]
     public void IndexedMzml_EnvelopeOffsetsChecksum_AndPlainNoIndexFallback()
     {
