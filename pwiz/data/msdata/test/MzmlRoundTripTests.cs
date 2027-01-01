@@ -6,6 +6,7 @@ using Pwiz.Data.MsData.Mzml;
 using Pwiz.Data.MsData.Processing;
 using Pwiz.Data.MsData.Samples;
 using Pwiz.Data.MsData.Sources;
+using Pwiz.Data.MsData.Readers;
 using Pwiz.Data.MsData.Spectra;
 
 namespace Pwiz.Data.MsData.Tests.Mzml;
@@ -214,6 +215,12 @@ public class MzmlRoundTripTests
         chromatogram.BinaryDataArrays.Add(times);
         var chromatograms = new ChromatogramListSimple();
         chromatograms.Chromatograms.Add(chromatogram);
+        var intact = new Chromatogram { Index = 1, Id = "SIC", DefaultArrayLength = 1 };
+        var intactTimes = new BinaryDataArray();
+        intactTimes.Params.Set(CVID.MS_time_array);
+        intactTimes.Data.Add(7.0);
+        intact.BinaryDataArrays.Add(intactTimes);
+        chromatograms.Chromatograms.Add(intact);
         msd.Run.ChromatogramList = chromatograms;
 
         foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib })
@@ -225,7 +232,6 @@ public class MzmlRoundTripTests
             foreach (var (stated, wrong) in new[]
                      {
                          ("defaultArrayLength=\"4\"", "defaultArrayLength=\"5\""), // Spectrum
-                         ("defaultArrayLength=\"2\"", "defaultArrayLength=\"3\""), // Chromatogram
                          (" arrayLength=\"3\"", " arrayLength=\"4\""),             // Integer array
                      })
             {
@@ -234,6 +240,8 @@ public class MzmlRoundTripTests
                     () => new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)),
                     $"{compression}: {stated}");
             }
+
+            AssertOnlyTheDamagedChromatogramThrows(xml, compression.ToString());
         }
 
         // 78 BB asks for a preset dictionary, which ZLibStream reports as an IOException.
@@ -243,6 +251,33 @@ public class MzmlRoundTripTests
         string damaged = Convert.ToBase64String(payload);
         Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged));
         Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged.AsSpan()));
+    }
+
+    /// <summary>
+    /// Chromatograms are parsed while the file is opened, so a damaged one must not stop the
+    /// rest of the file from being read. It throws only when its data is asked for.
+    /// </summary>
+    private static void AssertOnlyTheDamagedChromatogramThrows(string xml, string what)
+    {
+        const string stated = "id=\"TIC\" defaultArrayLength=\"2\"";
+        StringAssert.Contains(xml, stated, StringComparison.Ordinal);
+        string path = Path.Combine(Path.GetTempPath(), $"pwiz-chromatogram-{Guid.NewGuid():N}.mzML");
+        try
+        {
+            File.WriteAllText(path, xml.Replace(stated, "id=\"TIC\" defaultArrayLength=\"3\"", StringComparison.Ordinal));
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            Assert.AreEqual(4, msd.Run.SpectrumList!.GetSpectrum(0, getBinaryData: true).BinaryDataArrays[0].Data.Count, what);
+            var list = msd.Run.ChromatogramList!;
+            Assert.AreEqual(2, list.Count, what);
+            Assert.AreEqual("TIC", list.GetChromatogram(0).Id, what);
+            Assert.ThrowsException<InvalidDataException>(() => list.GetChromatogram(0, getBinaryData: true), what);
+            Assert.AreEqual(7.0, list.GetChromatogram(1, getBinaryData: true).BinaryDataArrays[0].Data[0], what);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [TestMethod]

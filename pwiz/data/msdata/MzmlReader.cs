@@ -712,23 +712,32 @@ public sealed class MzmlReader
     }
 
     private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData) =>
-        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, spec.DefaultArrayLength, skipBinaryData);
+        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, spec.DefaultArrayLength, skipBinaryData, binaryDataErrors: null);
 
-    private void ReadBinaryDataArrayList(XmlReader r, Chromatogram chrom) =>
-        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, chrom.DefaultArrayLength, skipBinaryData: false);
+    /// <summary>Chromatograms are parsed while the file is opened, so an array that cannot be
+    /// decoded is recorded on its chromatogram, to be thrown when that data is asked for,
+    /// rather than stopping the rest of the file from being read.</summary>
+    private void ReadBinaryDataArrayList(XmlReader r, Chromatogram chrom)
+    {
+        var errors = new List<Exception>();
+        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, chrom.DefaultArrayLength,
+            skipBinaryData: false, errors);
+        chrom.BinaryDataError = errors.FirstOrDefault();
+    }
 
     private void ReadBinaryDataArrayListImpl(XmlReader r,
         List<BinaryDataArray> doubleArrays,
         List<IntegerDataArray> integerArrays,
         int defaultArrayLength,
-        bool skipBinaryData)
+        bool skipBinaryData,
+        List<Exception>? binaryDataErrors)
     {
         if (!MzmlXml.MoveToFirstChildElement(r)) { r.Read(); return; }
         while (r.NodeType != XmlNodeType.EndElement)
         {
             if (r.LocalName == "binaryDataArray" && r.NodeType == XmlNodeType.Element)
             {
-                ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData);
+                ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData, binaryDataErrors);
             }
             else r.Read();
         }
@@ -739,14 +748,15 @@ public sealed class MzmlReader
         List<BinaryDataArray> doubleArrays,
         List<IntegerDataArray> integerArrays,
         int defaultArrayLength,
-        bool skipBinaryData)
+        bool skipBinaryData,
+        List<Exception>? binaryDataErrors)
     {
         // The base64 text is read into a pooled buffer rather than a string (see
         // MzmlXml.ReadElementChars) and handed back here whichever way the read ends.
         char[]? base64 = null;
         try
         {
-            ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData, ref base64);
+            ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData, binaryDataErrors, ref base64);
         }
         finally
         {
@@ -760,6 +770,7 @@ public sealed class MzmlReader
         List<IntegerDataArray> integerArrays,
         int defaultArrayLength,
         bool skipBinaryData,
+        List<Exception>? binaryDataErrors,
         ref char[]? base64)
     {
         // Parse cvParams first (keep them on a temp ParamContainer) so we can decide int vs double.
@@ -887,9 +898,16 @@ public sealed class MzmlReader
             CopyParams(tempParams, arr);
             if (!skipBinaryData && base64 is not null && base64Length > 0)
             {
-                long[] decoded = new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length));
-                CheckArrayLength(decoded.Length, arrayLength);
-                arr.Data.AddRange(decoded);
+                try
+                {
+                    long[] decoded = new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length));
+                    CheckArrayLength(decoded.Length, arrayLength);
+                    arr.Data.AddRange(decoded);
+                }
+                catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
+                {
+                    binaryDataErrors.Add(ex);
+                }
             }
             integerArrays.Add(arr);
         }
@@ -899,9 +917,16 @@ public sealed class MzmlReader
             CopyParams(tempParams, arr);
             if (!skipBinaryData && base64 is not null && base64Length > 0)
             {
-                var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
-                CheckArrayLength(decoded.Length, arrayLength);
-                arr.Data.Attach(decoded, decoded.Length);
+                try
+                {
+                    var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
+                    CheckArrayLength(decoded.Length, arrayLength);
+                    arr.Data.Attach(decoded, decoded.Length);
+                }
+                catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
+                {
+                    binaryDataErrors.Add(ex);
+                }
             }
             doubleArrays.Add(arr);
         }
