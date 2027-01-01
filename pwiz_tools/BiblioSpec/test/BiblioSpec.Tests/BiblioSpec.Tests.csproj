@@ -69,4 +69,12 @@
   </PropertyGroup>
   <Import Project="..\..\..\..\build\ExtractTestData.targets" />
 
+  <!-- MaxQuantReader reads its default modifications from beside the running program, as
+       BlibBuild.csproj provides them for BlibBuild. -->
+  <ItemGroup>
+    <None Include="$(PwizToolsRoot)\BiblioSpec\src\modifications.xml" Link="modifications.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

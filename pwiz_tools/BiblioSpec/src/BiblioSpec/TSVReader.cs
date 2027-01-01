@@ -376,6 +376,9 @@ public sealed class TSVReader : BuildParser
             TargetColumns.Sort((a, b) => a.Position.CompareTo(b.Position));
         }
 
+        /// <summary>How many files are read before spectra are added, for progress.</summary>
+        protected virtual int ReadSteps => 1;
+
         /// <summary>
         /// Walk every data row of the TSV, dispatching each cell through the column setters
         /// then calling <see cref="StoreLine"/>. cpp parity: TSVReader.cpp:1096 <c>collectPsms</c>.
@@ -384,6 +387,7 @@ public sealed class TSVReader : BuildParser
         {
             using var reader = new StreamReader(TsvName);
             ReadLfTerminatedLine(reader); // skip header
+            var progress = StartReadProgress(reader.BaseStream.Length, ReadSteps);
 
             string? line;
             while ((line = ReadLfTerminatedLine(reader)) != null)
@@ -427,7 +431,9 @@ public sealed class TSVReader : BuildParser
                 }
 
                 StoreLine(entry, proteins);
+                progress?.AdvanceTo(reader.BaseStream.Position);
             }
+            FinishReadProgress();
         }
 
         protected abstract void StoreLine(TSVLine line, Dictionary<string, Protein> proteins);
@@ -1185,12 +1191,16 @@ public sealed class TSVReader : BuildParser
 
         public override IList<PsmScoreType> GetScoreTypes() => new[] { PsmScoreType.GenericQValue };
 
+        // The results, then the library
+        protected override int ReadSteps => string.IsNullOrEmpty(_libraryTsvPath) ? 1 : 2;
+
         private void AddLibraryInfo()
         {
             Verbosity.Debug($"Collecting peaks from library '{_libraryTsvPath}'");
             using var libraryReader = new PaserLibraryReader(BlibMaker, _libraryTsvPath,
-                ParentProgress, _resultPsmMap);
+                StartReadProgress(1, ReadSteps), _resultPsmMap);
             libraryReader.ParseFile();
+            FinishReadProgress();
         }
 
         protected override void StoreLine(TSVLine line, Dictionary<string, Protein> proteins)

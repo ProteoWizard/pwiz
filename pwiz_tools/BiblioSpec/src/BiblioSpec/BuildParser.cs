@@ -235,39 +235,45 @@ public abstract class BuildParser : IDisposable
     /// cpp parity: BuildParser.cpp:873. Nesting is parent → readAdd → file → spec, with
     /// readAdd and file being optional.
     /// </remarks>
-    protected internal void InitReadAddProgress()
+    /// <param name="readSteps">How many passes of reading come before adding spectra, each
+    /// counted as much as adding them.</param>
+    private void InitReadAddProgress(int readSteps)
     {
-        if (ParentProgress is null) return;
-        _readAddProgress = ParentProgress.NewNestedIndicator(2);
+        _readAddProgress ??= ParentProgress?.NewNestedIndicator(readSteps + 1);
+    }
+
+    /// <summary>
+    /// Start counting a pass of reading the PSM file, which <see cref="FinishReadProgress"/> ends.
+    /// </summary>
+    /// <param name="total">The units to count: lines, rows or bytes.</param>
+    /// <param name="readSteps">How many such passes the reader makes.</param>
+    /// <returns>The indicator to count with, or null when progress is not reported.</returns>
+    protected ProgressIndicator? StartReadProgress(long total, int readSteps = 1)
+    {
+        InitReadAddProgress(readSteps);
+        return _readAddProgress?.NewNestedIndicator(total);
+    }
+
+    /// <summary>Count a pass of reading the PSM file as done.</summary>
+    protected void FinishReadProgress()
+    {
+        _readAddProgress?.Increment();
     }
 
     /// <summary>Register the number of spectrum files that will be processed.</summary>
     /// <remarks>cpp parity: BuildParser.cpp:886.</remarks>
     protected internal void InitSpecFileProgress(int numSpecFiles)
     {
-        if (_readAddProgress != null)
-        {
-            _fileProgress = _readAddProgress.NewNestedIndicator(numSpecFiles);
-        }
-        else if (ParentProgress != null)
-        {
-            _fileProgress = ParentProgress.NewNestedIndicator(numSpecFiles);
-        }
+        _fileProgress = (_readAddProgress ?? ParentProgress)?.NewNestedIndicator(numSpecFiles);
     }
 
     /// <summary>Register the number of spectra in the current file.</summary>
     /// <remarks>cpp parity: BuildParser.cpp:966.</remarks>
     protected internal void InitSpecProgress(int numSpec)
     {
-        // cpp parity: just overwrites the field, no explicit delete needed in C#.
-        if (_fileProgress != null)
-        {
-            _specProgress = _fileProgress.NewNestedIndicator(numSpec);
-        }
-        else if (ParentProgress != null)
-        {
-            _specProgress = ParentProgress.NewNestedIndicator(numSpec);
-        }
+        _specProgress = _fileProgress != null
+            ? _fileProgress.NewNestedIndicator(numSpec, Math.Max(1, _fileProgressIncrement))
+            : (_readAddProgress ?? ParentProgress)?.NewNestedIndicator(numSpec);
     }
 
     /// <summary>

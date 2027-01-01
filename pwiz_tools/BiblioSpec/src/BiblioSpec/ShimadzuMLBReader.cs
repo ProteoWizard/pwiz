@@ -128,6 +128,7 @@ public sealed class ShimadzuMLBReader : BuildParser
         ReadMsmsSp();
 
         // cpp parity: ShimadzuMLBReader.cpp:84 — flush each DataFilePath group to the library.
+        InitSpecFileProgress(_fileMap.Count);
         foreach (var kvp in _fileMap)
         {
             if (kvp.Value.Count == 0) continue;
@@ -155,7 +156,7 @@ public sealed class ShimadzuMLBReader : BuildParser
         int specCount = GetRowCount(
             "(SELECT DISTINCT SP_ID FROM MSMSSP WHERE MSStage IS 2)");
         Verbosity.Status($"Parsing {specCount.ToString(CultureInfo.InvariantCulture)} spectra.");
-        var progress = new ProgressIndicator(specCount);
+        var progress = StartReadProgress(specCount);
 
         using var cmd = _mlbFile.CreateCommand();
         cmd.CommandText =
@@ -237,8 +238,9 @@ public sealed class ShimadzuMLBReader : BuildParser
 
             _spectra[specId] = specData;
 
-            progress.Increment();
+            progress?.Increment();
         }
+        FinishReadProgress();
 
         Verbosity.Debug($"Map has {_spectra.Count.ToString(CultureInfo.InvariantCulture)} spectra");
     }

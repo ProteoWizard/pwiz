@@ -123,6 +123,7 @@ public sealed class MascotResultsReader : BuildParser
         // Pull every PSM into the BuildParser's Psms list. SpecKey carries
         // the 1-based query id so MascotShimSpecFileReader can serve peaks
         // by index via the shim. cpp parity: MascotResultsReader.cpp:241.
+        var progress = StartReadProgress(numQueries);
         rc = MascotShimInterop.OpenPsmIter(_handle, out IntPtr iter);
         ThrowOnShimFailure(rc, "OpenPsmIter");
         try
@@ -136,6 +137,7 @@ public sealed class MascotResultsReader : BuildParser
                     throw new BlibException(true,
                         $"Mascot shim NextPsm failed: {MascotShimInterop.LastError()}");
                 }
+                progress?.AdvanceTo(rec.QueryId);
 
                 var psm = new PSM
                 {
@@ -190,6 +192,7 @@ public sealed class MascotResultsReader : BuildParser
             }
         }
         finally { MascotShimInterop.ClosePsmIter(iter); }
+        FinishReadProgress();
 
         // Inject the shim-backed SpecFileReader. PreferEmbeddedSpectra is on
         // so the per-bucket SetSpecFileName + BuildTables flow uses the

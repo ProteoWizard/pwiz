@@ -112,8 +112,6 @@ public sealed class ProteinPilotReader : BuildParser
         // cpp parity: ProteinPilotReader.cpp:63 — `delete specReader_; specReader_ = this;`.
         // We mirror that with an inner reader that pulls from _spectrumMap.
         SpecReader = new GroupSpecFileReader(this);
-
-        InitReadAddProgress();
     }
 
     /// <inheritdoc/>
@@ -134,6 +132,7 @@ public sealed class ProteinPilotReader : BuildParser
         // but for ProteinPilot all spectra are read from the same file, so we save the file
         // name and re-set it before each buildTables call.
         var specFileName = GetSpecFileName();
+        InitSpecFileProgress(_searchIdPsmMap.Count);
         foreach (var kvp in _searchIdPsmMap)
         {
             Psms.Clear();
@@ -185,6 +184,7 @@ public sealed class ProteinPilotReader : BuildParser
             using var fs = new FileStream(GetFileName(), FileMode.Open, FileAccess.Read, FileShare.Read);
             using var reader = XmlReader.Create(fs, settings);
             _reader = reader;
+            var progress = StartReadProgress(fs.Length);
 
             while (reader.Read())
             {
@@ -204,6 +204,7 @@ public sealed class ProteinPilotReader : BuildParser
                     }
                     case XmlNodeType.EndElement:
                         EndElement(reader.LocalName);
+                        progress?.AdvanceTo(fs.Position);
                         break;
 
                     case XmlNodeType.Text:
@@ -214,6 +215,7 @@ public sealed class ProteinPilotReader : BuildParser
                         break;
                 }
             }
+            FinishReadProgress();
         }
         catch (BlibException)
         {

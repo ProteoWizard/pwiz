@@ -1,44 +1,51 @@
 // Port of pwiz_tools/BiblioSpec/src/ProgressIndicator.h
 //
-// Tiny percentage-based progress reporter used by BuildParser to surface long-running
-// import progress. The cpp original is header-only (~80 LOC) and prints to stderr; we
-// keep the same surface but route output via System.Console.Error so log redirection
-// in tests works the same way it does for Verbosity.
+// Percentage-based progress reporter for library builds and filtering. Skyline reads the
+// percentages from stderr to move its progress bar.
 
 using System.Globalization;
 
 namespace Pwiz.Tools.BiblioSpec;
 
 /// <summary>
-/// Reports percentage progress as work items are processed. Nested indicators count
-/// their work as a fraction of the parent's range; this lets BuildParser report
-/// "reading file 3 of 17, 42% through that file" as a single monotonic percentage.
+/// Reports percentage progress as work items are processed. A nested indicator counts the
+/// work of one item of its parent, so "file 3 of 17, 42% through that file" is reported as a
+/// single percentage.
 /// </summary>
 /// <remarks>
-/// <para>Port of <c>BiblioSpec::ProgressIndicator</c> (ProgressIndicator.h:34). The cpp
-/// version uses <c>boost::int64_t</c> internally; C# uses <see cref="long"/>. Throttled
-/// output (at most one line per wall-clock second) is preserved.</para>
-/// <para>cpp parity: the indicator never emits 100% from <see cref="Add"/> /
-/// <see cref="Increment"/>; it only prints the final "100%" line from the dtor /
-/// <see cref="Finish"/>. Nested indicators artificially inflate their total by one so
-/// they NEVER print 100% — only the outermost parent does.</para>
+/// An indicator and all those nested in it share their output: the percentage printed only ever
+/// goes up, at most one line is printed per second, and 100% is left to
+/// <see cref="Complete"/>.
 /// </remarks>
 public sealed class ProgressIndicator
 {
     private readonly long _total;
+    private readonly double _start;
+    private readonly double _end;
+    private readonly Output _output;
     private long _current;
-    private int _percent;
-    private DateTime _lastOutput;
 
     /// <summary>Construct an indicator that counts up to <paramref name="total"/> units.</summary>
-    /// <remarks>cpp ProgressIndicator.h:37 — assumes a header message was just output, so
-    /// the throttle clock starts "now".</remarks>
     public ProgressIndicator(long total)
+        : this(total, TimeSpan.FromSeconds(1), Console.Error.WriteLine)
     {
-        _total = total <= 0 ? 1 : total; // cpp parity: guard against divide-by-zero
-        _current = 0;
-        _percent = 0;
-        _lastOutput = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Construct an indicator that passes its lines to <paramref name="writeLine"/>, at least
+    /// <paramref name="minInterval"/> apart.
+    /// </summary>
+    internal ProgressIndicator(long total, TimeSpan minInterval, Action<string> writeLine)
+        : this(total, 0, 1, new Output(minInterval, writeLine))
+    {
+    }
+
+    private ProgressIndicator(long total, double start, double end, Output output)
+    {
+        _total = Math.Max(1, total);
+        _start = start;
+        _end = end;
+        _output = output;
     }
 
     /// <summary>Total units this indicator will count up to.</summary>
@@ -48,68 +55,87 @@ public sealed class ProgressIndicator
     public long Processed => _current;
 
     /// <summary>
-    /// Create a child indicator that counts from <c>current/total</c> to
-    /// <c>(current+1)/total</c> of this parent. The parent's <see cref="Processed"/>
-    /// is left unchanged so the parent can be incremented separately when the child
-    /// finishes.
+    /// Create an indicator for the work within this indicator's next <paramref name="units"/>,
+    /// which still have to be counted here when that work is done.
     /// </summary>
-    /// <remarks>
-    /// cpp parity: ProgressIndicator.h:59. Adds one to the inner total so the inner
-    /// indicator NEVER reports 100%; only the outermost parent will.
-    /// </remarks>
-    public ProgressIndicator NewNestedIndicator(long innerTotal)
+    public ProgressIndicator NewNestedIndicator(long innerTotal, long units = 1)
     {
-        innerTotal++;
-        var inner = new ProgressIndicator(innerTotal * _total);
-        inner.Add(Math.Max(0L, _current - 1) * innerTotal);
-        return inner;
+        return new ProgressIndicator(innerTotal, FractionAt(_current), FractionAt(_current + units), _output);
     }
 
     /// <summary>Add 1 unit of progress.</summary>
     public void Increment() => Add(1);
 
-    /// <summary>Add <paramref name="n"/> units of progress and emit a percentage line if it has changed.</summary>
-    /// <remarks>cpp ProgressIndicator.h:73. Output is throttled to at most one line per
-    /// wall-clock second to avoid spamming on tight loops.</remarks>
+    /// <summary>Add <paramref name="n"/> units of progress and print the percentage if it is due.</summary>
     public void Add(long n)
     {
         _current += n;
-        // cpp parity: this function never outputs 100%.
-        var percentCurrent = (int)Math.Min(99L, 100L * Math.Max(0L, _current - 1) / _total);
-        if (percentCurrent != _percent)
-        {
-            _percent = percentCurrent;
-            var now = DateTime.UtcNow;
-            // cpp parity: only print if more than 1 second has elapsed since last output.
-            if ((now - _lastOutput).TotalSeconds >= 1)
-            {
-                Console.Error.WriteLine(_percent.ToString(CultureInfo.InvariantCulture) + "%");
-                _lastOutput = now;
-            }
-        }
+        _output.Report(FractionAt(_current));
     }
 
     /// <summary>
-    /// Set processed = total so future increments don't push past the end. cpp uses this
-    /// when the underlying work finishes ahead of the expected count.
+    /// Advance to <paramref name="processed"/> units, such as a position in the file being read.
+    /// Does nothing if that many have been processed already.
     /// </summary>
-    /// <remarks>cpp parity: ProgressIndicator.h:99 <c>finish()</c>.</remarks>
+    public void AdvanceTo(long processed)
+    {
+        if (processed > _current)
+            Add(processed - _current);
+    }
+
+    /// <summary>
+    /// Set processed = total, for work that finished without counting up to it.
+    /// </summary>
     public void Finish()
     {
         _current = _total;
     }
 
     /// <summary>
-    /// Emit the trailing "100%" line if this indicator counted all the way up to
-    /// <see cref="Total"/>. cpp emits this from its destructor; in C# we expose it as
-    /// an explicit call because there's no analog for the cpp dtor.
+    /// Print the final "100%" if this indicator counted all the way up to <see cref="Total"/>.
+    /// Only for the outermost indicator.
     /// </summary>
-    /// <remarks>cpp parity: ProgressIndicator.h:47 dtor body.</remarks>
     public void Complete()
     {
         if (_current == _total)
+            _output.WriteLine(100);
+    }
+
+    // How far through the outermost indicator's work this indicator is after processed units
+    private double FractionAt(long processed)
+    {
+        return _start + (_end - _start) * Math.Min(processed, _total) / _total;
+    }
+
+    private sealed class Output
+    {
+        private readonly TimeSpan _minInterval;
+        private readonly Action<string> _writeLine;
+        private int _percent;
+        private DateTime _lastOutput = DateTime.UtcNow;
+
+        public Output(TimeSpan minInterval, Action<string> writeLine)
         {
-            Console.Error.WriteLine("100%");
+            _minInterval = minInterval;
+            _writeLine = writeLine;
+        }
+
+        public void Report(double fraction)
+        {
+            var percent = (int)Math.Min(99, 100 * fraction);
+            if (percent <= _percent)
+                return;
+            var now = DateTime.UtcNow;
+            if (now - _lastOutput < _minInterval)
+                return;
+            _percent = percent;
+            _lastOutput = now;
+            WriteLine(percent);
+        }
+
+        public void WriteLine(int percent)
+        {
+            _writeLine(percent.ToString(CultureInfo.InvariantCulture) + "%");
         }
     }
 }

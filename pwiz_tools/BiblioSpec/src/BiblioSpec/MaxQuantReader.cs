@@ -683,7 +683,7 @@ public sealed class MaxQuantReader : BuildParser
 
     private void CollectPsms(IReadOnlyList<string> dataLines)
     {
-        var progress = new ProgressIndicator(_lineCount);
+        var progress = StartReadProgress(_lineCount);
 
         foreach (var line in dataLines)
         {
@@ -727,8 +727,9 @@ public sealed class MaxQuantReader : BuildParser
             }
 
             StoreLine(entry);
-            progress.Increment();
+            progress?.Increment();
         }
+        FinishReadProgress();
     }
 
     private void StoreLine(MaxQuantLine entry)
