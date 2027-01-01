@@ -22,7 +22,6 @@
  */
 
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -1095,7 +1094,11 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The bytes of a zlib blob; one that is not a zlib stream is refused as library data, not as a codec fault.</summary>
         private static byte[] Inflate(byte[] blob)
         {
-            using (var input = new MemoryStream(blob))
+            // ZLibStream checks the checksum that ends a stream, but accepts a stream that ends before it. With four
+            // more bytes, the length of the checksum, it always has one to check; after a whole stream it ignores them.
+            byte[] padded = new byte[blob.Length + sizeof(uint)];
+            Buffer.BlockCopy(blob, 0, padded, 0, blob.Length);
+            using (var input = new MemoryStream(padded))
             // Created outside the try: a decompressor that cannot start is not the blob's fault.
             using (var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress))
             using (var output = new MemoryStream())
@@ -1111,36 +1114,8 @@ namespace pwiz.BiblioSpec.IO
                     throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
                         @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
                 }
-                byte[] bytes = output.ToArray();
-                // ZLibStream checks the checksum a stream ends with, but accepts a stream that ends before it.
-                if (blob.Length < sizeof(uint) ||
-                    BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(blob, blob.Length - sizeof(uint), sizeof(uint))) != Adler32(bytes))
-                {
-                    throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
-                        @"A peak blob of {0} bytes does not end with the checksum of its data", blob.Length));
-                }
-                return bytes;
+                return output.ToArray();
             }
-        }
-
-        /// <summary>The checksum at the end of a zlib stream (RFC 1950) of <paramref name="bytes"/>.</summary>
-        private static uint Adler32(byte[] bytes)
-        {
-            const uint modulus = 65521;
-            const int maxRun = 5552; // the most bytes that can be added before the sums overflow
-            uint a = 1, b = 0;
-            for (int i = 0; i < bytes.Length;)
-            {
-                int end = Math.Min(bytes.Length, i + maxRun);
-                for (; i < end; i++)
-                {
-                    a += bytes[i];
-                    b += a;
-                }
-                a %= modulus;
-                b %= modulus;
-            }
-            return (b << 16) | a;
         }
 
         private void EnsurePrepared()

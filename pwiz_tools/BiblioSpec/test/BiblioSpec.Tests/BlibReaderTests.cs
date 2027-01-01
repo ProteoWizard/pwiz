@@ -347,6 +347,12 @@ public class BlibReaderTests
         Assert.IsTrue(mzBlob.Length < mzs.Length * sizeof(double) && intensityBlob.Length < intensities.Length * sizeof(float));
         CollectionAssert.AreEqual(mzs, BlibWriter.DecodeMzs(mzBlob, mzs.Length));
         CollectionAssert.AreEqual(intensities, BlibWriter.DecodeIntensities(intensityBlob, intensities.Length));
+        // Bytes after the end of the zlib stream are not part of it.
+        foreach (var extra in new[] { new byte[] { 0 }, new byte[] { 1, 2, 3, 4, 5 } })
+        {
+            CollectionAssert.AreEqual(mzs, BlibWriter.DecodeMzs(mzBlob.Concat(extra).ToArray(), mzs.Length));
+            CollectionAssert.AreEqual(intensities, BlibWriter.DecodeIntensities(intensityBlob.Concat(extra).ToArray(), intensities.Length));
+        }
 
         var damages = new List<(string Name, Func<byte[], byte[]> Damage)>
         {

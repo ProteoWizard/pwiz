@@ -668,8 +668,10 @@ namespace pwiz.BiblioSpec.IO
             private readonly string _columns;
             private readonly Func<SqliteDataReader, TRow> _readRow;
             private SqliteCommand _command;
-            // The row ids by spectrum id; null where the query finds the rows by spectrum id.
-            private readonly Dictionary<long, List<long>> _rowIds;
+            // The spectrum id and the row id of each row, in the order of the spectrum ids; null where
+            // the query finds the rows by spectrum id.
+            private readonly List<long> _refIds;
+            private readonly List<long> _rowIds;
 
             /// <param name="library">The library to read.</param>
             /// <param name="table">The table, which the library may lack.</param>
@@ -681,10 +683,14 @@ namespace pwiz.BiblioSpec.IO
                 _table = table;
                 _columns = columns;
                 _readRow = readRow;
-                if (!library.HasTable(table))
-                    _rowIds = new Dictionary<long, List<long>>();
-                else if (library._ownsConnection && (IsEmpty() || !HasIndex()))
-                    _rowIds = ReadRowIds();
+                bool hasTable = library.HasTable(table);
+                if (!hasTable || library._ownsConnection && (IsEmpty() || !HasIndex()))
+                {
+                    _refIds = new List<long>();
+                    _rowIds = new List<long>();
+                    if (hasTable)
+                        ReadRowIds();
+                }
             }
 
             /// <summary>The rows of spectrum <paramref name="refId"/>, in the order written.</summary>
@@ -693,11 +699,13 @@ namespace pwiz.BiblioSpec.IO
                 var rows = new List<TRow>();
                 if (_rowIds != null)
                 {
-                    if (_rowIds.TryGetValue(refId, out var rowIds))
+                    int i = _refIds.BinarySearch(refId);
+                    while (i > 0 && _refIds[i - 1] == refId)
+                        i--;
+                    for (; i >= 0 && i < _refIds.Count && _refIds[i] == refId; i++)
                     {
                         _command = _command ?? CreateCommand(@"rowid");
-                        foreach (long rowId in rowIds)
-                            AddRows(_command, rowId, rows);
+                        AddRows(_command, _rowIds[i], rows);
                     }
                 }
                 else if (_library._ownsConnection)
@@ -748,22 +756,18 @@ namespace pwiz.BiblioSpec.IO
                 }
             }
 
-            private Dictionary<long, List<long>> ReadRowIds()
+            private void ReadRowIds()
             {
-                var all = new Dictionary<long, List<long>>();
                 using (var command = BlibSqlite.Command(_library._connection,
-                           @"SELECT RefSpectraID, rowid FROM " + _table + @" WHERE RefSpectraID IS NOT NULL ORDER BY id"))
+                           @"SELECT RefSpectraID, rowid FROM " + _table + @" WHERE RefSpectraID IS NOT NULL ORDER BY RefSpectraID, id"))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
                     {
-                        long refId = reader.GetInt64(0);
-                        if (!all.TryGetValue(refId, out var rowIds))
-                            all.Add(refId, rowIds = new List<long>());
-                        rowIds.Add(reader.GetInt64(1));
+                        _refIds.Add(reader.GetInt64(0));
+                        _rowIds.Add(reader.GetInt64(1));
                     }
                 }
-                return all;
             }
 
             public void Dispose()
