@@ -54,6 +54,13 @@ namespace pwiz.CarafeSharp.Test
     {
         public const string FULL_RUN_VARIABLE = @"CARAFESHARP_FINETUNE_FULL";
 
+        /// <summary>
+        /// Carafe library folders of a <c>-mode phosphorylation</c> run, whose training tables carry
+        /// the four H3PO4 loss columns beside the four lossless ones. They are whole Carafe runs of
+        /// the lab's own data, far too large for the test package, so only this variable names them.
+        /// </summary>
+        public const string PHOSPHO_REFERENCE_VARIABLE = @"CARAFESHARP_CARAFE_PHOSPHO";
+
         private const string METRICS_FILE = @"model_evaluation_metrics.json";
         private const string RT_TEST_FILE = @"rt_test.tsv";
         private const string MS2_TEST_FILE = @"test_true_intensity.tsv";
@@ -100,7 +107,56 @@ namespace pwiz.CarafeSharp.Test
                 CompareFineTune(pretrained, folder);
         }
 
-        private void CompareFineTune(PretrainedModels pretrained, string folder)
+        /// <summary>
+        /// The same comparison over a phosphorylation-mode run: CarafeSharp fine-tunes on the
+        /// training set Carafe itself trained on - the same search, the same PSMs, the same matched
+        /// intensities, the same mask - so what is left to differ is the model and the prediction.
+        /// Carafe applies site-localization filters CarafeSharp has not ported, so training it from
+        /// its own search instead would compare two different training sets.
+        /// </summary>
+        [TestMethod, TestCategory(TestData.FULL_PARITY_CATEGORY)]
+        public void TestPhosphoFineTuneMatchesCarafe()
+        {
+            string value = Environment.GetEnvironmentVariable(PHOSPHO_REFERENCE_VARIABLE);
+            if (string.IsNullOrEmpty(value))
+                Assert.Inconclusive(@"Set {0} to a Carafe -mode phosphorylation library folder.", PHOSPHO_REFERENCE_VARIABLE);
+            var folders = value.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(Path.GetFullPath).ToArray();
+            foreach (string folder in folders)
+            {
+                TestData.RequireFiles(folder, CarafeTrainingDirectory.PSM_FILE, CarafeModelDirectory.META_FILE, METRICS_FILE,
+                    RT_TEST_FILE, MS2_TEST_FILE);
+            }
+            var pretrained = PretrainedModels.Open();
+            foreach (string folder in folders)
+                CompareFineTune(pretrained, folder, ReadsSameRtRows(folder));
+        }
+
+        /// <summary>
+        /// True where the run's retention times can be compared at all. Carafe 3 trains RT through
+        /// whichever network <c>-rt_backend</c> names, and <c>rtfoundation</c> is a different
+        /// network with a different held-out split - measured on the lab's phosphorylation run,
+        /// 1009 rows where this split gives 997, because that routine does not take the 1000-row
+        /// cap. CarafeSharp has no such model, so there is nothing to compare, and comparing the
+        /// MS2 half is the point of a phosphorylation run anyway.
+        /// </summary>
+        private bool ReadsSameRtRows(string folder)
+        {
+            string parameters = Path.Combine(folder, CarafeReferenceRun.PARAMETERS_FILE);
+            if (!File.Exists(parameters))
+                return true;
+            var text = File.ReadAllText(parameters);
+            int at = text.IndexOf(@"-rt_backend", StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+                return true;
+            string backend = text.Substring(at + @"-rt_backend".Length).TrimStart().Split(' ', '\r', '\n')[0];
+            bool same = backend.Length == 0 || string.Equals(backend, @"alphart", StringComparison.OrdinalIgnoreCase);
+            if (!same)
+                TestContext.WriteLine(@"-rt_backend {0}: RT is not compared, CarafeSharp has no such model", backend);
+            return same;
+        }
+
+        private void CompareFineTune(PretrainedModels pretrained, string folder, bool compareRt = true)
         {
             // The NCE and instrument Carafe passed ai.py (carafe_log.txt): the run's own from meta.json,
             // and Carafe's default instrument for a run it does not recognize.
@@ -110,13 +166,20 @@ namespace pwiz.CarafeSharp.Test
             {
                 var ms2Rows = CarafeTrainingDirectory.ReadMs2(folder, settings.Nce, settings.Instrument);
                 var rtRows = CarafeTrainingDirectory.ReadRt(folder);
-                var rtTest = CheckRtSplit(folder, rtRows);
+                var rtTest = compareRt ? CheckRtSplit(folder, rtRows) : null;
                 var ms2Test = CheckMs2Split(folder, ms2Rows);
-                CheckPretrainedScores(pretrained, carafeMetrics.RootElement, rtTest, ms2Test);
+                // A phosphorylation-mode folder's tables carry eight columns, and its loss channels
+                // are trained, so the model it is compared with must run its modloss branch too.
+                bool maskModloss = ms2Rows.Count == 0 ||
+                                   ms2Rows[0].FragmentTypes == PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES;
+                TestContext.WriteLine(@"Fragment columns: {0}, modloss branch {1}",
+                    ms2Rows.Count == 0 ? 0 : ms2Rows[0].FragmentTypes, maskModloss ? @"masked" : @"trained");
+                CheckPretrainedScores(pretrained, carafeMetrics.RootElement, rtTest, ms2Test, maskModloss);
+                // Nothing below trains RT when its rows were not Carafe's.
 
                 // A subset has intensities only for the held-out spectra, nothing to train on.
                 if (!TestData.IsSubset && Environment.GetEnvironmentVariable(FULL_RUN_VARIABLE) == @"1")
-                    CheckFullFineTune(pretrained, carafeMetrics.RootElement, rtRows, ms2Rows);
+                    CheckFullFineTune(pretrained, carafeMetrics.RootElement, rtRows, ms2Rows, maskModloss, compareRt);
             }
         }
 
@@ -150,18 +213,22 @@ namespace pwiz.CarafeSharp.Test
         }
 
         private void CheckPretrainedScores(PretrainedModels pretrained, JsonElement carafe,
-            IReadOnlyList<RtTrainingExample> rtTest, IReadOnlyList<Ms2TrainingExample> ms2Test)
+            IReadOnlyList<RtTrainingExample> rtTest, IReadOnlyList<Ms2TrainingExample> ms2Test, bool maskModloss)
         {
-            using (var rt = RtModel.FromPretrained(pretrained, TestData.ComparisonDevice))
+            // A run whose RT rows are not Carafe's passes none here: see ReadsSameRtRows.
+            if (rtTest != null)
             {
-                var score = RtMetrics.Evaluate(rt, rtTest);
-                var expected = carafe.GetProperty(@"rt").GetProperty(@"pretrained");
-                TestContext.WriteLine(@"RT pretrained: ours {0}; Carafe R2 {1:F6}, median |error| {2:F6}", score,
-                    expected.GetProperty(@"r2").GetDouble(), expected.GetProperty(@"mae_normalized").GetDouble());
-                Assert.AreEqual(expected.GetProperty(@"r2").GetDouble(), score.R2, PRETRAINED_METRIC_TOLERANCE);
-                Assert.AreEqual(expected.GetProperty(@"mae_normalized").GetDouble(), score.MedianAbsoluteError, PRETRAINED_METRIC_TOLERANCE);
+                using (var rt = RtModel.FromPretrained(pretrained, TestData.ComparisonDevice))
+                {
+                    var score = RtMetrics.Evaluate(rt, rtTest);
+                    var expected = carafe.GetProperty(@"rt").GetProperty(@"pretrained");
+                    TestContext.WriteLine(@"RT pretrained: ours {0}; Carafe R2 {1:F6}, median |error| {2:F6}", score,
+                        expected.GetProperty(@"r2").GetDouble(), expected.GetProperty(@"mae_normalized").GetDouble());
+                    Assert.AreEqual(expected.GetProperty(@"r2").GetDouble(), score.R2, PRETRAINED_METRIC_TOLERANCE);
+                    Assert.AreEqual(expected.GetProperty(@"mae_normalized").GetDouble(), score.MedianAbsoluteError, PRETRAINED_METRIC_TOLERANCE);
+                }
             }
-            using (var ms2 = Ms2Model.FromPretrained(pretrained, TestData.ComparisonDevice))
+            using (var ms2 = Ms2Model.FromPretrained(pretrained, TestData.ComparisonDevice, maskModloss))
             {
                 var score = Ms2Metrics.Evaluate(ms2, ms2Test);
                 var expected = carafe.GetProperty(@"ms2").GetProperty(@"pretrained");
@@ -171,19 +238,22 @@ namespace pwiz.CarafeSharp.Test
         }
 
         private void CheckFullFineTune(PretrainedModels pretrained, JsonElement carafe,
-            IReadOnlyList<RtTrainingExample> rtRows, IReadOnlyList<Ms2TrainingExample> ms2Rows)
+            IReadOnlyList<RtTrainingExample> rtRows, IReadOnlyList<Ms2TrainingExample> ms2Rows, bool maskModloss, bool compareRt)
         {
             string output = Path.Combine(Path.GetTempPath(), @"CarafeSharpFineTune_" + Guid.NewGuid().ToString(@"N"));
             try
             {
-                var result = FineTuneRun.Run(rtRows, ms2Rows, pretrained, new FineTuneOptions { Device = TestData.ComparisonDevice }, output, TestContext.WriteLine);
+                var options = new FineTuneOptions { Device = TestData.ComparisonDevice, MaskModloss = maskModloss };
+                var result = FineTuneRun.Run(rtRows, ms2Rows, pretrained, options, output, TestContext.WriteLine);
                 var expectedRt = carafe.GetProperty(@"rt").GetProperty(@"finetuned");
                 var expectedMs2 = carafe.GetProperty(@"ms2").GetProperty(@"finetuned");
-                TestContext.WriteLine(@"RT fine-tuned: ours {0} in {1:F0} s; Carafe R2 {2:F6}", result.RtFineTuned,
-                    result.RtElapsed.TotalSeconds, expectedRt.GetProperty(@"r2").GetDouble());
+                TestContext.WriteLine(@"RT fine-tuned: ours {0} in {1:F0} s; Carafe R2 {2:F6}{3}", result.RtFineTuned,
+                    result.RtElapsed.TotalSeconds, expectedRt.GetProperty(@"r2").GetDouble(),
+                    compareRt ? string.Empty : @" (a different RT network, not compared)");
                 TestContext.WriteLine(@"MS2 fine-tuned: ours {0} in {1:F0} s; Carafe {2}", result.Ms2FineTuned,
                     result.Ms2Elapsed.TotalSeconds, Describe(expectedMs2));
-                Assert.AreEqual(expectedRt.GetProperty(@"r2").GetDouble(), result.RtFineTuned.R2, FINETUNED_RT_R2_TOLERANCE);
+                if (compareRt)
+                    Assert.AreEqual(expectedRt.GetProperty(@"r2").GetDouble(), result.RtFineTuned.R2, FINETUNED_RT_R2_TOLERANCE);
                 AssertMs2(expectedMs2, result.Ms2FineTuned, FINETUNED_MS2_TOLERANCE);
                 Assert.IsTrue(result.UseFineTunedMs2);
                 Assert.IsTrue(File.Exists(Path.Combine(output, FineTuneRun.MS2_MODEL_FILE)));
@@ -236,10 +306,16 @@ namespace pwiz.CarafeSharp.Test
                 .ToArray();
         }
 
+        /// <summary>
+        /// Every value of a Carafe fragment table, row by row. The width is the header's, because a
+        /// phosphorylation-mode run writes the four H3PO4 loss columns beside the lossless four.
+        /// </summary>
         private static double[] ReadFragmentValues(string path)
         {
-            return File.ReadAllLines(path).Skip(1).Where(l => l.Length > 0)
-                .SelectMany(l => l.Split('\t').Take(Ms2TrainingExample.FRAGMENT_TYPES))
+            var lines = File.ReadAllLines(path);
+            int columns = lines.Length == 0 ? Ms2TrainingExample.FRAGMENT_TYPES : lines[0].Split('\t').Length;
+            return lines.Skip(1).Where(l => l.Length > 0)
+                .SelectMany(l => l.Split('\t').Take(columns))
                 .Select(v => double.Parse(v, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
         }
     }

@@ -168,11 +168,18 @@ by element composition (`TestPhosphoTrainingRows`). That is Carafe's `-mode gene
   the library carries loss ions: eight fragment m/z columns rather than four, written as
   `FragmentLossType` `H3PO4` in a TSV and a `-H3PO4` annotation suffix in a .blib. Only Phospho@S
   and Phospho@T carry a loss at alphabase's default importance level; Phospho@Y and Oxidation@M
-  do not, and a peptide without one predicts the same library in either mode.
+  do not, and a peptide without one predicts the same library in either mode. That last point is
+  measured, not assumed: against a Carafe 3 phospho run, all four loss columns of all 2,293
+  non-phosphopeptide precursors matched Carafe exactly - 61,404 values, difference zero. See
+  "Phosphorylation mode against a Carafe phospho run" in `04-testing.md`.
 - **The filters.** Carafe drops phosphopeptides whose site localization probability is below
   `-ptm_site_prob` (0.75) or whose site q-value is above `-ptm_site_qvalue` (0.01), read from
-  DIA-NN's PTM columns. Not ported: it needs site localization scores Osprey does not export yet,
-  so CarafeSharp still ignores both options.
+  DIA-NN's PTM columns. Not ported: it needs site localization scores Osprey does not export yet.
+  CarafeSharp no longer ignores them silently - a command line carrying either warns that every
+  identified phosphopeptide is used instead. The gap is why the parity comparison in `04-testing.md`
+  fine-tunes on Carafe's own training tables rather than on an Osprey search: Carafe applied these
+  filters, so a model trained from CarafeSharp's own search would be a model of a different set of
+  phosphopeptides, and a library difference could not be attributed to anything.
 
 **pyro-Glu (Carafe ids 27 and 28)** is predicted and trained here, where Carafe 2.2.0 fails on it.
 Carafe accepts `-varMod 28`, then passes `Gln->pyro-Glu@Q` to its Python step, a name alphabase does

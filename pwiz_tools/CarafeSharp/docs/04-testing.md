@@ -267,10 +267,94 @@ order than the CPU's, and the last bits differ. Neither changes a TSV value beyo
 | `TestFineTuneMatchesCarafe` | fine-tuning on Carafe's training tables | `TestFineTuneMatchesCarafeSubset` |
 | `TestFullFastaBuildsMatchCarafe` | the 12 stage-1 entrapment FASTA builds | `TestSubsetFastaBuildsMatchCarafe` |
 | `TestMaskingAgreesWithCarafe` | Osprey export masking against Carafe's training | `TestMaskingAgreesWithCarafeSubset` |
+| `TestPhosphoFineTuneMatchesCarafe` | fine-tuning the neutral-loss channels (below) | none; needs a Carafe 3 phospho run |
+| `TestPhosphoPredictionMatchesCarafe` | predicting them (below) | none; needs a Carafe 3 phospho run |
 
 The Stellar comparisons compare every precursor. The Astral run is ten times larger, so its two whole-set
 checks compare one hash partition of the precursor keys, a sixteenth, the same on both sides.
 `CARAFESHARP_FULL_PARITY=1` compares them all, at about 13 GB of memory.
+
+## Phosphorylation mode against a Carafe phospho run
+
+The comparisons above pin GENERAL mode against the Carafe 2.2.0 reference packages. Phosphorylation mode
+is compared separately, against a whole Carafe 3 run of the lab's own data, because no packaged reference
+predicts neutral-loss ions. Two tests read one folder, named by `CARAFESHARP_CARAFE_PHOSPHO`:
+
+```
+$env:CARAFESHARP_CARAFE_PHOSPHO = "<a Carafe -mode phosphorylation library folder>"
+$env:CARAFESHARP_FINETUNE_FULL = "1"   # the fine-tune too; about 30 minutes on a CPU
+pwsh -File ../../ai/scripts/CarafeSharp/Build-CarafeSharp.ps1 -RunTests -TestName TestPhospho
+```
+
+The reference measured below is the SEA-AD run made with Carafe 3.0.0.20261106
+(`-mode phosphorylation -ptm_site_prob 0.75 -ptm_site_qvalue 0.01 -rt_backend rtfoundation -device cpu`,
+NCE 27, instrument Astral). The variable takes several folders separated by `;`, and a GENERAL-mode
+Carafe 3 run reads here too, which is what makes the control below possible.
+
+**Both tests train and predict on Carafe's own training set**, which Carafe leaves in its library folder
+(`psm_pdv.txt`, `fragment_intensity_df.tsv`, `fragment_intensity_valid.tsv`). That is deliberate. Carafe
+trains from a DIA-NN report and drops phosphopeptides its site-localization filters reject; CarafeSharp
+trains from Osprey's export and has not ported those filters, so a model fine-tuned from CarafeSharp's own
+search would be a different model of a different training set, and a library difference could not be
+attributed. Reading Carafe's tables holds the search, the PSMs, the matched intensities and the mask
+fixed, so what is left to differ is the model and the prediction.
+
+**`TestPhosphoFineTuneMatchesCarafe`** fine-tunes on those tables and compares with
+`model_evaluation_metrics.json`. On the reference run, 31,376 training PSMs:
+
+- the held-out split is exactly Carafe's - 856 spectra, all 73,608 fragment values equal to 1e-12, over
+  all eight columns;
+- the pretrained model, modloss branch unmasked, scores what Carafe reports for it to 2e-4:
+  PCC 0.9562, COS 0.9591, SA 0.8174, SPC 0.8504, both sides;
+- a full fine-tune reaches PCC 0.9764, COS 0.9777, SA 0.8653, SPC 0.8847 against Carafe's 0.9766, 0.9777,
+  0.8652, 0.8841. Two independent fine-tunes differ in dropout and shuffling, so this is statistical:
+  `FINETUNED_MS2_TOLERANCE` is 0.01 and the worst of the four is 0.0006.
+
+**`TestPhosphoPredictionMatchesCarafe`** predicts from that run's own fine-tuned weights and compares with
+the library it wrote, over all eight columns. It reports the worst value of each column, and of each kind
+of precursor, because only a phosphopeptide has a neutral loss to predict and a wrong loss branch would
+show up in that class alone. On the reference run, 4,086 precursors and 214,288 values:
+
+| Class | Precursors | Lossless max | Lossless p99.9 | Loss max | Loss p99.9 |
+|---|---|---|---|---|---|
+| Without phospho | 2,293 | 5.75E-005 | 2.40E-005 | **0.000E+000** | 0.000E+000 |
+| With phospho | 1,793 | 1.24E-004 | 3.33E-005 | 2.39E-004 | 3.05E-005 |
+
+"Lossless" is the four ordinary columns (`b_z1`, `b_z2`, `y_z1`, `y_z2`); "loss" is the four that carry
+the same fragment after H3PO4 leaves it. Three things to read from the table:
+
+- **Every non-phosphopeptide's loss columns match Carafe exactly** - 61,404 values, difference zero, not
+  within a tolerance. That is alphabase's importance gating holding against real Carafe output: only
+  `Phospho@S` and `Phospho@T` carry a modloss mass, and where no loss reaches a position the column is a
+  hard zero rather than the lossless m/z. It also means phosphorylation mode leaves a non-phosphopeptide's
+  spectrum untouched, which is what makes the mode safe on a mixed library.
+- **For phosphopeptides the loss columns are no worse than their own lossless ions**, 2.39E-004 against
+  1.24E-004 at the maximum and indistinguishable at the 99.9th percentile. The comparison is within the
+  same peptides on purpose: it holds the molecules fixed, so it measures the branch rather than the fact
+  that phosphopeptides take a different path through the model.
+- **Phosphopeptides differ about twice as much as the rest on LOSSLESS ions.** That is not the branch
+  leaking into them: `ModelMs2Bert` computes the lossless output first and only concatenates the modloss
+  output to it, so unmasking cannot change those four columns.
+
+**Why the bound is looser than general mode's.** `CARAFE3_MS2_MAX_DIFF` is 5E-004 where `MS2_MAX_DIFF` is
+1.5E-005. The difference is the Carafe build, not the neutral-loss branch, and the GENERAL-mode Carafe 3
+run of the same data is the control that says so: 1.284E-004 over four columns with no loss branch in the
+model at all, against the phospho run's 2.388E-004 over eight. The error is spread across every column -
+the worst lossless column, 1.244E-004, is as large as most loss columns. CarafeSharp predicts through
+libtorch 2.10 and Carafe through torch 2.5.1, whose CPU kernels round differently; the pinned Carafe 2.2.0
+packages keep the tight bounds, which this does not touch.
+
+**What is not compared, and why.** Retention time. The reference run used `-rt_backend rtfoundation`,
+Carafe 3's RT foundation network, which CarafeSharp has no loader for and no equivalent of - its choices
+are Chronologer and AlphaPeptDeep. That routine also splits its held-out rows differently (1009 rows where
+`TrainingSplit` caps at 1000), so even the row sets would not line up. `ReadsSameRtRows` detects the
+backend from the run's `parameter.txt`, skips the RT comparisons and logs the reason, rather than leaving
+a reader to assume RT was covered.
+
+**One caveat worth carrying.** The reference run's training set holds 176 phosphopeptide PSMs out of
+31,376 - unenriched SEA-AD brain, which yields few confident phosphopeptides. The loss channels were
+fine-tuned on that slice, so the fine-tuned agreement rests on less evidence than the precursor counts
+above suggest. The prediction comparison does not depend on it.
 
 ## Regression
 

@@ -39,6 +39,16 @@ namespace pwiz.CarafeSharp.IO
         /// <summary>
         /// Reads the named columns. A requested column that the file lacks is an error.
         /// </summary>
+        /// <summary>The names of the file's own columns, without reading any of their values.</summary>
+        public static IReadOnlyList<string> ReadColumnNames(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                var reader = RunSync(ParquetReader.CreateAsync(stream));
+                return reader.Schema.GetDataFields().Select(f => f.Name).ToArray();
+            }
+        }
+
         public static ParquetColumns Read(string path, params string[] columnNames)
         {
             var columns = new Dictionary<string, Array>(StringComparer.Ordinal);

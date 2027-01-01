@@ -298,6 +298,7 @@ namespace pwiz.CarafeSharp.Proteome
         public static readonly CarafeArgument ARG_USER_VAR_MODS = Value(@"user-var-mods", @"<mods>");
         public static readonly CarafeArgument ARG_VERBOSE = Value(@"verbose", @"<level>");
         public static readonly CarafeArgument ARG_AI_VERSION = Value(@"ai-version", @"<version>");
+        public static readonly CarafeArgument ARG_RT_BACKEND = Value(@"rt-backend", @"<backend>");
         public static readonly CarafeArgument ARG_PRINT_PTM = Flag(@"print-ptm");
         public static readonly CarafeArgument ARG_NM = Flag(@"nm");
         public static readonly CarafeArgument ARG_CS = Flag(@"cs");
@@ -313,7 +314,7 @@ namespace pwiz.CarafeSharp.Proteome
         private static readonly CarafeArgumentGroup GROUP_COMPATIBILITY = new CarafeArgumentGroup(() => @"Carafe options accepted for compatibility", true,
             ARG_ITOL, ARG_ITOLU, ARG_SG, ARG_NA, ARG_PTM_SITE_PROB, ARG_PTM_SITE_QVALUE, ARG_MIN_MZ, ARG_LF_FORMAT, ARG_RF_RT_WIN,
             ARG_RT_WIN_OFFSET, ARG_DATA_TYPE, ARG_BUILD_KOINA_LIBRARY, ARG_KOINA_URL, ARG_KOINA_MS2_MODEL, ARG_KOINA_RT_MODEL,
-            ARG_NCE_MS, ARG_MODE, ARG_PYTHON, ARG_MOD2MASS, ARG_USER_VAR_MODS, ARG_VERBOSE, ARG_AI_VERSION, ARG_PRINT_PTM, ARG_NM,
+            ARG_NCE_MS, ARG_MODE, ARG_PYTHON, ARG_MOD2MASS, ARG_USER_VAR_MODS, ARG_VERBOSE, ARG_AI_VERSION, ARG_RT_BACKEND, ARG_PRINT_PTM, ARG_NM,
             ARG_CS, ARG_EZ, ARG_SKYLINE, ARG_USE_ALL_PEAKS, ARG_RF, ARG_XIC, ARG_EXPORT_MGF, ARG_Y1, ARG_TORCH_COMPILE)
         {
             Preamble = () => @"Carafe 2.2.0 options these modes do not read. Each is accepted so a Carafe command line " +
@@ -900,6 +901,7 @@ namespace pwiz.CarafeSharp.Proteome
                 NoMasking = Has(ARG_NO_MASKING),
                 Mode = InterpretMode(),
             };
+            WarnRtBackend();
             if (TryGet(ARG_O, out string output))
                 settings.OutputDirectory = output;
             if (TryGet(ARG_FDR, out string fdr))
@@ -1007,6 +1009,7 @@ namespace pwiz.CarafeSharp.Proteome
                 PredictIonMobility = Has(ARG_CCS),
                 Mode = InterpretMode(),
             };
+            WarnRtBackend();
             if (settings.PredictsModloss && !variableModifications.Concat(fixedModifications).Any(m => m.HasNeutralLoss))
             {
                 Warnings.Add(ARG_MODE.ArgumentText + @" " + CarafeMode.phosphorylation + @" without a phospho modification (" +
@@ -1337,6 +1340,23 @@ namespace pwiz.CarafeSharp.Proteome
         /// named <see cref="CarafeMode"/>. Carafe's other modes are refused by name rather than
         /// run as general, which would silently predict a library without the ions asked for.
         /// </summary>
+        /// <summary>
+        /// Carafe 3 chooses its retention-time network with <c>-rt_backend</c>. CarafeSharp has
+        /// <c>alphart</c> as its alphapeptdeep model and nothing for <c>rtfoundation</c>, so a
+        /// command line asking for one it does not have is run with the RT model it was given
+        /// rather than refused - but it says so, because the retention times then come from a
+        /// different network than Carafe's.
+        /// </summary>
+        private void WarnRtBackend()
+        {
+            if (!TryGet(ARG_RT_BACKEND, out string backend) || backend.Length == 0 || backend == @"-")
+                return;
+            if (string.Equals(backend, @"alphart", StringComparison.OrdinalIgnoreCase))
+                return;
+            Warnings.Add(ARG_RT_BACKEND.ArgumentText + @" " + backend + @" has no CarafeSharp equivalent: its retention " +
+                         @"times come from " + ARG_RT_MODEL.ArgumentText + @" instead (chronologer or alphapeptdeep).");
+        }
+
         private CarafeMode InterpretMode()
         {
             if (!TryGet(ARG_MODE, out string mode) || mode.Length == 0 || mode == @"-")

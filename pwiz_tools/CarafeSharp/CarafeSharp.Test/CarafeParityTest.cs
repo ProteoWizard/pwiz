@@ -56,6 +56,20 @@ namespace pwiz.CarafeSharp.Test
         // Measured against Carafe 2.2.0 (torch 2.5.1 on CUDA) from libtorch 2.10.0 on the CPU:
         // MS2 max 2.6e-6, 99.9th percentile 8.9e-7; RT 2.4e-7; iRT 3.5e-5. Limits allow ~5x.
         private const double MS2_MAX_DIFF = 1.5e-5;
+
+        /// <summary>
+        /// What a Carafe 3 run agrees to, which is looser than the pinned Carafe 2.2.0 references.
+        /// Measured on the SEA-AD data, 2026-12-31: its GENERAL-mode run differs by 1.284E-004 and
+        /// its phosphorylation run by 2.388E-004, where the 2.2.0 references meet 1.5E-005. The
+        /// general-mode run is the control, and it says the neutral-loss branch is not the cause:
+        /// the loss columns differ no more than the lossless ones (worst lossless 1.244E-004,
+        /// worst loss 2.388E-004, over eight columns instead of four). CarafeSharp predicts
+        /// through libtorch 2.10 and Carafe through torch 2.5.1, whose CPU kernels round
+        /// differently. These bounds are for a comparison with a Carafe 3 run only; the pinned
+        /// references keep the tight ones.
+        /// </summary>
+        private const double CARAFE3_MS2_MAX_DIFF = 5e-4;
+        private const double CARAFE3_MS2_P999_DIFF = 5e-5;
         private const double MS2_P999_DIFF = 5e-6;
         private const double RT_MAX_DIFF = 2e-6;
         private const double IRT_MAX_DIFF = 5e-4;
@@ -128,17 +142,71 @@ namespace pwiz.CarafeSharp.Test
             GpuParity.SavePending(TestContext);
         }
 
+        /// <summary>The four lossless fragment columns every Carafe run writes.</summary>
+        private static readonly string[] LOSSLESS_COLUMNS =
+            PeptdeepConstants.CHARGED_FRAG_TYPES.Take(PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES).ToArray();
+
+        /// <summary>
+        /// The library a Carafe <c>-mode phosphorylation</c> run predicted, against CarafeSharp
+        /// predicting from that run's own fine-tuned weights: the same model, the same peptide forms
+        /// and the same NCE and instrument, over all eight columns. With the training comparison in
+        /// <see cref="CarafeFineTuneParityTest.TestPhosphoFineTuneMatchesCarafe"/>, this closes the
+        /// loop - the model CarafeSharp trains matches Carafe's, and what it predicts from one does
+        /// too, so the libraries are the same library.
+        /// RT is not compared: the run's model is Carafe's RT foundation network, which CarafeSharp
+        /// has no loader for and no equivalent of.
+        /// </summary>
+        [TestMethod, TestCategory(TestData.FULL_PARITY_CATEGORY)]
+        public void TestPhosphoPredictionMatchesCarafe()
+        {
+            string value = Environment.GetEnvironmentVariable(CarafeFineTuneParityTest.PHOSPHO_REFERENCE_VARIABLE);
+            if (string.IsNullOrEmpty(value))
+            {
+                Assert.Inconclusive(@"Set {0} to a Carafe -mode phosphorylation library folder.",
+                    CarafeFineTuneParityTest.PHOSPHO_REFERENCE_VARIABLE);
+            }
+            var folders = value.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(Path.GetFullPath).ToArray();
+            foreach (string folder in folders)
+                TestData.RequireFiles(folder, MS2_FRAME_FILE, MS2_PREDICTION_FILE, MS2_MODEL_FILE);
+            var device = TestData.ComparisonDevice;
+            TestContext.WriteLine(@"Predicting on {0}", device);
+            GpuParity.DiscardPendingSaves();
+            foreach (string folder in folders)
+            {
+                // The run's own width: a general-mode Carafe 3 run reads here too, as the control
+                // that says whether a difference is the neutral-loss branch or the Carafe version.
+                string predictionPath = Path.Combine(folder, MS2_PREDICTION_FILE);
+                var names = ParquetColumns.ReadColumnNames(predictionPath);
+                var columnNames = names.Contains(PeptdeepConstants.CHARGED_FRAG_TYPES[PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES])
+                    ? PeptdeepConstants.CHARGED_FRAG_TYPES
+                    : LOSSLESS_COLUMNS;
+                TestContext.WriteLine(@"{0}: {1} fragment columns", folder, columnNames.Length);
+                using (var ms2 = Ms2Model.FromPthFile(Path.Combine(folder, MS2_MODEL_FILE), device,
+                           columnNames.Length == PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES))
+                {
+                    var frame = ParquetColumns.Read(Path.Combine(folder, MS2_FRAME_FILE),
+                        @"sequence", @"charge", @"mods", @"mod_sites", @"instrument", @"nce", @"frag_start_idx");
+                    var predicted = ParquetColumns.Read(predictionPath, columnNames);
+                    CompareMs2(@"phospho " + folder, GpuParity.Key(folder, @"ms2-phospho"), ms2, frame, predicted, columnNames,
+                        CARAFE3_MS2_MAX_DIFF, CARAFE3_MS2_P999_DIFF);
+                }
+            }
+            GpuParity.SavePending(TestContext);
+        }
+
         private void CompareFolder(string label, string folder, Ms2Model ms2, RtModel rt, bool compareIrt, GpuPins gpuPins)
         {
             var frame = ParquetColumns.Read(Path.Combine(folder, MS2_FRAME_FILE),
                 @"sequence", @"charge", @"mods", @"mod_sites", @"instrument", @"nce", @"frag_start_idx");
             var predicted = ParquetColumns.Read(Path.Combine(folder, MS2_PREDICTION_FILE),
                 @"b_z1", @"b_z2", @"y_z1", @"y_z2");
-            CompareMs2(label, GpuParity.Key(folder, @"ms2"), ms2, frame, predicted);
+            CompareMs2(label, GpuParity.Key(folder, @"ms2"), ms2, frame, predicted, LOSSLESS_COLUMNS);
             CompareRt(label, GpuParity.Key(folder, @"rt"), rt, Path.Combine(folder, RT_PREDICTION_FILE), compareIrt, gpuPins);
         }
 
-        private void CompareMs2(string label, string key, Ms2Model model, ParquetColumns frame, ParquetColumns predicted)
+        private void CompareMs2(string label, string key, Ms2Model model, ParquetColumns frame, ParquetColumns predicted,
+            string[] columnNames, double maxDiff = MS2_MAX_DIFF, double p999Diff = MS2_P999_DIFF)
         {
             int[] rows = SampleRows(frame.RowCount);
             string[] sequences = frame.Get<string>(@"sequence");
@@ -148,7 +216,7 @@ namespace pwiz.CarafeSharp.Test
             string[] instruments = frame.Get<string>(@"instrument");
             double[] nces = frame.Get<double>(@"nce");
             long[] starts = frame.Get<long>(@"frag_start_idx");
-            var columns = new[] { @"b_z1", @"b_z2", @"y_z1", @"y_z2" }.Select(c => predicted.Get<float>(c)).ToArray();
+            var columns = columnNames.Select(c => predicted.Get<float>(c)).ToArray();
 
             var requests = rows.Select(r => new Ms2Request(
                 new PrecursorForm(PeptideForm.FromAlphabase(sequences[r], mods[r], sites[r]), charges[r]),
@@ -158,16 +226,27 @@ namespace pwiz.CarafeSharp.Test
                 GpuParity.AssertRepeatable(TestContext, label + @" MS2", key, Flatten(ours, columns.Length), Flatten(model.Predict(requests), columns.Length));
 
             var differences = new List<double>();
+            // The worst value of each column on its own, so a comparison that only the neutral-loss
+            // columns fail is told apart from one the whole model fails.
+            var columnMax = new double[columns.Length];
+            // And each kind of precursor on its own: only a phosphopeptide has a neutral loss to
+            // predict, so a loss branch that is wrong shows up in that class alone. The other class
+            // is every precursor without a phospho, Carbamidomethyl ones included - not "unmodified".
+            var byClass = new[] { new ClassDifferences(@"without phospho"), new ClassDifferences(@"with phospho") };
             int cutoffFlips = 0;
             for (int i = 0; i < rows.Length; i++)
             {
                 var prediction = ours[i];
+                var precursorClass = byClass[IsPhospho(mods[rows[i]]) ? 1 : 0];
+                precursorClass.Precursors++;
                 for (int row = 0; row < prediction.RowCount; row++)
                 {
                     for (int col = 0; col < columns.Length; col++)
                     {
                         float theirs = columns[col][starts[rows[i]] + row];
                         float mine = prediction.Get(row, col);
+                        columnMax[col] = Math.Max(columnMax[col], Math.Abs(theirs - mine));
+                        precursorClass.Add(col, columnNames.Length, Math.Abs(theirs - mine));
                         // A value within rounding of the 1e-4 cutoff can land on either side of it.
                         if ((theirs == 0) != (mine == 0) && Math.Max(theirs, mine) < 2 * PeptdeepConstants.MIN_INTENSITY)
                         {
@@ -183,8 +262,12 @@ namespace pwiz.CarafeSharp.Test
             double p999 = differences[(int)(differences.Count * 0.999)];
             TestContext.WriteLine(@"{0} MS2: {1} precursors, {2} fragment values, max |diff| {3:E3}, 99.9th pct {4:E3}, cutoff flips {5}",
                 label, rows.Length, differences.Count, max, p999, cutoffFlips);
-            Assert.IsTrue(max < MS2_MAX_DIFF, label + @" MS2 max |diff| " + max);
-            Assert.IsTrue(p999 < MS2_P999_DIFF, label + @" MS2 99.9th percentile |diff| " + p999);
+            TestContext.WriteLine(@"{0} MS2 by column: {1}", label,
+                string.Join(@", ", columnNames.Select((c, i) => string.Format(@"{0} {1:E3}", c, columnMax[i]))));
+            foreach (var precursorClass in byClass)
+                TestContext.WriteLine(@"{0} MS2 {1}", label, precursorClass);
+            Assert.IsTrue(max < maxDiff, label + @" MS2 max |diff| " + max);
+            Assert.IsTrue(p999 < p999Diff, label + @" MS2 99.9th percentile |diff| " + p999);
             Assert.IsTrue(cutoffFlips <= differences.Count / 10000, label + @" MS2 cutoff flips " + cutoffFlips);
         }
 
@@ -212,6 +295,53 @@ namespace pwiz.CarafeSharp.Test
             GpuParity.AssertBelow(TestContext, label, @"RT", maxRt, RT_MAX_DIFF, gpuPins.Rt, @"rt_norm");
             if (compareIrt)
                 GpuParity.AssertBelow(TestContext, label, @"iRT", maxIrt, IRT_MAX_DIFF, gpuPins.Irt);
+        }
+
+        /// <summary>
+        /// True where the precursor carries a phosphorylation, the only modification of Carafe's
+        /// whose fragments have a neutral loss to predict.
+        /// </summary>
+        private static bool IsPhospho(string mods)
+        {
+            return mods != null && mods.IndexOf(@"Phospho", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>One kind of precursor's worst and typical disagreement, lossless and loss apart.</summary>
+        private sealed class ClassDifferences
+        {
+            private readonly List<double> _lossless = new List<double>();
+            private readonly List<double> _loss = new List<double>();
+
+            public ClassDifferences(string name)
+            {
+                Name = name;
+            }
+
+            public string Name { get; }
+
+            public int Precursors { get; set; }
+
+            public void Add(int column, int columnCount, double difference)
+            {
+                bool loss = columnCount > PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES &&
+                            column >= PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES;
+                (loss ? _loss : _lossless).Add(difference);
+            }
+
+            public override string ToString()
+            {
+                return string.Format(@"{0}: {1} precursors, lossless {2}{3}", Name, Precursors, Describe(_lossless),
+                    _loss.Count == 0 ? string.Empty : @", loss " + Describe(_loss));
+            }
+
+            private static string Describe(IReadOnlyCollection<double> values)
+            {
+                if (values.Count == 0)
+                    return @"none";
+                var sorted = values.OrderBy(v => v).ToArray();
+                double p999 = sorted[Math.Min(sorted.Length - 1, (int)(sorted.Length * 0.999))];
+                return string.Format(@"{0} values, max {1:E3}, 99.9th pct {2:E3}", sorted.Length, sorted[sorted.Length - 1], p999);
+            }
         }
 
         private static int[] SampleRows(int count)

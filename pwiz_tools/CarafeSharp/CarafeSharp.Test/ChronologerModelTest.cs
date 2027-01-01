@@ -165,6 +165,47 @@ namespace pwiz.CarafeSharp.Test
         }
 
         /// <summary>
+        /// Chronologer predicts a phosphopeptide's retention time itself, rather than handing it to
+        /// AlphaPeptDeep. Its encoding gives Phospho on S, T and Y their own tokens, so nothing about a
+        /// phosphorylation-mode library falls back - which matters because a fallback is silent in the
+        /// prediction (it returns a number either way) and only a count in the log tells them apart.
+        /// A phosphorylation shifts the hydrophobic index it predicts, so the modified form does not
+        /// simply repeat the unmodified one's.
+        /// </summary>
+        [TestMethod]
+        public void TestChronologerPredictsPhosphopeptides()
+        {
+            var plain = new PeptideForm(@"ESPDGSKLPR");
+            var forms = new[]
+            {
+                plain,
+                new PeptideForm(@"ESPDGSKLPR", new[] { @"Phospho@S" }, new[] { 2 }),
+                new PeptideForm(@"ESPDGSKLPR", new[] { @"Phospho@S" }, new[] { 6 }),
+                new PeptideForm(@"TVSTHYLPR", new[] { @"Phospho@T" }, new[] { 1 }),
+                new PeptideForm(@"TVSTHYLPR", new[] { @"Phospho@Y" }, new[] { 6 }),
+            };
+            var pretrained = PretrainedModels.Open();
+            using (var predictor = new ChronologerRtPredictor(ChronologerModel.FromFiles(ChronologerFiles.Open(), CPU),
+                       RtModel.FromPretrained(pretrained, CPU)))
+            {
+                double[] predicted = predictor.Predict(forms);
+                Assert.AreEqual(0, predictor.FallbackCount,
+                    @"Chronologer encodes Phospho on S, T and Y, so none may fall back to AlphaPeptDeep");
+                for (int i = 0; i < forms.Length; i++)
+                {
+                    Assert.IsFalse(double.IsNaN(predicted[i]), forms[i] + @" predicted no retention time");
+                    TestContext.WriteLine(@"{0}: hydrophobic index {1:F4}", forms[i], predicted[i]);
+                }
+                // Each phosphorylation moves the prediction, and the two sites of one peptide differ
+                // from each other, so the model reads the site and not just the mass.
+                for (int i = 1; i < forms.Length; i++)
+                    Assert.AreNotEqual(predicted[0], predicted[i], 1e-6, forms[i] + @" predicted the unmodified index");
+                Assert.AreNotEqual(predicted[1], predicted[2], 1e-6, @"Phospho@S2 and Phospho@S6 predicted the same index");
+                Assert.AreNotEqual(predicted[3], predicted[4], 1e-6, @"Phospho@T1 and Phospho@Y6 predicted the same index");
+            }
+        }
+
+        /// <summary>
         /// Fine-tuning Chronologer: rescaled to normalized RT, it fits a target that is not a line of its hydrophobic
         /// index better after training, its BatchNorm statistics do not move, and it saves and reloads as a
         /// Chronologer that predicts normalized RT, which an AlphaPeptDeep model file is not taken for.

@@ -53,15 +53,28 @@ namespace pwiz.CarafeSharp.Training
             PeptdeepConstants.CHARGED_FRAG_TYPES.Take(PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES).ToArray();
 
         /// <summary>
+        /// The columns of a fragment table: the four lossless ions, or all eight where Carafe ran
+        /// in phosphorylation mode and measured the H3PO4 losses too. Reading four from an
+        /// eight-column table would train the loss channels on nothing while Carafe trained them,
+        /// so the width comes from the file.
+        /// </summary>
+        private static string[] FragmentColumns(TsvTable table)
+        {
+            return table.Columns.ContainsKey(PeptdeepConstants.CHARGED_FRAG_TYPES[PeptdeepConstants.NUM_NON_MODLOSS_FRAG_TYPES])
+                ? PeptdeepConstants.CHARGED_FRAG_TYPES
+                : FRAGMENT_COLUMNS;
+        }
+
+        /// <summary>
         /// The MS2 training spectra in <c>psm_pdv.txt</c> order. Carafe passes one collision energy
         /// and instrument for all of them (<c>--nce</c>, <c>--instrument</c>).
         /// </summary>
         public static IReadOnlyList<Ms2TrainingExample> ReadMs2(string directory, double nce, string instrument)
         {
             var psms = ReadTable(Path.Combine(directory, PSM_FILE));
-            double[][] intensities = ReadFragmentTable(Path.Combine(directory, INTENSITY_FILE));
+            double[][] intensities = ReadFragmentTable(Path.Combine(directory, INTENSITY_FILE), out int columns);
             double[][] invalid = File.Exists(Path.Combine(directory, VALID_FILE))
-                ? ReadFragmentTable(Path.Combine(directory, VALID_FILE))
+                ? ReadFragmentTable(Path.Combine(directory, VALID_FILE), out _)
                 : null;
             var examples = new List<Ms2TrainingExample>(psms.Rows.Count);
             foreach (var row in psms.Rows)
@@ -74,7 +87,8 @@ namespace pwiz.CarafeSharp.Training
                 if (stop - start != sequence.Length - 1)
                     throw new InvalidDataException(string.Format(@"{0}: {1} has fragment rows {2}-{3}.", PSM_FILE, sequence, start, stop));
                 examples.Add(new Ms2TrainingExample(new PrecursorForm(peptide, charge), nce, instrument,
-                    Flatten(intensities, start, stop), invalid == null ? new double[(stop - start) * FRAGMENT_COLUMNS.Length] : Flatten(invalid, start, stop)));
+                    Flatten(intensities, start, stop, columns),
+                    invalid == null ? new double[(stop - start) * columns] : Flatten(invalid, start, stop, columns)));
             }
             return examples;
         }
@@ -104,7 +118,10 @@ namespace pwiz.CarafeSharp.Training
                 psms.NewLine = intensities.NewLine = valid.NewLine = "\n";
                 psms.WriteLine(string.Join(TAB, @"psm_id", @"peptide", @"charge", @"mods", @"mod_sites", @"frag_start_idx",
                     @"frag_stop_idx", @"n_valid_fragment_ions", @"n_total_matched_ions"));
-                string header = string.Join(TAB, FRAGMENT_COLUMNS);
+                var fragmentColumns = ms2.Count > 0 && ms2[0].FragmentTypes == PeptdeepConstants.CHARGED_FRAG_TYPES.Length
+                    ? PeptdeepConstants.CHARGED_FRAG_TYPES
+                    : FRAGMENT_COLUMNS;
+                string header = string.Join(TAB, fragmentColumns);
                 intensities.WriteLine(header);
                 valid.WriteLine(header);
                 int row = 0;
@@ -122,7 +139,7 @@ namespace pwiz.CarafeSharp.Training
                         matched.ToString(CultureInfo.InvariantCulture)));
                     for (int r = 0; r < rows; r++)
                     {
-                        var cells = Enumerable.Range(r * FRAGMENT_COLUMNS.Length, FRAGMENT_COLUMNS.Length).ToArray();
+                        var cells = Enumerable.Range(r * fragmentColumns.Length, fragmentColumns.Length).ToArray();
                         intensities.WriteLine(string.Join(TAB, cells.Select(c => example.Intensities[c].ToString(@"R", CultureInfo.InvariantCulture))));
                         valid.WriteLine(string.Join(TAB, cells.Select(c => example.Invalid[c].ToString(CultureInfo.InvariantCulture))));
                     }
@@ -141,11 +158,11 @@ namespace pwiz.CarafeSharp.Training
             }
         }
 
-        private static double[] Flatten(double[][] table, int start, int stop)
+        private static double[] Flatten(double[][] table, int start, int stop, int columns)
         {
-            var values = new double[(stop - start) * FRAGMENT_COLUMNS.Length];
+            var values = new double[(stop - start) * columns];
             for (int row = start; row < stop; row++)
-                Array.Copy(table[row], 0, values, (row - start) * FRAGMENT_COLUMNS.Length, FRAGMENT_COLUMNS.Length);
+                Array.Copy(table[row], 0, values, (row - start) * columns, columns);
             return values;
         }
 
@@ -153,10 +170,12 @@ namespace pwiz.CarafeSharp.Training
         /// A fragment table as rows of b_z1, b_z2, y_z1, y_z2; a missing column reads as 0, as
         /// Carafe fills it.
         /// </summary>
-        private static double[][] ReadFragmentTable(string path)
+        private static double[][] ReadFragmentTable(string path, out int columns)
         {
             var table = ReadTable(path);
-            var indexes = FRAGMENT_COLUMNS.Select(c => table.Columns.TryGetValue(c, out int i) ? i : -1).ToArray();
+            var names = FragmentColumns(table);
+            columns = names.Length;
+            var indexes = names.Select(c => table.Columns.TryGetValue(c, out int i) ? i : -1).ToArray();
             return table.Rows.Select(row => indexes.Select(i => i < 0 || string.IsNullOrEmpty(row[i])
                 ? 0.0
                 : double.Parse(row[i], NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray()).ToArray();

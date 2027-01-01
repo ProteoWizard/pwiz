@@ -62,7 +62,7 @@ namespace pwiz.CarafeSharp.Test
             @"entrapment_ratio entrapment_in_targets entrapment_seed decoy_seed reconcile_manifest predicted_library " +
             @"build_koina_library koina_url koina_ms2_model koina_rt_model nce_ms n_ion_min " +
             @"c_ion_min nce ms_instrument device se mode tf seed python mod2mass user_var_mods " +
-            @"model_dir ms2_model verbose ai_version pretrained model model_info activation analyzer rt_model rt_align " +
+            @"model_dir ms2_model verbose ai_version rt_backend pretrained model model_info activation analyzer rt_model rt_align " +
             @"rt_select rt_reference library_contract " +
             @"printPTM nm cs ez skyline valid use_all_peaks I2L clip_n_m rf xic export_mgf " +
             @"no_masking no_similarity_gate swap_decoys ignore_pairing_errors entrapment no_decoys mz_filter " +
