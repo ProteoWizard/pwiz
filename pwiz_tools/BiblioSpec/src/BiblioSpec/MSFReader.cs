@@ -35,6 +35,9 @@ namespace Pwiz.Tools.BiblioSpec;
 /// </remarks>
 public sealed class MSFReader : BuildParser
 {
+    // The file is read twice before spectra are added: its spectra, then its PSMs
+    private const int ReadSteps = 2;
+
     private readonly string _msfName;
     private readonly bool _filtered;
     private SqliteConnection? _db;
@@ -164,6 +167,7 @@ public sealed class MSFReader : BuildParser
         CollectPsms();
 
         // cpp parity: MSFReader.cpp:119 — add psms by filename.
+        InitSpecFileProgress(_fileMap.Values.Sum(scoreMap => scoreMap.Count));
         foreach (var (filename, scoreMap) in _fileMap)
         {
             foreach (var (scoreType, psms) in scoreMap)
@@ -254,7 +258,8 @@ public sealed class MSFReader : BuildParser
     /// <summary>cpp parity: MSFReader.cpp:150.</summary>
     private void CollectSpectra()
     {
-        int specCount;
+        int specCount; // spectra with PSMs
+        int rowCount; // spectra the query returns
         string sql;
         var hasCompensationVoltage = false;
 
@@ -275,6 +280,7 @@ public sealed class MSFReader : BuildParser
 
             specCount = GetRowCount(
                 "MSnSpectrumInfo WHERE SpectrumID IN (SELECT DISTINCT MSnSpectrumInfoSpectrumID FROM TargetPsmsMSnSpectrumInfo)");
+            rowCount = GetRowCount("MSnSpectrumInfo");
             // hasCompensationVoltage stays false here, matching cpp MSFReader.cpp:161 (the
             // cpp branch ignores the column-existence check inside the v3.1+ branch).
             sql =
@@ -288,6 +294,7 @@ public sealed class MSFReader : BuildParser
         {
             specCount = GetRowCount(
                 "MSnSpectrumInfo WHERE SpectrumID IN (SELECT DISTINCT MSnSpectrumInfoSpectrumID FROM TargetPsmsMSnSpectrumInfo)");
+            rowCount = GetRowCount("MSnSpectrumInfo");
             hasCompensationVoltage = ColumnExists(_db!, "MSnSpectrumInfo", "CompVoltageV");
             sql =
                 "SELECT SpectrumID, MSnSpectrumInfo.RetentionTime, Mass, Charge, Spectrum, MSnSpectrumInfo.WorkflowID"
@@ -300,6 +307,7 @@ public sealed class MSFReader : BuildParser
         {
             specCount = GetRowCount(
                 "SpectrumHeaders WHERE SpectrumID IN (SELECT DISTINCT SpectrumID FROM Peptides)");
+            rowCount = specCount;
             sql =
                 "SELECT SpectrumID, RetentionTime, Mass, Charge, Spectrum, 0 "
                 + "FROM SpectrumHeaders "
@@ -308,6 +316,7 @@ public sealed class MSFReader : BuildParser
         }
 
         Verbosity.Status($"Parsing {specCount.ToString(CultureInfo.InvariantCulture)} spectra.");
+        var progress = StartReadProgress(rowCount, ReadSteps);
 
         using var cmd = _db!.CreateCommand();
         cmd.CommandText = sql;
@@ -349,7 +358,9 @@ public sealed class MSFReader : BuildParser
             }
 
             _spectra[specIdStr] = sd;
+            progress?.Increment();
         }
+        FinishReadProgress();
 
         Verbosity.Debug($"Map has {_spectra.Count.ToString(CultureInfo.InvariantCulture)} spectra");
     }
@@ -466,6 +477,7 @@ public sealed class MSFReader : BuildParser
                      out var pepConfidence, out var protConfidence);
 
         Verbosity.Status($"Parsing {resultCount.ToString(CultureInfo.InvariantCulture)} PSMs.");
+        var progress = StartReadProgress(resultCount, ReadSteps);
 
         InitFileNameMap();
         // cpp parity: MSFReader.cpp:331 — `!versionLess(2, 2) || filtered_` chooses the
@@ -585,7 +597,9 @@ public sealed class MSFReader : BuildParser
                 scoreMap[scoreType] = bucket;
             }
             bucket.Add(psm);
+            progress?.Increment();
         }
+        FinishReadProgress();
     }
 
     // --- experiment-wide statistics ------------------------------------------------------

@@ -186,10 +186,8 @@ public sealed class MzTabReader : BuildParser
 
         Verbosity.Debug("Collecting PSMs");
 
-        // cpp parity: mzTabReader.cpp:110 — count lines for the progress indicator before
-        // walking the file a second time.
         var lines = File.ReadAllLines(_filename);
-        var progress = new ProgressIndicator(lines.Length + 1);
+        var progress = StartReadProgress(lines.Length);
 
         _fileMap.Clear();
         _runs.Clear();
@@ -200,8 +198,9 @@ public sealed class MzTabReader : BuildParser
         {
             _lineNum++;
             ParseLine(line);
-            progress.Increment();
+            progress?.Increment();
         }
+        FinishReadProgress();
 
         return true;
     }

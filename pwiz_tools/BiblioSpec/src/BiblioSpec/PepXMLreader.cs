@@ -116,6 +116,9 @@ public class PepXMLreader : BuildParser
     // cpp's SAXHandler hides this behind getAttrValue helpers; we keep the reader in a field and
     // expose equivalent helpers below.
     private XmlReader? _reader;
+    private FileStream? _inputStream; // what _reader reads, for its position
+    private bool _isProgressInBytes; // rather than in files
+    private int _lastInputPosition; // in bytes / 1000, at the last run
 
     /// <summary>
     /// Returns true if <paramref name="path"/> is a TPP pepXML file
@@ -229,6 +232,7 @@ public class PepXMLreader : BuildParser
             // pwiz_tools/Skyline/FileUI/PeptideSearch/BuildLibraryGridView.cs:185) never goes
             // true, so the wizard's WaitForConditionUI times out (observed in
             // TestSrmTutorialLegacy with interact_hDP_P0-9.pep.xml).
+            _inputStream = fs;
             parseStream = WrapStreamWithMissingXsiDecl(fs);
             reader = XmlReader.Create(parseStream, settings);
             _reader = reader;
@@ -385,13 +389,8 @@ public class PepXMLreader : BuildParser
             if (analysis.StartsWith("interprophet", StringComparison.Ordinal))
             {
                 _analysisType = Analysis.InterProphet;
-                // cpp parity: PepXMLreader.cpp:136 — initialise byte-based progress, in bytes / 1000.
-                try
-                {
-                    var size = new FileInfo(GetFileName()).Length;
-                    InitSpecFileProgress((int)(size / 1000));
-                }
-                catch (IOException) { /* progress is best-effort */ }
+                // cpp parity: PepXMLreader.cpp:136 — initialise byte-based progress.
+                InitByteProgress();
             }
             _state = ParserState.AnalysisSummary;
         }
@@ -407,6 +406,10 @@ public class PepXMLreader : BuildParser
         }
         else if (IsElement("msms_run_summary", name))
         {
+            // Without a list of several input files, this may still be the first of many runs.
+            if (_numFiles <= 1 && !_isProgressInBytes)
+                InitByteProgress();
+
             _fileroot = GetRequiredAttrValue("base_name");
             Verbosity.Comment(VerbosityLevel.Debug, $"PepXML base_name is {_fileroot}");
 
@@ -482,7 +485,7 @@ public class PepXMLreader : BuildParser
         {
             _state = ParserState.Root;
             // cpp parity: PepXMLreader.cpp:457 — now we know the number of files.
-            if (_numFiles > 1)
+            if (_numFiles > 1 && !_isProgressInBytes)
                 InitSpecFileProgress(_numFiles);
         }
         else if (IsElement("msms_run_summary", name))
@@ -868,6 +871,15 @@ public class PepXMLreader : BuildParser
         }
     }
 
+    // Count progress by the position in the pep.xml, in bytes / 1000, rather than by runs.
+    private void InitByteProgress()
+    {
+        if (_inputStream == null)
+            return;
+        InitSpecFileProgress((int)(_inputStream.Length / 1000));
+        _isProgressInBytes = true;
+    }
+
     // cpp parity: PepXMLreader.cpp:462 — msms_run_summary end (flush PSMs).
     private void HandleRunSummaryEnd()
     {
@@ -885,8 +897,14 @@ public class PepXMLreader : BuildParser
             FindScanIndexFromName(_precursorMap);
         }
 
-        // cpp parity: PepXMLreader.cpp:479 — InterProphet byte-based progress.
-        // (getCurrentByteIndex not available with XmlReader; we leave this as a no-op stub.)
+        // cpp parity: PepXMLreader.cpp:479 — where the file does not say how many runs it has,
+        // progress is the position in the pep.xml, in bytes / 1000.
+        if (_isProgressInBytes && _inputStream != null)
+        {
+            var position = (int)(_inputStream.Position / 1000);
+            SetNextProgressSize(position - _lastInputPosition);
+            _lastInputPosition = position;
+        }
 
         // cpp parity: PepXMLreader.cpp:487-501 — when the spectrum file is .mzXML AND the
         // PSM lookup key is scan-number or index, cpp sorts psms_ by that key before

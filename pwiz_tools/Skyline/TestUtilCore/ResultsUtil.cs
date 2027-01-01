@@ -344,9 +344,11 @@ namespace pwiz.SkylineTestUtil
 
         /// <summary>
         /// What the document itself has to say about the progress status above. A non-complete
-        /// status on a document that IS loaded is a stale status left by a superseded document,
-        /// which is a different defect from a load that genuinely did not finish - and the
-        /// status alone tells the two apart not at all. This is what turns an intermittent
+        /// status on a document that IS loaded is stale - left by a superseded document, or
+        /// posted by a loader after its work was already committed - which is a different defect
+        /// from a load that genuinely did not finish, and the status alone tells the two apart
+        /// not at all. The status's id matches its progress lines in the loader trace, which
+        /// name the loader that posted it. This is what turns an intermittent
         /// "Loader cancelled" into something diagnosable from a nightly log.
         /// </summary>
         public string DescribeLoadState(IProgressStatus progress)
@@ -354,7 +356,8 @@ namespace pwiz.SkylineTestUtil
             var lines = new List<string>();
             if (progress != null)
             {
-                lines.Add(string.Format("Progress: {0} at {1}%", progress.State, progress.PercentComplete));
+                lines.Add(string.Format("Progress: {0} at {1}% (id={2} in the loader trace below)",
+                    progress.State, progress.PercentComplete, BackgroundLoader.GetTraceId(progress)));
                 if (!string.IsNullOrEmpty(progress.Message))
                     lines.Add("Message: " + progress.Message);
                 if (!string.IsNullOrEmpty(progress.WarningMessage))
@@ -370,7 +373,8 @@ namespace pwiz.SkylineTestUtil
             }
             else if (document.IsLoaded)
             {
-                lines.Add("Document IS loaded - the status above is stale, from a superseded document");
+                lines.Add("Document IS loaded - the status above is stale: posted for a superseded document, " +
+                          "or posted after the work it describes; its progress lines in the trace name the loader");
             }
             else
             {

@@ -122,6 +122,7 @@ public sealed class TandemNativeParser : BuildParser
         Parse();
 
         // cpp parity: TandemNativeParser.cpp:131 — flush by spectrum filename.
+        InitSpecFileProgress(_fileMap.Count);
         foreach (var kvp in _fileMap)
         {
             Psms.Clear();

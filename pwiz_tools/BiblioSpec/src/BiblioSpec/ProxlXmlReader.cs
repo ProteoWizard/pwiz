@@ -492,6 +492,7 @@ public sealed class ProxlXmlReader : BuildParser
                     // cpp parity: ProxlXmlReader.cpp:238 — convert collected matches into PSMs,
                     // then BuildTables once per spec-file group.
                     CalcPsms();
+                    InitSpecFileProgress(_fileToPsms.Count);
                     foreach (var kvp in _fileToPsms)
                     {
                         Psms.Clear();
