@@ -505,7 +505,7 @@ public sealed class MzmlReader
         {
             if (r.LocalName == "spectrum" && r.NodeType == XmlNodeType.Element)
             {
-                var spec = ReadSpectrum(r);
+                var spec = ReadSpectrumDeferringErrors(r);
                 list.Spectra.Add(spec);
             }
             else r.Read();
@@ -535,10 +535,21 @@ public sealed class MzmlReader
     /// </remarks>
     internal Spectrum ReadOneSpectrum(XmlReader r, bool getBinaryData)
     {
-        return ReadSpectrum(r, advancePastEnd: false, skipBinaryData: !getBinaryData);
+        return ReadSpectrum(r, advancePastEnd: false, skipBinaryData: !getBinaryData, binaryDataErrors: null);
     }
 
-    private Spectrum ReadSpectrum(XmlReader r) => ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false);
+    /// <summary>Reads a spectrum while the file is being opened. An array that cannot be decoded
+    /// is recorded on the spectrum, to be thrown when that data is asked for, rather than
+    /// stopping the rest of the file from being read.</summary>
+    private Spectrum ReadSpectrumDeferringErrors(XmlReader r)
+    {
+        var errors = new List<Exception>();
+        var spectrum = ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false, errors);
+        spectrum.BinaryDataError = errors.FirstOrDefault();
+        if (spectrum.BinaryDataError is not null)
+            ClearData(spectrum.BinaryDataArrays, spectrum.IntegerDataArrays);
+        return spectrum;
+    }
 
     /// <summary>Parses one <c>&lt;spectrum&gt;</c> element. When
     /// <paramref name="advancePastEnd"/> is true (the eager <see cref="ReadSpectrumList"/>
@@ -550,8 +561,10 @@ public sealed class MzmlReader
     /// When <paramref name="skipBinaryData"/> is true the base64 / HDF5 payloads are skipped
     /// while the binary-array cv params (precision, compression, array kind) are still
     /// recorded. Matches the cpp <c>SpectrumList::spectrum(i, false)</c> contract: all the
-    /// metadata, no peak values.</summary>
-    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd, bool skipBinaryData)
+    /// metadata, no peak values.
+    /// An array that cannot be decoded throws, unless <paramref name="binaryDataErrors"/> is
+    /// given to collect the exception, which leaves that array empty.</summary>
+    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd, bool skipBinaryData, List<Exception>? binaryDataErrors)
     {
         var spec = new Spectrum
         {
@@ -582,7 +595,7 @@ public sealed class MzmlReader
             {
                 case "scanList":           ReadScanList(r, spec.ScanList); break;
                 case "precursorList":      ReadPrecursorList(r, spec); break;
-                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec, skipBinaryData); break;
+                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec, skipBinaryData, binaryDataErrors); break;
                 default:                   MzmlXml.SkipElement(r); break;
             }
             _ = pendingArrayConfig;
@@ -711,23 +724,43 @@ public sealed class MzmlReader
         r.Read();
     }
 
-    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData) =>
-        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, skipBinaryData);
+    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData, List<Exception>? binaryDataErrors) =>
+        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, spec.DefaultArrayLength, skipBinaryData, binaryDataErrors);
 
-    private void ReadBinaryDataArrayList(XmlReader r, Chromatogram chrom) =>
-        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, skipBinaryData: false);
+    /// <summary>Chromatograms are parsed while the file is opened, so an array that cannot be
+    /// decoded is recorded on its chromatogram, to be thrown when that data is asked for,
+    /// rather than stopping the rest of the file from being read.</summary>
+    private void ReadBinaryDataArrayList(XmlReader r, Chromatogram chrom)
+    {
+        var errors = new List<Exception>();
+        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, chrom.DefaultArrayLength,
+            skipBinaryData: false, errors);
+        chrom.BinaryDataError = errors.FirstOrDefault();
+        if (chrom.BinaryDataError is not null)
+            ClearData(chrom.BinaryDataArrays, chrom.IntegerDataArrays);
+    }
+
+    /// <summary>Empties every array of an item with a damaged one, so that its metadata comes
+    /// with no data, as from a reader that skips the data, and not with only some of it.</summary>
+    private static void ClearData(List<BinaryDataArray> doubleArrays, List<IntegerDataArray> integerArrays)
+    {
+        foreach (var array in doubleArrays) array.Data.Clear();
+        foreach (var array in integerArrays) array.Data.Clear();
+    }
 
     private void ReadBinaryDataArrayListImpl(XmlReader r,
         List<BinaryDataArray> doubleArrays,
         List<IntegerDataArray> integerArrays,
-        bool skipBinaryData)
+        int defaultArrayLength,
+        bool skipBinaryData,
+        List<Exception>? binaryDataErrors)
     {
         if (!MzmlXml.MoveToFirstChildElement(r)) { r.Read(); return; }
         while (r.NodeType != XmlNodeType.EndElement)
         {
             if (r.LocalName == "binaryDataArray" && r.NodeType == XmlNodeType.Element)
             {
-                ReadBinaryDataArray(r, doubleArrays, integerArrays, skipBinaryData);
+                ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData, binaryDataErrors);
             }
             else r.Read();
         }
@@ -737,14 +770,16 @@ public sealed class MzmlReader
     private void ReadBinaryDataArray(XmlReader r,
         List<BinaryDataArray> doubleArrays,
         List<IntegerDataArray> integerArrays,
-        bool skipBinaryData)
+        int defaultArrayLength,
+        bool skipBinaryData,
+        List<Exception>? binaryDataErrors)
     {
         // The base64 text is read into a pooled buffer rather than a string (see
         // MzmlXml.ReadElementChars) and handed back here whichever way the read ends.
         char[]? base64 = null;
         try
         {
-            ReadBinaryDataArray(r, doubleArrays, integerArrays, skipBinaryData, ref base64);
+            ReadBinaryDataArray(r, doubleArrays, integerArrays, defaultArrayLength, skipBinaryData, binaryDataErrors, ref base64);
         }
         finally
         {
@@ -756,7 +791,9 @@ public sealed class MzmlReader
     private void ReadBinaryDataArray(XmlReader r,
         List<BinaryDataArray> doubleArrays,
         List<IntegerDataArray> integerArrays,
+        int defaultArrayLength,
         bool skipBinaryData,
+        List<Exception>? binaryDataErrors,
         ref char[]? base64)
     {
         // Parse cvParams first (keep them on a temp ParamContainer) so we can decide int vs double.
@@ -774,6 +811,9 @@ public sealed class MzmlReader
         if (int.TryParse(r.GetAttribute("encodedLength"), NumberStyles.Integer,
                          CultureInfo.InvariantCulture, out int parsedEncLen))
             encodedLengthAttr = parsedEncLen;
+
+        // An array states its own length only when it may differ from the default.
+        string? arrayLengthAttr = r.GetAttribute("arrayLength");
 
         if (MzmlXml.MoveToFirstChildElement(r))
         {
@@ -877,7 +917,18 @@ public sealed class MzmlReader
             var arr = new IntegerDataArray { DataProcessing = dp };
             CopyParams(tempParams, arr);
             if (!skipBinaryData && base64 is not null && base64Length > 0)
-                arr.Data.AddRange(new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length)));
+            {
+                try
+                {
+                    long[] decoded = new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length));
+                    CheckArrayLength(decoded.Length, arrayLengthAttr, defaultArrayLength);
+                    arr.Data.AddRange(decoded);
+                }
+                catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
+                {
+                    binaryDataErrors.Add(ex);
+                }
+            }
             integerArrays.Add(arr);
         }
         else
@@ -886,12 +937,34 @@ public sealed class MzmlReader
             CopyParams(tempParams, arr);
             if (!skipBinaryData && base64 is not null && base64Length > 0)
             {
-                var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
-                arr.Data.Attach(decoded, decoded.Length);
+                try
+                {
+                    var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
+                    CheckArrayLength(decoded.Length, arrayLengthAttr, defaultArrayLength);
+                    arr.Data.Attach(decoded, decoded.Length);
+                }
+                catch (Exception ex) when (binaryDataErrors is not null && ex is (InvalidDataException or FormatException))
+                {
+                    binaryDataErrors.Add(ex);
+                }
             }
             doubleArrays.Add(arr);
         }
         r.Read();
+    }
+
+    /// <summary>Refuses an array that did not decode to the length the file states. This is the
+    /// only sign of a payload that was cut short: decompression returns the values before the
+    /// break without an error. <paramref name="arrayLengthAttr"/> is the array's own length, or
+    /// null when it has the default one.</summary>
+    private static void CheckArrayLength(int decodedLength, string? arrayLengthAttr, int defaultArrayLength)
+    {
+        int statedLength = defaultArrayLength;
+        if (arrayLengthAttr is not null &&
+            !int.TryParse(arrayLengthAttr, NumberStyles.Integer, CultureInfo.InvariantCulture, out statedLength))
+            throw new InvalidDataException($"Cannot read the binary data array length \"{arrayLengthAttr}\".");
+        if (decodedLength != statedLength)
+            throw new InvalidDataException($"Expected a binary data array of {statedLength} values, but it decoded to {decodedLength}.");
     }
 
     private static void CopyParams(ParamContainer src, ParamContainer dst)

@@ -51,11 +51,25 @@ internal static class ZstdCodec
     /// For those <see cref="Decompressor.GetDecompressedSize(ReadOnlySpan{byte})"/> returns an
     /// upper bound rather than the size, so the output is trimmed to what was written. (cpp
     /// rejects such frames.)
+    /// <para>Damaged data is reported as an <see cref="InvalidDataException"/>, like every other
+    /// codec's, rather than as the library's own exception type, which readers do not know.</para>
     /// </remarks>
     public static byte[] Decompress(ReadOnlySpan<byte> compressed)
     {
         if (compressed.IsEmpty)
             return Array.Empty<byte>();
+        try
+        {
+            return DecompressFrames(compressed);
+        }
+        catch (ZstdException ex)
+        {
+            throw new InvalidDataException("A zstd-compressed binary data array is damaged and cannot be decompressed.", ex);
+        }
+    }
+
+    private static byte[] DecompressFrames(ReadOnlySpan<byte> compressed)
+    {
         ulong bound = Decompressor.GetDecompressedSize(compressed);
         if (bound > (ulong)Array.MaxLength)
             throw new InvalidDataException($"Zstd data decompresses to as many as {bound} bytes, more than an array can hold.");

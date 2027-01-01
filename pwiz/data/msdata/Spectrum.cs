@@ -82,6 +82,10 @@ public sealed class Spectrum : SpectrumIdentity
     /// <summary>Binary arrays of int64 values (non-mzML-required extensions).</summary>
     public List<IntegerDataArray> IntegerDataArrays { get; } = new();
 
+    /// <summary>Why the binary data could not be read, or null. An array that could not be read
+    /// is left empty, and <see cref="SpectrumListSimple"/> throws this when asked for the data.</summary>
+    internal Exception? BinaryDataError { get; set; }
+
     /// <summary>True iff all fields (identity, params, arrays) are empty.</summary>
     public bool IsEmpty =>
         Index == SpectrumConstants.IdentityIndexNone
@@ -136,6 +140,7 @@ public sealed class Spectrum : SpectrumIdentity
             DataProcessing = DataProcessing,
             SourceFile = SourceFile,
             ScanList = CopyOf(ScanList),
+            BinaryDataError = BinaryDataError,
         };
         CopyParams(Params, copy.Params);
         copy.Precursors.AddRange(Precursors.Select(CopyOf));
@@ -340,6 +345,10 @@ public sealed class Chromatogram : ChromatogramIdentity
 
     /// <summary>Product ion (Q3 settings).</summary>
     public Product Product { get; set; } = new();
+
+    /// <summary>Why the binary data could not be read, or null. An array that could not be read
+    /// is left empty, and <see cref="ChromatogramListSimple"/> throws this when asked for the data.</summary>
+    internal Exception? BinaryDataError { get; set; }
 
     /// <summary>Binary arrays (time, intensity).</summary>
     public List<BinaryDataArray> BinaryDataArrays { get; } = new();

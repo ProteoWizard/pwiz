@@ -6,6 +6,7 @@ using Pwiz.Data.MsData.Mzml;
 using Pwiz.Data.MsData.Processing;
 using Pwiz.Data.MsData.Samples;
 using Pwiz.Data.MsData.Sources;
+using Pwiz.Data.MsData.Readers;
 using Pwiz.Data.MsData.Spectra;
 
 namespace Pwiz.Data.MsData.Tests.Mzml;
@@ -192,6 +193,127 @@ public class MzmlRoundTripTests
         var combinedMz = new MzmlReader().Read(combinedXml).Run.SpectrumList!.GetSpectrum(0).GetMZArray()!;
         Assert.AreEqual(4, combinedMz.Data.Count);
         Assert.IsTrue(combinedMz.HasCVParam(CVID.MS_MS_Numpress_linear_prediction_compression_followed_by_zlib_compression));
+    }
+
+    /// <summary>
+    /// An array that does not decode to its stated length is refused, for spectra and
+    /// chromatograms, floating point and integer, and damaged zlib data is always reported as an
+    /// InvalidDataException.
+    /// </summary>
+    [TestMethod]
+    public void Read_ArrayOfWrongLengthOrDamagedZlibThrows()
+    {
+        var msd = BuildSynthetic();
+        var charges = new IntegerDataArray();
+        charges.Params.Set(CVID.MS_charge_array);
+        charges.Data.AddRange(new long[] { 1, 2, 3 }); // States its own length, unlike m/z
+        var spectra = ((SpectrumListSimple)msd.Run.SpectrumList!).Spectra;
+        spectra[0].IntegerDataArrays.Add(charges);
+        var intactSpectrum = new Spectrum { Index = 1, Id = "scan=2", DefaultArrayLength = 1 };
+        intactSpectrum.SetMZIntensityArrays(new[] { 500.0 }, new[] { 10.0 }, CVID.MS_number_of_detector_counts);
+        spectra.Add(intactSpectrum);
+        var chromatogram = new Chromatogram { Index = 0, Id = "TIC", DefaultArrayLength = 2 };
+        var times = new BinaryDataArray();
+        times.Params.Set(CVID.MS_time_array);
+        times.Data.AddRange(new[] { 1.0, 2.0 });
+        chromatogram.BinaryDataArrays.Add(times);
+        var chromatograms = new ChromatogramListSimple();
+        chromatograms.Chromatograms.Add(chromatogram);
+        var intact = new Chromatogram { Index = 1, Id = "SIC", DefaultArrayLength = 1 };
+        var intactTimes = new BinaryDataArray();
+        intactTimes.Params.Set(CVID.MS_time_array);
+        intactTimes.Data.Add(7.0);
+        intact.BinaryDataArrays.Add(intactTimes);
+        chromatograms.Chromatograms.Add(intact);
+        msd.Run.ChromatogramList = chromatograms;
+
+        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib, BinaryCompression.Zstd })
+        {
+            string xml = new MzmlWriter(new BinaryEncoderConfig { Compression = compression }).Write(msd);
+            var read = new MzmlReader().Read(xml);
+            Assert.AreEqual(3, read.Run.SpectrumList!.GetSpectrum(0).IntegerDataArrays[0].Data.Count);
+
+            foreach (var (stated, wrong) in new[]
+                     {
+                         ("defaultArrayLength=\"4\"", "defaultArrayLength=\"5\""), // Spectrum
+                         (" arrayLength=\"3\"", " arrayLength=\"4\""),             // Integer array
+                         (" arrayLength=\"3\"", " arrayLength=\"x\""),             // Not a number
+                         (" arrayLength=\"3\"", " arrayLength=\"99999999999\""),   // Too large
+                     })
+            {
+                StringAssert.Contains(xml, stated, StringComparison.Ordinal);
+                // Without an index every spectrum is parsed while the file is opened, so a damaged
+                // one must wait to be asked for, as it does in a file with an index.
+                string what = $"{compression}: {wrong}";
+                var damagedList = new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)).Run.SpectrumList!;
+                var metadata = damagedList.GetSpectrum(0);
+                Assert.AreEqual(spectra[0].Id, metadata.Id, what);
+                Assert.IsTrue(metadata.BinaryDataArrays.All(a => a.Data.Count == 0), what); // Not only some of the arrays
+                Assert.ThrowsException<InvalidDataException>(() => damagedList.GetSpectrum(0, getBinaryData: true), what);
+                Assert.AreEqual(500.0, damagedList.GetSpectrum(1, getBinaryData: true).GetMZArray()!.Data[0], what);
+            }
+
+            // With an index, a spectrum's metadata is read without looking at its array lengths.
+            WithMzmlFile(xml.Replace(" arrayLength=\"3\"", " arrayLength=\"x\"", StringComparison.Ordinal), msdIndexed =>
+            {
+                var indexedList = msdIndexed.Run.SpectrumList!;
+                Assert.IsInstanceOfType<SpectrumList_Mzml>(indexedList);
+                Assert.AreEqual(spectra[0].Id, indexedList.GetSpectrum(0).Id);
+                Assert.ThrowsException<InvalidDataException>(() => indexedList.GetSpectrum(0, getBinaryData: true));
+            });
+
+            const string ticLength = "id=\"TIC\" defaultArrayLength=\"2\"";
+            StringAssert.Contains(xml, ticLength, StringComparison.Ordinal);
+            AssertOnlyTheDamagedChromatogramThrows(
+                xml.Replace(ticLength, "id=\"TIC\" defaultArrayLength=\"3\"", StringComparison.Ordinal), $"{compression}: wrong length");
+
+            // Cut the payload short. Spaces, which base64 ignores, keep the index offsets right.
+            int open = xml.IndexOf("<binary>", xml.IndexOf(ticLength, StringComparison.Ordinal), StringComparison.Ordinal) + "<binary>".Length;
+            int close = xml.IndexOf("</binary>", open, StringComparison.Ordinal);
+            byte[] ticPayload = Convert.FromBase64String(xml.Substring(open, close - open));
+            string cut = Convert.ToBase64String(ticPayload, 0, ticPayload.Length / 2).PadRight(close - open);
+            AssertOnlyTheDamagedChromatogramThrows(
+                string.Concat(xml.AsSpan(0, open), cut, xml.AsSpan(close)), $"{compression}: cut short");
+        }
+
+        // 78 BB asks for a preset dictionary, which ZLibStream reports as an IOException.
+        var encoder = new BinaryDataEncoder(new BinaryEncoderConfig { Compression = BinaryCompression.Zlib });
+        byte[] payload = Convert.FromBase64String(encoder.Encode(new[] { 1.0, 2.0, 3.0 }));
+        payload[1] = 0xBB;
+        string damaged = Convert.ToBase64String(payload);
+        Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged));
+        Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(damaged.AsSpan()));
+    }
+
+    /// <summary>
+    /// Chromatograms are parsed while the file is opened, so a damaged one must not stop the
+    /// rest of the file from being read. It throws only when its data is asked for.
+    /// </summary>
+    private static void AssertOnlyTheDamagedChromatogramThrows(string xml, string what) =>
+        WithMzmlFile(xml, msd =>
+        {
+            Assert.AreEqual(4, msd.Run.SpectrumList!.GetSpectrum(0, getBinaryData: true).BinaryDataArrays[0].Data.Count, what);
+            var list = msd.Run.ChromatogramList!;
+            Assert.AreEqual(2, list.Count, what);
+            Assert.AreEqual("TIC", list.GetChromatogram(0).Id, what);
+            Assert.ThrowsException<InvalidDataException>(() => list.GetChromatogram(0, getBinaryData: true), what);
+            Assert.AreEqual(7.0, list.GetChromatogram(1, getBinaryData: true).BinaryDataArrays[0].Data[0], what);
+        });
+
+    private static void WithMzmlFile(string xml, Action<MSData> check)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"pwiz-damaged-{Guid.NewGuid():N}.mzML");
+        try
+        {
+            File.WriteAllText(path, xml);
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            check(msd);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [TestMethod]

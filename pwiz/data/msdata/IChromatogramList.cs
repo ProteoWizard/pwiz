@@ -116,7 +116,13 @@ public sealed class ChromatogramListSimple : ChromatogramListBase
     public override ChromatogramIdentity ChromatogramIdentity(int index) => Chromatograms[index];
 
     /// <inheritdoc/>
-    public override Chromatogram GetChromatogram(int index, bool getBinaryData = false) => Chromatograms[index];
+    public override Chromatogram GetChromatogram(int index, bool getBinaryData = false)
+    {
+        var chromatogram = Chromatograms[index];
+        if (getBinaryData && chromatogram.BinaryDataError is { } error)
+            throw new InvalidDataException($"Cannot read the data of chromatogram \"{chromatogram.Id}\": {error.Message}", error);
+        return chromatogram;
+    }
 
     /// <inheritdoc/>
     public override DataProcessing? DataProcessing => Dp;
