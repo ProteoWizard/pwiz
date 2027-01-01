@@ -22,6 +22,7 @@
  */
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -1110,8 +1111,36 @@ namespace pwiz.BiblioSpec.IO
                     throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
                         @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
                 }
-                return output.ToArray();
+                byte[] bytes = output.ToArray();
+                // ZLibStream checks the checksum a stream ends with, but accepts a stream that ends before it.
+                if (blob.Length < sizeof(uint) ||
+                    BinaryPrimitives.ReadUInt32BigEndian(new ReadOnlySpan<byte>(blob, blob.Length - sizeof(uint), sizeof(uint))) != Adler32(bytes))
+                {
+                    throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                        @"A peak blob of {0} bytes does not end with the checksum of its data", blob.Length));
+                }
+                return bytes;
             }
+        }
+
+        /// <summary>The checksum at the end of a zlib stream (RFC 1950) of <paramref name="bytes"/>.</summary>
+        private static uint Adler32(byte[] bytes)
+        {
+            const uint modulus = 65521;
+            const int maxRun = 5552; // the most bytes that can be added before the sums overflow
+            uint a = 1, b = 0;
+            for (int i = 0; i < bytes.Length;)
+            {
+                int end = Math.Min(bytes.Length, i + maxRun);
+                for (; i < end; i++)
+                {
+                    a += bytes[i];
+                    b += a;
+                }
+                a %= modulus;
+                b %= modulus;
+            }
+            return (b << 16) | a;
         }
 
         private void EnsurePrepared()

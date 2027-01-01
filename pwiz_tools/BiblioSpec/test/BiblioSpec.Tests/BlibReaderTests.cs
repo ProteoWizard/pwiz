@@ -334,17 +334,37 @@ public class BlibReaderTests
     /// <summary>
     /// A peak blob that is neither raw nor zlib data is refused as library data, whichever way
     /// the decompressor rejects it: here a header it does not know, one that asks for a preset
-    /// dictionary, and data that fails its checksum.
+    /// dictionary, data that fails its checksum, and data cut short within or before the checksum,
+    /// which still inflates to every peak.
     /// </summary>
     [TestMethod]
     public void Writer_RefusesDamagedPeakBlobs()
     {
-        var damaged = BlibWriter.EncodeMzs(new double[100], true);
-        damaged[^1] ^= 1;
-        foreach (var blob in new[] { new byte[] { 1, 2, 3, 4, 5, 6 }, new byte[] { 0x78, 0xBB, 1, 2, 3, 4, 5, 6, 7 }, damaged })
+        var mzs = Enumerable.Range(0, 2000).Select(i => 100 + i * 0.5).ToArray();
+        var intensities = Enumerable.Range(0, 2000).Select(i => i * 2f).ToArray();
+        byte[] mzBlob = BlibWriter.EncodeMzs(mzs, true);
+        byte[] intensityBlob = BlibWriter.EncodeIntensities(intensities, true);
+        Assert.IsTrue(mzBlob.Length < mzs.Length * sizeof(double) && intensityBlob.Length < intensities.Length * sizeof(float));
+        CollectionAssert.AreEqual(mzs, BlibWriter.DecodeMzs(mzBlob, mzs.Length));
+        CollectionAssert.AreEqual(intensities, BlibWriter.DecodeIntensities(intensityBlob, intensities.Length));
+
+        var damages = new List<(string Name, Func<byte[], byte[]> Damage)>
         {
-            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeMzs(blob, 100));
-            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeIntensities(blob, 100));
+            ("not zlib", _ => new byte[] { 1, 2, 3, 4, 5, 6 }),
+            ("too short", _ => new byte[] { 0x78 }),
+            ("preset dictionary", _ => new byte[] { 0x78, 0xBB, 1, 2, 3, 4, 5, 6, 7 }),
+            ("bad checksum", blob => blob[..^1].Append((byte)(blob[^1] ^ 1)).ToArray()),
+            ("half", blob => blob[..(blob.Length / 2)]),
+        };
+        for (int i = 1; i <= 4; i++)
+        {
+            int missing = i;
+            damages.Add(($"{missing} bytes missing", blob => blob[..^missing]));
+        }
+        foreach (var (name, damage) in damages)
+        {
+            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeMzs(damage(mzBlob), mzs.Length), name);
+            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeIntensities(damage(intensityBlob), intensities.Length), name);
         }
     }
 

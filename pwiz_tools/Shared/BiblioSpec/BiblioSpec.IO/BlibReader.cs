@@ -737,10 +737,11 @@ namespace pwiz.BiblioSpec.IO
                     return Convert.ToInt64(command.ExecuteScalar()) == 0;
             }
 
+            // Whether the query by spectrum id can use an index: a partial one does not cover every row.
             private bool HasIndex()
             {
                 using (var command = BlibSqlite.Command(_library._connection, @"SELECT EXISTS (SELECT 1 FROM pragma_index_list(@table) AS list " +
-                           @"JOIN pragma_index_info(list.name) AS info WHERE info.seqno = 0 AND info.name = 'RefSpectraID' COLLATE NOCASE)"))
+                           @"JOIN pragma_index_info(list.name) AS info WHERE list.partial = 0 AND info.seqno = 0 AND info.name = 'RefSpectraID' COLLATE NOCASE)"))
                 {
                     command.Parameters.AddWithValue(@"@table", _table);
                     return Convert.ToInt64(command.ExecuteScalar()) != 0;
