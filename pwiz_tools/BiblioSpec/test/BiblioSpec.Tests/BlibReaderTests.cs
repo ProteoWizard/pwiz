@@ -332,6 +332,81 @@ public class BlibReaderTests
     }
 
     /// <summary>
+    /// A peak blob that is neither raw nor zlib data is refused as library data, whichever way
+    /// the decompressor rejects it: here a header it does not know, one that asks for a preset
+    /// dictionary, and data that fails its checksum.
+    /// </summary>
+    [TestMethod]
+    public void Writer_RefusesDamagedPeakBlobs()
+    {
+        var damaged = BlibWriter.EncodeMzs(new double[100], true);
+        damaged[^1] ^= 1;
+        foreach (var blob in new[] { new byte[] { 1, 2, 3, 4, 5, 6 }, new byte[] { 0x78, 0xBB, 1, 2, 3, 4, 5, 6, 7 }, damaged })
+        {
+            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeMzs(blob, 100));
+            Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeIntensities(blob, 100));
+        }
+    }
+
+    /// <summary>
+    /// The modifications and annotations of a spectrum read the same, in the order of their ids,
+    /// from a library with an index on the spectrum id, one without, and a caller's connection,
+    /// where rows written between two reads are seen. A row without a mass, which the schema
+    /// allows, does not keep the modifications of another spectrum from being read.
+    /// </summary>
+    [TestMethod]
+    public void Reader_ReadsRowsOfSpectrumWithAndWithoutIndex()
+    {
+        string path = TempPath();
+        try
+        {
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
+            using var connection = new SqliteConnection(connectionString.ToString());
+            connection.Open();
+            Execute(connection, "CREATE TABLE Modifications (id INTEGER PRIMARY KEY, RefSpectraID INTEGER, position INTEGER, mass REAL)");
+            Execute(connection, "INSERT INTO Modifications VALUES (4, 1, 7, 16.5), (1, 2, 3, 57.25), (3, NULL, 9, 1.5), (2, 1, 5, 80.5), (6, 8, 2, NULL)");
+            Execute(connection, "CREATE TABLE RefSpectraPeakAnnotations (id INTEGER PRIMARY KEY, RefSpectraID INTEGER, peakIndex INTEGER, name TEXT, " +
+                                "formula TEXT, inchiKey TEXT, otherKeys TEXT, charge INTEGER, adduct TEXT, comment TEXT, mzTheoretical REAL, mzObserved REAL)");
+            Execute(connection, "INSERT INTO RefSpectraPeakAnnotations VALUES (1, 2, 6, 'y3', 'H2O', 'key', 'cas:1', 2, '[M+H]', 'note', 300.5, 301.5)");
+
+            void CheckRows(BlibReader reader)
+            {
+                // Twice, for a query that is used again.
+                for (int i = 0; i < 2; i++)
+                {
+                    CollectionAssert.AreEqual(new[] { 5, 7 }, reader.ReadModifications(1).Select(m => m.Position).ToArray());
+                    CollectionAssert.AreEqual(new[] { 80.5, 16.5 }, reader.ReadModifications(1).Select(m => m.Mass).ToArray());
+                    Assert.AreEqual(3, reader.ReadModifications(2).Single().Position);
+                    Assert.AreEqual(0, reader.ReadModifications(3).Count);
+                    Assert.AreEqual(0, reader.ReadAnnotations(1).Count);
+                    var annotation = reader.ReadAnnotations(2).Single();
+                    Assert.AreEqual(6, annotation.PeakIndex);
+                    Assert.AreEqual("y3", annotation.Name);
+                    Assert.AreEqual(2, annotation.Charge);
+                    Assert.AreEqual(300.5, annotation.MzTheoretical);
+                    Assert.AreEqual(301.5, annotation.MzObserved);
+                }
+            }
+
+            using (var unindexed = new BlibReader(path))
+                CheckRows(unindexed);
+            Execute(connection, "CREATE INDEX idxMods ON Modifications (RefSpectraID)");
+            Execute(connection, "CREATE INDEX idxAnnotations ON RefSpectraPeakAnnotations (RefSpectraID)");
+            using (var indexed = new BlibReader(path))
+                CheckRows(indexed);
+
+            using var shared = new BlibReader(connection);
+            CheckRows(shared);
+            Execute(connection, "INSERT INTO Modifications VALUES (5, 3, 1, 42.5)");
+            Assert.AreEqual(42.5, shared.ReadModifications(3).Single().Mass);
+        }
+        finally
+        {
+            DeleteTemp(path);
+        }
+    }
+
+    /// <summary>
     /// A library of the first schema - LibInfo and RefSpectra with the columns of the day,
     /// raw peak blobs, and none of the later tables - reads through the same calls: the
     /// columns it lacks read as the record's defaults, the tables it lacks as empty or null,

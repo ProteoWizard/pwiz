@@ -57,6 +57,11 @@ public class BlibFilter : BlibMaker
 
     private BlibReader? _redundant;
     private BlibCopier? _copier;
+    private readonly PeakProcessor _peakProcessor = new()
+    {
+        ClearPrecursor = true,
+        NumTopPeaks = PeakProcessorNumTopPeaks,
+    };
     private string _redundantFileName = string.Empty;
     private int _minPeaks = DefaultMinPeaks;
     private double _minAverageScore = DefaultMinAverageScore;
@@ -549,13 +554,8 @@ public class BlibFilter : BlibMaker
 
                 // preprocess all RefSpectrum in oneIon (cpp BlibFilter.cpp:727-736).
                 // cpp defaults: clearPrecursor=true, numTopPeaks=100, binSize=1, binOffset=0.
-                var proc = new PeakProcessor
-                {
-                    ClearPrecursor = true,
-                    NumTopPeaks = PeakProcessorNumTopPeaks,
-                };
                 foreach (var rs in oneIon)
-                    proc.ProcessPeaks(rs);
+                    _peakProcessor.ProcessPeaks(rs);
 
                 // create an array where we'll sum scores for each spectrum, init to 0.
                 var scores = new double[oneIon.Count];

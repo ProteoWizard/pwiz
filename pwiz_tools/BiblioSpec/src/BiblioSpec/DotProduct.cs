@@ -32,7 +32,8 @@ public static class DotProduct
     /// <para>cpp uses <c>double</c> for the final <c>expIntSqSum*refIntSqSum</c> multiplication
     /// explicitly (cpp DotProduct.cpp:95) to avoid float-overflow when intensities are large.
     /// Inside the loop, however, the matched-MZ branch (cpp:68-70) multiplies <c>float*float</c>
-    /// and the unmatched branches use <c>pow</c> (which returns <c>double</c>) — we mirror that
+    /// and the unmatched branches use <c>pow</c> (which returns <c>double</c>, and is exact for
+    /// the square of a float, as the multiplication in <c>double</c> here is) — we mirror that
     /// asymmetry exactly to keep dot-product sums identical when used for tie-breaking the
     /// representative-spectrum pick in <c>BlibFilter</c>.</para>
     /// </remarks>
@@ -42,8 +43,8 @@ public static class DotProduct
         if (match.ExpSpec is null || match.RefSpec is null)
             throw new BlibException(false, "DotProduct.Compare requires both ExpSpec and RefSpec.");
 
-        var exp = match.ExpSpec.ProcessedPeaks;
-        var refp = match.RefSpec.ProcessedPeaks;
+        var exp = match.ExpSpec.ProcessedPeakSpan;
+        var refp = match.RefSpec.ProcessedPeakSpan;
 
         // cpp parity: DotProduct.cpp:61-65 — init three running sums + matched-ion counter.
         double expIntSqSum = 0;
@@ -54,10 +55,10 @@ public static class DotProduct
         var i = 0;
         var j = 0;
         // cpp parity: DotProduct.cpp:66-81 — merge-sort walk.
-        while (i < exp.Count && j < refp.Count)
+        while (i < exp.Length && j < refp.Length)
         {
-            var e = exp[i];
-            var r = refp[j];
+            ref readonly var e = ref exp[i];
+            ref readonly var r = ref refp[j];
             if (e.Mz == r.Mz)
             {
                 // cpp DotProduct.cpp:68-70 — matched-MZ branch multiplies float*float (NOT
@@ -76,25 +77,25 @@ public static class DotProduct
             else if (e.Mz < r.Mz)
             {
                 // cpp DotProduct.cpp:74 — pow((curExp->intensity), 2).
-                expIntSqSum += Math.Pow(e.Intensity, 2);
+                expIntSqSum += Square(e.Intensity);
                 i++;
             }
             else
             {
-                refIntSqSum += Math.Pow(r.Intensity, 2);
+                refIntSqSum += Square(r.Intensity);
                 j++;
             }
         }
 
         // cpp parity: DotProduct.cpp:84-91 — drain remaining peaks.
-        while (i < exp.Count)
+        while (i < exp.Length)
         {
-            expIntSqSum += Math.Pow(exp[i].Intensity, 2);
+            expIntSqSum += Square(exp[i].Intensity);
             i++;
         }
-        while (j < refp.Count)
+        while (j < refp.Length)
         {
-            refIntSqSum += Math.Pow(refp[j].Intensity, 2);
+            refIntSqSum += Square(refp[j].Intensity);
             j++;
         }
 
@@ -105,4 +106,6 @@ public static class DotProduct
         match.SetScore(MatchScoreType.Dotp, angle);
         match.SetScore(MatchScoreType.MatchedIons, matchedIons);
     }
+
+    private static double Square(double intensity) => intensity * intensity;
 }

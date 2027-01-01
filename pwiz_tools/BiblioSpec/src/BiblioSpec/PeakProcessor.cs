@@ -1,5 +1,7 @@
 // Port of pwiz_tools/BiblioSpec/src/PeakProcess.{h,cpp}
 
+using System.Runtime.InteropServices;
+
 namespace Pwiz.Tools.BiblioSpec;
 
 /// <summary>
@@ -38,6 +40,12 @@ public sealed class PeakProcessor
     /// <summary>cpp <c>binOffset_</c>. Default 0.0.</summary>
     public double BinOffset { get; set; }
 
+    // Working lists, kept from one spectrum to the next so that they stop growing. They make a
+    // processor usable by one thread at a time.
+    private readonly List<PeakT> _binned = new();
+    private readonly List<PeakT> _signal = new();
+    private readonly List<PeakT> _normalized = new();
+
     /// <summary>
     /// Run the cpp <see cref="ProcessPeaks(Spectrum)"/> pipeline on <paramref name="spec"/>:
     /// bin, optional precursor-clear, top-N + normMz.
@@ -48,30 +56,25 @@ public sealed class PeakProcessor
         ArgumentNullException.ThrowIfNull(spec);
 
         // Bin raw peaks. cpp parity: PeakProcess.cpp:72-75.
-        var raw = new List<PeakT>(spec.RawPeaks);
-        var binned = new List<PeakT>();
-        var totalIntensity = BinPeaks(raw, binned);
+        var totalIntensity = BinPeaks(spec.RawPeakSpan, _binned);
         spec.TotalIonCurrentRaw = totalIntensity;
 
         // cpp PeakProcess.cpp:77-79.
         if (ClearPrecursor)
-            RemovePrecursorPeaks(binned, spec.Mz);
-
-        var signal = new List<PeakT>();
-        var normalized = new List<PeakT>();
+            RemovePrecursorPeaks(_binned, spec.Mz);
 
         // cpp PeakProcess.cpp:85-104.
         if (NoiseFirst)
         {
-            TopNPeaks(binned, signal, NumTopPeaks);
-            NormMz(signal, normalized);
-            spec.SetProcessedPeaks(normalized);
+            TopNPeaks(_binned, _signal, NumTopPeaks);
+            NormMz(_signal, _normalized);
+            spec.SetProcessedPeaks(_normalized);
         }
         else
         {
-            NormMz(binned, normalized);
-            TopNPeaks(normalized, signal, NumTopPeaks);
-            spec.SetProcessedPeaks(signal);
+            NormMz(_binned, _normalized);
+            TopNPeaks(_normalized, _signal, NumTopPeaks);
+            spec.SetProcessedPeaks(_signal);
         }
     }
 
@@ -152,10 +155,15 @@ public sealed class PeakProcessor
     public double BinPeaks(List<PeakT> peaks, List<PeakT> results)
     {
         ArgumentNullException.ThrowIfNull(peaks);
+        return BinPeaks(CollectionsMarshal.AsSpan(peaks), results);
+    }
+
+    private double BinPeaks(ReadOnlySpan<PeakT> peaks, List<PeakT> results)
+    {
         ArgumentNullException.ThrowIfNull(results);
         results.Clear();
 
-        if (peaks.Count == 0) return 0;
+        if (peaks.Length == 0) return 0;
 
         double totalIntensity = 0;
 
@@ -168,7 +176,7 @@ public sealed class PeakProcessor
         results.Add(tmp);
         totalIntensity = tmp.Intensity;
 
-        for (var i = 1; i < peaks.Count; i++)
+        for (var i = 1; i < peaks.Length; i++)
         {
             tmp.Mz = GetBin(peaks[i].Mz);
             tmp.Intensity = peaks[i].Intensity;

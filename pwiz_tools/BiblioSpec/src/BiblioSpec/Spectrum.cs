@@ -1,5 +1,7 @@
 // Port of pwiz_tools/BiblioSpec/src/Spectrum.{h,cpp}
 
+using System.Runtime.InteropServices;
+
 namespace Pwiz.Tools.BiblioSpec;
 
 /// <summary>
@@ -337,6 +339,12 @@ public class Spectrum
 
     /// <summary>Processed (filtered / normalised) peak list.</summary>
     public IReadOnlyList<PeakT> ProcessedPeaks => processedPeaks_;
+
+    /// <summary><see cref="RawPeaks"/> for a loop over many spectra; not valid once the list changes.</summary>
+    internal ReadOnlySpan<PeakT> RawPeakSpan => CollectionsMarshal.AsSpan(rawPeaks_);
+
+    /// <summary><see cref="ProcessedPeaks"/> for a loop over many spectra; not valid once the list changes.</summary>
+    internal ReadOnlySpan<PeakT> ProcessedPeakSpan => CollectionsMarshal.AsSpan(processedPeaks_);
 
     /// <summary>
     /// Heuristic signal-to-noise estimate: mean intensity of the top 5 raw peaks divided by

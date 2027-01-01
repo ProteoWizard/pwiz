@@ -1097,14 +1097,16 @@ namespace pwiz.BiblioSpec.IO
             try
             {
                 using (var input = new MemoryStream(blob))
-                using (var zlib = new Ionic.Zlib.ZlibStream(input, Ionic.Zlib.CompressionMode.Decompress))
+                using (var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress))
                 using (var output = new MemoryStream())
                 {
                     zlib.CopyTo(output);
                     return output.ToArray();
                 }
             }
-            catch (Ionic.Zlib.ZlibException ex)
+            // The input is in memory, so an IOException is the decompressor's: ZLibStream throws one for a
+            // stream zlib refuses other than as bad data, such as one that asks for a preset dictionary.
+            catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
             {
                 throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
                     @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
