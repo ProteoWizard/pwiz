@@ -97,6 +97,7 @@ public static class MsNumpress
     public static void DecodeInt(ReadOnlySpan<byte> data, ref int di, ref int half, out int result)
     {
         byte head;
+        ThrowIfPastEnd(data, di);
         if (half == 0) head = (byte)(data[di] >> 4);
         else { head = (byte)(data[di] & 0xf); di++; }
 
@@ -120,12 +121,19 @@ public static class MsNumpress
         for (int i = n; i < 8; i++)
         {
             byte hb;
+            ThrowIfPastEnd(data, di);
             if (half == 0) hb = (byte)(data[di] >> 4);
             else { hb = (byte)(data[di] & 0xf); di++; }
             res |= (uint)hb << ((i - n) * 4);
             half = 1 - half;
         }
         result = (int)res;
+    }
+
+    private static void ThrowIfPastEnd(ReadOnlySpan<byte> data, int di)
+    {
+        if (di >= data.Length)
+            throw new InvalidDataException("Numpress: the data ends in the middle of a value.");
     }
 
     // ---------- linear (m/z, retention time) ----------

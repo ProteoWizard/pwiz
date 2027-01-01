@@ -505,7 +505,7 @@ public sealed class MzmlReader
         {
             if (r.LocalName == "spectrum" && r.NodeType == XmlNodeType.Element)
             {
-                var spec = ReadSpectrum(r);
+                var spec = ReadSpectrumDeferringErrors(r);
                 list.Spectra.Add(spec);
             }
             else r.Read();
@@ -535,10 +535,19 @@ public sealed class MzmlReader
     /// </remarks>
     internal Spectrum ReadOneSpectrum(XmlReader r, bool getBinaryData)
     {
-        return ReadSpectrum(r, advancePastEnd: false, skipBinaryData: !getBinaryData);
+        return ReadSpectrum(r, advancePastEnd: false, skipBinaryData: !getBinaryData, binaryDataErrors: null);
     }
 
-    private Spectrum ReadSpectrum(XmlReader r) => ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false);
+    /// <summary>Reads a spectrum while the file is being opened. An array that cannot be decoded
+    /// is recorded on the spectrum, to be thrown when that data is asked for, rather than
+    /// stopping the rest of the file from being read.</summary>
+    private Spectrum ReadSpectrumDeferringErrors(XmlReader r)
+    {
+        var errors = new List<Exception>();
+        var spectrum = ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false, errors);
+        spectrum.BinaryDataError = errors.FirstOrDefault();
+        return spectrum;
+    }
 
     /// <summary>Parses one <c>&lt;spectrum&gt;</c> element. When
     /// <paramref name="advancePastEnd"/> is true (the eager <see cref="ReadSpectrumList"/>
@@ -550,8 +559,10 @@ public sealed class MzmlReader
     /// When <paramref name="skipBinaryData"/> is true the base64 / HDF5 payloads are skipped
     /// while the binary-array cv params (precision, compression, array kind) are still
     /// recorded. Matches the cpp <c>SpectrumList::spectrum(i, false)</c> contract: all the
-    /// metadata, no peak values.</summary>
-    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd, bool skipBinaryData)
+    /// metadata, no peak values.
+    /// An array that cannot be decoded throws, unless <paramref name="binaryDataErrors"/> is
+    /// given to collect the exception, which leaves that array empty.</summary>
+    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd, bool skipBinaryData, List<Exception>? binaryDataErrors)
     {
         var spec = new Spectrum
         {
@@ -582,7 +593,7 @@ public sealed class MzmlReader
             {
                 case "scanList":           ReadScanList(r, spec.ScanList); break;
                 case "precursorList":      ReadPrecursorList(r, spec); break;
-                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec, skipBinaryData); break;
+                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec, skipBinaryData, binaryDataErrors); break;
                 default:                   MzmlXml.SkipElement(r); break;
             }
             _ = pendingArrayConfig;
@@ -711,8 +722,8 @@ public sealed class MzmlReader
         r.Read();
     }
 
-    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData) =>
-        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, spec.DefaultArrayLength, skipBinaryData, binaryDataErrors: null);
+    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData, List<Exception>? binaryDataErrors) =>
+        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, spec.DefaultArrayLength, skipBinaryData, binaryDataErrors);
 
     /// <summary>Chromatograms are parsed while the file is opened, so an array that cannot be
     /// decoded is recorded on its chromatogram, to be thrown when that data is asked for,

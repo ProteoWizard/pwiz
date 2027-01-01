@@ -362,7 +362,11 @@ public abstract class SpectrumListBase : ISpectrumList
         if (list is not SpectrumListSimple spectra)
             return;
         foreach (var spectrum in spectra.Spectra)
-            spectra.EnsureMzAscending(spectrum);
+        {
+            // An array that could not be read is empty, so it cannot be reordered with the others.
+            if (spectrum.BinaryDataError is null)
+                spectra.EnsureMzAscending(spectrum);
+        }
     }
 
     /// <summary>True iff <paramref name="values"/> never descends.</summary>
@@ -462,7 +466,13 @@ public sealed class SpectrumListSimple : SpectrumListBase
     /// arrays may be detached. Code that means to change the stored spectra goes through
     /// <see cref="Spectra"/>.
     /// </remarks>
-    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => Spectra[index].DeepCopy();
+    public override Spectrum GetSpectrum(int index, bool getBinaryData = false)
+    {
+        var spectrum = Spectra[index];
+        if (getBinaryData && spectrum.BinaryDataError is { } error)
+            throw new InvalidDataException($"Cannot read the data of spectrum \"{spectrum.Id}\": {error.Message}", error);
+        return spectrum.DeepCopy();
+    }
 
     /// <inheritdoc/>
     public override DataProcessing? DataProcessing => Dp;

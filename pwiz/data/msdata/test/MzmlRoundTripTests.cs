@@ -207,7 +207,11 @@ public class MzmlRoundTripTests
         var charges = new IntegerDataArray();
         charges.Params.Set(CVID.MS_charge_array);
         charges.Data.AddRange(new long[] { 1, 2, 3 }); // States its own length, unlike m/z
-        ((SpectrumListSimple)msd.Run.SpectrumList!).Spectra[0].IntegerDataArrays.Add(charges);
+        var spectra = ((SpectrumListSimple)msd.Run.SpectrumList!).Spectra;
+        spectra[0].IntegerDataArrays.Add(charges);
+        var intactSpectrum = new Spectrum { Index = 1, Id = "scan=2", DefaultArrayLength = 1 };
+        intactSpectrum.SetMZIntensityArrays(new[] { 500.0 }, new[] { 10.0 }, CVID.MS_number_of_detector_counts);
+        spectra.Add(intactSpectrum);
         var chromatogram = new Chromatogram { Index = 0, Id = "TIC", DefaultArrayLength = 2 };
         var times = new BinaryDataArray();
         times.Params.Set(CVID.MS_time_array);
@@ -223,7 +227,7 @@ public class MzmlRoundTripTests
         chromatograms.Chromatograms.Add(intact);
         msd.Run.ChromatogramList = chromatograms;
 
-        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib })
+        foreach (var compression in new[] { BinaryCompression.None, BinaryCompression.Zlib, BinaryCompression.Zstd })
         {
             string xml = new MzmlWriter(new BinaryEncoderConfig { Compression = compression }).Write(msd);
             var read = new MzmlReader().Read(xml);
@@ -236,12 +240,27 @@ public class MzmlRoundTripTests
                      })
             {
                 StringAssert.Contains(xml, stated, StringComparison.Ordinal);
-                Assert.ThrowsException<InvalidDataException>(
-                    () => new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)),
-                    $"{compression}: {stated}");
+                // Without an index every spectrum is parsed while the file is opened, so a damaged
+                // one must wait to be asked for, as it does in a file with an index.
+                string what = $"{compression}: {stated}";
+                var damagedList = new MzmlReader().Read(xml.Replace(stated, wrong, StringComparison.Ordinal)).Run.SpectrumList!;
+                Assert.AreEqual(spectra[0].Id, damagedList.GetSpectrum(0).Id, what);
+                Assert.ThrowsException<InvalidDataException>(() => damagedList.GetSpectrum(0, getBinaryData: true), what);
+                Assert.AreEqual(500.0, damagedList.GetSpectrum(1, getBinaryData: true).GetMZArray()!.Data[0], what);
             }
 
-            AssertOnlyTheDamagedChromatogramThrows(xml, compression.ToString());
+            const string ticLength = "id=\"TIC\" defaultArrayLength=\"2\"";
+            StringAssert.Contains(xml, ticLength, StringComparison.Ordinal);
+            AssertOnlyTheDamagedChromatogramThrows(
+                xml.Replace(ticLength, "id=\"TIC\" defaultArrayLength=\"3\"", StringComparison.Ordinal), $"{compression}: wrong length");
+
+            // Cut the payload short. Spaces, which base64 ignores, keep the index offsets right.
+            int open = xml.IndexOf("<binary>", xml.IndexOf(ticLength, StringComparison.Ordinal), StringComparison.Ordinal) + "<binary>".Length;
+            int close = xml.IndexOf("</binary>", open, StringComparison.Ordinal);
+            byte[] ticPayload = Convert.FromBase64String(xml.Substring(open, close - open));
+            string cut = Convert.ToBase64String(ticPayload, 0, ticPayload.Length / 2).PadRight(close - open);
+            AssertOnlyTheDamagedChromatogramThrows(
+                string.Concat(xml.AsSpan(0, open), cut, xml.AsSpan(close)), $"{compression}: cut short");
         }
 
         // 78 BB asks for a preset dictionary, which ZLibStream reports as an IOException.
@@ -259,12 +278,10 @@ public class MzmlRoundTripTests
     /// </summary>
     private static void AssertOnlyTheDamagedChromatogramThrows(string xml, string what)
     {
-        const string stated = "id=\"TIC\" defaultArrayLength=\"2\"";
-        StringAssert.Contains(xml, stated, StringComparison.Ordinal);
         string path = Path.Combine(Path.GetTempPath(), $"pwiz-chromatogram-{Guid.NewGuid():N}.mzML");
         try
         {
-            File.WriteAllText(path, xml.Replace(stated, "id=\"TIC\" defaultArrayLength=\"3\"", StringComparison.Ordinal));
+            File.WriteAllText(path, xml);
             using var msd = new MSData();
             ReaderList.Default.Read(path, msd);
             Assert.AreEqual(4, msd.Run.SpectrumList!.GetSpectrum(0, getBinaryData: true).BinaryDataArrays[0].Data.Count, what);

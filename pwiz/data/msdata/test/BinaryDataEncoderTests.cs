@@ -146,6 +146,58 @@ public class BinaryDataEncoderTests
         Assert.ThrowsException<InvalidDataException>(() => enc.DecodeDoubles("AAAB"));
     }
 
+    /// <summary>
+    /// A reader skips or defers an array it cannot decode by catching InvalidDataException, so
+    /// that must be the only thing damaged data throws, whichever codec finds the damage. A cut
+    /// that still decodes is allowed: the reader compares the length.
+    /// </summary>
+    [TestMethod]
+    public void Decode_DamagedDataThrowsOnlyInvalidDataException()
+    {
+        var values = Enumerable.Range(0, 200).Select(i => 100.0 + (i * 1.37) + (i % 7)).ToArray();
+        foreach (var config in new[]
+                 {
+                     new BinaryEncoderConfig { Compression = BinaryCompression.Zlib },
+                     new BinaryEncoderConfig { Compression = BinaryCompression.Zstd },
+                     new BinaryEncoderConfig { Compression = BinaryCompression.ByteShuffleZstd },
+                     new BinaryEncoderConfig { Compression = BinaryCompression.DictZstd },
+                     new BinaryEncoderConfig { Numpress = BinaryNumpress.Linear },
+                     new BinaryEncoderConfig { Numpress = BinaryNumpress.Pic },
+                     new BinaryEncoderConfig { Numpress = BinaryNumpress.Slof },
+                 })
+        {
+            string what = $"{config.Compression} {config.Numpress}";
+            var encoder = new BinaryDataEncoder(config);
+            string encoded = encoder.Encode(values);
+            byte[] payload = Convert.FromBase64String(encoded);
+            int refused = 0;
+            for (int length = 1; length < payload.Length; length++)
+            {
+                try
+                {
+                    encoder.DecodeDoubles(Convert.ToBase64String(payload, 0, length));
+                }
+                catch (InvalidDataException)
+                {
+                    refused++;
+                }
+                catch (Exception ex)
+                {
+                    Assert.Fail($"{what}: cut to {length} of {payload.Length} bytes threw {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            Assert.IsTrue(refused > 0, what);
+
+            if (config.Compression != BinaryCompression.None)
+            {
+                byte[] badHeader = (byte[])payload.Clone();
+                badHeader[0] ^= 0xFF;
+                Assert.ThrowsException<InvalidDataException>(() => encoder.DecodeDoubles(Convert.ToBase64String(badHeader)), what);
+            }
+            Assert.AreEqual(values.Length, encoder.DecodeDoubles(encoded).Length, $"{what}: intact data after damaged data");
+        }
+    }
+
     [TestMethod]
     public void Numpress_Linear_RoundTripsAndChainsWithZlib()
     {
