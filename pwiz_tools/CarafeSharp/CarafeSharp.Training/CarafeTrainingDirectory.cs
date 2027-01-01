@@ -73,9 +73,17 @@ namespace pwiz.CarafeSharp.Training
         {
             var psms = ReadTable(Path.Combine(directory, PSM_FILE));
             double[][] intensities = ReadFragmentTable(Path.Combine(directory, INTENSITY_FILE), out int columns);
+            int validColumns = columns;
             double[][] invalid = File.Exists(Path.Combine(directory, VALID_FILE))
-                ? ReadFragmentTable(Path.Combine(directory, VALID_FILE), out _)
+                ? ReadFragmentTable(Path.Combine(directory, VALID_FILE), out validColumns)
                 : null;
+            // The two tables are one table's intensities and their validity, so a width read from
+            // one must not be used to cut the other: say which file disagrees, as this reader does
+            // of every other malformed table, instead of failing inside Array.Copy.
+            if (invalid != null && validColumns != columns)
+                throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                    @"{0} has {1} fragment columns and {2} has {3}. They are one table's intensities and their validity, so they are the same width.",
+                    INTENSITY_FILE, columns, VALID_FILE, validColumns));
             var examples = new List<Ms2TrainingExample>(psms.Rows.Count);
             foreach (var row in psms.Rows)
             {
@@ -118,7 +126,13 @@ namespace pwiz.CarafeSharp.Training
                 psms.NewLine = intensities.NewLine = valid.NewLine = "\n";
                 psms.WriteLine(string.Join(TAB, @"psm_id", @"peptide", @"charge", @"mods", @"mod_sites", @"frag_start_idx",
                     @"frag_stop_idx", @"n_valid_fragment_ions", @"n_total_matched_ions"));
-                var fragmentColumns = ms2.Count > 0 && ms2[0].FragmentTypes == PeptdeepConstants.CHARGED_FRAG_TYPES.Length
+                // One header covers the whole table, and a phosphorylation-mode training set is
+                // mixed: a phosphopeptide carries the four H3PO4 loss columns, every other peptide
+                // keeps four slots, because no loss reaches it. So the file is as wide as its widest
+                // example and a narrow one's loss columns are written as the zeros they stand for,
+                // which is what alphabase's calc_modloss_mass leaves them as. Taking the width from
+                // the first example instead would read past a narrow one or silently interleave it.
+                var fragmentColumns = ms2.Any(e => e.FragmentTypes == PeptdeepConstants.CHARGED_FRAG_TYPES.Length)
                     ? PeptdeepConstants.CHARGED_FRAG_TYPES
                     : FRAGMENT_COLUMNS;
                 string header = string.Join(TAB, fragmentColumns);
@@ -139,9 +153,12 @@ namespace pwiz.CarafeSharp.Training
                         matched.ToString(CultureInfo.InvariantCulture)));
                     for (int r = 0; r < rows; r++)
                     {
-                        var cells = Enumerable.Range(r * fragmentColumns.Length, fragmentColumns.Length).ToArray();
-                        intensities.WriteLine(string.Join(TAB, cells.Select(c => example.Intensities[c].ToString(@"R", CultureInfo.InvariantCulture))));
-                        valid.WriteLine(string.Join(TAB, cells.Select(c => example.Invalid[c].ToString(CultureInfo.InvariantCulture))));
+                        var cells = Enumerable.Range(0, fragmentColumns.Length)
+                            .Select(k => k < example.FragmentTypes ? r * example.FragmentTypes + k : -1).ToArray();
+                        intensities.WriteLine(string.Join(TAB, cells.Select(c =>
+                            (c < 0 ? 0f : example.Intensities[c]).ToString(@"R", CultureInfo.InvariantCulture))));
+                        valid.WriteLine(string.Join(TAB, cells.Select(c =>
+                            (c < 0 ? 0 : example.Invalid[c]).ToString(CultureInfo.InvariantCulture))));
                     }
                     row += rows;
                 }

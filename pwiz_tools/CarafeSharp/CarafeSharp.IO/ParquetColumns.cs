@@ -36,9 +36,6 @@ namespace pwiz.CarafeSharp.IO
     /// </summary>
     public sealed class ParquetColumns
     {
-        /// <summary>
-        /// Reads the named columns. A requested column that the file lacks is an error.
-        /// </summary>
         /// <summary>The names of the file's own columns, without reading any of their values.</summary>
         public static IReadOnlyList<string> ReadColumnNames(string path)
         {
@@ -49,6 +46,9 @@ namespace pwiz.CarafeSharp.IO
             }
         }
 
+        /// <summary>
+        /// Reads the named columns. A requested column that the file lacks is an error.
+        /// </summary>
         public static ParquetColumns Read(string path, params string[] columnNames)
         {
             var columns = new Dictionary<string, Array>(StringComparer.Ordinal);

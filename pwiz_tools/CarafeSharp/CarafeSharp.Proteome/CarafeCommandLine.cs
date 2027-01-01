@@ -591,6 +591,9 @@ namespace pwiz.CarafeSharp.Proteome
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
         private readonly HashSet<string> _flags = new HashSet<string>();
 
+        /// <summary>Whether <see cref="WarnRtBackend"/> has run, since -db builds both settings.</summary>
+        private bool _warnedRtBackend;
+
         private CarafeCommandLine()
         {
         }
@@ -1009,7 +1012,10 @@ namespace pwiz.CarafeSharp.Proteome
                 PredictIonMobility = Has(ARG_CCS),
                 Mode = InterpretMode(),
             };
-            WarnRtBackend();
+            // InterpretTraining has already warned when it ran: -db puts both settings builders on
+            // one command line, and a warning said twice reads as two different problems.
+            if (!_warnedRtBackend)
+                WarnRtBackend();
             if (settings.PredictsModloss && !variableModifications.Concat(fixedModifications).Any(m => m.HasNeutralLoss))
             {
                 Warnings.Add(ARG_MODE.ArgumentText + @" " + CarafeMode.phosphorylation + @" without a phospho modification (" +
@@ -1336,11 +1342,6 @@ namespace pwiz.CarafeSharp.Proteome
         }
 
         /// <summary>
-        /// <c>-mode</c>: general when it is absent or Carafe's placeholder <c>-</c>, else the
-        /// named <see cref="CarafeMode"/>. Carafe's other modes are refused by name rather than
-        /// run as general, which would silently predict a library without the ions asked for.
-        /// </summary>
-        /// <summary>
         /// Carafe 3 chooses its retention-time network with <c>-rt_backend</c>. CarafeSharp has
         /// <c>alphart</c> as its alphapeptdeep model and nothing for <c>rtfoundation</c>, so a
         /// command line asking for one it does not have is run with the RT model it was given
@@ -1349,6 +1350,7 @@ namespace pwiz.CarafeSharp.Proteome
         /// </summary>
         private void WarnRtBackend()
         {
+            _warnedRtBackend = true;
             if (!TryGet(ARG_RT_BACKEND, out string backend) || backend.Length == 0 || backend == @"-")
                 return;
             if (string.Equals(backend, @"alphart", StringComparison.OrdinalIgnoreCase))
@@ -1357,6 +1359,11 @@ namespace pwiz.CarafeSharp.Proteome
                          @"times come from " + ARG_RT_MODEL.ArgumentText + @" instead (chronologer or alphapeptdeep).");
         }
 
+        /// <summary>
+        /// <c>-mode</c>: general when it is absent or Carafe's placeholder <c>-</c>, else the
+        /// named <see cref="CarafeMode"/>. Carafe's other modes are refused by name rather than
+        /// run as general, which would silently predict a library without the ions asked for.
+        /// </summary>
         private CarafeMode InterpretMode()
         {
             if (!TryGet(ARG_MODE, out string mode) || mode.Length == 0 || mode == @"-")
