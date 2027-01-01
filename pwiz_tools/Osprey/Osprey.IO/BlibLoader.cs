@@ -54,7 +54,8 @@ namespace pwiz.Osprey.IO
     {
 
         /// <summary>
-        /// Version of what this reader makes of a blib. 5: modification ids, names and masses
+        /// Version of what this reader makes of a blib. 6: a phosphopeptide's H3PO4 loss peaks are
+        /// typed, where version 5 left them Unknown and its generated decoys kept the target's. 5: modification ids, names and masses
         /// from unimod.obo (<see cref="UniMod"/>), so any UniMod id is read and iTRAQ4plex is
         /// 144.102063, not 144.102062. 4: peaks in m/z order, one peak per m/z
         /// (<see cref="FragmentPeaks"/>); ids from 0 in reading order and the modified sequence
@@ -68,7 +69,7 @@ namespace pwiz.Osprey.IO
         /// and the task-key term both carry it for every blib, and a change to either moves
         /// both by editing this one value.
         /// </summary>
-        public const string READER_VERSION = @"5";
+        public const string READER_VERSION = @"6";
 
         /// <summary>
         /// Spectra per partition below which fewer threads than asked for are used: a reader per

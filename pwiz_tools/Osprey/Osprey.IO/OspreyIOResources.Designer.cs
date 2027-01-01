@@ -264,7 +264,7 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Fragment types in {0}: of {2:N0} peaks the library types as a b or y ion, Osprey&apos;s own typing agrees on {1:N0}, the library chooses another ion within tolerance of the peak on {5:N0}, and names no ion within tolerance on {3:N0}; {4:N0} more peaks are typed outside what Osprey computes (neutral losses, other ion types, fragment charge above 2, or unreadable).
+        ///   Looks up a localized string similar to Fragment types in {0}: of {2:N0} peaks the library types as a b or y ion, Osprey&apos;s own typing agrees on {1:N0}, the library chooses another ion within tolerance of the peak on {5:N0}, and names no ion within tolerance on {3:N0}; {4:N0} more peaks are typed outside what Osprey computes (neutral losses other than a phosphopeptide's H3PO4, other ion types, fragment charge above 2, or unreadable).
         /// </summary>
         public static string FragmentTypeCheck_Summary_Fragment_types_in__0___Osprey_s_computed_types_agree_with__1_N0__of__2_N0__peaks {
             get {

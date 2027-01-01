@@ -41,6 +41,8 @@ namespace pwiz.Osprey.IO
     {
         /// <summary>
         /// The reader's version, in the library composition hash (the derived .blib's).
+        /// 6: a phosphopeptide's H3PO4 loss peaks are typed, where version 5 left them Unknown,
+        /// whatever the library stated, and its generated decoys kept the target's.
         /// 5: modification ids, titles and masses from unimod.obo (<see cref="UniMod"/>): any
         /// UniMod id or title is read, a title takes the modification's exact mass rather than
         /// four decimals, and iTRAQ4plex is 144.102063, not 144.102062. 4: one peak per m/z,
@@ -54,7 +56,7 @@ namespace pwiz.Osprey.IO
         /// has (or a modification with no known mass) refuses the whole library, where version 1
         /// read it as a default or dropped it.
         /// </summary>
-        public const int READER_VERSION = 5;
+        public const int READER_VERSION = 6;
 
         /// <summary>
         /// The library composition term of a .tsv read by this reader: its version and
@@ -85,8 +87,8 @@ namespace pwiz.Osprey.IO
         /// <summary>
         /// A reader that also compares the fragment types the library's columns state with the
         /// types Osprey computes from m/z within <paramref name="fragmentTolerance"/>, the
-        /// search's fragment tolerance (<see cref="TypeCheck"/>). The columns stay the typing
-        /// the search uses.
+        /// search's fragment tolerance (<see cref="TypeCheck"/>). The search uses the computed
+        /// types (<see cref="ApplyTyping"/>).
         /// </summary>
         public DiannTsvLoader(FragmentToleranceConfig fragmentTolerance) : this(DEFAULT_MIN_FRAGMENTS, fragmentTolerance)
         {
@@ -273,8 +275,8 @@ namespace pwiz.Osprey.IO
         /// as <see cref="BlibLoader"/> types a .blib's peaks, so a library read from a .tsv is
         /// the library its .blib export reads back. The types the library's columns state are a
         /// report, counted against the typing in <paramref name="check"/>, and nothing more: a
-        /// peak the typing names an ion for takes that ion, and a peak it cannot - no primary ion
-        /// in reach, a selenocysteine peptide with no residue mass to compute from - is Unknown,
+        /// peak the typing names an ion for takes that ion, and a peak it cannot - no ion of the
+        /// peptide in reach, a selenocysteine peptide with no residue mass to compute from - is Unknown,
         /// whatever the column said, since the .blib route has no column to say it. What the
         /// labels would otherwise change: the 90 selenocysteine peptides of the Astral library,
         /// enough to move every q-value of a search through its decoys. A library with no

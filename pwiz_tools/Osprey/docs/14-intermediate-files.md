@@ -895,7 +895,7 @@ carry the count themselves: every `.scores.parquet` and reconciled parquet recor
 scores whose count differs from the run's. A file without the entry is read by the `;xic=` term of
 its validity stamp, and a file with neither by the default 6, the only count before the switch.
 
-`;blibreader=2` sits in the base for the same reason, on every search of a blib library: the
+`;blibreader=6` sits in the base for the same reason, on every search of a blib library: the
 reader types every peak from m/z and reads modification text residue- and precision-aware
 ([13](13-blib-output-schema.md)), so a blib's entries carry ion types and masses they did not
 before, and those reach every stage. It carries `BlibLoader.READER_VERSION`, as the library
@@ -904,7 +904,7 @@ within), so one edit moves the key term and the composition term together. The t
 needs no key term: it is in the search hash. A DIA-NN TSV search keys as before; its derived
 library's hash carries `tsv_reader:` and, since the derived file is read by the blib reader,
 `blib_reader:` too, so a change to either reader rebuilds it once (section 7). A DIA-NN
-`.parquet` search keys with `;tsvreader=5;parquetreader=1`, both readers' versions.
+`.parquet` search keys with `;tsvreader=6;parquetreader=1`, both readers' versions.
 
 Read that table as a worked example of P15's asymmetry. Every row was added after an
 under-inclusive key reused something it should not have, and none of them cost more than

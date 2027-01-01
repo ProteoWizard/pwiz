@@ -90,8 +90,8 @@ namespace pwiz.Osprey.Core
             if (string.IsNullOrEmpty(sequence) || modifications == null)
                 return null;
             int length = sequence.Length;
-            var sites = new double[length + 2];
-            bool any = false;
+            // Allocated at the first site: typing asks this of every precursor of a library.
+            double[] sites = null;
             foreach (var m in modifications)
             {
                 if (m.Position < 0 || m.Position >= length || !IsPhospho(m) ||
@@ -99,10 +99,10 @@ namespace pwiz.Osprey.Core
                 {
                     continue;
                 }
+                sites ??= new double[length + 2];
                 sites[m.Position + 1] = NeutralLoss.H3PO4Mass;
-                any = true;
             }
-            return any ? sites : null;
+            return sites;
         }
 
         /// <summary>
