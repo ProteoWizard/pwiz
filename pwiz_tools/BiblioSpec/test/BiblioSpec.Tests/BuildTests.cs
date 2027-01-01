@@ -1210,7 +1210,7 @@ public class BuildTests
         var args = new List<string> { "-o" };
         args.AddRange(arguments.Select(arg => arg.StartsWith('-') ? arg : fixture.InputFile(arg)));
         args.Add(fixture.OutputFile("progress.blib"));
-        CheckProgressOnlyGoesUp(args);
+        CheckProgressOnlyGoesUp(args).Dispose();
     }
 
     /// <summary>
@@ -1236,12 +1236,40 @@ public class BuildTests
             content = content.Replace("peptideprophet_", "interprophet_", StringComparison.Ordinal);
         File.WriteAllText(pepXml, content);
         File.Copy(fixture.InputFile("CAexample.mzXML"), fixture.OutputFile("CAexample.mzXML"), true);
-        CheckProgressOnlyGoesUp(new List<string> { "-o", pepXml, fixture.OutputFile("progress-iprophet.blib") });
+        CheckProgressOnlyGoesUp(new List<string> { "-o", pepXml, fixture.OutputFile("progress-iprophet.blib") }).Dispose();
     }
 
-    private static void CheckProgressOnlyGoesUp(List<string> args)
+    /// <summary>
+    /// The runs of a pep.xml that does not say how many it has, as from Comet or MSFragger without
+    /// PeptideProphet, share the progress of the file: the first of two takes about half of it.
+    /// </summary>
+    [TestMethod]
+    public void Build_ProgressIsSharedByPepXmlRuns()
     {
-        using var builder = new ProgressRecordingBuilder();
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        string pepXml = fixture.OutputFile("progress-runs.pep.xml");
+        string content = File.ReadAllText(fixture.InputFile("CAexample.pep.xml"))
+            .Replace("<inputfile name=\"CAexample\"/>", string.Empty, StringComparison.Ordinal);
+        int runStart = content.IndexOf("<msms_run_summary", StringComparison.Ordinal);
+        int runEnd = content.IndexOf("</msms_pipeline_analysis>", StringComparison.Ordinal);
+        File.WriteAllText(pepXml, content.Insert(runEnd, content[runStart..runEnd]));
+        File.Copy(fixture.InputFile("CAexample.mzXML"), fixture.OutputFile("CAexample.mzXML"), true);
+
+        using var builder = CheckProgressOnlyGoesUp(new List<string> { "-o", pepXml, fixture.OutputFile("progress-runs.blib") });
+        int percentAfterFirstRun = builder.Percents.Last(p => p.SpectrumCount <= builder.SpectrumCount / 2).Percent;
+        Assert.IsTrue(percentAfterFirstRun is > 30 and < 70,
+            $"{percentAfterFirstRun}% after the first of two runs: {string.Join(" ", builder.Lines)}");
+    }
+
+    private static ProgressRecordingBuilder CheckProgressOnlyGoesUp(List<string> args)
+    {
+        var builder = new ProgressRecordingBuilder();
         builder.ParseCommandArgs(args.ToArray());
         builder.Init();
         Assert.IsTrue(builder.BuildLibrary(), string.Join(Environment.NewLine, builder.Errors));
@@ -1257,6 +1285,7 @@ public class BuildTests
             Assert.IsTrue(percent - last <= 51, $"Nothing reported between {last}% and {percent}%: {reported}");
             last = percent;
         }
+        return builder;
     }
 
     /// <summary>Records every percentage, without the one-second interval between them.</summary>
@@ -1264,8 +1293,15 @@ public class BuildTests
     {
         public List<string> Lines { get; } = new();
 
+        /// <summary>Each percentage with the number of spectra in the library by then.</summary>
+        public List<(int Percent, int SpectrumCount)> Percents { get; } = new();
+
         internal override ProgressIndicator CreateProgressIndicator(int inputFileCount) =>
-            new(inputFileCount, TimeSpan.Zero, Lines.Add);
+            new(inputFileCount, TimeSpan.Zero, line =>
+            {
+                Lines.Add(line);
+                Percents.Add((int.Parse(line.TrimEnd('%'), CultureInfo.InvariantCulture), SpectrumCount));
+            });
     }
 
     /// <summary>Jamfile.jam:291 — <c>maxquant-targeted</c>.</summary>

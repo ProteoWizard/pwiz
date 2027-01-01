@@ -389,14 +389,8 @@ public class PepXMLreader : BuildParser
             if (analysis.StartsWith("interprophet", StringComparison.Ordinal))
             {
                 _analysisType = Analysis.InterProphet;
-                // cpp parity: PepXMLreader.cpp:136 — initialise byte-based progress, in bytes / 1000.
-                try
-                {
-                    var size = new FileInfo(GetFileName()).Length;
-                    InitSpecFileProgress((int)(size / 1000));
-                    _isProgressInBytes = true;
-                }
-                catch (IOException) { /* progress is best-effort */ }
+                // cpp parity: PepXMLreader.cpp:136 — initialise byte-based progress.
+                InitByteProgress();
             }
             _state = ParserState.AnalysisSummary;
         }
@@ -412,6 +406,10 @@ public class PepXMLreader : BuildParser
         }
         else if (IsElement("msms_run_summary", name))
         {
+            // Without a list of several input files, this may still be the first of many runs.
+            if (_numFiles <= 1 && !_isProgressInBytes)
+                InitByteProgress();
+
             _fileroot = GetRequiredAttrValue("base_name");
             Verbosity.Comment(VerbosityLevel.Debug, $"PepXML base_name is {_fileroot}");
 
@@ -873,6 +871,15 @@ public class PepXMLreader : BuildParser
         }
     }
 
+    // Count progress by the position in the pep.xml, in bytes / 1000, rather than by runs.
+    private void InitByteProgress()
+    {
+        if (_inputStream == null)
+            return;
+        InitSpecFileProgress((int)(_inputStream.Length / 1000));
+        _isProgressInBytes = true;
+    }
+
     // cpp parity: PepXMLreader.cpp:462 — msms_run_summary end (flush PSMs).
     private void HandleRunSummaryEnd()
     {
@@ -890,8 +897,8 @@ public class PepXMLreader : BuildParser
             FindScanIndexFromName(_precursorMap);
         }
 
-        // cpp parity: PepXMLreader.cpp:479 — InterProphet does not say how many files there are,
-        // so progress is the position in the pep.xml, in bytes / 1000.
+        // cpp parity: PepXMLreader.cpp:479 — where the file does not say how many runs it has,
+        // progress is the position in the pep.xml, in bytes / 1000.
         if (_isProgressInBytes && _inputStream != null)
         {
             var position = (int)(_inputStream.Position / 1000);
