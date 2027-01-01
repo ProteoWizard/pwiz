@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Pwiz.Tools.BiblioSpec.Tests;
 
 /// <summary>
@@ -1128,6 +1130,178 @@ public class BuildTests
         CollectionAssert.AreEqual(rawFiles, missingFiles,
             $"Expected the {rawFiles.Length} raw files to be reported missing, got {missingFiles.Length} names starting with: "
             + string.Join(", ", missingFiles.Take(5)));
+    }
+
+    /// <summary>
+    /// A build of several files ends with a single 100%, which is how Skyline knows it has finished.
+    /// </summary>
+    [TestMethod]
+    public void Build_ReportsCompletionOnce()
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        int exitCode = ExecuteBlib.Execute(BlibTool.BlibBuild,
+            new[] { "-o", fixture.InputFile("demo.ssl"), fixture.InputFile("CAexample.pep.xml"), fixture.OutputFile("progress-exe.blib") },
+            fixture.OutputDir, out _, out string stderr);
+        Assert.AreEqual(0, exitCode, stderr);
+        var percentLines = stderr.Split('\n').Select(line => line.Trim())
+            .Where(line => line.EndsWith('%')).ToArray();
+        Assert.AreEqual(1, percentLines.Count(line => line == "100%"), stderr);
+        Assert.AreEqual("100%", percentLines.Last(), stderr);
+    }
+
+    /// <summary>
+    /// A build that cannot read one of its files never reports 100%, which Skyline would take for
+    /// success, although it keeps the spectra of the others.
+    /// </summary>
+    [TestMethod]
+    public void Build_FailureDoesNotReportCompletion()
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        string library = fixture.OutputFile("progress-failure.blib");
+        int exitCode = ExecuteBlib.Execute(BlibTool.BlibBuild,
+            new[] { "-o", fixture.InputFile("demo.ssl"), fixture.InputFile("pdResult-no-spectra.pdResult"), library },
+            fixture.OutputDir, out _, out string stderr);
+        Assert.AreEqual(1, exitCode, stderr);
+        Assert.IsTrue(File.Exists(library), stderr);
+        Assert.IsFalse(stderr.Contains("100%", StringComparison.Ordinal), stderr);
+    }
+
+    /// <summary>
+    /// The percentage reported while building from <paramref name="arguments"/>, options and then
+    /// input files, only goes up, without a jump past the work of half the build.
+    /// </summary>
+    [TestMethod]
+    [DataRow("demo.sqt", "CAexample.pep.xml")]
+    [DataRow("demo.ssl", "existing.blib")]
+#if MASCOT_SUPPORT
+    [DataRow("F027319-trim.dat")]
+#endif
+    [DataRow("example.pdResult")]
+    [DataRow("MB1_98_03.group.xml")]
+    [DataRow("-E", "-x", "test-mq3-modifications.local.xml", "test-mq3-msms.txt")]
+    [DataRow("diann-hela-diapasef-lib.speclib")]
+    [DataRow("diann2-parquet/report-lib.parquet.skyline.speclib")]
+    [DataRow("openswath-oldos-assay.tsv")]
+    [DataRow("paser/hela_dia_normalizationOFF_results.tsv")]
+    [DataRow("out_260_1_step01.2009_09_02_10_55_23.xtan.xml")]
+    [DataRow("tiny.proxl.xml")]
+    [DataRow("Small_Library-Positive-ions_CE-Merged.mlb")]
+    public void Build_ProgressOnlyGoesUp(params string[] arguments)
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        var args = new List<string> { "-o" };
+        args.AddRange(arguments.Select(arg => arg.StartsWith('-') ? arg : fixture.InputFile(arg)));
+        args.Add(fixture.OutputFile("progress.blib"));
+        CheckProgressOnlyGoesUp(args).Dispose();
+    }
+
+    /// <summary>
+    /// The spectra of an iProphet run, whose progress is counted in bytes of the pep.xml, move the
+    /// percentage as they are added, whether or not the file also has a PeptideProphet summary.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Build_InterProphetProgressOnlyGoesUp(bool withPeptideProphetSummary)
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        string pepXml = fixture.OutputFile("progress-iprophet.pep.xml");
+        string content = File.ReadAllText(fixture.InputFile("CAexample.pep.xml"))
+            .Replace("analysis=\"peptideprophet\"", "analysis=\"interprophet\"", StringComparison.Ordinal);
+        if (!withPeptideProphetSummary)
+            content = content.Replace("peptideprophet_", "interprophet_", StringComparison.Ordinal);
+        File.WriteAllText(pepXml, content);
+        File.Copy(fixture.InputFile("CAexample.mzXML"), fixture.OutputFile("CAexample.mzXML"), true);
+        CheckProgressOnlyGoesUp(new List<string> { "-o", pepXml, fixture.OutputFile("progress-iprophet.blib") }).Dispose();
+    }
+
+    /// <summary>
+    /// The runs of a pep.xml that does not say how many it has, as from Comet or MSFragger without
+    /// PeptideProphet, share the progress of the file: the first of two takes about half of it.
+    /// </summary>
+    [TestMethod]
+    public void Build_ProgressIsSharedByPepXmlRuns()
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        string pepXml = fixture.OutputFile("progress-runs.pep.xml");
+        string content = File.ReadAllText(fixture.InputFile("CAexample.pep.xml"))
+            .Replace("<inputfile name=\"CAexample\"/>", string.Empty, StringComparison.Ordinal);
+        int runStart = content.IndexOf("<msms_run_summary", StringComparison.Ordinal);
+        int runEnd = content.IndexOf("</msms_pipeline_analysis>", StringComparison.Ordinal);
+        File.WriteAllText(pepXml, content.Insert(runEnd, content[runStart..runEnd]));
+        File.Copy(fixture.InputFile("CAexample.mzXML"), fixture.OutputFile("CAexample.mzXML"), true);
+
+        using var builder = CheckProgressOnlyGoesUp(new List<string> { "-o", pepXml, fixture.OutputFile("progress-runs.blib") });
+        int percentAfterFirstRun = builder.Percents.Last(p => p.SpectrumCount <= builder.SpectrumCount / 2).Percent;
+        Assert.IsTrue(percentAfterFirstRun is > 30 and < 70,
+            $"{percentAfterFirstRun}% after the first of two runs: {string.Join(" ", builder.Lines)}");
+    }
+
+    private static ProgressRecordingBuilder CheckProgressOnlyGoesUp(List<string> args)
+    {
+        var builder = new ProgressRecordingBuilder();
+        builder.ParseCommandArgs(args.ToArray());
+        builder.Init();
+        Assert.IsTrue(builder.BuildLibrary(), string.Join(Environment.NewLine, builder.Errors));
+        builder.Commit();
+
+        string reported = string.Join(" ", builder.Lines);
+        Console.WriteLine(reported);
+        Assert.AreEqual("100%", builder.Lines.LastOrDefault(), reported);
+        int last = 0;
+        foreach (int percent in builder.Lines.Select(line => int.Parse(line.TrimEnd('%'), CultureInfo.InvariantCulture)))
+        {
+            Assert.IsTrue(percent > last, $"{percent}% after {last}%: {reported}");
+            Assert.IsTrue(percent - last <= 51, $"Nothing reported between {last}% and {percent}%: {reported}");
+            last = percent;
+        }
+        return builder;
+    }
+
+    /// <summary>Records every percentage, without the one-second interval between them.</summary>
+    private sealed class ProgressRecordingBuilder : BlibBuilder
+    {
+        public List<string> Lines { get; } = new();
+
+        /// <summary>Each percentage with the number of spectra in the library by then.</summary>
+        public List<(int Percent, int SpectrumCount)> Percents { get; } = new();
+
+        internal override ProgressIndicator CreateProgressIndicator(int inputFileCount) =>
+            new(inputFileCount, TimeSpan.Zero, line =>
+            {
+                Lines.Add(line);
+                Percents.Add((int.Parse(line.TrimEnd('%'), CultureInfo.InvariantCulture), SpectrumCount));
+            });
     }
 
     /// <summary>Jamfile.jam:291 — <c>maxquant-targeted</c>.</summary>

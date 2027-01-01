@@ -234,7 +234,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
         double scoreThreshold = GetScoreThreshold(BuildInput.GenericQValueInput);
         bool hasProteinQValues = false;
 
-        foreach (var row in ReadDiannReport(diannReportFilepath))
+        foreach (var row in ReadDiannReport(diannReportFilepath, total => StartReadProgress(total)))
         {
             string fileName = row.FileName;
             string proteinGrp = row.ProteinGroup;
@@ -335,6 +335,8 @@ public sealed class DiaNNSpecLibReader : BuildParser
             }
         }
 
+        FinishReadProgress();
+
         // cpp parity: DiaNNSpecLibReader.cpp:1434-1438 (PR #4189) — warn on report rows
         // skipped due to missing speclib entries, and refuse to commit if *no* row matched.
         if (_missingFromSpeclibCount > 0)
@@ -427,14 +429,16 @@ public sealed class DiaNNSpecLibReader : BuildParser
     /// BuildLibrary loop is reader-agnostic. cpp parity: DiaNNSpecLibReader.cpp:667
     /// (Reader::open_file dispatches on <c>ParquetReader::is_parquet</c>).
     /// </summary>
-    internal static IEnumerable<DiannReportRow> ReadDiannReport(string reportPath)
+    /// <param name="reportPath">The report to read.</param>
+    /// <param name="startProgress">Given the units of reading to count, returns the indicator to count them with.</param>
+    internal static IEnumerable<DiannReportRow> ReadDiannReport(string reportPath, Func<long, ProgressIndicator?>? startProgress = null)
     {
         return IsParquet(reportPath)
-            ? ReadDiannReportParquet(reportPath)
-            : ReadDiannReportTsv(reportPath);
+            ? ReadDiannReportParquet(reportPath, startProgress)
+            : ReadDiannReportTsv(reportPath, startProgress);
     }
 
-    private static IEnumerable<DiannReportRow> ReadDiannReportTsv(string reportPath)
+    private static IEnumerable<DiannReportRow> ReadDiannReportTsv(string reportPath, Func<long, ProgressIndicator?>? startProgress)
     {
         using var sr = new StreamReader(reportPath);
         var header = sr.ReadLine()
@@ -458,9 +462,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         int colIm = MustFindColumn(hdrCols, "IM", reportPath);
         int minCols = Math.Max(Math.Max(colIm, colGlobalPgQValue), Math.Max(colRtStop, colGlobalQValue));
 
+        var progress = startProgress?.Invoke(sr.BaseStream.Length);
         string? line;
         while ((line = sr.ReadLine()) != null)
         {
+            progress?.AdvanceTo(sr.BaseStream.Position);
             if (line.Length == 0) continue;
             var cols = line.Split('\t');
             if (cols.Length <= minCols) continue;
@@ -491,12 +497,12 @@ public sealed class DiaNNSpecLibReader : BuildParser
     /// cpp parity: DiaNNSpecLibReader.cpp:1141 — the cpp port reads parquet via Apache Arrow;
     /// Parquet.Net is a pure-managed alternative we take as a NuGet dependency.
     /// </remarks>
-    private static IEnumerable<DiannReportRow> ReadDiannReportParquet(string reportPath)
+    private static IEnumerable<DiannReportRow> ReadDiannReportParquet(string reportPath, Func<long, ProgressIndicator?>? startProgress)
     {
-        return ReadDiannReportParquetAsync(reportPath).ToBlockingEnumerable();
+        return ReadDiannReportParquetAsync(reportPath, startProgress).ToBlockingEnumerable();
     }
 
-    private static async IAsyncEnumerable<DiannReportRow> ReadDiannReportParquetAsync(string reportPath)
+    private static async IAsyncEnumerable<DiannReportRow> ReadDiannReportParquetAsync(string reportPath, Func<long, ProgressIndicator?>? startProgress)
     {
         using var stream = File.OpenRead(reportPath);
         await using var reader = await Parquet.ParquetReader.CreateAsync(stream).ConfigureAwait(false);
@@ -516,9 +522,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         var rtStopField = MustFindParquetField(schema, "RT.Stop", reportPath);
         var imField = MustFindParquetField(schema, "IM", reportPath);
 
+        var progress = startProgress?.Invoke(reader.RowGroupCount);
         for (int rg = 0; rg < reader.RowGroupCount; rg++)
         {
             using var rgReader = reader.OpenRowGroupReader(rg);
+            progress?.AdvanceTo(rg);
 
             string[] fileName = await ReadStringColumn(rgReader, runField).ConfigureAwait(false);
             string[] proteinGroup = await ReadStringColumn(rgReader, proteinGroupField).ConfigureAwait(false);
@@ -534,8 +542,10 @@ public sealed class DiaNNSpecLibReader : BuildParser
             float[] im = await ReadFloatColumn(rgReader, imField).ConfigureAwait(false);
 
             int n = fileName.Length;
+            var rowProgress = progress?.NewNestedIndicator(n);
             for (int i = 0; i < n; i++)
             {
+                rowProgress?.Increment();
                 yield return new DiannReportRow(
                     FileName: fileName[i] ?? string.Empty,
                     ProteinGroup: proteinGroup[i] ?? string.Empty,

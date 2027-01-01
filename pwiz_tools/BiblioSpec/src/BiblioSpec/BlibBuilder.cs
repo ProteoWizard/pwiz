@@ -512,9 +512,11 @@ public class BlibBuilder : BlibMaker
         // copier reads a kept spectrum's by id.
         var selecting = _targetSequences != null || _targetSequencesModified != null;
         var processed = 0;
+        var progress = _progress?.NewNestedIndicator(source.Info.SpectrumCount > 0 ? source.Info.SpectrumCount : source.CountSpectra());
         foreach (var spectrum in source.ReadSpectra(withPeaks: !selecting))
         {
             processed++;
+            progress?.Increment();
 
             var skip = false;
             if (selecting)
@@ -566,6 +568,7 @@ public class BlibBuilder : BlibMaker
     {
         var success = true;
         _errors.Clear();
+        _progress = IsScoreLookupMode ? null : CreateProgressIndicator(_inputFiles.Count);
 
         for (var i = 0; i < _inputFiles.Count; i++)
         {
@@ -634,10 +637,33 @@ public class BlibBuilder : BlibMaker
                 Verbosity.WriteErrorLines(ex.Message);
                 Verbosity.WriteErrorLines("reading file " + resultFile);
             }
+
+            _progress?.Increment();
         }
 
+        _isBuildComplete = success;
         return success;
     }
+
+    /// <summary>
+    /// Finishes the library, and then reports 100% if every input file was read. Skyline takes
+    /// 100% for success.
+    /// </summary>
+    public override void Commit()
+    {
+        base.Commit();
+        if (_isBuildComplete)
+            _progress?.Complete();
+    }
+
+    // Whether BuildLibrary read every input file without errors
+    private bool _isBuildComplete;
+
+    // Progress of BuildLibrary through the input files, or null when it is not reported
+    private ProgressIndicator? _progress;
+
+    /// <summary>Creates the indicator that every reader of this build nests its own progress in.</summary>
+    internal virtual ProgressIndicator CreateProgressIndicator(int inputFileCount) => new(inputFileCount);
 
     /// <summary>
     /// cpp <c>WriteScoreTypes</c> at BlibBuild.cpp:86. Emit one <c>&lt;scoreType&gt;\t&lt;probType&gt;</c>
@@ -744,31 +770,31 @@ public class BlibBuilder : BlibMaker
     /// Files with extensions not yet covered cause <see cref="DispatchReader"/> to throw
     /// <see cref="NotImplementedException"/> identifying the missing reader.
     /// </remarks>
-    private static readonly (Func<string, bool> Accepts, Func<BlibBuilder, string, BuildParser> Create)[]
+    private static readonly (Func<string, bool> Accepts, Func<BlibBuilder, string, ProgressIndicator?, BuildParser> Create)[]
         _readerFactories =
     {
-        (SslReader.AcceptsExtension,         (b, f) => new SslReader(b, f, parentProgress: null)),
-        (PepXMLreader.AcceptsExtension,      (b, f) => new PepXMLreader(b, f, parentProgress: null)),
-        (SQTreader.AcceptsExtension,         (b, f) => new SQTreader(b, f, parentProgress: null)),
-        (MzIdentMLReader.AcceptsExtension,   (b, f) => new MzIdentMLReader(b, f, parentProgress: null)),
-        (WatersMseReader.AcceptsExtension,   (b, f) => new WatersMseReader(b, f, parentProgress: null)),
-        (ProteinPilotReader.AcceptsExtension, (b, f) => new ProteinPilotReader(b, f, parentProgress: null)),
-        (PrideXmlReader.AcceptsExtension,    (b, f) => new PrideXmlReader(b, f, parentProgress: null)),
-        (IdpXMLreader.AcceptsExtension,      (b, f) => new IdpXMLreader(b, f, parentProgress: null)),
-        (TandemNativeParser.AcceptsExtension, (b, f) => new TandemNativeParser(b, f, parentProgress: null)),
-        (MaxQuantReader.AcceptsExtension,    (b, f) => new MaxQuantReader(b, f, parentProgress: null)),
+        (SslReader.AcceptsExtension,         (b, f, p) => new SslReader(b, f, p)),
+        (PepXMLreader.AcceptsExtension,      (b, f, p) => new PepXMLreader(b, f, p)),
+        (SQTreader.AcceptsExtension,         (b, f, p) => new SQTreader(b, f, p)),
+        (MzIdentMLReader.AcceptsExtension,   (b, f, p) => new MzIdentMLReader(b, f, p)),
+        (WatersMseReader.AcceptsExtension,   (b, f, p) => new WatersMseReader(b, f, p)),
+        (ProteinPilotReader.AcceptsExtension, (b, f, p) => new ProteinPilotReader(b, f, p)),
+        (PrideXmlReader.AcceptsExtension,    (b, f, p) => new PrideXmlReader(b, f, p)),
+        (IdpXMLreader.AcceptsExtension,      (b, f, p) => new IdpXMLreader(b, f, p)),
+        (TandemNativeParser.AcceptsExtension, (b, f, p) => new TandemNativeParser(b, f, p)),
+        (MaxQuantReader.AcceptsExtension,    (b, f, p) => new MaxQuantReader(b, f, p)),
 #if MASCOT_SUPPORT
-        (MascotResultsReader.AcceptsExtension, (b, f) => new MascotResultsReader(b, f, parentProgress: null)),
+        (MascotResultsReader.AcceptsExtension, (b, f, p) => new MascotResultsReader(b, f, p)),
 #endif
-        (HardklorReader.AcceptsExtension,    (b, f) => new HardklorReader(b, f, parentProgress: null)),
-        (ShimadzuMLBReader.AcceptsExtension, (b, f) => new ShimadzuMLBReader(b, f, parentProgress: null)),
-        (ProxlXmlReader.AcceptsExtension,    (b, f) => new ProxlXmlReader(b, f, parentProgress: null)),
-        (PercolatorXmlReader.AcceptsExtension, (b, f) => new PercolatorXmlReader(b, f, parentProgress: null)),
-        (MSFReader.AcceptsExtension,         (b, f) => new MSFReader(b, f, parentProgress: null)),
-        (MzTabReader.AcceptsExtension,       (b, f) => new MzTabReader(b, f, parentProgress: null)),
-        (DiaNNSpecLibReader.AcceptsExtension, (b, f) => new DiaNNSpecLibReader(b, f, parentProgress: null)),
-        (OSWReader.AcceptsExtension,         (b, f) => new OSWReader(b, f, parentProgress: null)),
-        (TSVReader.AcceptsExtension,         (b, f) => new TSVReader(b, f, parentProgress: null)),
+        (HardklorReader.AcceptsExtension,    (b, f, p) => new HardklorReader(b, f, p)),
+        (ShimadzuMLBReader.AcceptsExtension, (b, f, p) => new ShimadzuMLBReader(b, f, p)),
+        (ProxlXmlReader.AcceptsExtension,    (b, f, p) => new ProxlXmlReader(b, f, p)),
+        (PercolatorXmlReader.AcceptsExtension, (b, f, p) => new PercolatorXmlReader(b, f, p)),
+        (MSFReader.AcceptsExtension,         (b, f, p) => new MSFReader(b, f, p)),
+        (MzTabReader.AcceptsExtension,       (b, f, p) => new MzTabReader(b, f, p)),
+        (DiaNNSpecLibReader.AcceptsExtension, (b, f, p) => new DiaNNSpecLibReader(b, f, p)),
+        (OSWReader.AcceptsExtension,         (b, f, p) => new OSWReader(b, f, p)),
+        (TSVReader.AcceptsExtension,         (b, f, p) => new TSVReader(b, f, p)),
     };
 
     /// <summary>
@@ -819,7 +845,7 @@ public class BlibBuilder : BlibMaker
         {
             if (!accepts(resultFile))
                 continue;
-            var reader = create(this, resultFile);
+            var reader = create(this, resultFile, _progress);
             try
             {
                 if (IsScoreLookupMode)
