@@ -356,11 +356,10 @@ namespace pwiz.Osprey.Core
         /// Whether <paramref name="modification"/> is the phosphorylation of a first residue summed
         /// with an N-terminal modification, which is how a .blib's modified sequence writes the two
         /// (<c>S[+121.9769]</c> for an acetylated phosphoserine) and so how its reader returns them.
-        /// Looked for at every position, since a generated decoy carries the sum to another residue.
         /// </summary>
         private static bool IsPhosphoWithNTerm(Modification modification, char residue)
         {
-            return !modification.UnimodId.HasValue &&
+            return modification.Position == 0 && !modification.UnimodId.HasValue &&
                    UniMod.Match(modification.MassDelta - PHOSPHO_MASS, UniMod.MAX_PRECISION_TO_MATCH, residue, true, false) != null;
         }
 

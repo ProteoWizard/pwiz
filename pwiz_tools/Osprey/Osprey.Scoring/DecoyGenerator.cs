@@ -586,7 +586,7 @@ namespace pwiz.Osprey.Scoring
             decoy.Modifications = RemapModifications(target.Modifications, positionMapping);
             decoy.Fragments = omitFragments
                 ? Array.Empty<LibraryFragment>()
-                : RecalculateFragments(target, decoy.Modifications, decoySequence);
+                : RecalculateFragments(target, decoy.Modifications, decoySequence, positionMapping);
             // Strings stay un-interned here (this runs in a Parallel.For body);
             // the sequential collection loop interns every decoy afterwards.
             decoy.ProteinIds = BuildDecoyProteinIds(target.ProteinIds, null);
@@ -734,6 +734,24 @@ namespace pwiz.Osprey.Scoring
         }
 
         /// <summary>
+        /// Whether the decoy's b or y ion of <paramref name="ordinal"/> residues holds a residue the
+        /// permutation (decoy position -> target position) brought from one of the target's H3PO4
+        /// loss sites (<see cref="FragmentLadder.PhosphoLossSites"/>).
+        /// </summary>
+        private static bool SpansLossSite(double[] targetLossSites, int[] positionMapping, IonType ionType, int ordinal)
+        {
+            if (targetLossSites == null)
+                return false;
+            int start = ionType == IonType.B ? 0 : positionMapping.Length - ordinal;
+            for (int i = start; i < start + ordinal; i++)
+            {
+                if (targetLossSites[positionMapping[i] + 1] > 0)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// The target's fragments for <paramref name="decoySequence"/>: each b or y ion keeps its
         /// type, ordinal and intensity and gets the decoy's m/z, computed with
         /// <paramref name="decoyModifications"/> - the decoy's own list, already remapped by
@@ -744,7 +762,7 @@ namespace pwiz.Osprey.Scoring
         /// phosphorylation would put the decoy at a mass no peptide fragment has.
         /// </summary>
         private static LibraryFragment[] RecalculateFragments(
-            LibraryEntry target, IReadOnlyList<Modification> decoyModifications, string decoySequence)
+            LibraryEntry target, IReadOnlyList<Modification> decoyModifications, string decoySequence, int[] positionMapping)
         {
             int seqLen = target.Sequence.Length;
 
@@ -752,7 +770,8 @@ namespace pwiz.Osprey.Scoring
             // an N-terminal acetyl and an oxidized first methionine both sit at position 0 - so
             // every decoy ion spanning it carries both, as the target's ions do.
             var modMasses = PeptideFragmentMass.ModMassesByPosition(decoyModifications);
-            FragmentCandidates decoyIons = null;
+            // The target's H3PO4 loss by residue, null when it has none.
+            var targetLossSites = FragmentLadder.PhosphoLossSites(target.Sequence, target.Modifications);
 
             var result = new List<LibraryFragment>();
             foreach (var frag in target.Fragments)
@@ -796,11 +815,10 @@ namespace pwiz.Osprey.Scoring
                 if (newOrdinal <= 0 || newOrdinal > seqLen)
                     continue;
 
-                if (annotation.NeutralLoss == NeutralLossCode.H3PO4)
+                if (annotation.NeutralLoss == NeutralLossCode.H3PO4 &&
+                    !SpansLossSite(targetLossSites, positionMapping, newIonType, newOrdinal))
                 {
-                    decoyIons ??= new FragmentCandidates(decoySequence, decoyModifications, target.Charge);
-                    if (!decoyIons.IsNeutralLoss(annotation))
-                        annotation.NeutralLoss = NeutralLossCode.H2O;
+                    annotation.NeutralLoss = NeutralLossCode.H2O;
                 }
 
                 double? mz = PeptideFragmentMass.CalculateFragmentMz(

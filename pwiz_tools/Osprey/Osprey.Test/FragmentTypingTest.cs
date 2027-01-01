@@ -199,6 +199,9 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(IonType.Unknown, fragments[0].Annotation.IonType, @"phosphotyrosine loses no H3PO4");
             Assert.AreEqual(IonType.Unknown, Type(sequence, 2, ppm10, Mz(IonType.Y, 7, 1, sequence, NeutralLoss.H3PO4Mass))[0].IonType,
                 @"an unmodified peptide loses no H3PO4");
+            // Ethylphosphate has the mass of a phosphorylation and a dimethyl: inside a peptide it is neither.
+            var ethylPhosphate = new[] { new Modification { Position = 3, MassDelta = 107.997631 } };
+            Assert.IsNull(FragmentLadder.PhosphoLossSites(sequence, ethylPhosphate));
 
             // At unit resolution y8^2-H3PO4 is in reach of y7^2, 0.46 Th above it (a proline less the
             // loss). Each peak takes its own ion, the loss not y7^2 although it is the more intense.
@@ -275,13 +278,17 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(0, loader.TypeCheck.Outside);
                 LibraryBlibWriter.Write(blib, fromTsv, @"phospho.tsv");
                 var fromBlib = new BlibLoader(tolerance).Load(blib);
-                foreach (var library in new[] { fromTsv, fromBlib })
+                foreach (var (library, method) in new[]
+                         {
+                             (fromTsv, DecoyMethod.Swap), (fromTsv, DecoyMethod.Reverse),
+                             (fromBlib, DecoyMethod.Swap), (fromBlib, DecoyMethod.Reverse),
+                         })
                 {
                     int withoutSite = 0;
                     Assert.AreEqual(lossCount, library.Sum(e => e.Fragments.Count(f => f.Annotation.NeutralLoss == NeutralLossCode.H3PO4)));
                     foreach (var target in library)
                     {
-                        var decoy = new DecoyGenerator().Generate(target);
+                        var decoy = new DecoyGenerator(Enzyme.Trypsin, method).Generate(target);
                         Assert.AreEqual(target.Fragments.Count, decoy.Fragments.Count);
                         int site = decoy.Modifications.Single(m => m.MassDelta > PHOSPHO - 0.001).Position;
                         foreach (var loss in target.Fragments.Where(f => f.Annotation.HasNeutralLoss).Select(f => f.Annotation))
@@ -301,7 +308,9 @@ namespace pwiz.Osprey.Test
                         int kept = targetLosses.Count(loss => decoy.Fragments.Any(f => f.Mz == loss.Mz));
                         Assert.IsTrue(kept < targetLosses.Length, target.ModifiedSequence + @": the decoy has every loss ion of its target");
                     }
-                    Assert.IsTrue(withoutSite > 0, @"no decoy ion was left without the site");
+                    // A swap of two residues can leave every ion its site; a reversal cannot.
+                    if (method == DecoyMethod.Reverse)
+                        Assert.IsTrue(withoutSite > 0, @"no decoy ion was left without the site");
                 }
                 CollectionAssert.AreEqual(fromTsv.SelectMany(e => e.Fragments).Select(f => (f.Mz, f.RelativeIntensity, f.Annotation)).ToArray(),
                     fromBlib.SelectMany(e => e.Fragments).Select(f => (f.Mz, f.RelativeIntensity, f.Annotation)).ToArray());
