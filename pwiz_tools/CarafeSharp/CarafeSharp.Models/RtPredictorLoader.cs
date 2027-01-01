@@ -86,6 +86,13 @@ namespace pwiz.CarafeSharp.Models
         /// <summary>The folder holding the Chronologer files, or null for <see cref="ChronologerFiles.DefaultDirectory"/>.</summary>
         public string ChronologerDirectory { get; set; }
 
+        /// <summary>
+        /// Whether the run predicts phosphopeptides (<c>-mode phosphorylation</c>): a pretrained
+        /// AlphaPeptDeep RT model is then peptdeep's phospho checkpoint. It says nothing about a
+        /// Chronologer, which encodes phospho residues itself, or about a fine-tuned model.
+        /// </summary>
+        public bool Phospho { get; set; }
+
         /// <summary>Receives what was loaded, or null.</summary>
         public Action<string> Log { get; set; }
 
@@ -109,8 +116,8 @@ namespace pwiz.CarafeSharp.Models
                 WriteLog(@"Using fine-tuned RT model " + path);
                 return ModelFiles.IsSafetensors(path) ? RtModel.FromSafetensors(path, _device) : RtModel.FromPthFile(path, _device);
             }
-            WriteLog(@"Using the pretrained RT model");
-            return RtModel.FromPretrained(_openPretrained(), _device);
+            WriteLog(Phospho ? @"Using the pretrained phospho RT model" : @"Using the pretrained RT model");
+            return RtModel.FromPretrained(_openPretrained(), _device, Phospho);
         }
 
         /// <summary>

@@ -70,6 +70,110 @@ namespace pwiz.Osprey.Test
             AssertScanRangeIsTheMeasuredRange();
             AssertUnannotatedFragmentsMatchByMz();
             AssertBlibTypesMatchByMz();
+            AssertNeutralLossIonsAreMeasured();
+        }
+
+        /// <summary>
+        /// A phosphopeptide exported with its neutral-loss ions: eight slots a position, the
+        /// loss ions measured and their library annotations mapped onto the loss slots, a loss
+        /// slot no phosphorylation reaches not applicable, and the lossless half unchanged from
+        /// the four-slot export of the same precursor.
+        /// </summary>
+        private static void AssertNeutralLossIonsAreMeasured()
+        {
+            // Phospho on the T of PEPTIDEK (position 3): y5 and b4 onward carry the loss.
+            var mods = new[] { new Modification { Position = 3, UnimodId = 21, MassDelta = 79.96633 } };
+            var entry = PhosphoPeptide(mods, out double[] wide);
+            var window = PhosphoWindow(entry, wide);
+            var row = Row(entry, FIRST, LAST);
+
+            var record = TrainingEvidence.Compute(entry, row, 0.005, 3.0, window, null,
+                NeutralLossSettings(true));
+            int positions = SEQUENCE.Length - 1;
+            Assert.AreEqual(FragmentLadder.TYPES_PER_POSITION_WITH_LOSS * positions, record.NSlots);
+
+            // y5 - H3PO4 at charge 1: position L-1-5, the first loss slot of its y pair.
+            int y5Loss = (SEQUENCE.Length - 1 - 5) * FragmentLadder.TYPES_PER_POSITION_WITH_LOSS +
+                         FragmentLadder.TYPES_PER_POSITION + 2;
+            Assert.AreEqual(wide[y5Loss], record.IonMz[y5Loss]);
+            Assert.IsTrue(record.Has(y5Loss, TrainingIonFlags.LIBRARY_ANNOTATED), @"the loss ion maps onto its loss slot");
+            Assert.IsTrue(record.Has(y5Loss, TrainingIonFlags.MATCHED_AT_APEX), @"and is measured there");
+            Assert.IsTrue(record.ApexIntensity[y5Loss] > 0);
+
+            // b1 reaches no phosphorylation, so its loss slot has no m/z and is not applicable.
+            int b1Loss = FragmentLadder.TYPES_PER_POSITION;
+            Assert.IsTrue(double.IsNaN(record.IonMz[b1Loss]));
+            Assert.IsFalse(record.Has(b1Loss, TrainingIonFlags.APPLICABLE));
+
+            // The same precursor without the loss ions: four slots, and every lossless value equal.
+            var narrow = TrainingEvidence.Compute(entry, row, 0.005, 3.0, window, null, NeutralLossSettings(false));
+            Assert.AreEqual(FragmentLadder.TYPES_PER_POSITION * positions, narrow.NSlots);
+            for (int position = 0; position < positions; position++)
+            {
+                for (int type = 0; type < FragmentLadder.TYPES_PER_POSITION; type++)
+                {
+                    int lossless = position * FragmentLadder.TYPES_PER_POSITION + type;
+                    int inWide = position * FragmentLadder.TYPES_PER_POSITION_WITH_LOSS + type;
+                    Assert.AreEqual(narrow.IonMz[lossless], record.IonMz[inWide], string.Format(@"m/z of slot {0}", lossless));
+                    Assert.AreEqual(narrow.IonFlags[lossless], record.IonFlags[inWide], string.Format(@"flags of slot {0}", lossless));
+                    Assert.AreEqual(narrow.ApexIntensity[lossless], record.ApexIntensity[inWide], string.Format(@"apex of slot {0}", lossless));
+                }
+            }
+        }
+
+        /// <summary>
+        /// PEPTIDEK carrying <paramref name="modifications"/>, its library the usual fragments
+        /// plus the H3PO4 loss of y5, with <paramref name="wide"/> the eight-slot ladder.
+        /// </summary>
+        private static LibraryEntry PhosphoPeptide(IReadOnlyList<Modification> modifications, out double[] wide)
+        {
+            wide = FragmentLadder.Build(SEQUENCE, modifications, 2, true);
+            var entry = new LibraryEntry(1, SEQUENCE, SEQUENCE, 2, 500.0, 10.5) { Modifications = modifications.ToArray() };
+            var fragments = new List<LibraryFragment>();
+            foreach (var f in LIBRARY)
+            {
+                var annotation = new FragmentAnnotation { IonType = f.Type, Ordinal = (byte)f.Ordinal, Charge = 1 };
+                int slot = FragmentLadder.SlotOf(annotation, SEQUENCE.Length, FragmentLadder.TYPES_PER_POSITION_WITH_LOSS);
+                fragments.Add(new LibraryFragment { Mz = wide[slot], RelativeIntensity = f.Rel, Annotation = annotation });
+            }
+            var loss = new FragmentAnnotation { IonType = IonType.Y, Ordinal = 5, Charge = 1, NeutralLoss = NeutralLossCode.H3PO4 };
+            int lossSlot = FragmentLadder.SlotOf(loss, SEQUENCE.Length, FragmentLadder.TYPES_PER_POSITION_WITH_LOSS);
+            fragments.Add(new LibraryFragment { Mz = wide[lossSlot], RelativeIntensity = 0.7f, Annotation = loss });
+            entry.Fragments = fragments;
+            return entry;
+        }
+
+        /// <summary>The window of <see cref="Window"/> for a ladder given rather than rebuilt.</summary>
+        private static TrainingEvidenceWindow PhosphoWindow(LibraryEntry entry, double[] ladder)
+        {
+            var spectra = new List<Spectrum>();
+            for (int s = 0; s <= 10; s++)
+            {
+                var peaks = new List<(double Mz, float Intensity)> { (150.5, 1000f), (1234.5, 2000f) };
+                for (int f = 0; f < entry.Fragments.Count; f++)
+                {
+                    var fragment = entry.Fragments[f];
+                    peaks.Add((fragment.Mz, (float)(INTENSITY * fragment.RelativeIntensity * Profile(s) * Noise(f, s))));
+                }
+                peaks.Sort((a, b) => a.Mz.CompareTo(b.Mz));
+                spectra.Add(new Spectrum
+                {
+                    ScanNumber = SCAN0 + (uint)s,
+                    RetentionTime = RT0 + RT_STEP * s,
+                    PrecursorMz = 500.0,
+                    IsolationWindow = new IsolationWindow(500.0, 2.0, 2.0),
+                    Mzs = peaks.Select(p => p.Mz).ToArray(),
+                    Intensities = peaks.Select(p => p.Intensity).ToArray(),
+                });
+            }
+            return new TrainingEvidenceWindow(spectra);
+        }
+
+        private static TrainingEvidenceSettings NeutralLossSettings(bool includeNeutralLoss)
+        {
+            var settings = Settings(false);
+            settings.IncludeNeutralLoss = includeNeutralLoss;
+            return settings;
         }
 
         private static void AssertCleanPrecursor()

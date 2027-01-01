@@ -53,6 +53,14 @@ namespace pwiz.CarafeSharp.Training
         public string Ms2Model { get; set; }
 
         /// <summary>
+        /// <c>-mode phosphorylation</c>: fine-tune the MS2 model's neutral-loss channels as well,
+        /// whichever mode <see cref="Ms2Model"/> was trained in, and save the model in this mode.
+        /// A spectrum whose export carries no neutral-loss ions leaves those channels out of the
+        /// loss rather than training them towards zero (<see cref="Ms2Metrics.FillObserved"/>).
+        /// </summary>
+        public bool MaskModloss { get; set; } = true;
+
+        /// <summary>
         /// When the fine-tuned MS2 model does not beat <see cref="Ms2Model"/> (a safetensors
         /// file), keep that start model as <see cref="ModelFiles.MS2_BASE_SAFETENSORS"/>, which
         /// prediction then uses instead of the pretrained model: for a saved model fine-tuned
@@ -342,8 +350,8 @@ namespace pwiz.CarafeSharp.Training
             if (options.Ms2Model != null)
                 log(@"MS2: fine-tuning " + options.Ms2Model);
             using (var model = options.Ms2Model != null
-                       ? Ms2Model.FromFile(options.Ms2Model, options.Device)
-                       : Ms2Model.FromPretrained(pretrained, options.Device))
+                       ? Ms2Model.FromFile(options.Ms2Model, options.Device, options.MaskModloss)
+                       : Ms2Model.FromPretrained(pretrained, options.Device, options.MaskModloss))
             {
                 result.Ms2Pretrained = Ms2Metrics.Evaluate(model, test);
                 log(@"MS2 pretrained: " + result.Ms2Pretrained);

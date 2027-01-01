@@ -179,7 +179,7 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
 (`Osprey.Core/FragmentTyping.cs`), as Skyline does for a peptide library:
 
 - **Candidates:** the primary b and y ions of `FragmentLadder` - fragment charge 1 to
-  min(precursor charge, 2), no neutral losses - with m/z from
+  min(precursor charge, 2) - and a phosphopeptide's H3PO4 losses, with m/z from
   `PeptideFragmentMass.CalculateFragmentMz`, stacked modifications included.
 - **Tolerance:** the search's fragment tolerance (`--fragment-tolerance`; 0.5 Th under
   `--resolution unit`, ppm for HRAM), the tolerance chromatogram extraction uses, so a peak typed
@@ -190,17 +190,25 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
   one peak, so a library listing `b2` and `b4^2` as two peaks at one m/z gets the two ions.
 - **Preference:** the nearest, counting candidates within 1e-5 Th of each other as equally near
   (isobaric ions differ only by floating-point rounding; distinct ions of tryptic peptides come
-  within 1e-4 Th); then the lower fragment charge (`b2` over `b4^2`); then y before b, then the
-  shorter ion, so the choice is always made. A peak with a candidate in reach is never left
+  within 1e-4 Th); then an ion with no loss over an H3PO4 loss; then the lower fragment charge
+  (`b2` over `b4^2`); then y before b, then the shorter ion, so the choice is always made. A peak with a candidate in reach is never left
   untyped: Unknown says the peak was not produced by the peptide's fragmentation at all, which is
   worse than a possibly wrong choice between ions that each could have produced it. A peak no
   unclaimed candidate reaches stays Unknown, and decoy generation copies it unchanged.
+- **H3PO4 losses:** a peptide with a phosphorylated serine or threonine has the H3PO4 loss of each
+  ion that spans the site as candidates too, at either fragment charge; equally near, the ion with
+  no loss is preferred. Any other peptide is typed from the primary ions alone. Before reader
+  version 6 these peaks stayed Unknown in every library format, so a generated decoy kept its
+  target's loss ions. One case still does: a `.blib` writes a phosphorylated first residue and an
+  N-terminal modification as one summed mass, which is recognized only when the N-terminal
+  modification is one `UniMod.Match` knows (acetyl, TMT and the like, not propionyl or iTRAQ 8-plex).
 - **Logged:** one line with the peaks typed, of all peaks, and the tolerance.
-- **What typing changes:** the consecutive-ion feature, generated decoys (`DecoyGenerator`
+- **What typing changes:** the consecutive-ion feature and the hyperscore, which count a typed
+  H3PO4 loss as its b or y ion, in targets and decoys alike; generated decoys (`DecoyGenerator`
   recomputes typed fragments' m/z for the permuted sequence), and the training export's
   library flags ([22](22-training-export.md)).
-- **Resume and cache safety:** every blib search adds `;blibreader=2` to every task validity key,
-  and the library composition carries `blib_reader:2` with the fragment tolerance the typed
+- **Resume and cache safety:** every blib search adds `;blibreader=6` to every task validity key,
+  and the library composition carries `blib_reader:6` with the fragment tolerance the typed
   peaks were computed within - in the hash of a `.tsv` library's derived `.blib`, which this
   reader reads back ([14](14-intermediate-files.md) section 7). Both carry
   `BlibLoader.READER_VERSION`, which also covers the modification parsing below.
@@ -209,12 +217,13 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
 
 A blib's `RefSpectraPeakAnnotations` table is not read. Skyline designed it for small molecules,
 and no proteomics software is known to write peptide fragment ions into it, so every blib peak is
-typed by Osprey as above. A DIA-NN TSV's fragment type columns are different: they stay the
-typing its search uses, and are compared with Osprey's own typing (`FragmentTypeCheck`):
+typed by Osprey as above. So are a DIA-NN TSV's, whose fragment type columns are only compared
+with Osprey's own typing (`FragmentTypeCheck`):
 
 - **Per peak:** *agree* when the stated ion is the one Osprey's own typing chooses; *library's
   choice* when it is another candidate within tolerance; *differ* when it is a primary b or y ion
-  not within tolerance; *outside the model* when it is a loss, an a/c/x/z ion or a charge above 2.
+  not within tolerance; *outside the model* when it is a loss other than a phosphopeptide's H3PO4,
+  an a/c/x/z ion or a charge above 2. A phosphopeptide's H3PO4 loss is compared as a primary ion is.
 - **Reported:** one line naming the library, with counts and the denominator - a warning when a
   peak differs, else information - and the first differing peaks under `--verbose`. A TSV with
   no fragment type column states nothing and costs no typing.
@@ -245,8 +254,8 @@ modifications and specificities Skyline lists:
 - An N-terminal modification and a modification of the first residue both sit at position 0,
   and their masses add in every b ion.
 
-The modification parsing is part of `BlibLoader.READER_VERSION`, so the `;blibreader=2` key term and
-the `blib_reader:2` cache term cover it for every blib.
+The modification parsing is part of `BlibLoader.READER_VERSION`, so the `;blibreader=6` key term and
+the `blib_reader:6` cache term cover it for every blib.
 
 ### The annotation table Osprey writes
 

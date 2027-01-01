@@ -34,15 +34,17 @@ namespace pwiz.Osprey.IO
     /// are the ones the search uses either way.
     ///
     /// <list type="bullet">
-    /// <item><b>Agree</b>: the library names a primary b or y ion (<see cref="FragmentTyping.IsPrimary"/>)
-    /// for the peak that Osprey's own typing chooses too.</item>
-    /// <item><b>Library's choice</b>: the library names a primary ion within the search tolerance
+    /// <item><b>Agree</b>: the library names an ion typing can produce - a primary b or y ion
+    /// (<see cref="FragmentTyping.IsPrimary"/>), or an H3PO4 loss the phosphopeptide has
+    /// (<see cref="FragmentCandidates.IsNeutralLoss"/>) - for the peak that Osprey's own typing
+    /// chooses too.</item>
+    /// <item><b>Library's choice</b>: the library names such an ion within the search tolerance
     /// of the peak that Osprey would not have chosen on its own - one of an isobaric pair, say.
     /// The library may know what Osprey cannot (an isotope label separating the pair).</item>
-    /// <item><b>Differ</b>: the library names a primary ion not within the search tolerance of
+    /// <item><b>Differ</b>: the library names such an ion not within the search tolerance of
     /// the peak - an ion Osprey does not agree could have produced it.</item>
     /// <item><b>Outside the model</b>: the library types the peak as something typing does not
-    /// produce - a neutral loss, an a/c/x/z ion, a fragment charge above 2. Reported, not a
+    /// produce - any other neutral loss, an a/c/x/z ion, a fragment charge above 2. Reported, not a
     /// disagreement.</item>
     /// </list>
     /// Peaks the library states nothing about are not counted. Counted from parallel loads, so
@@ -67,11 +69,11 @@ namespace pwiz.Osprey.IO
         public long Differ => Interlocked.Read(ref _differ);
         public long Outside => Interlocked.Read(ref _outside);
 
-        /// <summary>Peaks the library types as a primary b or y ion - the denominator.</summary>
-        public long StatedPrimary => Agree + LibraryChoice + Differ;
+        /// <summary>Peaks the library types as an ion typing can produce - the denominator.</summary>
+        public long StatedInModel => Agree + LibraryChoice + Differ;
 
         /// <summary>Whether the library stated a type for any peak.</summary>
-        public bool AnyStated => StatedPrimary + Outside > 0;
+        public bool AnyStated => StatedInModel + Outside > 0;
 
         /// <summary>
         /// Count one peak: <paramref name="stated"/> is the type the library gives it;
@@ -83,7 +85,7 @@ namespace pwiz.Osprey.IO
             FragmentCandidates candidates, FragmentToleranceConfig tolerance,
             string sequence, int precursorCharge, double peakMz)
         {
-            if (!FragmentTyping.IsPrimary(stated))
+            if (!FragmentTyping.IsPrimary(stated) && !candidates.IsNeutralLoss(stated))
             {
                 Interlocked.Increment(ref _outside);
                 return;
@@ -129,7 +131,7 @@ namespace pwiz.Osprey.IO
         public string Summary(string libraryName)
         {
             return string.Format(OspreyIOResources.FragmentTypeCheck_Summary_Fragment_types_in__0___Osprey_s_computed_types_agree_with__1_N0__of__2_N0__peaks,
-                libraryName, Agree, StatedPrimary, Differ, Outside, LibraryChoice);
+                libraryName, Agree, StatedInModel, Differ, Outside, LibraryChoice);
         }
 
         /// <summary>
@@ -170,7 +172,7 @@ namespace pwiz.Osprey.IO
 
         private static bool IsSameIon(FragmentAnnotation a, FragmentAnnotation b)
         {
-            return a.IonType == b.IonType && a.Ordinal == b.Ordinal && a.Charge == b.Charge;
+            return a.IonType == b.IonType && a.Ordinal == b.Ordinal && a.Charge == b.Charge && a.NeutralLoss == b.NeutralLoss;
         }
     }
 }

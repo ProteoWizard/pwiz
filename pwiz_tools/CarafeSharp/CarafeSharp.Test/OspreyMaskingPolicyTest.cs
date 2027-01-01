@@ -58,6 +58,77 @@ namespace pwiz.CarafeSharp.Test
             TestApplicabilityAndScanRange();
             TestPolishIntensities();
             TestDegenerateRecords();
+            TestNeutralLossSlots();
+        }
+
+        /// <summary>
+        /// A record carrying the H3PO4 loss ions: the policy reads the eight-slot layout from the
+        /// record, so a loss ion is masked by the rules of the b or y ion it comes from, at that
+        /// ion's own ordinal, and a loss slot without an m/z is not applicable.
+        /// </summary>
+        private static void TestNeutralLossSlots()
+        {
+            var settings = new OspreyMaskingSettings();
+            var record = CleanRecord(PEPTIDE, 2, true);
+            Assert.AreEqual(TrainingRecord.TYPES_PER_POSITION_WITH_LOSS * (PEPTIDE.Length - 1), record.NSlots);
+            int top = WideSlot(BSlot(7));
+            int b2Loss = LossSlot(BSlot(2));
+            int y2Loss = LossSlot(YSlot(PEPTIDE, 2));
+            int y5Loss = LossSlot(YSlot(PEPTIDE, 5));
+
+            // Each loss ion at half the top ion, correlating 0.85: the low-ordinal rule masks the
+            // loss of b2 and of y2 and leaves the loss of y5 alone, exactly as it does the ions
+            // themselves. A policy that read four columns would take b2's loss for a y ion of
+            // another ordinal and mask the wrong slots.
+            record.ApexIntensity[top] = 1000;
+            foreach (int slot in new[] { b2Loss, y2Loss, y5Loss })
+            {
+                record.ApexIntensity[slot] = 500;
+                record.CorrPolish[slot] = 0.85f;
+            }
+            var masked = Apply(settings, record);
+            Assert.AreEqual(record.NSlots, masked.SlotCount);
+            Assert.AreEqual(top, masked.TopSlot);
+            AssertMaskedBy(masked, b2Loss, OspreyMaskingPolicy.RULE_LOW_ORDINAL);
+            AssertMaskedBy(masked, y2Loss, OspreyMaskingPolicy.RULE_LOW_ORDINAL);
+            Assert.AreEqual(0.0, masked.Invalid[y5Loss], @"the loss of y5 is not a low ordinal");
+            Assert.IsTrue(masked.Intensities[y5Loss] > 0, @"and is a training target");
+
+            // A loss slot of an ion no phosphorylation reaches has no m/z: not applicable, and
+            // not the charge-2 exemption of a 1+ precursor, which only spares a charge 2 slot.
+            record = CleanRecord(PEPTIDE, 2, true);
+            record.IonMz[y5Loss] = double.NaN;
+            record.IonFlags[y5Loss] = 0;
+            record.ApexIntensity[y5Loss] = 0;
+            AssertMaskedBy(Apply(settings, record), y5Loss, OspreyMaskingPolicy.RULE_NOT_APPLICABLE);
+
+            TestNarrowedToLossless();
+        }
+
+        /// <summary>
+        /// A general-mode run reads the same record without its loss slots, so a phosphopeptide
+        /// whose base peak is a loss ion still normalizes to the top of the four columns it does
+        /// train - the scale every other spectrum of the run is on.
+        /// </summary>
+        private static void TestNarrowedToLossless()
+        {
+            var settings = new OspreyMaskingSettings();
+            var record = CleanRecord(PEPTIDE, 2, true);
+            int b7 = BSlot(7);
+            int y5Loss = LossSlot(YSlot(PEPTIDE, 5));
+            record.ApexIntensity[WideSlot(b7)] = 400;
+            record.ApexIntensity[y5Loss] = 1000;
+
+            var wide = Apply(settings, record);
+            Assert.AreEqual(y5Loss, wide.TopSlot, @"the loss ion is the record's base peak");
+            Assert.AreEqual(0.4, wide.Intensities[WideSlot(b7)], 1e-9, @"which b7 is read against");
+
+            var narrow = record.WithoutNeutralLoss();
+            Assert.AreEqual(TrainingRecord.TYPES_PER_POSITION * (PEPTIDE.Length - 1), narrow.NSlots);
+            Assert.AreEqual(400, narrow.ApexIntensity[b7], @"every lossless value kept, at its own slot");
+            var masked = Apply(settings, narrow);
+            Assert.AreEqual(b7, masked.TopSlot);
+            Assert.AreEqual(1.0, masked.Intensities[b7], 1e-9, @"the top of what this run trains");
         }
 
         private static void TestCorrelationThreshold()

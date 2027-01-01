@@ -29,7 +29,8 @@ namespace pwiz.CarafeSharp.Proteome
 {
     /// <summary>
     /// Chooses a precursor's library fragments from its predicted b_z1, b_z2, y_z1 and y_z2
-    /// intensities the way Carafe's Java does:
+    /// intensities - and, in phosphorylation mode, their four modloss counterparts - the way
+    /// Carafe's Java does:
     /// <list type="number">
     /// <item>A fragment is a candidate when its intensity is above 0, its float32 m/z lies in
     /// [min, max] and its ion number is at least <c>-lf_frag_n_min</c>.</item>
@@ -47,8 +48,17 @@ namespace pwiz.CarafeSharp.Proteome
         private readonly double _maxMz;
         private readonly int _topN;
         private readonly int _minFragmentNumber;
+        private readonly int _columns;
 
-        public CarafeFragmentSelector(double minMz, double maxMz, int topN, int minFragmentNumber)
+        /// <param name="minMz">The smallest fragment m/z kept, inclusive.</param>
+        /// <param name="maxMz">The largest fragment m/z kept, inclusive.</param>
+        /// <param name="topN">How many of the most intense candidates to keep.</param>
+        /// <param name="minFragmentNumber">The smallest b or y ion number kept.</param>
+        /// <param name="includeModloss">
+        /// Choose from the eight columns rather than the four: a position with no neutral loss has
+        /// m/z 0 there and never becomes a candidate.
+        /// </param>
+        public CarafeFragmentSelector(double minMz, double maxMz, int topN, int minFragmentNumber, bool includeModloss = false)
         {
             if (topN < 0)
                 throw new ArgumentOutOfRangeException(nameof(topN), topN, @"The number of fragments to keep cannot be negative.");
@@ -56,6 +66,7 @@ namespace pwiz.CarafeSharp.Proteome
             _maxMz = maxMz;
             _topN = topN;
             _minFragmentNumber = minFragmentNumber;
+            _columns = includeModloss ? AlphabaseFragmentMz.MODLOSS_COLUMN_COUNT : AlphabaseFragmentMz.COLUMN_COUNT;
         }
 
         /// <summary>
@@ -67,11 +78,12 @@ namespace pwiz.CarafeSharp.Proteome
         /// </param>
         /// <param name="stride">Values per row of <paramref name="intensities"/>.</param>
         /// <param name="theoreticalMz">
-        /// The fragment m/z of <see cref="AlphabaseFragmentMz.Calculate"/>, four per row.
+        /// The fragment m/z of <see cref="AlphabaseFragmentMz.Calculate"/>, four per row, or eight
+        /// with the modloss columns.
         /// </param>
         public List<LibraryFragment> Select(float[] intensities, int stride, double[] theoreticalMz)
         {
-            int rows = theoreticalMz.Length / AlphabaseFragmentMz.COLUMN_COUNT;
+            int rows = theoreticalMz.Length / _columns;
             var candidateIds = new List<int>();
             var candidateIntensities = new List<double>();
             double maxIntensity = 0;
@@ -79,15 +91,15 @@ namespace pwiz.CarafeSharp.Proteome
             {
                 int bNumber = row + 1;
                 int yNumber = rows - row;
-                for (int k = 0; k < AlphabaseFragmentMz.COLUMN_COUNT; k++)
+                for (int k = 0; k < _columns; k++)
                 {
                     double intensity = intensities[row * stride + k];
-                    double mz = (float)theoreticalMz[row * AlphabaseFragmentMz.COLUMN_COUNT + k];
+                    double mz = (float)theoreticalMz[row * _columns + k];
                     if (!(intensity > 0.0 && mz >= _minMz && mz <= _maxMz))
                         continue;
                     if ((IsB(k) ? bNumber : yNumber) < _minFragmentNumber)
                         continue;
-                    candidateIds.Add(row * AlphabaseFragmentMz.COLUMN_COUNT + k + 1);
+                    candidateIds.Add(row * _columns + k + 1);
                     candidateIntensities.Add(intensity);
                     if (maxIntensity < intensity)
                         maxIntensity = intensity;
@@ -100,12 +112,12 @@ namespace pwiz.CarafeSharp.Proteome
             foreach (int index in selected)
             {
                 int position = candidateIds[index] - 1;
-                int row = position / AlphabaseFragmentMz.COLUMN_COUNT;
-                int k = position % AlphabaseFragmentMz.COLUMN_COUNT;
+                int row = position / _columns;
+                int k = position % _columns;
                 float relativeIntensity = (float)(candidateIntensities[index] / maxIntensity);
                 double mz = theoreticalMz[position];
                 fragments.Add(new LibraryFragment(IsB(k) ? 'b' : 'y', IsB(k) ? row + 1 : rows - row, IsCharge2(k) ? 2 : 1,
-                    LibraryFragment.NO_LOSS, mz, (float)mz, relativeIntensity));
+                    HasLoss(k) ? LibraryFragment.PHOSPHO_LOSS : LibraryFragment.NO_LOSS, mz, (float)mz, relativeIntensity));
                 relative.Add(relativeIntensity);
             }
             return SortByIntensity(fragments, relative);
@@ -158,12 +170,19 @@ namespace pwiz.CarafeSharp.Proteome
 
         private static bool IsB(int column)
         {
-            return column == AlphabaseFragmentMz.B_Z1 || column == AlphabaseFragmentMz.B_Z2;
+            return column == AlphabaseFragmentMz.B_Z1 || column == AlphabaseFragmentMz.B_Z2 ||
+                   column == AlphabaseFragmentMz.B_MODLOSS_Z1 || column == AlphabaseFragmentMz.B_MODLOSS_Z2;
         }
 
         private static bool IsCharge2(int column)
         {
-            return column == AlphabaseFragmentMz.B_Z2 || column == AlphabaseFragmentMz.Y_Z2;
+            return column == AlphabaseFragmentMz.B_Z2 || column == AlphabaseFragmentMz.Y_Z2 ||
+                   column == AlphabaseFragmentMz.B_MODLOSS_Z2 || column == AlphabaseFragmentMz.Y_MODLOSS_Z2;
+        }
+
+        private static bool HasLoss(int column)
+        {
+            return column >= AlphabaseFragmentMz.COLUMN_COUNT;
         }
     }
 }

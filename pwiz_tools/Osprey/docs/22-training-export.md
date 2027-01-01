@@ -95,9 +95,10 @@ checked; for an opt-in product that has not been worth it.
 | `--training-export-max-q <q>` | `--run-fdr` | Export targets whose run precursor q-value (see Which rows) is at most `q` |
 | `--training-export-claimant-q <q>` | 0.01 | The run q-value at or below which another target counts as a CLAIMANT of shared peaks |
 | `--training-export-xics` | off | Also write each precursor's full per-ion XIC matrix over its final peak |
+| `--training-export-neutral-loss` | off | Also measure a phosphopeptide's H3PO4 loss ions (The neutral-loss slots) |
 | `--task TrainingExport` | | The same request as `--training-export`, as a selector: the whole pipeline with the export on. It is not a stage, so on a finished analysis it writes only the missing exports |
 
-The three settings are refused without the export (they would be silently inert), and a q
+The four settings are refused without the export (they would be silently inert), and a q
 outside (0, 1] is refused.
 
 ---
@@ -158,8 +159,8 @@ The writer, the reader and the record (`TrainingRecord`, whose property names fo
 columns below) and the footer keys (`TrainingExportKeys`) are one assembly,
 `CarafeSharp.Contracts`, that Osprey writes through and CarafeSharp reads through: a renamed
 column or a format bump changes both tools or fails the build. The reader refuses a format
-version it does not read, a missing column, and a row whose per-ion arrays do not hold
-`4 * (L - 1)` slots.
+version it does not read, a missing column, and a row whose per-ion arrays hold neither
+`4 * (L - 1)` nor `8 * (L - 1)` slots.
 
 ### Slot order
 
@@ -183,8 +184,38 @@ m/z is `PeptideFragmentMass.CalculateFragmentMz` with the precursor's modificati
 residue masses and order of additions decoy generation and blib fragment typing use.
 Modifications at one position add: an N-terminal modification and one of the first residue both
 sit at position 0 (`(UniMod:1)M(UniMod:35)`), and every b ion carries both. `mod_positions` /
-`mod_masses` list them separately. No neutral losses and no fragment charge above 2 are on the
-ladder.
+`mod_masses` list them separately. No fragment charge above 2 is on the ladder, and no neutral
+loss but the one below.
+
+### The neutral-loss slots
+
+With `--training-export-neutral-loss`, a precursor carrying a phosphorylation is measured with
+its H3PO4 loss ions too, in four more slots a position - AlphaPeptDeep's modloss columns, in
+its order:
+
+```
+slot = p * 8 + t
+t = 0 .. 3   the four above, unchanged
+t = 4  b - H3PO4, charge 1
+t = 5  b - H3PO4, charge 2
+t = 6  y - H3PO4, charge 1
+t = 7  y - H3PO4, charge 2
+```
+
+**The width is the record's, not the file's.** A peptide carrying no phosphorylation keeps
+four slots in the same export, so only a phosphopeptide pays for the slots; read the width
+back as `n_slots / (L - 1)` (`FragmentLadder.TypesPerPosition`), never from the option that
+wrote the file.
+
+A loss ion's m/z is its lossless ion less the H3PO4 of the **nearest phosphorylation at or
+inside that end of the ion** - alphabase's `calc_modloss_mass` rule, so a prediction's columns
+and these slots describe the same ion. A loss slot of an ion that reaches no phosphorylation
+has no m/z and is not applicable, as a charge 2 slot of a 1+ precursor is. Only `Phospho@S`
+and `Phospho@T` carry a loss: alphabase keeps none for `Phospho@Y`, and none for the other
+modifications at its default importance level.
+
+The loss slots change nothing about the four lossless ones. `TrainingEvidenceTest` pins every
+lossless m/z, flag and apex intensity of a phosphopeptide equal between the two widths.
 
 ### Per-precursor columns
 
@@ -216,7 +247,7 @@ ladder.
 | `run_precursor_q`, `run_peptide_q` | double | Run q-values, from the same sidecar |
 | `apex_tic` | double | Sum of every peak intensity in the apex spectrum |
 | `explained_intensity` | double | Feature `explained_intensity` |
-| `n_slots` | int32 | `4 * (L - 1)` |
+| `n_slots` | int32 | `4 * (L - 1)`, or `8 * (L - 1)` with the neutral-loss slots |
 | `n_ions_applicable` | int32 | Applicable slots |
 | `n_ions_observed` | int32 | Applicable slots with a peak at the apex (`MATCHED_AT_APEX`) |
 | `mp_fitted` | bool | Osprey's median polish produced a fit (false under 3 peak scans, as in the scorer) |
@@ -289,7 +320,7 @@ with a Savitzky-Golay filter; Osprey's XICs are unsmoothed - see Risks).
 
 | Key | Value |
 |---|---|
-| `osprey.training_export.format_version` | `3` (version 1 carried experiment q-value and PEP columns; version 2 carried `ddc_neighbor_n` and the `osprey.ddc.*` keys) |
+| `osprey.training_export.format_version` | `4` (version 3 held only the four-slot ladder; version 1 carried experiment q-value and PEP columns; version 2 carried `ddc_neighbor_n` and the `osprey.ddc.*` keys) |
 | `osprey.version`, `osprey.search_hash`, `osprey.library_hash` | As in the scores parquet |
 | `osprey.file_name` | Run stem |
 | `osprey.training_export.rows` | Rows written |

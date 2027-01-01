@@ -155,17 +155,31 @@ spectra kept by both.
 
 A modified precursor trains like any other. Osprey's modifications map to alphabase names by
 UniMod id or mass (Phospho on S, T and Y becomes `Phospho@S/T/Y`), and the models featurize them
-by element composition (`TestPhosphoTrainingRows`). This is Carafe's `-mode general`, the only
-mode CarafeSharp ports. Carafe's `-mode phosphorylation` differs in three ways, none of them ported:
+by element composition (`TestPhosphoTrainingRows`). That is Carafe's `-mode general`, the default.
+`-mode phosphorylation` differs in three ways:
 
-- it starts from peptdeep's `phos` models instead of the generic ones;
-- it trains the neutral-loss (H3PO4) fragment channels of phosphopeptides (`mask_modloss=False`),
-  where general mode masks them;
-- it drops phosphopeptides whose site localization probability is below `-ptm_site_prob` (0.75)
-  or whose site q-value is above `-ptm_site_qvalue` (0.01), read from DIA-NN's PTM columns.
-
-The second and third need evidence Osprey does not export yet: neutral-loss ions in the fragment
-ladder, and site localization scores.
+- **The models.** peptdeep's phospho mode loads `phospho/rt_phos.pth` for RT and `generic/ccs.pth`
+  for CCS, and CarafeSharp does the same. There is no phospho MS2 checkpoint: the pinned archive
+  holds none, and `load_installed_models("phospho")` takes `generic/ms2.pth`, whose
+  `ms2.pth.param.yaml` records `mask_modloss: false` and whose 21 `modloss_nn.*` tensors are
+  trained. The phospho MS2 model IS the generic one, with its neutral-loss branch unmasked.
+  (peptdeep's newer `load_phos_models()` wants an `ms2_phos.pth` the v1 archive does not have.)
+- **The fragments.** The neutral-loss (H3PO4) channels are predicted instead of masked to zero, so
+  the library carries loss ions: eight fragment m/z columns rather than four, written as
+  `FragmentLossType` `H3PO4` in a TSV and a `-H3PO4` annotation suffix in a .blib. Only Phospho@S
+  and Phospho@T carry a loss at alphabase's default importance level; Phospho@Y and Oxidation@M
+  do not, and a peptide without one predicts the same library in either mode. That last point is
+  measured, not assumed: against a Carafe 3 phospho run, all four loss columns of all 2,293
+  non-phosphopeptide precursors matched Carafe exactly - 61,404 values, difference zero. See
+  "Phosphorylation mode against a Carafe phospho run" in `04-testing.md`.
+- **The filters.** Carafe drops phosphopeptides whose site localization probability is below
+  `-ptm_site_prob` (0.75) or whose site q-value is above `-ptm_site_qvalue` (0.01), read from
+  DIA-NN's PTM columns. Not ported: it needs site localization scores Osprey does not export yet.
+  CarafeSharp no longer ignores them silently - a command line carrying either warns that every
+  identified phosphopeptide is used instead. The gap is why the parity comparison in `04-testing.md`
+  fine-tunes on Carafe's own training tables rather than on an Osprey search: Carafe applied these
+  filters, so a model trained from CarafeSharp's own search would be a model of a different set of
+  phosphopeptides, and a library difference could not be attributed to anything.
 
 **pyro-Glu (Carafe ids 27 and 28)** is predicted and trained here, where Carafe 2.2.0 fails on it.
 Carafe accepts `-varMod 28`, then passes `Gln->pyro-Glu@Q` to its Python step, a name alphabase does

@@ -116,8 +116,9 @@ namespace pwiz.CarafeSharp.Models
         {
             log = log ?? (_ => { });
             // Every parameter, as Carafe passes model.parameters(); the LSTM's frozen initial
-            // states (requires_grad false) and the unused modloss branch get no gradient, so Adam
-            // leaves them alone. StateDict.Load keeps each parameter's requires_grad.
+            // states (requires_grad false) get no gradient, so Adam leaves them alone, and nor does
+            // the modloss branch while it is masked - in phosphorylation mode it is in the forward
+            // pass and its weights are exactly what the run is there to train. StateDict.Load keeps each parameter's requires_grad.
             var parameters = network.parameters().ToArray();
             var optimizer = optim.Adam(parameters, settings.LearningRate);
             var scheduler = optim.lr_scheduler.LambdaLR(optimizer, settings.LearningRateFactor);
@@ -210,12 +211,12 @@ namespace pwiz.CarafeSharp.Models
             var observed = new float[batch.Count * width];
             var mask = new float[batch.Count * width];
             for (int i = 0; i < batch.Count; i++)
-                Ms2Metrics.FillObserved(batch[i], observed, mask, i * width);
+                Ms2Metrics.FillObserved(batch[i], observed, mask, i * width, model.MaskModloss);
             var shape = new long[] { batch.Count, rows, PeptdeepConstants.CHARGED_FRAG_TYPES.Length };
             var target = tensor(observed, shape).to(model.Device);
             var weight = tensor(mask, shape).to(model.Device);
-            // Carafe: L1Loss(reduction='sum')(mask * pred, mask * target) / mask.sum(). The four
-            // zero modloss columns are unmasked, so they count in the denominator.
+            // Carafe: L1Loss(reduction='sum')(mask * pred, mask * target) / mask.sum(). In general
+            // mode the four zero modloss columns are unmasked, so they count in the denominator.
             return (weight * predicted - weight * target).abs().sum() / weight.sum();
         }
 

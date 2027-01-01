@@ -233,6 +233,7 @@ namespace pwiz.Osprey
                 MaxQ = config.TrainingExport.MaxQ,
                 ClaimantQ = config.TrainingExport.ClaimantQ,
                 WriteXics = config.TrainingExport.WriteXics,
+                IncludeNeutralLoss = config.TrainingExport.IncludeNeutralLoss,
             };
             return search;
         }

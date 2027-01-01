@@ -831,6 +831,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to With {0}: also measure a phosphopeptide&apos;s H3PO4 neutral-loss ions, for fine-tuning those channels.
+        /// </summary>
+        public static string _training_export_neutral_loss {
+            get {
+                return ResourceManager.GetString("_training_export_neutral_loss", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to With {0}: also write each precursor&apos;s per-ion XIC matrix over its final peak boundaries.
         /// </summary>
         public static string _training_export_xics {

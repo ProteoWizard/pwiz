@@ -53,6 +53,13 @@ namespace pwiz.CarafeSharp.Models
 
         public const string MS2_ENTRY = @"generic/ms2.pth";
         public const string RT_ENTRY = @"generic/rt.pth";
+
+        /// <summary>
+        /// The RT model peptdeep's phospho mode loads in place of <see cref="RT_ENTRY"/>, and
+        /// Carafe's with it. The archive holds no phospho MS2 model: the generic one's neutral-loss
+        /// branch carries trained weights and runs unmasked instead.
+        /// </summary>
+        public const string RT_PHOSPHO_ENTRY = @"phospho/rt_phos.pth";
         public const string CCS_ENTRY = @"generic/ccs.pth";
 
         /// <summary>Environment variable naming the archive, overriding the default location.</summary>

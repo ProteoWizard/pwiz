@@ -1455,7 +1455,7 @@ namespace pwiz.Osprey.Test
             var strayCheck = new DiannTsvLoader(FragmentToleranceConfig.UnitResolution(0.5));
             strayCheck.Load(strays);
             Assert.AreEqual(strayPeaks, strayCheck.TypeCheck.Outside);
-            Assert.AreEqual(otherPeaks, strayCheck.TypeCheck.StatedPrimary);
+            Assert.AreEqual(otherPeaks, strayCheck.TypeCheck.StatedInModel);
             Assert.AreEqual(0, strayCheck.TypeCheck.Differ);
             StringAssert.Contains(log, strayCheck.TypeCheck.Summary(Path.GetFileName(strays)));
             Assert.IsFalse(log.Contains(OspreyTasksResources.PerFileScoringTask_CheckDecoysUsable_Decoys_with_no_fragment_distinct_from_their_target___0__of__1____2____generated_.Split('{')[0]), log);

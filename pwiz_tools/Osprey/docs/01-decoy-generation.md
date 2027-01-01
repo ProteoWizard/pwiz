@@ -186,7 +186,10 @@ modification list (the one the decoy entry carries), and:
 - Ordinals outside `1..seqLen` are dropped.
 
 The annotation carries over the original **charge** and **neutral loss** (loss code +
-custom mass) from the target fragment.
+custom mass) from the target fragment, with one exception. An H3PO4 loss whose decoy ion spans no
+phosphorylation, because the permutation moved the site out of it, becomes the ion's H2O loss:
+that is the composition the loss leaves (H3PO4 less the HPO3 of the phosphorylation), where taking
+H3PO4 from an ion without it would put the decoy at a mass no peptide fragment has.
 
 **This replaced a b ↔ y swap** that sent target b_k to decoy y_{n-k} and carried the
 copied intensity along with the relabel. Fragment intensity is dominated by ion TYPE,

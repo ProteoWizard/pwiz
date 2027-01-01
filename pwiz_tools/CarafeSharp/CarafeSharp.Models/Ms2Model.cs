@@ -42,37 +42,64 @@ namespace pwiz.CarafeSharp.Models
     {
         public const int DEFAULT_BATCH_SIZE = 512;
 
+        /// <summary>Metadata key recording whether a saved model's modloss branch runs.</summary>
+        public const string MASK_MODLOSS_KEY = @"mask_modloss";
+
         /// <summary>
-        /// Loads the pretrained generic MS2 model. As in peptdeep's general mode, the four
-        /// modloss columns are predicted as zeros.
+        /// Loads the pretrained generic MS2 model. Its modloss branch carries trained weights
+        /// (the archive's <c>generic/ms2.pth.param.yaml</c> records <c>mask_modloss: false</c>),
+        /// so <paramref name="maskModloss"/> false predicts neutral-loss ions with it, as
+        /// peptdeep's phospho mode does; true is general mode, where the four columns are zeros.
         /// </summary>
-        public static Ms2Model FromPretrained(PretrainedModels pretrained, Device device)
+        public static Ms2Model FromPretrained(PretrainedModels pretrained, Device device, bool maskModloss = true)
         {
             var weights = StateDict.ReadPthFromZip(pretrained.ZipPath, PretrainedModels.MS2_ENTRY);
-            return Create(weights, device, null);
+            return Create(weights, device, null, maskModloss);
         }
 
         /// <summary>
         /// Loads a PyTorch checkpoint, such as the <c>ms2_model.pt</c> Carafe writes after
         /// fine-tuning.
         /// </summary>
-        public static Ms2Model FromPthFile(string path, Device device)
+        public static Ms2Model FromPthFile(string path, Device device, bool maskModloss = true)
         {
-            return Create(StateDict.ReadPthFile(path), device, null);
+            return Create(StateDict.ReadPthFile(path), device, null, maskModloss);
         }
 
-        /// <summary>Loads a model saved with <see cref="Save"/>.</summary>
-        public static Ms2Model FromSafetensors(string path, Device device)
+        /// <summary>
+        /// Loads a model saved with <see cref="Save"/>. <paramref name="maskModloss"/> null takes
+        /// the mode the model was saved in, so a model fine-tuned in one mode predicts in that
+        /// mode; a caller that knows the mode its run asks for passes it, since that is what the
+        /// library it predicts must hold.
+        /// </summary>
+        public static Ms2Model FromSafetensors(string path, Device device, bool? maskModloss = null)
         {
-            return Create(StateDict.ReadSafetensors(path), device, AcquisitionVocabulary.FromMetadata(StateDict.ReadSafetensorsMetadata(path)));
+            var metadata = StateDict.ReadSafetensorsMetadata(path);
+            return Create(StateDict.ReadSafetensors(path), device, AcquisitionVocabulary.FromMetadata(metadata),
+                maskModloss ?? ReadMaskModloss(metadata) ?? true);
         }
 
         /// <summary>Loads a <c>.safetensors</c> model, or else a PyTorch checkpoint.</summary>
-        public static Ms2Model FromFile(string path, Device device)
+        public static Ms2Model FromFile(string path, Device device, bool? maskModloss = null)
         {
             return ModelFiles.IsSafetensors(path)
-                ? FromSafetensors(path, device)
-                : FromPthFile(path, device);
+                ? FromSafetensors(path, device, maskModloss)
+                : FromPthFile(path, device, maskModloss ?? true);
+        }
+
+        /// <summary>
+        /// The mode a saved model records, or null where it records none: a PyTorch checkpoint, or
+        /// a model saved before the key existed. For a caller reporting the mode it overrides.
+        /// </summary>
+        public static bool? ReadSavedMaskModloss(string path)
+        {
+            return ModelFiles.IsSafetensors(path) ? ReadMaskModloss(StateDict.ReadSafetensorsMetadata(path)) : null;
+        }
+
+        /// <summary><see cref="MASK_MODLOSS_KEY"/> of a saved model's metadata, or null.</summary>
+        private static bool? ReadMaskModloss(Dictionary<string, string> metadata)
+        {
+            return metadata.TryGetValue(MASK_MODLOSS_KEY, out string saved) ? bool.Parse(saved) : null;
         }
 
         /// <param name="weights">The state dict.</param>
@@ -83,7 +110,9 @@ namespace pwiz.CarafeSharp.Models
         /// pretrained model, a Carafe checkpoint) get it at zero; a stored list gains a zero column
         /// for each known value it lacks.
         /// </param>
-        private static Ms2Model Create(IReadOnlyDictionary<string, Tensor> weights, Device device, AcquisitionVocabulary stored)
+        /// <param name="maskModloss">peptdeep's <c>mask_modloss</c> (<see cref="ModelMs2Bert.MaskModloss"/>).</param>
+        private static Ms2Model Create(IReadOnlyDictionary<string, Tensor> weights, Device device, AcquisitionVocabulary stored,
+            bool maskModloss)
         {
             var source = new Dictionary<string, Tensor>(weights, StringComparer.Ordinal);
             ModelMs2Bert network = null;
@@ -108,7 +137,7 @@ namespace pwiz.CarafeSharp.Models
                     vocabulary = AcquisitionVocabulary.DEFAULT;
                     source[MetaEmbedding.ACQUISITION_WEIGHT] = zeros(ModelMs2Bert.META_DIM - 1, vocabulary.Width);
                 }
-                network = new ModelMs2Bert(acquisitionWidth: vocabulary.Width);
+                network = new ModelMs2Bert(acquisitionWidth: vocabulary.Width, maskModloss: maskModloss);
                 StateDict.Load(network, source);
                 network.to(device);
                 network.eval();
@@ -162,6 +191,16 @@ namespace pwiz.CarafeSharp.Models
         /// <summary>The activations and analyzers the model has acquisition columns for.</summary>
         public AcquisitionVocabulary Vocabulary { get; }
 
+        /// <summary>
+        /// True in general mode, where the four modloss columns are exact zeros; false in
+        /// phosphorylation mode, where the model predicts neutral-loss ions
+        /// (<see cref="ModelMs2Bert.MaskModloss"/>).
+        /// </summary>
+        public bool MaskModloss
+        {
+            get { return Network.MaskModloss; }
+        }
+
         internal ModelMs2Bert Network { get; }
 
         public Device Device { get; }
@@ -201,10 +240,17 @@ namespace pwiz.CarafeSharp.Models
             return Network.call(aa, mods, charges, nces, meta);
         }
 
-        /// <summary>Saves the weights as safetensors, with the acquisition list in the metadata, readable by <see cref="FromSafetensors"/>.</summary>
+        /// <summary>
+        /// Saves the weights as safetensors, with the acquisition list and the modloss mode in the
+        /// metadata, readable by <see cref="FromSafetensors"/>.
+        /// </summary>
         public void Save(string path)
         {
-            StateDict.WriteSafetensors(Network, path, Vocabulary.ToMetadata());
+            var metadata = new Dictionary<string, string>(Vocabulary.ToMetadata(), StringComparer.Ordinal)
+            {
+                { MASK_MODLOSS_KEY, MaskModloss ? bool.TrueString : bool.FalseString },
+            };
+            StateDict.WriteSafetensors(Network, path, metadata);
         }
 
         public void Dispose()

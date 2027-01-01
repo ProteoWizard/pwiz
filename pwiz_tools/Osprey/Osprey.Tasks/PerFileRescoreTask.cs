@@ -560,9 +560,9 @@ namespace pwiz.Osprey.Tasks
         private static string TrainingExportKeyTerms(OspreyConfig config)
         {
             var settings = config.TrainingExport;
-            return string.Format(CultureInfo.InvariantCulture, @";trainexport={0};maxq={1:R};claimq={2:R};xics={3}",
+            return string.Format(CultureInfo.InvariantCulture, @";trainexport={0};maxq={1:R};claimq={2:R};xics={3};loss={4}",
                 TrainingExportParquet.FORMAT_VERSION, settings.EffectiveMaxQ(config.RunFdr),
-                settings.EffectiveClaimantQ, settings.WriteXics ? 1 : 0);
+                settings.EffectiveClaimantQ, settings.WriteXics ? 1 : 0, settings.IncludeNeutralLoss ? 1 : 0);
         }
 
         /// <summary>

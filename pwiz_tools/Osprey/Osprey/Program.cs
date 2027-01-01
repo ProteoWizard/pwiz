@@ -1524,7 +1524,8 @@ namespace pwiz.Osprey
             return string.Format(OspreyResources.Program_DescribeTrainingExport_Training_export___0__per_run__run_q_____1___claimant_q_____2___XICs__3__,
                 @"<stem>" + TrainingExportParquet.EXT, config.TrainingExport.EffectiveMaxQ(config.RunFdr),
                 config.TrainingExport.EffectiveClaimantQ,
-                config.TrainingExport.WriteXics ? OspreyResources.Program_DescribeTrainingExport_on : OspreyResources.Program_DescribeTrainingExport_off);
+                config.TrainingExport.WriteXics ? OspreyResources.Program_DescribeTrainingExport_on : OspreyResources.Program_DescribeTrainingExport_off,
+                config.TrainingExport.IncludeNeutralLoss ? OspreyResources.Program_DescribeTrainingExport_on : OspreyResources.Program_DescribeTrainingExport_off);
         }
 
         /// <summary>
@@ -1560,6 +1561,7 @@ namespace pwiz.Osprey
                     OspreyCommandArgs.ARG_TRAINING_EXPORT_MAX_Q.ArgumentText,
                     OspreyCommandArgs.ARG_TRAINING_EXPORT_CLAIMANT_Q.ArgumentText,
                     OspreyCommandArgs.ARG_TRAINING_EXPORT_XICS.ArgumentText,
+                    OspreyCommandArgs.ARG_TRAINING_EXPORT_NEUTRAL_LOSS.ArgumentText,
                     OspreyCommandArgs.ARG_TRAINING_EXPORT.ArgumentText);
             }
             if (export.MaxQ.HasValue && !(export.MaxQ.Value > 0 && export.MaxQ.Value <= 1))

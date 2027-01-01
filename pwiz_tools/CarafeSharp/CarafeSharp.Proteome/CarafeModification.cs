@@ -25,6 +25,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using pwiz.CarafeSharp.Core;
 
 namespace pwiz.CarafeSharp.Proteome
 {
@@ -180,6 +181,17 @@ namespace pwiz.CarafeSharp.Proteome
         /// alphabase does not know, and its prediction fails on them; CarafeSharp predicts them.
         /// </summary>
         public string AlphabaseName { get; }
+
+        /// <summary>
+        /// True when alphabase keeps a neutral loss for it at its default importance level, so a
+        /// peptide carrying it has modloss fragments in phosphorylation mode. Only Phospho on S
+        /// and on T do: Phospho@Y and Oxidation@M, whose losses alphabase ranks below that level,
+        /// do not.
+        /// </summary>
+        public bool HasNeutralLoss
+        {
+            get { return AlphabaseName != null && ModificationTable.TryGet(AlphabaseName, out var definition) && definition.GetModLossMass() > 0; }
+        }
 
         /// <summary>
         /// The Unimod title, the <c>psi_ms_name</c> Carafe's EncyclopeDIA and generic notations

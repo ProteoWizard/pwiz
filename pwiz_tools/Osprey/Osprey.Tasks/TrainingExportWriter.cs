@@ -126,6 +126,7 @@ namespace pwiz.Osprey.Tasks
             {
                 SearchConfig = searchConfig,
                 WriteXics = settings.WriteXics,
+                IncludeNeutralLoss = settings.IncludeNeutralLoss,
             };
 
             // This run's targets that the library still describes; decoys are never exported.
@@ -456,7 +457,8 @@ namespace pwiz.Osprey.Tasks
             var windowSettings = settings.WithMs2ScanWindow(evidenceWindow.ObservedMzRange);
             var tolerance = windowSettings.SearchConfig.FragmentTolerance;
             var claimants = members.Where(t => t.RunQ <= claimantQ)
-                .Select(t => new TrainingClaimant(t.Entry, t.Row, t.RunQ, t.Score, evidenceWindow, tolerance))
+                .Select(t => new TrainingClaimant(t.Entry, t.Row, t.RunQ, t.Score, evidenceWindow, tolerance,
+                    windowSettings.IncludeNeutralLoss))
                 .ToList();
             foreach (var target in members)
             {
@@ -500,7 +502,11 @@ namespace pwiz.Osprey.Tasks
                 [TrainingExportKeys.CLAIMANT_Q] = R(claimantQ),
                 [TrainingExportKeys.RUN_Q_PASS] = runQPass == FdrScoresSidecar.Pass.SecondPass ? @"2" : @"1",
                 [TrainingExportKeys.XICS] = config.TrainingExport.WriteXics ? @"true" : @"false",
-                [TrainingExportKeys.SLOT_ORDER] = @"slot = p*4 + t; t: 0 b z1, 1 b z2, 2 y z1, 3 y z2; position p holds b(p+1) and y(L-1-p)",
+                [TrainingExportKeys.NEUTRAL_LOSS] = config.TrainingExport.IncludeNeutralLoss ? @"true" : @"false",
+                // A row's own width is n_slots / (L - 1); with the loss ions only a phosphopeptide's is 8.
+                [TrainingExportKeys.SLOT_ORDER] = config.TrainingExport.IncludeNeutralLoss
+                    ? @"slot = p*c + t, c = n_slots/(L-1); t: 0 b z1, 1 b z2, 2 y z1, 3 y z2, and where c is 8, 4 b-H3PO4 z1, 5 b-H3PO4 z2, 6 y-H3PO4 z1, 7 y-H3PO4 z2; position p holds b(p+1) and y(L-1-p)"
+                    : @"slot = p*4 + t; t: 0 b z1, 1 b z2, 2 y z1, 3 y z2; position p holds b(p+1) and y(L-1-p)",
                 [TrainingExportKeys.MP_COSINE_PARITY] = string.Format(ic, @"{0}/{1}", nParity, nRows),
                 [TrainingExportKeys.MP_COSINE_PARITY_FITTED] = string.Format(ic, @"{0}/{1}", nFittedParity, nFitted),
                 [TrainingExportKeys.RT_MIN] = rts.Count > 0 ? R(rts.Min()) : string.Empty,

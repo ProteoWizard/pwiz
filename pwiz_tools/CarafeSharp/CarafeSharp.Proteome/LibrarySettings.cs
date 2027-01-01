@@ -106,6 +106,22 @@ namespace pwiz.CarafeSharp.Proteome
         /// <summary><c>-lf_type</c>.</summary>
         public string LibraryFormat { get; set; } = DEFAULT_LIBRARY_FORMAT;
 
+        /// <summary>
+        /// <c>-mode</c>: <see cref="CarafeMode.phosphorylation"/> predicts the H3PO4 neutral-loss
+        /// fragments of phosphopeptides as well, from the MS2 model's modloss branch. Left out of
+        /// the validity key in general mode, whose output it does not change, so a library
+        /// predicted before the mode existed is still current.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public CarafeMode Mode { get; set; } = CarafeMode.general;
+
+        /// <summary>True where the library carries neutral-loss fragments.</summary>
+        [JsonIgnore]
+        public bool PredictsModloss
+        {
+            get { return Mode == CarafeMode.phosphorylation; }
+        }
+
         /// <summary><c>-decoy_prefix</c>: marks decoy proteins, for the TSV Decoy column without <c>-fast</c>.</summary>
         public string DecoyPrefix { get; set; } = DEFAULT_DECOY_PREFIX;
 

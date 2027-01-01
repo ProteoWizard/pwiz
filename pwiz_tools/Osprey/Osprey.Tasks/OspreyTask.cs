@@ -75,7 +75,7 @@ namespace pwiz.Osprey.Tasks
         /// outputs scored under an earlier reader are not adopted by a search under this one.
         /// It is <see cref="DiannTsvLoader.READER_VERSION"/>, which a test holds it to.
         /// </summary>
-        public const string TSV_READER_TERM = @";tsvreader=5";
+        public const string TSV_READER_TERM = @";tsvreader=6";
 
         /// <summary>
         /// The .parquet counterpart: a DIA-NN .parquet is read by its own column mapping

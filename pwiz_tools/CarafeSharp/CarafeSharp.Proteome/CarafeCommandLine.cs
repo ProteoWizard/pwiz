@@ -298,6 +298,7 @@ namespace pwiz.CarafeSharp.Proteome
         public static readonly CarafeArgument ARG_USER_VAR_MODS = Value(@"user-var-mods", @"<mods>");
         public static readonly CarafeArgument ARG_VERBOSE = Value(@"verbose", @"<level>");
         public static readonly CarafeArgument ARG_AI_VERSION = Value(@"ai-version", @"<version>");
+        public static readonly CarafeArgument ARG_RT_BACKEND = Value(@"rt-backend", @"<backend>");
         public static readonly CarafeArgument ARG_PRINT_PTM = Flag(@"print-ptm");
         public static readonly CarafeArgument ARG_NM = Flag(@"nm");
         public static readonly CarafeArgument ARG_CS = Flag(@"cs");
@@ -313,11 +314,13 @@ namespace pwiz.CarafeSharp.Proteome
         private static readonly CarafeArgumentGroup GROUP_COMPATIBILITY = new CarafeArgumentGroup(() => @"Carafe options accepted for compatibility", true,
             ARG_ITOL, ARG_ITOLU, ARG_SG, ARG_NA, ARG_PTM_SITE_PROB, ARG_PTM_SITE_QVALUE, ARG_MIN_MZ, ARG_LF_FORMAT, ARG_RF_RT_WIN,
             ARG_RT_WIN_OFFSET, ARG_DATA_TYPE, ARG_BUILD_KOINA_LIBRARY, ARG_KOINA_URL, ARG_KOINA_MS2_MODEL, ARG_KOINA_RT_MODEL,
-            ARG_NCE_MS, ARG_MODE, ARG_PYTHON, ARG_MOD2MASS, ARG_USER_VAR_MODS, ARG_VERBOSE, ARG_AI_VERSION, ARG_PRINT_PTM, ARG_NM,
+            ARG_NCE_MS, ARG_MODE, ARG_PYTHON, ARG_MOD2MASS, ARG_USER_VAR_MODS, ARG_VERBOSE, ARG_AI_VERSION, ARG_RT_BACKEND, ARG_PRINT_PTM, ARG_NM,
             ARG_CS, ARG_EZ, ARG_SKYLINE, ARG_USE_ALL_PEAKS, ARG_RF, ARG_XIC, ARG_EXPORT_MGF, ARG_Y1, ARG_TORCH_COMPILE)
         {
             Preamble = () => @"Carafe 2.2.0 options these modes do not read. Each is accepted so a Carafe command line " +
-                             @"runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored, as Carafe ignores them."
+                             @"runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored. Carafe ignores " +
+                             @"them too, with one exception it warns about: its site-localization filters, which it applies in " +
+                             @"phosphorylation mode."
         };
 
         /// <summary>
@@ -587,6 +590,9 @@ namespace pwiz.CarafeSharp.Proteome
 
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
         private readonly HashSet<string> _flags = new HashSet<string>();
+
+        /// <summary>Whether <see cref="WarnRtBackend"/> has run, since -db builds both settings.</summary>
+        private bool _warnedRtBackend;
 
         private CarafeCommandLine()
         {
@@ -858,8 +864,6 @@ namespace pwiz.CarafeSharp.Proteome
                 throw new ArgumentException(@"Training requires Osprey's results via " + ARG_I.ArgumentText + @" (its blib, or its .training.parquet exports)");
             if (TryGet(ARG_SE, out string searchEngine) && !string.Equals(searchEngine, @"Osprey", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException(ARG_SE.ArgumentText + @" " + searchEngine + @" is not supported by CarafeSharp, which trains on Osprey's training export (" + ARG_SE.ArgumentText + @" Osprey)");
-            if (TryGet(ARG_MODE, out string mode) && mode != @"-" && !string.Equals(mode, @"general", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; only general");
             CheckAiVersion();
             if (Has(ARG_USER_VAR_MODS) || Has(ARG_MOD2MASS))
                 throw new NotSupportedException(ARG_USER_VAR_MODS.ArgumentText + @" and " + ARG_MOD2MASS.ArgumentText + @" are not supported by CarafeSharp");
@@ -898,7 +902,9 @@ namespace pwiz.CarafeSharp.Proteome
                     : Array.Empty<string>(),
                 RequireTopIonValid = Has(ARG_VALID),
                 NoMasking = Has(ARG_NO_MASKING),
+                Mode = InterpretMode(),
             };
+            WarnRtBackend();
             if (TryGet(ARG_O, out string output))
                 settings.OutputDirectory = output;
             if (TryGet(ARG_FDR, out string fdr))
@@ -986,8 +992,6 @@ namespace pwiz.CarafeSharp.Proteome
         {
             if (Has(ARG_USER_VAR_MODS) || Has(ARG_MOD2MASS))
                 throw new NotSupportedException(ARG_USER_VAR_MODS.ArgumentText + @" and " + ARG_MOD2MASS.ArgumentText + @" are not supported by CarafeSharp");
-            if (TryGet(ARG_MODE, out string mode) && mode != @"-" && !string.Equals(mode, @"general", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; only general");
             if (TryGet(ARG_LF_FORMAT, out string fileFormat) && string.Equals(fileFormat, @"parquet", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException(ARG_LF_FORMAT.ArgumentText + @" parquet is not supported by CarafeSharp");
             CheckAiVersion();
@@ -1006,7 +1010,18 @@ namespace pwiz.CarafeSharp.Proteome
                 MaxPrecursorMz = maxMz,
                 Fast = Has(ARG_FAST),
                 PredictIonMobility = Has(ARG_CCS),
+                Mode = InterpretMode(),
             };
+            // InterpretTraining has already warned when it ran: -db puts both settings builders on
+            // one command line, and a warning said twice reads as two different problems.
+            if (!_warnedRtBackend)
+                WarnRtBackend();
+            if (settings.PredictsModloss && !variableModifications.Concat(fixedModifications).Any(m => m.HasNeutralLoss))
+            {
+                Warnings.Add(ARG_MODE.ArgumentText + @" " + CarafeMode.phosphorylation + @" without a phospho modification (" +
+                             ARG_VAR_MOD.ArgumentText + @" or " + ARG_FIX_MOD.ArgumentText +
+                             @"): no precursor carries a neutral loss, so the library is general mode's.");
+            }
             if (TryGet(ARG_O, out string output))
                 settings.OutputDirectory = output;
             int minCharge = TryGet(ARG_MIN_PEP_CHARGE, out string minZ) ? ParseInt(ARG_MIN_PEP_CHARGE, minZ) : LibrarySettings.DEFAULT_MIN_CHARGE;
@@ -1324,6 +1339,52 @@ namespace pwiz.CarafeSharp.Proteome
         private static RtModelType ParseRtModel(string value)
         {
             return ParseName<RtModelType>(ARG_RT_MODEL, value);
+        }
+
+        /// <summary>
+        /// Carafe 3 chooses its retention-time network with <c>-rt_backend</c>. CarafeSharp has
+        /// <c>alphart</c> as its alphapeptdeep model and nothing for <c>rtfoundation</c>, so a
+        /// command line asking for one it does not have is run with the RT model it was given
+        /// rather than refused - but it says so, because the retention times then come from a
+        /// different network than Carafe's.
+        /// </summary>
+        private void WarnRtBackend()
+        {
+            _warnedRtBackend = true;
+            if (!TryGet(ARG_RT_BACKEND, out string backend) || backend.Length == 0 || backend == @"-")
+                return;
+            if (string.Equals(backend, @"alphart", StringComparison.OrdinalIgnoreCase))
+                return;
+            Warnings.Add(ARG_RT_BACKEND.ArgumentText + @" " + backend + @" has no CarafeSharp equivalent: its retention " +
+                         @"times come from " + ARG_RT_MODEL.ArgumentText + @" instead (chronologer or alphapeptdeep).");
+        }
+
+        /// <summary>
+        /// <c>-mode</c>: general when it is absent or Carafe's placeholder <c>-</c>, else the
+        /// named <see cref="CarafeMode"/>. Carafe's other modes are refused by name rather than
+        /// run as general, which would silently predict a library without the ions asked for.
+        /// </summary>
+        private CarafeMode InterpretMode()
+        {
+            if (!TryGet(ARG_MODE, out string mode) || mode.Length == 0 || mode == @"-")
+                return CarafeMode.general;
+            string name = Enum.GetNames<CarafeMode>().FirstOrDefault(n => string.Equals(n, mode, StringComparison.OrdinalIgnoreCase));
+            if (name == null)
+            {
+                throw new NotSupportedException(ARG_MODE.ArgumentText + @" " + mode + @" is not supported by CarafeSharp; " +
+                                                string.Join(@" or ", Enum.GetNames<CarafeMode>()));
+            }
+            var parsed = Enum.Parse<CarafeMode>(name);
+            if (parsed == CarafeMode.phosphorylation && (Has(ARG_PTM_SITE_PROB) || Has(ARG_PTM_SITE_QVALUE)))
+            {
+                // Carafe reads these from DIA-NN's PTM columns. CarafeSharp trains on Osprey's own
+                // export, which has no site localization in it, so the filters are not ported and a
+                // command line carrying them would otherwise train on every phosphopeptide silently.
+                Warnings.Add(ARG_PTM_SITE_PROB.ArgumentText + @" and " + ARG_PTM_SITE_QVALUE.ArgumentText +
+                             @" are not ported: Carafe filters phosphopeptides on DIA-NN's site localization, which " +
+                             @"CarafeSharp's training input does not carry, so every identified phosphopeptide is used.");
+            }
+            return parsed;
         }
 
         /// <summary>An option's value naming one of <typeparamref name="T"/>'s members (case-insensitive; not a number).</summary>

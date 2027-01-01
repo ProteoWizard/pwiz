@@ -27,6 +27,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
+using pwiz.Osprey.Scoring;
 
 namespace pwiz.Osprey.Test
 {
@@ -38,6 +39,7 @@ namespace pwiz.Osprey.Test
     public class FragmentTypingTest
     {
         private const string SEQUENCE = @"PEPTIDEK";
+        private const double PHOSPHO = 79.966331;
 
         // The first twelve residues repeat the first six, so b6 and b12^2 share one m/z.
         private const string REPEAT = @"AAAAAAAAAAAAAAK";
@@ -47,6 +49,7 @@ namespace pwiz.Osprey.Test
         {
             AssertNearestPrimaryIonWithinTolerance();
             AssertChargeLimitAndNoLosses();
+            AssertPhosphoLossesTyped();
             AssertTiesAndOnePeakPerIon();
             AssertNearerIonWinsOverLowerCharge();
             AssertStackedModificationsType();
@@ -160,6 +163,162 @@ namespace pwiz.Osprey.Test
             Assert.IsFalse(FragmentTyping.IsPrimary(new FragmentAnnotation { IonType = IonType.A, Ordinal = 3, Charge = 1 }));
             Assert.IsFalse(FragmentTyping.IsPrimary(new FragmentAnnotation
                 { IonType = IonType.Y, Ordinal = 3, Charge = 1, NeutralLoss = NeutralLossCode.H2O }));
+        }
+
+        /// <summary>
+        /// The H3PO4 loss of an ion spanning a phosphorylated serine or threonine is typed as that
+        /// loss, at either fragment charge. Nothing else becomes a loss: not an ion that does not
+        /// span the site, not one of a phosphorylated tyrosine or of an unmodified peptide. A loss
+        /// and a primary ion both in reach of a peak follow the one rule: the nearer.
+        /// </summary>
+        private static void AssertPhosphoLossesTyped()
+        {
+            const string sequence = @"PEPSIDEYK";
+            var ppm10 = FragmentToleranceConfig.Hram(10);
+            var serine = new[] { new Modification { Position = 3, MassDelta = PHOSPHO } };
+            var modMasses = PeptideFragmentMass.ModMassesByPosition(serine);
+            double y7Loss = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 7, 1, sequence, modMasses, NeutralLoss.H3PO4Mass).Value;
+            double b5LossDoubly = PeptideFragmentMass.CalculateFragmentMz(IonType.B, 5, 2, sequence, modMasses, NeutralLoss.H3PO4Mass).Value;
+            double y7 = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 7, 1, sequence, modMasses, null).Value;
+            double y4Loss = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 4, 1, sequence, modMasses, NeutralLoss.H3PO4Mass).Value;
+            var fragments = Fragments((y7Loss, 1f), (b5LossDoubly, 0.5f), (y7, 0.4f), (y4Loss, 0.3f));
+            var stats = new FragmentTypingStats();
+            FragmentTyping.TypeFragments(sequence, serine, 2, fragments, ppm10, stats);
+            BlibLibraryInputTest.AssertAnnotation(fragments[0].Annotation, IonType.Y, 7, 1, NeutralLossCode.H3PO4);
+            BlibLibraryInputTest.AssertAnnotation(fragments[1].Annotation, IonType.B, 5, 2, NeutralLossCode.H3PO4);
+            AssertIon(fragments[2].Annotation, IonType.Y, 7, 1);
+            Assert.AreEqual(IonType.Unknown, fragments[3].Annotation.IonType, @"y4 does not span the site");
+            Assert.AreEqual(3, stats.Typed);
+            Assert.AreEqual(1, stats.Untyped);
+
+            var tyrosine = new[] { new Modification { Position = 7, MassDelta = PHOSPHO } };
+            double y3TyrosineLoss = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 3, 1, sequence,
+                PeptideFragmentMass.ModMassesByPosition(tyrosine), NeutralLoss.H3PO4Mass).Value;
+            fragments = Fragments((y3TyrosineLoss, 1f));
+            FragmentTyping.TypeFragments(sequence, tyrosine, 2, fragments, ppm10, null);
+            Assert.AreEqual(IonType.Unknown, fragments[0].Annotation.IonType, @"phosphotyrosine loses no H3PO4");
+            Assert.AreEqual(IonType.Unknown, Type(sequence, 2, ppm10, Mz(IonType.Y, 7, 1, sequence, NeutralLoss.H3PO4Mass))[0].IonType,
+                @"an unmodified peptide loses no H3PO4");
+            // Ethylphosphate has the mass of a phosphorylation and a dimethyl: inside a peptide it is neither.
+            var ethylPhosphate = new[] { new Modification { Position = 3, MassDelta = 107.997631 } };
+            Assert.IsNull(FragmentLadder.PhosphoLossSites(sequence, ethylPhosphate));
+
+            // At unit resolution y8^2-H3PO4 is in reach of y7^2, 0.46 Th above it (a proline less the
+            // loss). Each peak takes its own ion, the loss not y7^2 although it is the more intense.
+            const string prolineSequence = @"AGDLPSVEFTNR";
+            var prolineSite = new[] { new Modification { Position = 5, MassDelta = PHOSPHO } };
+            var prolineMasses = PeptideFragmentMass.ModMassesByPosition(prolineSite);
+            double y8LossDoubly = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 8, 2, prolineSequence, prolineMasses, NeutralLoss.H3PO4Mass).Value;
+            double y7Doubly = PeptideFragmentMass.CalculateFragmentMz(IonType.Y, 7, 2, prolineSequence, prolineMasses, null).Value;
+            var th05 = FragmentToleranceConfig.UnitResolution(0.5);
+            Assert.IsTrue(th05.WithinTolerance(y7Doubly, y8LossDoubly));
+            fragments = Fragments((y8LossDoubly, 1f), (y7Doubly, 0.5f));
+            FragmentTyping.TypeFragments(prolineSequence, prolineSite, 2, fragments, th05, null);
+            BlibLibraryInputTest.AssertAnnotation(fragments[0].Annotation, IonType.Y, 8, 2, NeutralLossCode.H3PO4);
+            AssertIon(fragments[1].Annotation, IonType.Y, 7, 2);
+        }
+
+        /// <summary>
+        /// A phosphopeptide library with H3PO4 loss ions loads as the same entries from a DIA-NN
+        /// .tsv and from its .blib export, with every loss typed and agreeing with what the .tsv
+        /// stated, and its generated decoys get loss ions of their own. Left Unknown, a loss peak
+        /// was copied into the decoy at the target's m/z, so a phosphopeptide's decoy was scored on
+        /// real fragments of its target. A decoy ion the permutation left without the site loses
+        /// H2O, the composition an H3PO4 loss leaves, rather than an H3PO4 it does not carry. One
+        /// peptide is acetylated too, which its .blib writes as one mass with the phosphorylation.
+        /// </summary>
+        [TestMethod]
+        public void TestPhosphoLossesLoadAndDecoysDoNotKeepThem()
+        {
+            var tolerance = FragmentToleranceConfig.Hram(10);
+            var peptides = new[] { (@"AGDLPSVEFTNR", 5, false), (@"LVTESDFGPAIK", 2, false), (@"HQSPEDLWNAVR", 2, false), (@"SGDLPVEFANR", 0, true) };
+            var invariant = CultureInfo.InvariantCulture;
+            var lines = new List<string>
+            {
+                @"ModifiedPeptide	StrippedPeptide	PrecursorMz	PrecursorCharge	Tr_recalibrated	ProteinID	FragmentMz	RelativeIntensity	FragmentType	FragmentNumber	FragmentCharge	FragmentLossType"
+            };
+            int lossCount = 0;
+            foreach (var (sequence, site, acetylated) in peptides)
+            {
+                var mods = new List<Modification> { new Modification { Position = site, MassDelta = PHOSPHO } };
+                if (acetylated)
+                    mods.Add(new Modification { Position = 0, MassDelta = UniMod.Find(1).Mass });
+                double[] ladder = FragmentLadder.Build(sequence, mods, 2, true);
+                int width = FragmentLadder.TypesPerPosition(ladder.Length, sequence.Length);
+                Assert.AreEqual(FragmentLadder.TYPES_PER_POSITION_WITH_LOSS, width);
+                string modified = (acetylated ? @"(UniMod:1)" : string.Empty) + sequence.Insert(site + 1, @"(UniMod:21)");
+                for (int slot = 0; slot < ladder.Length; slot++)
+                {
+                    // Singly charged ions of three residues and up, each with its loss.
+                    int ordinal = FragmentLadder.OrdinalOf(slot, sequence.Length, width);
+                    if (double.IsNaN(ladder[slot]) || FragmentLadder.ChargeOf(slot) != 1 || ordinal < 3)
+                        continue;
+                    bool loss = FragmentLadder.IsNeutralLoss(slot, width);
+                    if (loss)
+                        lossCount++;
+                    lines.Add(string.Join("\t", @"_" + modified + @"_", sequence, @"700.5", @"2", @"10.5", @"P1",
+                        ladder[slot].ToString(@"R", invariant), (1.0 / (1 + slot)).ToString(@"R", invariant),
+                        FragmentLadder.IonTypeOf(slot, width) == IonType.B ? @"b" : @"y", ordinal.ToString(invariant), @"1",
+                        loss ? @"H3PO4" : @"noloss"));
+                }
+            }
+            Assert.IsTrue(lossCount >= 3 * peptides.Length);
+
+            string blib = Path.GetTempFileName();
+            try
+            {
+                var loader = new DiannTsvLoader(2, tolerance);
+                List<LibraryEntry> fromTsv;
+                using (var reader = new StringReader(string.Join("\n", lines)))
+                {
+                    fromTsv = loader.ParseReader(reader);
+                }
+                Assert.AreEqual(peptides.Length, fromTsv.Count);
+                Assert.AreEqual(lines.Count - 1, loader.TypeCheck.Agree);
+                Assert.AreEqual(0, loader.TypeCheck.Outside);
+                LibraryBlibWriter.Write(blib, fromTsv, @"phospho.tsv");
+                var fromBlib = new BlibLoader(tolerance).Load(blib);
+                foreach (var (library, method) in new[]
+                         {
+                             (fromTsv, DecoyMethod.Swap), (fromTsv, DecoyMethod.Reverse),
+                             (fromBlib, DecoyMethod.Swap), (fromBlib, DecoyMethod.Reverse),
+                         })
+                {
+                    int withoutSite = 0;
+                    Assert.AreEqual(lossCount, library.Sum(e => e.Fragments.Count(f => f.Annotation.NeutralLoss == NeutralLossCode.H3PO4)));
+                    foreach (var target in library)
+                    {
+                        var decoy = new DecoyGenerator(Enzyme.Trypsin, method).Generate(target);
+                        Assert.AreEqual(target.Fragments.Count, decoy.Fragments.Count);
+                        int site = decoy.Modifications.Single(m => m.MassDelta > PHOSPHO - 0.001).Position;
+                        foreach (var loss in target.Fragments.Where(f => f.Annotation.HasNeutralLoss).Select(f => f.Annotation))
+                        {
+                            var decoyLoss = decoy.Fragments.Single(f => f.Annotation.HasNeutralLoss &&
+                                f.Annotation.IonType == loss.IonType && f.Annotation.Ordinal == loss.Ordinal);
+                            bool spansSite = loss.IonType == IonType.B ? site < loss.Ordinal : site >= decoy.Sequence.Length - loss.Ordinal;
+                            if (!spansSite)
+                                withoutSite++;
+                            Assert.AreEqual(spansSite ? NeutralLossCode.H3PO4 : NeutralLossCode.H2O, decoyLoss.Annotation.NeutralLoss);
+                            double expected = PeptideFragmentMass.CalculateFragmentMz(loss.IonType, loss.Ordinal, 1,
+                                decoy.Sequence, PeptideFragmentMass.ModMassesByPosition(decoy.Modifications),
+                                spansSite ? NeutralLoss.H3PO4Mass : NeutralLoss.H2OMass).Value;
+                            Assert.AreEqual(expected, decoyLoss.Mz, 1e-9);
+                        }
+                        var targetLosses = target.Fragments.Where(f => f.Annotation.HasNeutralLoss).ToArray();
+                        int kept = targetLosses.Count(loss => decoy.Fragments.Any(f => f.Mz == loss.Mz));
+                        Assert.IsTrue(kept < targetLosses.Length, target.ModifiedSequence + @": the decoy has every loss ion of its target");
+                    }
+                    // A swap of two residues can leave every ion its site; a reversal cannot.
+                    if (method == DecoyMethod.Reverse)
+                        Assert.IsTrue(withoutSite > 0, @"no decoy ion was left without the site");
+                }
+                CollectionAssert.AreEqual(fromTsv.SelectMany(e => e.Fragments).Select(f => (f.Mz, f.RelativeIntensity, f.Annotation)).ToArray(),
+                    fromBlib.SelectMany(e => e.Fragments).Select(f => (f.Mz, f.RelativeIntensity, f.Annotation)).ToArray());
+            }
+            finally
+            {
+                BlibLibraryInputTest.TryDeleteFile(blib);
+            }
         }
 
         /// <summary>

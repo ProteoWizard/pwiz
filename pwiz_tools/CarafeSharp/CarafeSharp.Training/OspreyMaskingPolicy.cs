@@ -203,10 +203,12 @@ namespace pwiz.CarafeSharp.Training
             var ordinals = new int[slots];
             var matched = new bool[slots];
             var inRange = new bool[slots];
+            // Four slots a position, or eight where the record carries the neutral-loss ions.
+            int columns = length > 1 ? slots / (length - 1) : AlphabaseFragmentMz.COLUMN_COUNT;
             for (int slot = 0; slot < slots; slot++)
             {
-                int position = slot / AlphabaseFragmentMz.COLUMN_COUNT;
-                ordinals[slot] = IsB(slot) ? position + 1 : length - 1 - position;
+                int position = slot / columns;
+                ordinals[slot] = IsB(slot, columns) ? position + 1 : length - 1 - position;
                 matched[slot] = record.Has(slot, TrainingIonFlags.MATCHED_AT_APEX) && record.ApexIntensity[slot] > 0;
                 inRange[slot] = record.Has(slot, TrainingIonFlags.IN_SCAN_RANGE);
                 if (matched[slot])
@@ -232,7 +234,7 @@ namespace pwiz.CarafeSharp.Training
                 // ion without an m/z (a non-standard residue) is not applicable.
                 if (!record.Has(slot, TrainingIonFlags.APPLICABLE))
                 {
-                    if (!IsNotApplicableByChargeOnly(record, slot))
+                    if (!IsNotApplicableByChargeOnly(record, slot, columns))
                         invalid += Mask(result, RULE_NOT_APPLICABLE);
                 }
                 else if (!inRange[slot] && _settings.OutOfRange == OutOfRangeIons.masked)
@@ -240,7 +242,8 @@ namespace pwiz.CarafeSharp.Training
                     invalid += Mask(result, RULE_OUT_OF_RANGE);
                 }
                 if (scored[slot])
-                    invalid += MatchedRules(record, slot, ordinals[slot], skew[slot], selfShared[slot], topIntensity, result);
+                    invalid += MatchedRules(record, slot, columns, ordinals[slot], skew[slot], selfShared[slot],
+                        topIntensity, result);
                 if (ordinals[slot] < _settings.MinFragmentOrdinal)
                     invalid += Mask(result, RULE_ORDINAL);
                 result.Invalid[slot] = invalid;
@@ -272,7 +275,7 @@ namespace pwiz.CarafeSharp.Training
             return result;
         }
 
-        private int MatchedRules(TrainingRecord record, int slot, int ordinal, int skew, bool selfShared,
+        private int MatchedRules(TrainingRecord record, int slot, int columns, int ordinal, int skew, bool selfShared,
             double topIntensity, MaskedSpectrum result)
         {
             int invalid = 0;
@@ -296,7 +299,7 @@ namespace pwiz.CarafeSharp.Training
                 invalid += Mask(result, RULE_CORRELATION);
             if (_settings.MaskBoundarySkew && skew >= 2)
                 invalid += Mask(result, RULE_SKEW);
-            bool lowOrdinal = IsB(slot) ? ordinal <= _settings.LowOrdinalB : ordinal <= _settings.LowOrdinalY;
+            bool lowOrdinal = IsB(slot, columns) ? ordinal <= _settings.LowOrdinalB : ordinal <= _settings.LowOrdinalY;
             if (lowOrdinal && topIntensity > 0 && record.ApexIntensity[slot] / topIntensity >= _settings.LowOrdinalIntensity &&
                 !(correlation > _settings.LowOrdinalMinCorrelation && skew <= 1))
             {
@@ -372,18 +375,22 @@ namespace pwiz.CarafeSharp.Training
             return record.ApexIntensity[slot];
         }
 
-        private static bool IsB(int slot)
+        /// <summary>
+        /// True for a b ion, loss or not: the first two of the four lossless columns, and the
+        /// first two of the four loss columns that follow them.
+        /// </summary>
+        private static bool IsB(int slot, int columns)
         {
-            return slot % AlphabaseFragmentMz.COLUMN_COUNT < AlphabaseFragmentMz.Y_Z1;
+            return slot % columns % AlphabaseFragmentMz.COLUMN_COUNT < AlphabaseFragmentMz.Y_Z1;
         }
 
         /// <summary>
         /// True for a slot that is not applicable only because its fragment charge exceeds the
         /// precursor's: a charge 2 ion of a 1+ precursor whose charge 1 ion is applicable.
         /// </summary>
-        private static bool IsNotApplicableByChargeOnly(TrainingRecord record, int slot)
+        private static bool IsNotApplicableByChargeOnly(TrainingRecord record, int slot, int columns)
         {
-            int column = slot % AlphabaseFragmentMz.COLUMN_COUNT;
+            int column = slot % columns % AlphabaseFragmentMz.COLUMN_COUNT;
             bool charge2 = column == AlphabaseFragmentMz.B_Z2 || column == AlphabaseFragmentMz.Y_Z2;
             return charge2 && record.Charge < 2 && record.Has(slot - 1, TrainingIonFlags.APPLICABLE);
         }

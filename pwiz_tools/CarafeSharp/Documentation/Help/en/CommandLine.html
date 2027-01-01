@@ -144,7 +144,7 @@ code { font-family: Consolas,'Courier New',monospace; }
 <tr><td><nobr>--memstamp</nobr></td><td>Prefix each line with the managed and private memory in use. Not in Java Carafe.</td></tr>
 </table>
 <div class="RowType">Carafe options accepted for compatibility</div>
-<p>Carafe 2.2.0 options these modes do not read. Each is accepted so a Carafe command line runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored, as Carafe ignores them.</p>
+<p>Carafe 2.2.0 options these modes do not read. Each is accepted so a Carafe command line runs unchanged; one that CarafeSharp cannot honor is refused, and the rest are ignored. Carafe ignores them too, with one exception it warns about: its site-localization filters, which it applies in phosphorylation mode.</p>
 <table>
 <tr><th>Argument</th><th>Description</th></tr>
 <tr><td><nobr>--itol</nobr>&nbsp;&lt;tolerance&gt;</td><td>Carafe&#39;s XIC extraction settings (<nobr>--itol</nobr>, <nobr>--itolu</nobr>, <nobr>--sg</nobr>, <nobr>--min-mz</nobr>, <nobr>--rf</nobr>, <nobr>--rf-rt-win</nobr>, <nobr>--rt-win-offset</nobr>) are Osprey&#39;s to decide: the matches, XICs and peak boundaries come from its training export, so each is reported and ignored.</td></tr>
@@ -163,12 +163,13 @@ code { font-family: Consolas,'Courier New',monospace; }
 <tr><td><nobr>--koina-ms2-model</nobr>&nbsp;&lt;name&gt;</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--koina-rt-model</nobr>&nbsp;&lt;name&gt;</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--nce-ms</nobr>&nbsp;&lt;nce&gt;</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
-<tr><td><nobr>--mode</nobr>&nbsp;&lt;mode&gt;</td><td>Carafe&#39;s mode; only general is supported.</td></tr>
+<tr><td><nobr>--mode</nobr>&nbsp;&lt;mode&gt;</td><td>Carafe&#39;s mode: general, or phosphorylation to predict H3PO4 <nobr>neutral-loss</nobr> fragments.</td></tr>
 <tr><td><nobr>--python</nobr>&nbsp;path/to/file</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--mod2mass</nobr>&nbsp;&lt;mapping&gt;</td><td>Not supported by CarafeSharp.</td></tr>
 <tr><td><nobr>--user-var-mods</nobr>&nbsp;&lt;mods&gt;</td><td>Not supported by CarafeSharp.</td></tr>
 <tr><td><nobr>--verbose</nobr>&nbsp;&lt;level&gt;</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--ai-version</nobr>&nbsp;&lt;version&gt;</td><td>Carafe&#39;s Python version; only v2 is ported.</td></tr>
+<tr><td><nobr>--rt-backend</nobr>&nbsp;&lt;backend&gt;</td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--print-ptm</nobr></td><td>Not supported by CarafeSharp.</td></tr>
 <tr><td><nobr>--nm</nobr></td><td>Accepted for Carafe compatibility; not used by CarafeSharp.</td></tr>
 <tr><td><nobr>--cs</nobr></td><td>Not supported by CarafeSharp training.</td></tr>

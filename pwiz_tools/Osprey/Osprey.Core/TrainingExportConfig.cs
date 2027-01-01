@@ -56,6 +56,13 @@ namespace pwiz.Osprey.Core
         /// <summary>Also write each precursor's per-ion XIC matrix over its final boundaries.</summary>
         public bool WriteXics { get; set; }
 
+        /// <summary>
+        /// Also measure a phosphopeptide's H3PO4 neutral-loss ions, which doubles its record's
+        /// ion slots (docs/22-training-export.md, The ion slots). What a library prediction needs
+        /// to fine-tune those channels; a peptide carrying no phosphorylation is unaffected.
+        /// </summary>
+        public bool IncludeNeutralLoss { get; set; }
+
         /// <summary>The claimant q actually applied.</summary>
         public double EffectiveClaimantQ => ClaimantQ ?? DEFAULT_CLAIMANT_Q;
 
@@ -63,7 +70,8 @@ namespace pwiz.Osprey.Core
         /// True when an export setting was given without the export itself - settings that
         /// would otherwise be silently inert.
         /// </summary>
-        public bool HasSettingsWithoutExport => !Enabled && (MaxQ.HasValue || ClaimantQ.HasValue || WriteXics);
+        public bool HasSettingsWithoutExport =>
+            !Enabled && (MaxQ.HasValue || ClaimantQ.HasValue || WriteXics || IncludeNeutralLoss);
 
         /// <summary>The max-q actually applied.</summary>
         public double EffectiveMaxQ(double runFdr)
