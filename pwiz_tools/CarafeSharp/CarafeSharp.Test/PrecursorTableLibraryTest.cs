@@ -121,6 +121,30 @@ namespace pwiz.CarafeSharp.Test
                     CollectionAssert.AreEqual(new[] { @"1:1", @"3:2", @"3:3" }, links, @"RefSpectraProteins: " + string.Join(@", ", links));
                     Assert.AreEqual(@"predict", Scalar(connection, @"SELECT fileName FROM SpectrumSourceFiles"));
                 }
+
+                // Without the CCS (Osprey's Quasar candidate library): the same precursors, RTs and
+                // peaks, no CCS or 1/K0 on any of them, and no CCS model run
+                string noCcsPath = Path.Combine(folder, @"output_libs", @"predict_noccs.blib");
+                settings.OutputFile = noCcsPath;
+                var noCcsLog = new StringWriter();
+                var noCcs = new LibraryGenerator(settings, noCcsLog) { PrecursorTablePath = tablePath, PredictTableIonMobility = false };
+                noCcs.Run();
+                Assert.AreEqual(4, noCcs.SpectrumCount, noCcsLog.ToString());
+                StringAssert.DoesNotMatch(noCcsLog.ToString(), new System.Text.RegularExpressions.Regex(@"CCS \d"), @"no CCS time is logged");
+                const string compareSql = @"SELECT peptideModSeq, precursorCharge, retentionTime, numPeaks FROM RefSpectra ORDER BY id";
+                using (var withCcs = new SQLiteConnection(@"Data Source=" + outputPath + @";Version=3;Read Only=True"))
+                using (var connection = new SQLiteConnection(@"Data Source=" + noCcsPath + @";Version=3;Read Only=True"))
+                {
+                    withCcs.Open();
+                    connection.Open();
+                    Assert.AreEqual(0L, Scalar(connection,
+                        @"SELECT COUNT(*) FROM RefSpectra WHERE collisionalCrossSectionSqA IS NOT NULL OR ionMobility IS NOT NULL"));
+                    var expected = Rows(withCcs, compareSql);
+                    var actual = Rows(connection, compareSql);
+                    Assert.AreEqual(expected.Count, actual.Count);
+                    for (int i = 0; i < expected.Count; i++)
+                        CollectionAssert.AreEqual(expected[i], actual[i], @"row " + i);
+                }
             }
             finally
             {

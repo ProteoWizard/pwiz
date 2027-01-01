@@ -1,0 +1,42 @@
+{
+  "database": {
+    "bucket_size": 500,
+    "enzyme": {
+      "missed_cleavages": 2,
+      "min_len": 6,
+      "max_len": 40,
+      "cleave_at": "KR",
+      "restrict": "P"
+    },
+    "peptide_min_mass": 600.0,
+    "peptide_max_mass": 4000.0,
+    "ion_kinds": ["a", "b", "c", "x", "y", "z", "z_radical"],
+    "min_ion_index": 1,
+    "static_mods": {
+      "C": {"mass": 57.021464, "name": "Carbamidomethyl"}
+    },
+    "variable_mods": {
+      "M": [{"mass": 15.9949, "max_count": 1, "name": "Oxidation"}],
+      "^Q": [-17.026549],
+      "[": [42.010565]
+    },
+    "max_variable_mods": 2,
+    "max_combinations": 6,
+    "decoy_tag": "rev_",
+    "generate_decoys": true
+  },
+  "precursor_tol": {"da": [-600, 600]},
+  "fragment_tol": {"ppm": [-15, 25]},
+  "precursor_charge": [2, 4],
+  "override_precursor_charge": true,
+  "isotope_errors": [-1, 1],
+  "deisotope": true,
+  "chimera": false,
+  "wide_window": false,
+  "min_peaks": 10,
+  "max_peaks": 120,
+  "min_matched_peaks": 2,
+  "max_fragment_charge": 2,
+  "report_psms": 8,
+  "score_type": "OpenMSHyperScore"
+}

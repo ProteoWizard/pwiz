@@ -34,6 +34,7 @@ using pwiz.CarafeSharp.Proteome;
 using pwiz.Common.CommandLine;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
+using pwiz.Osprey.IO;
 using pwiz.Osprey.Tasks;
 
 namespace pwiz.Osprey.Test
@@ -138,6 +139,59 @@ namespace pwiz.Osprey.Test
             // A digest option is recorded by name, for Program to refuse: a table is not digested
             config = Parse(OspreyCommandArgs.ARG_PRECURSORS + @"input.tsv", CarafeCommandLine.ARG_MISS_C + @"0", CarafeCommandLine.ARG_NCE + @"28");
             CollectionAssert.AreEqual(new[] { CarafeCommandLine.ARG_MISS_C.ArgumentText }, config.LibraryBuild.DigestOptionsWithPrecursors);
+        }
+
+        /// <summary>
+        /// The libraries predict the CCS with <c>--ccs</c>, and without it when timsTOF runs are
+        /// among the inputs or the tuning runs; a .d that is not timsTOF (Agilent) leaves it off, and
+        /// so does a <c>-tf</c> that predicts no CCS, rather than refusing a run nobody asked it of.
+        /// </summary>
+        [TestMethod]
+        public void TestTimsTofPredictsIonMobility()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), @"osprey-tims-" + Guid.NewGuid().ToString(@"N"));
+            string tims = Path.Combine(dir, @"tims.d");
+            string agilent = Path.Combine(dir, @"agilent.d");
+            Directory.CreateDirectory(tims);
+            Directory.CreateDirectory(agilent);
+            File.WriteAllText(Path.Combine(tims, SpectrumFileReader.TIMS_TOF_DATABASE), string.Empty);
+            try
+            {
+                Assert.IsTrue(SpectrumFileReader.IsTimsTof(tims));
+                Assert.IsTrue(SpectrumFileReader.IsTimsTof(tims + Path.DirectorySeparatorChar));
+                Assert.IsFalse(SpectrumFileReader.IsTimsTof(agilent));
+                Assert.IsFalse(SpectrumFileReader.IsTimsTof(@"run.mzML"));
+
+                // Quasar's candidates: on for timsTOF, off for another .d, on for any run with --ccs
+                Assert.IsTrue(Library(OspreyCommandArgs.ARG_PRECURSORS + @"c.qsr", OspreyCommandArgs.ARG_INPUT + tims).Library.PredictIonMobility);
+                Assert.IsFalse(Library(OspreyCommandArgs.ARG_PRECURSORS + @"c.qsr", OspreyCommandArgs.ARG_INPUT + agilent).Library.PredictIonMobility);
+                Assert.IsTrue(Library(OspreyCommandArgs.ARG_PRECURSORS + @"c.qsr", OspreyCommandArgs.ARG_INPUT + agilent,
+                    CarafeCommandLine.ARG_CCS.ArgumentText).Library.PredictIonMobility);
+
+                // A FASTA tuned on timsTOF runs: the tuning library and the tuned one both
+                var tuned = Library(OspreyCommandArgs.ARG_FASTA + @"p.fasta", OspreyCommandArgs.ARG_INPUT + @"run.mzML",
+                    OspreyCommandArgs.ARG_TRAINING_INPUT + tims);
+                Assert.IsTrue(tuned.Library.PredictIonMobility);
+                Assert.IsTrue(tuned.Training.Library.PredictIonMobility);
+                Assert.IsFalse(Library(OspreyCommandArgs.ARG_FASTA + @"p.fasta", OspreyCommandArgs.ARG_INPUT + @"run.mzML",
+                    OspreyCommandArgs.ARG_TRAINING_INPUT + agilent).Training.Library.PredictIonMobility);
+
+                // -tf rt predicts no CCS: the tuned library goes without it, and the run is not refused
+                tuned = Library(OspreyCommandArgs.ARG_FASTA + @"p.fasta", OspreyCommandArgs.ARG_INPUT + tims,
+                    OspreyCommandArgs.ARG_TRAINING_INPUT + tims, CarafeCommandLine.ARG_TF + @"rt");
+                Assert.IsTrue(tuned.Library.PredictIonMobility);
+                Assert.IsFalse(tuned.Training.Library.PredictIonMobility);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static LibraryBuildSettings Library(params string[] args)
+        {
+            OspreyCommandArgs.ParseArgs(ArgTokens.Split(args), out var librarySettings);
+            return librarySettings;
         }
 
         [TestMethod]

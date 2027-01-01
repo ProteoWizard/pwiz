@@ -191,6 +191,42 @@ namespace pwiz.Osprey.Scoring
         }
     }
 
+    /// <summary>
+    /// context_n_term_specific: 1 when the candidate peptide's N-terminus is a specific cleavage
+    /// (<see cref="LibraryEntry.Specificity"/>), else 0. With <see cref="CTermSpecificCalc"/>,
+    /// it lets the classifier learn how much more a semi-specific match must show than a fully
+    /// specific one, as Percolator's enzN and enzC do. A decoy has its target's specificity,
+    /// so it carries no target/decoy information of its own.
+    /// </summary>
+    internal sealed class NTermSpecificCalc : SummaryOspreyFeatureCalculator
+    {
+        public override string Name { get { return @"context_n_term_specific"; } }
+
+        public override string DisplayName { get { return OspreyScoringResources.NTermSpecificCalc_DisplayName_N_terminus_specific; } }
+
+        public override bool IsReversedScore { get { return false; } }   // no expected direction
+
+        public override double Calculate(OspreyScoringContext context, IOspreySummaryPeakData peakData)
+        {
+            return peakData.Candidate.Specificity.NTermSpecific() ? 1.0 : 0.0;
+        }
+    }
+
+    /// <summary>context_c_term_specific: 1 when the candidate peptide's C-terminus is a specific cleavage, else 0 (<see cref="NTermSpecificCalc"/>).</summary>
+    internal sealed class CTermSpecificCalc : SummaryOspreyFeatureCalculator
+    {
+        public override string Name { get { return @"context_c_term_specific"; } }
+
+        public override string DisplayName { get { return OspreyScoringResources.CTermSpecificCalc_DisplayName_C_terminus_specific; } }
+
+        public override bool IsReversedScore { get { return false; } }   // no expected direction
+
+        public override double Calculate(OspreyScoringContext context, IOspreySummaryPeakData peakData)
+        {
+            return peakData.Candidate.Specificity.CTermSpecific() ? 1.0 : 0.0;
+        }
+    }
+
     /// <summary>context_precursor_mz: the candidate's precursor m/z, context shared with its decoy.</summary>
     internal sealed class PrecursorMzCalc : SummaryOspreyFeatureCalculator
     {

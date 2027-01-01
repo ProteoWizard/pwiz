@@ -180,6 +180,9 @@ namespace pwiz.Osprey.IO
             // Cleaned time correlation: interfered scans left out or capped (2)
             @"tc_clean_sum6",
             @"tc_clip_sum6",
+            // Enzyme specificity: which termini are specific cleavages, shared by a target and its decoy (2)
+            @"context_n_term_specific",
+            @"context_c_term_specific",
             // Library agreement over the co-eluting fragments, HRAM only (3)
             @"lib_cosine_coel",
             @"lib_entropy_sim",
@@ -192,7 +195,7 @@ namespace pwiz.Osprey.IO
             @"spec_proj_cosine_xt_max",
         };
 
-        public const int NUM_PIN_FEATURES = 109;
+        public const int NUM_PIN_FEATURES = 111;
 
         #endregion
 

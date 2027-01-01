@@ -160,6 +160,24 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Predicting {0:N0} of the {1:N0} candidate precursors of {2}.
+        /// </summary>
+        public static string LibraryBuildWorkflow_RunCandidatePrediction_Predicting__0_N0__of_the__1_N0__candidate_precursors_of__2_ {
+            get {
+                return ResourceManager.GetString("LibraryBuildWorkflow_RunCandidatePrediction_Predicting__0_N0__of_the__1_N0__candidate_precursors_of__2_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Wrote {0:N0} target-decoy pairs to {1}.
+        /// </summary>
+        public static string LibraryBuildWorkflow_RunCandidatePrediction_Wrote__0_N0__target_decoy_pairs_to__1_ {
+            get {
+                return ResourceManager.GetString("LibraryBuildWorkflow_RunCandidatePrediction_Wrote__0_N0__target_decoy_pairs_to__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Searching the predicted library {0}.
         /// </summary>
         public static string LibraryBuildWorkflow_Run_Searching_the_predicted_library__0_ {

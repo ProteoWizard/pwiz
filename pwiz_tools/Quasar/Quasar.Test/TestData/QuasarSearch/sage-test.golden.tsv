@@ -1,0 +1,3 @@
+# peptides=102 fragments=2872
+scannr	rank	peptide	proteins	num_proteins	label	expmass	calcmass	charge	peptide_len	missed_cleavages	semi_enzymatic	isotope_error	precursor_ppm	fragment_ppm	hyperscore	delta_next	delta_best	rt	matched_peaks	longest_b	longest_y	longest_y_pct	matched_intensity_pct	scored_candidates	poisson	ms2_intensity
+controllerType=0 controllerNumber=1 scan=30069	1	LQSRPAAPPAPGPGQLTLR	sp|Q99536|VAT1_HUMAN	1	1	1926.0815	1926.08	3	19	0	0	0.0	0.8239083	0.503857	72.26591573806016	72.26591573806016	0.0	108.2854	22	9	12	0.6315789	63.999504	1	-1.9562811911083429	72609170.0

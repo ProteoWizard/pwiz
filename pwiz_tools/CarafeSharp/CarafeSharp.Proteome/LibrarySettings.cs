@@ -21,6 +21,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Text.Json.Serialization;
 using pwiz.CarafeSharp.Core;
 
@@ -239,5 +240,16 @@ namespace pwiz.CarafeSharp.Proteome
 
         /// <summary>Peptidoforms per prediction batch.</summary>
         public int PeptidesPerBatch { get; set; } = DEFAULT_PEPTIDES_PER_BATCH;
+
+        /// <summary>
+        /// Whether <see cref="PredictIonMobility"/> is allowed with this <see cref="TrainingType"/>:
+        /// Carafe's Python predicts no CCS for <c>-tf rt</c> or <c>ms2</c>. A method, not a property,
+        /// so the validity key, which serializes the properties, does not change.
+        /// </summary>
+        public bool CanPredictIonMobility()
+        {
+            return !string.Equals(TrainingType, @"rt", StringComparison.Ordinal) &&
+                   !string.Equals(TrainingType, @"ms2", StringComparison.Ordinal);
+        }
     }
 }
