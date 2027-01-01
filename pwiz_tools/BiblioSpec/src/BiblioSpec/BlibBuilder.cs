@@ -641,15 +641,23 @@ public class BlibBuilder : BlibMaker
             _progress?.Increment();
         }
 
+        _isBuildComplete = success;
         return success;
     }
 
-    /// <summary>Finishes the library, and then reports 100% for the build that filled it.</summary>
+    /// <summary>
+    /// Finishes the library, and then reports 100% if every input file was read. Skyline takes
+    /// 100% for success.
+    /// </summary>
     public override void Commit()
     {
         base.Commit();
-        _progress?.Complete();
+        if (_isBuildComplete)
+            _progress?.Complete();
     }
+
+    // Whether BuildLibrary read every input file without errors
+    private bool _isBuildComplete;
 
     // Progress of BuildLibrary through the input files, or null when it is not reported
     private ProgressIndicator? _progress;

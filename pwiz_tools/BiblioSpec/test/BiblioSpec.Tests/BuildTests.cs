@@ -1156,6 +1156,29 @@ public class BuildTests
     }
 
     /// <summary>
+    /// A build that cannot read one of its files never reports 100%, which Skyline would take for
+    /// success, although it keeps the spectra of the others.
+    /// </summary>
+    [TestMethod]
+    public void Build_FailureDoesNotReportCompletion()
+    {
+        var fixture = GoldenFileFixture.Instance;
+        if (fixture is null)
+        {
+            Assert.Inconclusive("BiblioSpec golden-file fixture not found.");
+            return;
+        }
+
+        string library = fixture.OutputFile("progress-failure.blib");
+        int exitCode = ExecuteBlib.Execute(BlibTool.BlibBuild,
+            new[] { "-o", fixture.InputFile("demo.ssl"), fixture.InputFile("pdResult-no-spectra.pdResult"), library },
+            fixture.OutputDir, out _, out string stderr);
+        Assert.AreEqual(1, exitCode, stderr);
+        Assert.IsTrue(File.Exists(library), stderr);
+        Assert.IsFalse(stderr.Contains("100%", StringComparison.Ordinal), stderr);
+    }
+
+    /// <summary>
     /// The percentage reported while building from <paramref name="arguments"/>, options and then
     /// input files, only goes up, without a jump past the work of half the build.
     /// </summary>
