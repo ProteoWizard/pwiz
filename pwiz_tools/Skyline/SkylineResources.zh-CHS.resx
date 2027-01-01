@@ -1147,6 +1147,12 @@
   <data name="UpgradeManager_GetProgressMessage_Upgrading_to__0___downloading__1__of__2__" xml:space="preserve">
     <value>升级到 {0}（正在下载 {1} 个，共 {2} 个）</value>
   </data>
+  <data name="UpgradeManager_InstallInnoVersion_Downloading_the__0__installer" xml:space="preserve">
+    <value>正在下载 {0} 安装程序</value>
+  </data>
+  <data name="UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_" xml:space="preserve">
+    <value>下载的安装程序 {0} 未由 {1} 的发布者签名，因此未运行。</value>
+  </data>
   <data name="UpgradeManager_updateCheck_Complete_Upgrading__0_" xml:space="preserve">
     <value>正在升级 {0}</value>
   </data>
