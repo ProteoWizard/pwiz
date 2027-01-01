@@ -737,7 +737,11 @@ namespace pwiz.Osprey.Scoring
         /// The target's fragments for <paramref name="decoySequence"/>: each b or y ion keeps its
         /// type, ordinal and intensity and gets the decoy's m/z, computed with
         /// <paramref name="decoyModifications"/> - the decoy's own list, already remapped by
-        /// <see cref="RemapModifications"/>, so the fragments and the entry carry one set.
+        /// <see cref="RemapModifications"/>, so the fragments and the entry carry one set. An
+        /// H3PO4 loss whose decoy ion spans no phosphorylation, because the permutation moved the
+        /// site out of it, becomes the ion's H2O loss: that is the composition the loss leaves
+        /// (H3PO4 less the HPO3 of the phosphorylation), where taking H3PO4 from an ion without the
+        /// phosphorylation would put the decoy at a mass no peptide fragment has.
         /// </summary>
         private static LibraryFragment[] RecalculateFragments(
             LibraryEntry target, IReadOnlyList<Modification> decoyModifications, string decoySequence)
@@ -748,6 +752,7 @@ namespace pwiz.Osprey.Scoring
             // an N-terminal acetyl and an oxidized first methionine both sit at position 0 - so
             // every decoy ion spanning it carries both, as the target's ions do.
             var modMasses = PeptideFragmentMass.ModMassesByPosition(decoyModifications);
+            FragmentCandidates decoyIons = null;
 
             var result = new List<LibraryFragment>();
             foreach (var frag in target.Fragments)
@@ -790,6 +795,13 @@ namespace pwiz.Osprey.Scoring
 
                 if (newOrdinal <= 0 || newOrdinal > seqLen)
                     continue;
+
+                if (annotation.NeutralLoss == NeutralLossCode.H3PO4)
+                {
+                    decoyIons ??= new FragmentCandidates(decoySequence, decoyModifications, target.Charge);
+                    if (!decoyIons.IsNeutralLoss(annotation))
+                        annotation.NeutralLoss = NeutralLossCode.H2O;
+                }
 
                 double? mz = PeptideFragmentMass.CalculateFragmentMz(
                     newIonType, newOrdinal, annotation.Charge,

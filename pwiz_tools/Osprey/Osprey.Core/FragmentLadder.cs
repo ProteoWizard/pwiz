@@ -94,8 +94,9 @@ namespace pwiz.Osprey.Core
             double[] sites = null;
             foreach (var m in modifications)
             {
-                if (m.Position < 0 || m.Position >= length || !IsPhospho(m) ||
-                    (sequence[m.Position] != 'S' && sequence[m.Position] != 'T'))
+                if (m.Position < 0 || m.Position >= length ||
+                    (sequence[m.Position] != 'S' && sequence[m.Position] != 'T') ||
+                    (!IsPhospho(m) && !IsPhosphoWithNTerm(m, sequence[m.Position])))
                 {
                     continue;
                 }
@@ -349,6 +350,18 @@ namespace pwiz.Osprey.Core
             return modification.UnimodId.HasValue
                 ? modification.UnimodId.Value == PHOSPHO_UNIMOD_ID
                 : Math.Abs(modification.MassDelta - PHOSPHO_MASS) < PHOSPHO_MASS_TOLERANCE;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="modification"/> is the phosphorylation of a first residue summed
+        /// with an N-terminal modification, which is how a .blib's modified sequence writes the two
+        /// (<c>S[+121.9769]</c> for an acetylated phosphoserine) and so how its reader returns them.
+        /// Looked for at every position, since a generated decoy carries the sum to another residue.
+        /// </summary>
+        private static bool IsPhosphoWithNTerm(Modification modification, char residue)
+        {
+            return !modification.UnimodId.HasValue &&
+                   UniMod.Match(modification.MassDelta - PHOSPHO_MASS, UniMod.MAX_PRECISION_TO_MATCH, residue, true, false) != null;
         }
 
         private static int TypeIndex(IonType ionType, int fragmentCharge)

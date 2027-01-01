@@ -179,7 +179,7 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
 (`Osprey.Core/FragmentTyping.cs`), as Skyline does for a peptide library:
 
 - **Candidates:** the primary b and y ions of `FragmentLadder` - fragment charge 1 to
-  min(precursor charge, 2) - and, last, the H3PO4 losses of a phosphopeptide's - with m/z from
+  min(precursor charge, 2) - and a phosphopeptide's H3PO4 losses, with m/z from
   `PeptideFragmentMass.CalculateFragmentMz`, stacked modifications included.
 - **Tolerance:** the search's fragment tolerance (`--fragment-tolerance`; 0.5 Th under
   `--resolution unit`, ppm for HRAM), the tolerance chromatogram extraction uses, so a peak typed
@@ -190,16 +190,16 @@ Until 2026-10-15 Osprey also wrote Rust osprey's four tool tables, one row per `
   one peak, so a library listing `b2` and `b4^2` as two peaks at one m/z gets the two ions.
 - **Preference:** the nearest, counting candidates within 1e-5 Th of each other as equally near
   (isobaric ions differ only by floating-point rounding; distinct ions of tryptic peptides come
-  within 1e-4 Th); then the lower fragment charge (`b2` over `b4^2`); then y before b, then the
+  within 1e-4 Th); then an ion with no loss over an H3PO4 loss; then the lower fragment charge (`b2` over `b4^2`); then y before b, then the
   shorter ion, so the choice is always made. A peak with a candidate in reach is never left
   untyped: Unknown says the peak was not produced by the peptide's fragmentation at all, which is
   worse than a possibly wrong choice between ions that each could have produced it. A peak no
   unclaimed candidate reaches stays Unknown, and decoy generation copies it unchanged.
-- **H3PO4 losses last:** on a peptide with a phosphorylated serine or threonine, the peaks no
-  primary ion explains are then typed, by the same rules, as the H3PO4 loss of an ion that spans
-  the site. A loss never takes a peak from a primary ion, and a peptide without one is typed from
-  the primary ions alone. Before reader version 6 these peaks stayed Unknown in every library
-  format, so a generated decoy kept its target's loss ions.
+- **H3PO4 losses:** a peptide with a phosphorylated serine or threonine has the H3PO4 loss of each
+  ion that spans the site as candidates too, at either fragment charge; equally near, the ion with
+  no loss is preferred. Any other peptide is typed from the primary ions alone. Before reader
+  version 6 these peaks stayed Unknown in every library format, so a generated decoy kept its
+  target's loss ions.
 - **Logged:** one line with the peaks typed, of all peaks, and the tolerance.
 - **What typing changes:** the consecutive-ion feature, generated decoys (`DecoyGenerator`
   recomputes typed fragments' m/z for the permuted sequence), and the training export's

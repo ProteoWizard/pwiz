@@ -30,20 +30,18 @@ namespace pwiz.Osprey.Core
     /// library, for a library that does not state them (a BiblioSpec .blib).
     ///
     /// <list type="number">
-    /// <item><b>Most intense first:</b> each peak takes the preferred primary b or y ion within
+    /// <item><b>Most intense first:</b> each peak takes the preferred b or y ion within
     /// the search fragment tolerance that no peak has claimed. Each ion types one peak (as
     /// Skyline's library ranking lets each predicted ion match one peak), so two peaks at one m/z
     /// - a library listing <c>b2</c> and <c>b4^2</c> as two peaks - take the two ions rather than
     /// one twice.</item>
     /// <item><b>Preference among candidates:</b> the nearest, counting ions within
-    /// <see cref="TIE_TOLERANCE"/> of each other as equally near; then the lower fragment charge
+    /// <see cref="TIE_TOLERANCE"/> of each other as equally near; then an ion with no loss over an
+    /// H3PO4 loss; then the lower fragment charge
     /// (a <c>b2</c> over a <c>b4^2</c> at one m/z); then y before b, then the shorter ion, so
     /// the choice is always made. A peak with any candidate in reach is never left untyped: left
     /// Unknown, a peak reads as not produced by the peptide's fragmentation at all, which is worse
     /// than a possibly wrong choice between ions that each could have produced it.</item>
-    /// <item><b>Losses last:</b> the peaks of a phosphopeptide that no primary ion explains are
-    /// then typed, by the same rules, as the H3PO4 losses of its ions. The primary ions have had
-    /// every peak by then, so a loss never takes a peak from one.</item>
     /// </list>
     ///
     /// <para>Candidates are the primary b and y ions of <see cref="FragmentLadder"/> - fragment
@@ -89,35 +87,20 @@ namespace pwiz.Osprey.Core
                 return;
             var candidates = new FragmentCandidates(sequence, modifications, precursorCharge);
             var claimed = new bool[candidates.SlotCount];
-            int typed = 0;
-            // The peaks no primary ion explains, most intense first, kept only where there are
-            // losses to explain them.
-            var unexplained = candidates.HasNeutralLosses ? new List<int>() : null;
+            int typed = 0, untyped = 0;
             foreach (int i in IntensityOrder(fragments))
             {
                 int slot = candidates.PreferredSlot(fragments[i].Mz, tolerance, claimed);
                 if (slot < 0)
                 {
-                    unexplained?.Add(i);
+                    untyped++;
                     continue;
                 }
                 fragments[i].Annotation = candidates.AnnotationOf(slot);
                 claimed[slot] = true;
                 typed++;
             }
-            if (unexplained != null)
-            {
-                foreach (int i in unexplained)
-                {
-                    int slot = candidates.PreferredNeutralLossSlot(fragments[i].Mz, tolerance, claimed);
-                    if (slot < 0)
-                        continue;
-                    fragments[i].Annotation = candidates.AnnotationOf(slot);
-                    claimed[slot] = true;
-                    typed++;
-                }
-            }
-            stats?.Add(typed, fragments.Length - typed);
+            stats?.Add(typed, untyped);
         }
 
         /// <summary>
@@ -176,35 +159,47 @@ namespace pwiz.Osprey.Core
     }
 
     /// <summary>
-    /// The ions of one peptide precursor that <see cref="FragmentTyping"/> types peaks as: the
-    /// applicable <see cref="FragmentLadder"/> slots, sorted by m/z so each peak is placed by
-    /// binary search - the primary b and y ions, and apart from them the H3PO4 losses of a
-    /// phosphopeptide's.
+    /// The ions of one peptide precursor that <see cref="FragmentTyping"/> types peaks as - the
+    /// primary b and y ions, and a phosphopeptide's H3PO4 losses: the applicable
+    /// <see cref="FragmentLadder"/> slots, sorted by m/z so each peak is placed by binary search.
     /// </summary>
     public sealed class FragmentCandidates
     {
         private readonly int _length;
         private readonly double[] _ladder;
         private readonly int _typesPerPosition;
-        private readonly SortedSlots _primary;
-        // Null for a peptide that loses no H3PO4.
-        private readonly SortedSlots _neutralLosses;
+        // The applicable slots by m/z: the m/z values and, at the same index, the slot of each.
+        private readonly double[] _sortedMz;
+        private readonly int[] _sortedSlot;
 
         public FragmentCandidates(string sequence, IEnumerable<Modification> modifications, int precursorCharge)
         {
             _length = sequence?.Length ?? 0;
             _ladder = FragmentLadder.Build(sequence, modifications, precursorCharge, true);
             _typesPerPosition = FragmentLadder.TypesPerPosition(_ladder.Length, _length);
-            _primary = new SortedSlots(_ladder, _typesPerPosition, false);
-            if (_typesPerPosition == FragmentLadder.TYPES_PER_POSITION_WITH_LOSS)
-                _neutralLosses = new SortedSlots(_ladder, _typesPerPosition, true);
+            int count = 0;
+            for (int slot = 0; slot < _ladder.Length; slot++)
+            {
+                if (!double.IsNaN(_ladder[slot]))
+                    count++;
+            }
+            _sortedMz = new double[count];
+            _sortedSlot = new int[count];
+            count = 0;
+            for (int slot = 0; slot < _ladder.Length; slot++)
+            {
+                if (double.IsNaN(_ladder[slot]))
+                    continue;
+                _sortedMz[count] = _ladder[slot];
+                _sortedSlot[count++] = slot;
+            }
+            // The order among equal m/z does not matter: a peak's window scan visits every
+            // candidate in reach, and the preference among them is a total order of its own.
+            Array.Sort(_sortedMz, _sortedSlot); // Array.Sort OK: equal keys are interchangeable here, see above
         }
 
         /// <summary>Slots of the ladder, applicable or not.</summary>
         public int SlotCount => _ladder.Length;
-
-        /// <summary>Whether the peptide has H3PO4 losses to type peaks as.</summary>
-        public bool HasNeutralLosses => _neutralLosses != null;
 
         /// <summary>Whether <paramref name="ion"/> is one of the peptide's H3PO4 losses.</summary>
         public bool IsNeutralLoss(FragmentAnnotation ion)
@@ -223,48 +218,34 @@ namespace pwiz.Osprey.Core
         }
 
         /// <summary>
-        /// The slot of the preferred unclaimed primary ion within tolerance of the peak, or -1.
+        /// The slot of the preferred unclaimed candidate within tolerance of the peak, or -1.
         /// A ppm tolerance is taken at the candidate's m/z, as extraction takes it.
         /// </summary>
         public int PreferredSlot(double peakMz, FragmentToleranceConfig tolerance, bool[] claimed)
         {
-            return PreferredSlot(_primary, peakMz, tolerance, claimed);
-        }
-
-        /// <summary>As <see cref="PreferredSlot(double,FragmentToleranceConfig,bool[])"/>, of the peptide's H3PO4 losses.</summary>
-        public int PreferredNeutralLossSlot(double peakMz, FragmentToleranceConfig tolerance, bool[] claimed)
-        {
-            return _neutralLosses == null ? -1 : PreferredSlot(_neutralLosses, peakMz, tolerance, claimed);
-        }
-
-        private int PreferredSlot(SortedSlots candidates, double peakMz, FragmentToleranceConfig tolerance, bool[] claimed)
-        {
-            var sortedMz = candidates.Mz;
-            var sortedSlot = candidates.Slot;
-            if (sortedMz.Length == 0 || !double.IsFinite(peakMz))
+            if (_sortedMz.Length == 0 || !double.IsFinite(peakMz))
                 return -1;
             double reach = tolerance.ToleranceDa(peakMz) * 1.01;
-            int first = LowerBound(sortedMz, peakMz - reach);
+            int first = LowerBound(peakMz - reach);
             double high = peakMz + reach;
             // The nearest unclaimed candidate in reach, then the preferred of those equally
             // near it: the nearest, taking those within FragmentTyping.TIE_TOLERANCE of it as
-            // equally near; then the lower fragment charge; then y before b; then the shorter
-            // ion. Two passes over the window and no list, since typing runs over millions of
+            // equally near; then the rules of Prefer. Two passes over the window and no list, since typing runs over millions of
             // peaks.
             double nearest = double.PositiveInfinity;
-            for (int i = first; i < sortedMz.Length && sortedMz[i] <= high; i++)
+            for (int i = first; i < _sortedMz.Length && _sortedMz[i] <= high; i++)
             {
-                if (!claimed[sortedSlot[i]] && tolerance.WithinTolerance(sortedMz[i], peakMz))
-                    nearest = Math.Min(nearest, Math.Abs(sortedMz[i] - peakMz));
+                if (!claimed[_sortedSlot[i]] && tolerance.WithinTolerance(_sortedMz[i], peakMz))
+                    nearest = Math.Min(nearest, Math.Abs(_sortedMz[i] - peakMz));
             }
             if (double.IsPositiveInfinity(nearest))
                 return -1;
             int best = -1;
-            for (int i = first; i < sortedMz.Length && sortedMz[i] <= high; i++)
+            for (int i = first; i < _sortedMz.Length && _sortedMz[i] <= high; i++)
             {
-                int slot = sortedSlot[i];
-                if (claimed[slot] || !tolerance.WithinTolerance(sortedMz[i], peakMz) ||
-                    Math.Abs(sortedMz[i] - peakMz) - nearest >= FragmentTyping.TIE_TOLERANCE)
+                int slot = _sortedSlot[i];
+                if (claimed[slot] || !tolerance.WithinTolerance(_sortedMz[i], peakMz) ||
+                    Math.Abs(_sortedMz[i] - peakMz) - nearest >= FragmentTyping.TIE_TOLERANCE)
                 {
                     continue;
                 }
@@ -287,10 +268,14 @@ namespace pwiz.Osprey.Core
 
         /// <summary>
         /// Whether <paramref name="slot"/> is preferred to <paramref name="other"/> among ions
-        /// equally near a peak: the lower fragment charge, then y before b, then the shorter ion.
+        /// equally near a peak: an ion with no loss, then the lower fragment charge, then y before
+        /// b, then the shorter ion.
         /// </summary>
         private bool Prefer(int slot, int other)
         {
+            bool isLoss = FragmentLadder.IsNeutralLoss(slot, _typesPerPosition);
+            if (isLoss != FragmentLadder.IsNeutralLoss(other, _typesPerPosition))
+                return !isLoss;
             int byCharge = FragmentLadder.ChargeOf(slot).CompareTo(FragmentLadder.ChargeOf(other));
             if (byCharge != 0)
                 return byCharge < 0;
@@ -314,57 +299,18 @@ namespace pwiz.Osprey.Core
         }
 
         /// <summary>The first index whose m/z is at least <paramref name="mz"/>.</summary>
-        private static int LowerBound(double[] sortedMz, double mz)
+        private int LowerBound(double mz)
         {
-            int lo = 0, hi = sortedMz.Length;
+            int lo = 0, hi = _sortedMz.Length;
             while (lo < hi)
             {
                 int mid = (lo + hi) / 2;
-                if (sortedMz[mid] < mz)
+                if (_sortedMz[mid] < mz)
                     lo = mid + 1;
                 else
                     hi = mid;
             }
             return lo;
-        }
-
-        /// <summary>
-        /// The applicable slots of one kind - primary ions, or losses - by m/z: the m/z values
-        /// and, at the same index, the slot of each.
-        /// </summary>
-        private sealed class SortedSlots
-        {
-            public SortedSlots(double[] ladder, int typesPerPosition, bool neutralLoss)
-            {
-                int count = 0;
-                for (int slot = 0; slot < ladder.Length; slot++)
-                {
-                    if (IsIncluded(ladder, slot, typesPerPosition, neutralLoss))
-                        count++;
-                }
-                Mz = new double[count];
-                Slot = new int[count];
-                count = 0;
-                for (int slot = 0; slot < ladder.Length; slot++)
-                {
-                    if (!IsIncluded(ladder, slot, typesPerPosition, neutralLoss))
-                        continue;
-                    Mz[count] = ladder[slot];
-                    Slot[count++] = slot;
-                }
-                // The order among equal m/z does not matter: a peak's window scan visits every
-                // candidate in reach, and the preference among them is a total order of its own.
-                Array.Sort(Mz, Slot); // Array.Sort OK: equal keys are interchangeable here, see above
-            }
-
-            public double[] Mz { get; }
-            public int[] Slot { get; }
-
-            private static bool IsIncluded(double[] ladder, int slot, int typesPerPosition, bool neutralLoss)
-            {
-                return !double.IsNaN(ladder[slot]) &&
-                       FragmentLadder.IsNeutralLoss(slot, typesPerPosition) == neutralLoss;
-            }
         }
     }
 
