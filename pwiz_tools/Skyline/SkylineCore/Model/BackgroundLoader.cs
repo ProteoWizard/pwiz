@@ -19,6 +19,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Linq;
 using pwiz.Common.SystemUtil;
@@ -174,6 +175,11 @@ namespace pwiz.Skyline.Model
 
         protected void LoaderTrace(string message, SrmDocument doc = null, SrmDocument doc2 = null, int arg2 = int.MinValue)
         {
+            LoaderTrace(message, doc?.Id.GlobalIndex ?? -1, doc2?.Id.GlobalIndex ?? -1, arg2);
+        }
+
+        private void LoaderTrace(string message, int arg0, int arg1, int arg2)
+        {
             if (!ProgramContext.UnitTest)
                 return;
             var i = Interlocked.Increment(ref _loaderTraceIndex) & (LOADER_TRACE_SIZE - 1);
@@ -183,10 +189,42 @@ namespace pwiz.Skyline.Model
                 ThreadId = Thread.CurrentThread.ManagedThreadId,
                 Loader = _loaderName ??= GetType().Name,
                 Message = message,
-                Arg0 = doc?.Id.GlobalIndex ?? -1,
-                Arg1 = doc2?.Id.GlobalIndex ?? -1,
+                Arg0 = arg0,
+                Arg1 = arg1,
                 Arg2 = arg2
             };
+        }
+
+        /// <summary>
+        /// Records a progress status from this loader that changed a container's last progress and
+        /// starts a new operation or a new state for this loader - not each percent of one operation.
+        /// A load that finishes on a non-complete status is otherwise silent about who posted it:
+        /// the status names neither its loader nor when it arrived, and the lifecycle entries say
+        /// nothing about progress at all.
+        /// </summary>
+        public void TraceProgress(IProgressStatus status)
+        {
+            string message;
+            if (status.IsComplete)
+                message = @"progress id={0} complete";
+            else if (status.IsCanceled)
+                message = @"progress id={0} canceled";
+            else if (status.IsError)
+                message = @"progress id={0} error";
+            else if (status.State == ProgressState.begin)
+                message = @"progress id={0} begin at {2}%";
+            else
+                message = @"progress id={0} running at {2}%";
+            LoaderTrace(message, GetTraceId(status), -1, status.PercentComplete);
+        }
+
+        /// <summary>
+        /// The number a progress status is shown as in the loader trace, so a failure message can
+        /// name the status it reports in the same terms.
+        /// </summary>
+        public static int GetTraceId(IProgressStatus status)
+        {
+            return RuntimeHelpers.GetHashCode(status.Id) & int.MaxValue;
         }
 
         /// <summary>
