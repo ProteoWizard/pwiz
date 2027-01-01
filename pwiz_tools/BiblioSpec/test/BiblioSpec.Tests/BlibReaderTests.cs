@@ -372,6 +372,20 @@ public class BlibReaderTests
             Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeMzs(damage(mzBlob), mzs.Length), name);
             Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeIntensities(damage(intensityBlob), intensities.Length), name);
         }
+
+        // Cut anywhere, a blob is refused, and never read as peaks it does not hold.
+        var random = new Random(1);
+        for (int count = 20; count < 200; count++)
+        {
+            byte[] blob = BlibWriter.EncodeIntensities(Enumerable.Range(0, count).Select(_ => (float)random.Next(1, 4000)).ToArray(), true);
+            if (blob.Length == count * sizeof(float))
+                continue; // stored uncompressed
+            for (int length = 1; length < blob.Length; length++)
+            {
+                byte[] cut = blob[..length];
+                Assert.ThrowsException<InvalidDataException>(() => BlibWriter.DecodeIntensities(cut, count), $"{count} peaks, {length} of {blob.Length} bytes");
+            }
+        }
     }
 
     /// <summary>
