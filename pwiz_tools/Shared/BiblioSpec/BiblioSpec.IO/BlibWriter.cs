@@ -1094,20 +1094,48 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The bytes of a zlib blob; one that is not a zlib stream is refused as library data, not as a codec fault.</summary>
         private static byte[] Inflate(byte[] blob)
         {
-            try
+            using (var input = new BlobStream(blob))
+            // Created outside the try: a decompressor that cannot start is not the blob's fault.
+            using (var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress))
+            using (var output = new MemoryStream())
             {
-                using (var input = new MemoryStream(blob))
-                using (var zlib = new Ionic.Zlib.ZlibStream(input, Ionic.Zlib.CompressionMode.Decompress))
-                using (var output = new MemoryStream())
+                try
                 {
-                    zlib.CopyTo(output);
-                    return output.ToArray();
+                    // Not CopyTo, which reads the input to its end even after the end of the zlib stream.
+                    byte[] buffer = new byte[INFLATE_BUFFER_SIZE];
+                    int read;
+                    while ((read = zlib.Read(buffer, 0, buffer.Length)) > 0)
+                        output.Write(buffer, 0, read);
                 }
+                // The input is in memory, so an IOException is the decompressor's: ZLibStream throws one for a
+                // stream zlib refuses other than as bad data, such as one that asks for a preset dictionary.
+                catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
+                {
+                    throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                        @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
+                }
+                return output.ToArray();
             }
-            catch (Ionic.Zlib.ZlibException ex)
+        }
+
+        private const int INFLATE_BUFFER_SIZE = 8192;
+
+        /// <summary>
+        /// A blob for ZLibStream to read. ZLibStream takes the end of its input for the end of the data,
+        /// and asks for more only when the zlib stream, which its checksum ends, is not complete.
+        /// </summary>
+        private sealed class BlobStream : MemoryStream
+        {
+            public BlobStream(byte[] blob) : base(blob, false)
             {
-                throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
-                    @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int read = base.Read(buffer, offset, count);
+                if (read == 0 && count > 0)
+                    throw new InvalidDataException(@"The zlib stream is cut short");
+                return read;
             }
         }
 

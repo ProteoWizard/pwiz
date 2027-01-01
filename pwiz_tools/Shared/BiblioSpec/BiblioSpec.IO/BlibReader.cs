@@ -90,6 +90,8 @@ namespace pwiz.BiblioSpec.IO
         // The lowest and highest RefSpectra id, read once for the partitioned scans; (1, 0) for
         // a library with no spectra, an empty range.
         private (long Low, long High)? _idSpan;
+        private RowsOfSpectrum<BlibModification> _modifications;
+        private RowsOfSpectrum<BlibPeakAnnotation> _annotations;
 
         /// <summary>Opens the library at <paramref name="path"/> read-only, on a connection of its own.</summary>
         public BlibReader(string path)
@@ -597,42 +599,20 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The <c>Modifications</c> rows of spectrum <paramref name="refId"/>, in the order written; empty without the table.</summary>
         public IReadOnlyList<BlibModification> ReadModifications(long refId)
         {
-            var modifications = new List<BlibModification>();
-            if (!HasTable(TABLE_MODIFICATIONS))
-                return modifications;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id"))
-            {
-                command.Parameters.AddWithValue(@"@id", refId);
-                using (var reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                        modifications.Add(new BlibModification(reader.GetInt32(0), reader.GetDouble(1)));
-                }
-            }
-            return modifications;
+            _modifications = _modifications ?? new RowsOfSpectrum<BlibModification>(this, TABLE_MODIFICATIONS, @"position, mass",
+                reader => new BlibModification(reader.GetInt32(0), reader.GetDouble(1)));
+            return _modifications.Read(refId);
         }
 
         /// <summary>The <c>RefSpectraPeakAnnotations</c> rows of spectrum <paramref name="refId"/>, in the order written; empty without the table.</summary>
         public IReadOnlyList<BlibPeakAnnotation> ReadAnnotations(long refId)
         {
-            var annotations = new List<BlibPeakAnnotation>();
-            if (!HasTable(TABLE_REF_SPECTRA_PEAK_ANNOTATIONS))
-                return annotations;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT peakIndex, name, charge, mzTheoretical, mzObserved, formula, inchiKey, otherKeys, " +
-                                                   @"adduct, comment FROM RefSpectraPeakAnnotations WHERE RefSpectraID = @id ORDER BY id"))
-            {
-                command.Parameters.AddWithValue(@"@id", refId);
-                using (var reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        annotations.Add(new BlibPeakAnnotation(reader.GetInt32(0), GetString(reader, 1), GetInt32(reader, 2) ?? 0,
-                            reader.GetDouble(3), reader.GetDouble(4), GetString(reader, 5), GetString(reader, 6), GetString(reader, 7),
-                            GetString(reader, 8), GetString(reader, 9)));
-                    }
-                }
-            }
-            return annotations;
+            _annotations = _annotations ?? new RowsOfSpectrum<BlibPeakAnnotation>(this, TABLE_REF_SPECTRA_PEAK_ANNOTATIONS,
+                @"peakIndex, name, charge, mzTheoretical, mzObserved, formula, inchiKey, otherKeys, adduct, comment",
+                reader => new BlibPeakAnnotation(reader.GetInt32(0), GetString(reader, 1), GetInt32(reader, 2) ?? 0,
+                    reader.GetDouble(3), reader.GetDouble(4), GetString(reader, 5), GetString(reader, 6), GetString(reader, 7),
+                    GetString(reader, 8), GetString(reader, 9)));
+            return _annotations.Read(refId);
         }
 
         /// <summary>
@@ -656,6 +636,8 @@ namespace pwiz.BiblioSpec.IO
 
         public void Dispose()
         {
+            _modifications?.Dispose();
+            _annotations?.Dispose();
             if (_ownsConnection)
                 _connection.Dispose();
         }
@@ -669,6 +651,128 @@ namespace pwiz.BiblioSpec.IO
                     throw new InvalidDataException(@"The library has no LibInfo row");
                 return new BlibLibraryInfo(GetString(reader, 0), GetString(reader, 1), GetInt32(reader, 2) ?? 0,
                     GetInt32(reader, 3) ?? 0, GetInt32(reader, 4) ?? 0);
+            }
+        }
+
+        /// <summary>
+        /// The rows of a table that hang off one spectrum, read by its id for one spectrum after
+        /// another. On a connection of the reader's own, which is read-only and used by one thread,
+        /// the query is compiled once, a table without rows is not queried at all, and one without
+        /// an index on the spectrum id, as older libraries have, is scanned once for the ids of
+        /// each spectrum's rows instead of for every spectrum. A caller's connection gets a query for each read.
+        /// </summary>
+        private sealed class RowsOfSpectrum<TRow> : IDisposable
+        {
+            private readonly BlibReader _library;
+            private readonly string _table;
+            private readonly string _columns;
+            private readonly Func<SqliteDataReader, TRow> _readRow;
+            private SqliteCommand _command;
+            // The spectrum id and the row id of each row, in the order of the spectrum ids; null where
+            // the query finds the rows by spectrum id.
+            private readonly List<long> _refIds;
+            private readonly List<long> _rowIds;
+
+            /// <param name="library">The library to read.</param>
+            /// <param name="table">The table, which the library may lack.</param>
+            /// <param name="columns">The columns <paramref name="readRow"/> reads, from ordinal 0.</param>
+            /// <param name="readRow">Reads the current row.</param>
+            public RowsOfSpectrum(BlibReader library, string table, string columns, Func<SqliteDataReader, TRow> readRow)
+            {
+                _library = library;
+                _table = table;
+                _columns = columns;
+                _readRow = readRow;
+                bool hasTable = library.HasTable(table);
+                if (!hasTable || library._ownsConnection && (IsEmpty() || !HasIndex()))
+                {
+                    _refIds = new List<long>();
+                    _rowIds = new List<long>();
+                    if (hasTable)
+                        ReadRowIds();
+                }
+            }
+
+            /// <summary>The rows of spectrum <paramref name="refId"/>, in the order written.</summary>
+            public IReadOnlyList<TRow> Read(long refId)
+            {
+                var rows = new List<TRow>();
+                if (_rowIds != null)
+                {
+                    int i = _refIds.BinarySearch(refId);
+                    while (i > 0 && _refIds[i - 1] == refId)
+                        i--;
+                    for (; i >= 0 && i < _refIds.Count && _refIds[i] == refId; i++)
+                    {
+                        _command = _command ?? CreateCommand(@"rowid");
+                        AddRows(_command, _rowIds[i], rows);
+                    }
+                }
+                else if (_library._ownsConnection)
+                {
+                    _command = _command ?? CreateCommand(@"RefSpectraID");
+                    AddRows(_command, refId, rows);
+                }
+                else
+                {
+                    using (var command = CreateCommand(@"RefSpectraID"))
+                        AddRows(command, refId, rows);
+                }
+                return rows;
+            }
+
+            private SqliteCommand CreateCommand(string idColumn)
+            {
+                var command = BlibSqlite.Command(_library._connection,
+                    @"SELECT " + _columns + @" FROM " + _table + @" WHERE " + idColumn + @" = @id ORDER BY id");
+                command.Parameters.Add(@"@id", SqliteType.Integer);
+                return command;
+            }
+
+            private void AddRows(SqliteCommand command, long id, List<TRow> rows)
+            {
+                command.Parameters[0].Value = id;
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                        rows.Add(_readRow(reader));
+                }
+            }
+
+            private bool IsEmpty()
+            {
+                using (var command = BlibSqlite.Command(_library._connection, @"SELECT EXISTS (SELECT 1 FROM " + _table + @")"))
+                    return Convert.ToInt64(command.ExecuteScalar()) == 0;
+            }
+
+            // Whether the query by spectrum id can use an index: a partial one does not cover every row.
+            private bool HasIndex()
+            {
+                using (var command = BlibSqlite.Command(_library._connection, @"SELECT EXISTS (SELECT 1 FROM pragma_index_list(@table) AS list " +
+                           @"JOIN pragma_index_info(list.name) AS info WHERE list.partial = 0 AND info.seqno = 0 AND info.name = 'RefSpectraID' COLLATE NOCASE)"))
+                {
+                    command.Parameters.AddWithValue(@"@table", _table);
+                    return Convert.ToInt64(command.ExecuteScalar()) != 0;
+                }
+            }
+
+            private void ReadRowIds()
+            {
+                using (var command = BlibSqlite.Command(_library._connection,
+                           @"SELECT RefSpectraID, rowid FROM " + _table + @" WHERE RefSpectraID IS NOT NULL ORDER BY RefSpectraID, id"))
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        _refIds.Add(reader.GetInt64(0));
+                        _rowIds.Add(reader.GetInt64(1));
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                _command?.Dispose();
             }
         }
 
