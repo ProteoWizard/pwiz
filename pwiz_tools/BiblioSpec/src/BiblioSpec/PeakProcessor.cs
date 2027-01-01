@@ -13,6 +13,7 @@ namespace Pwiz.Tools.BiblioSpec;
 /// <para>Port of <c>BiblioSpec::PeakProcessor</c>. The cpp class takes a
 /// <c>boost::program_options::variables_map</c>; we instead expose the same five knobs as
 /// settable properties so each tool can wire its own CLI to them.</para>
+/// <para>A processor is for one thread at a time: it keeps its working lists between spectra.</para>
 /// <para>cpp pipeline (PeakProcess.cpp:69):</para>
 /// <list type="number">
 ///   <item>Bin peaks (sum intensities into bins).</item>
@@ -40,8 +41,7 @@ public sealed class PeakProcessor
     /// <summary>cpp <c>binOffset_</c>. Default 0.0.</summary>
     public double BinOffset { get; set; }
 
-    // Working lists, kept from one spectrum to the next so that they stop growing. They make a
-    // processor usable by one thread at a time.
+    // Working lists, kept from one spectrum to the next so that they stop growing.
     private readonly List<PeakT> _binned = new();
     private readonly List<PeakT> _signal = new();
     private readonly List<PeakT> _normalized = new();
@@ -163,7 +163,8 @@ public sealed class PeakProcessor
         ArgumentNullException.ThrowIfNull(results);
         results.Clear();
 
-        if (peaks.Length == 0) return 0;
+        if (peaks.Length == 0)
+            return 0;
 
         double totalIntensity = 0;
 

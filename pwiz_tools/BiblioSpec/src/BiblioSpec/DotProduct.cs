@@ -33,7 +33,7 @@ public static class DotProduct
     /// explicitly (cpp DotProduct.cpp:95) to avoid float-overflow when intensities are large.
     /// Inside the loop, however, the matched-MZ branch (cpp:68-70) multiplies <c>float*float</c>
     /// and the unmatched branches use <c>pow</c> (which returns <c>double</c>, and is exact for
-    /// the square of a float, as the multiplication in <c>double</c> here is) — we mirror that
+    /// the square of a float, as the multiplication in <c>double</c> here is) - we mirror that
     /// asymmetry exactly to keep dot-product sums identical when used for tie-breaking the
     /// representative-spectrum pick in <c>BlibFilter</c>.</para>
     /// </remarks>

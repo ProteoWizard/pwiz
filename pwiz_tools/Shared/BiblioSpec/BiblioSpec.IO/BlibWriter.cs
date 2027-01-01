@@ -1094,22 +1094,23 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The bytes of a zlib blob; one that is not a zlib stream is refused as library data, not as a codec fault.</summary>
         private static byte[] Inflate(byte[] blob)
         {
-            try
+            using (var input = new MemoryStream(blob))
+            // Created outside the try: a decompressor that cannot start is not the blob's fault.
+            using (var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress))
+            using (var output = new MemoryStream())
             {
-                using (var input = new MemoryStream(blob))
-                using (var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress))
-                using (var output = new MemoryStream())
+                try
                 {
                     zlib.CopyTo(output);
-                    return output.ToArray();
                 }
-            }
-            // The input is in memory, so an IOException is the decompressor's: ZLibStream throws one for a
-            // stream zlib refuses other than as bad data, such as one that asks for a preset dictionary.
-            catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
-            {
-                throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
-                    @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
+                // The input is in memory, so an IOException is the decompressor's: ZLibStream throws one for a
+                // stream zlib refuses other than as bad data, such as one that asks for a preset dictionary.
+                catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
+                {
+                    throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                        @"A peak blob of {0} bytes is neither the expected raw length nor a zlib stream", blob.Length), ex);
+                }
+                return output.ToArray();
             }
         }
 
