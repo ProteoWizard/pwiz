@@ -12,6 +12,10 @@
     GitHub commit status through Publish-GitHubStatus. Warnings turn that one check red; the
     TeamCity build and its own status are unaffected. Publish-BuildWarningInspections also lists
     each warning on the TeamCity build's Code Inspection tab, which does not fail the build either.
+
+    The rest is reporting both scripts share: Get-BuildWarningVerdict words the warnings for the
+    status description, Write-InspectionBuildStatus repeats a red verdict on the green build's
+    status text.
 #>
 
 Set-StrictMode -Version Latest
@@ -29,6 +33,98 @@ function Get-BuildWarningsLoggerArgs([string] $LogPath) {
     return @('-fl9', "-flp9:warningsonly;logfile=$LogPath;append;verbosity=minimal")
 }
 
+# file(line,column): warning CODE: message [project] - MSBuild's form for every warning, with
+# the location, the line and the project each optional.
+$script:WarningPattern = '^\s*(?<file>.+?)(?:\((?<line>\d+)(?:,\d+)*\))?\s*:\s*warning\s+(?<code>[A-Za-z]+\d+)\s*:\s*(?<message>.*?)(?:\s+\[(?<project>[^\[\]]+)\])?\s*$'
+
+# The NuGet audit codes for a package with a known vulnerability, low to critical. NU1900 (audit
+# data could not be fetched) and NU1905 (audit source) are not among them: updating a package
+# does not clear those.
+$script:AdvisoryCodes = @('NU1901', 'NU1902', 'NU1903', 'NU1904')
+
+# The distinct warnings in $LogPath, as Write-BuildWarnings counts them.
+function Get-UniqueWarningLines([string] $LogPath) {
+    return @(Get-Content -LiteralPath $LogPath |
+             Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+             ForEach-Object { ($_ -replace '\s+\[[^\]]+\]\s*$', '').Trim() } |
+             Sort-Object -Unique)
+}
+
+# The warnings Write-BuildWarnings counts, grouped by code and, for a NuGet vulnerability
+# advisory, by package as well, most frequent first. Each group has Code, Package ('log4net
+# 3.4.0', or $null when the warning is not an advisory), Count, and IsAdvisory. A line that is
+# not in MSBuild's warning form is grouped under the code '?'. With no log it returns nothing.
+function Get-BuildWarningGroups {
+    param([Parameter(Mandatory)] [string] $LogPath)
+    if (-not (Test-Path $LogPath)) { return @() }
+    $groups = [ordered]@{}
+    foreach ($warning in Get-UniqueWarningLines $LogPath) {
+        $code = '?'
+        $package = $null
+        if ($warning -match $script:WarningPattern) {
+            $code = $Matches['code'].ToUpperInvariant()
+            if ($script:AdvisoryCodes -contains $code -and
+                $Matches['message'] -match "^Package '(?<name>[^']+)' (?<version>\S+) ") {
+                $package = "$($Matches['name']) $($Matches['version'])"
+            }
+        }
+        $key = "$code|$package"
+        if (-not $groups.Contains($key)) {
+            $groups[$key] = [pscustomobject]@{
+                Code = $code; Package = $package; Count = 0; IsAdvisory = ($null -ne $package)
+            }
+        }
+        $groups[$key].Count++
+    }
+    return @($groups.Values | Sort-Object -Property Count -Descending)
+}
+
+# '1 build warning', '80 build warnings'.
+function Format-Count([int] $Count, [string] $Noun) {
+    if ($Count -eq 1) { return "1 $Noun" }
+    return "$Count ${Noun}s"
+}
+
+# The build-warnings part of an inspection status for the $Count warnings in $LogPath, with the
+# largest groups from Get-BuildWarningGroups: '80 build warnings (NU1902: log4net 3.4.0 x80)'. At
+# most three groups are named, since GitHub cuts a status description at 140 characters; the
+# build log lists every warning. Hint is how to clear them when every one is a NuGet vulnerability
+# advisory - published against a package already in use, with no change to the code, and often
+# fixed on master first - and $null otherwise.
+function Get-BuildWarningVerdict {
+    param(
+        [Parameter(Mandatory)] [string] $LogPath,
+        [Parameter(Mandatory)] [int] $Count
+    )
+    $groups = @(Get-BuildWarningGroups -LogPath $LogPath)
+    $shown = @($groups | Select-Object -First 3 | ForEach-Object {
+        if ($_.Package) { "$($_.Code): $($_.Package) x$($_.Count)" } else { "$($_.Code) x$($_.Count)" }
+    })
+    if ($groups.Count -gt 3) { $shown += "$($groups.Count - 3) more" }
+    $text = Format-Count $Count 'build warning'
+    if ($shown.Count -gt 0) { $text += " ($($shown -join ', '))" }
+    $hint = $null
+    if ($groups.Count -gt 0 -and @($groups | Where-Object { -not $_.IsAdvisory }).Count -eq 0) {
+        $hint = 'update the package, or merge master if it is already updated there'
+    }
+    return [pscustomobject]@{ Text = $text; Hint = $hint }
+}
+
+# An inspection's GitHub status can go red while the TeamCity build that ran it stays green, so a
+# reader following the status link lands on a passing build. Appending the reason to the build's
+# status text says why on the TeamCity overview without failing the build. TeamCity fills
+# {build.status.text} in when the build finishes, so test counts and failures still lead.
+function Write-InspectionBuildStatus {
+    param(
+        [Parameter(Mandatory)] [string] $Context,
+        [Parameter(Mandatory)] [string] $State,
+        [Parameter(Mandatory)] [string] $Summary
+    )
+    if ($State -ne 'failure' -and $State -ne 'error') { return }
+    $label = if ($State -eq 'failure') { 'failed' } else { 'error' }
+    Write-Host "##teamcity[buildStatus text='{build.status.text}; $(Format-TcValue "$Context $label`: $Summary")']"
+}
+
 # Prints the warnings in $LogPath and returns their count, or $null when there is no log - no
 # build ran under the logger, so there is no evidence either way. Restore warnings are logged
 # twice - by the restore and again when the build replays them - and a source file shared between
@@ -43,10 +139,7 @@ function Write-BuildWarnings {
         Write-Host "##teamcity[message text='No build warnings log at $(Format-TcValue $LogPath); build warnings were not checked' status='WARNING']"
         return $null
     }
-    $warnings = @(Get-Content -LiteralPath $LogPath |
-                  Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
-                  ForEach-Object { ($_ -replace '\s+\[[^\]]+\]\s*$', '').Trim() } |
-                  Sort-Object -Unique)
+    $warnings = @(Get-UniqueWarningLines $LogPath)
     Write-Host ("##teamcity[publishArtifacts '{0} => {1}']" -f (Format-TcValue $LogPath), $ArtifactDir)
     if ($warnings.Count -eq 0) {
         Write-Host 'No build warnings.'
@@ -81,9 +174,7 @@ function Publish-BuildWarningInspections {
         return $full.Substring($root.Length).Replace('\', '/')
     }
 
-    # file(line,column): warning CODE: message [project] - MSBuild's form for every warning, with
-    # the location, the line and the project each optional.
-    $pattern = '^\s*(?<file>.+?)(?:\((?<line>\d+)(?:,\d+)*\))?\s*:\s*warning\s+(?<code>[A-Za-z]+\d+)\s*:\s*(?<message>.*?)(?:\s+\[(?<project>[^\[\]]+)\])?\s*$'
+    $pattern = $script:WarningPattern
     $declaredTypes = @{}
     $reported = @{}
     foreach ($entry in Get-Content -LiteralPath $LogPath) {
@@ -153,4 +244,6 @@ function Publish-GitHubStatus {
     }
 }
 
-Export-ModuleMember -Function Format-TcValue, Get-BuildWarningsLoggerArgs, Write-BuildWarnings, Publish-BuildWarningInspections, Publish-GitHubStatus
+Export-ModuleMember -Function Format-TcValue, Format-Count, Get-BuildWarningsLoggerArgs, Write-BuildWarnings,
+    Get-BuildWarningGroups, Get-BuildWarningVerdict, Write-InspectionBuildStatus,
+    Publish-BuildWarningInspections, Publish-GitHubStatus

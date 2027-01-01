@@ -140,6 +140,7 @@ function Complete-Inspection([string] $state, [string] $summary) {
     # runs well past that, so cut it here where the tail can still be read in the build log.
     if ($summary.Length -gt 140) { $summary = $summary.Substring(0, 137) + '...' }
     Write-Host "Code inspection: $state - $summary"
+    Write-InspectionBuildStatus -Context $StatusContext -State $state -Summary $summary
     Send-GitHubStatus $state $summary
     exit 0
 }
@@ -285,16 +286,29 @@ try {
 
     $buildWarningCount = Write-BuildWarnings -LogPath $BuildWarningsPath -ArtifactDir '.teamcity/skyline-inspectcode'
 
-    $verdict = @()
+    $warningVerdict = @()
+    $hint = $null
     # No log after a pre-build means no evidence the build is warning-free, so it cannot pass.
     # -UseExistingReport may have no log to read, which only matters to whoever is iterating.
-    if ($null -eq $buildWarningCount -and -not $UseExistingReport) { $verdict += 'build warnings not checked' }
-    if ($buildWarningCount -gt 0) { $verdict += "$buildWarningCount build warnings" }
+    if ($null -eq $buildWarningCount -and -not $UseExistingReport) { $warningVerdict += 'build warnings not checked' }
+    if ($buildWarningCount -gt 0) {
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
+        $warningVerdict += $warnings.Text
+        $hint = $warnings.Hint
+    }
+    # The inspection count first and the hint last: GitHub cuts the description at 140
+    # characters, and the warning groups between them can run long.
+    $verdict = @()
     if ($total -gt 0) {
         $counts = ($bySeverity.GetEnumerator() | Sort-Object -Property Key |
                    ForEach-Object { "$($_.Value) $($_.Key.ToLowerInvariant())" }) -join ', '
-        $verdict += "$total inspections ($counts)"
+        $verdict += "$(Format-Count $total 'inspection issue') ($counts)"
+    } elseif ($warningVerdict.Count -gt 0) {
+        # Said outright, so a red status that is only build warnings reads as that at a glance.
+        $verdict += '0 inspection issues'
     }
+    $verdict += $warningVerdict
+    if ($hint) { $verdict += $hint }
 
     # Ahead of the rest of the verdict: GitHub cuts the description at 140 characters.
     if ($failedPreBuilds.Count -gt 0) {
@@ -302,7 +316,7 @@ try {
         Complete-Inspection 'error' ($verdict -join '; ')
     }
     if ($verdict.Count -eq 0) {
-        Complete-Inspection 'success' "No build warnings and no inspections at $Severity or above"
+        Complete-Inspection 'success' "No build warnings and no inspection issues at $Severity or above"
     }
     Complete-Inspection 'failure' ($verdict -join '; ')
 } catch {

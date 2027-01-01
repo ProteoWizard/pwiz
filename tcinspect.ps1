@@ -127,6 +127,7 @@ function Complete-Inspection([string] $state, [string] $summary) {
     # runs well past that, so cut it here where the tail can still be read in the build log.
     if ($summary.Length -gt 140) { $summary = $summary.Substring(0, 137) + '...' }
     Write-Host "${StatusContext}: $state - $summary"
+    Write-InspectionBuildStatus -Context $StatusContext -State $state -Summary $summary
     Send-GitHubStatus $state $summary
     exit 0
 }
@@ -261,19 +262,33 @@ try {
 
     $warningCount = Report-BuildWarnings
 
-    $verdict = @()
     # No log after a pre-build means no evidence the build is warning-free, so it cannot pass.
     # -UseExistingReport may have no log to read, which only matters to whoever is iterating.
     if ($null -eq $warningCount -and -not $UseExistingReport) {
         Complete-Inspection 'error' 'The pre-build left no warnings log; build warnings not checked'
     }
-    if ($warningCount -gt 0) { $verdict += "$warningCount build warnings" }
-    if ($total -gt 0) { $verdict += "$total inspections ($findings)" }
+    $warnings = $null
+    if ($warningCount -gt 0) {
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $warningCount
+    }
+    # The inspection count first and the hint last: GitHub cuts the description at 140
+    # characters, and the warning groups between them can run long.
+    $verdict = @()
+    if ($total -gt 0) {
+        $verdict += "$(Format-Count $total 'inspection issue') ($findings)"
+    } elseif ($inspect -and $warnings) {
+        # Said outright, so a red status that is only build warnings reads as that at a glance.
+        $verdict += '0 inspection issues'
+    }
+    if ($warnings) {
+        $verdict += $warnings.Text
+        if ($warnings.Hint) { $verdict += $warnings.Hint }
+    }
     if ($verdict.Count -gt 0) {
         Complete-Inspection 'failure' ($verdict -join '; ')
     }
     if ($inspect) {
-        Complete-Inspection 'success' "No build warnings and no inspections at $Severity or above"
+        Complete-Inspection 'success' "No build warnings and no inspection issues at $Severity or above"
     }
     Complete-Inspection 'success' 'No build warnings'
 } catch {

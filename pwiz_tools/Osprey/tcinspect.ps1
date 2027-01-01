@@ -205,12 +205,26 @@ try {
         if ($null -eq $buildWarningCount) { $notRun += 'build warnings not checked (no log)' }
     }
 
+    $warnings = $null
+    if ($buildWarningCount -gt 0) {
+        $warnings = Get-BuildWarningVerdict -LogPath $BuildWarningsPath -Count $buildWarningCount
+    }
+    # What did not run, then the inspection count, then the warnings, then the hint: GitHub cuts
+    # the description at 140 characters, and the warning groups can run long.
     $verdict = @($notRun)
-    if ($buildWarningCount -gt 0) { $verdict += "$buildWarningCount build warnings" }
-    if ($findings -gt 0) { $verdict += "$findings inspections ($counts)" }
+    if ($findings -gt 0) {
+        $verdict += "$(Format-Count $findings 'inspection issue') ($counts)"
+    } elseif ($inspected -and ($notRun.Count -gt 0 -or $warnings)) {
+        # Said outright, so a failure that is only build warnings reads as that at a glance.
+        $verdict += '0 inspection issues'
+    }
+    if ($warnings) {
+        $verdict += $warnings.Text
+        if ($warnings.Hint) { $verdict += $warnings.Hint }
+    }
     if ($notRun.Count -gt 0) { Complete-Inspection 'error' ($verdict -join '; ') }
     if ($verdict.Count -gt 0) { Complete-Inspection 'failure' ($verdict -join '; ') }
-    $checked = if ($BuildWarningsPath) { 'No build warnings and no inspections' } else { 'No inspections' }
+    $checked = if ($BuildWarningsPath) { 'No build warnings and no inspection issues' } else { 'No inspection issues' }
     Complete-Inspection 'success' "$checked at $Severity or above"
 } catch {
     Complete-Inspection 'error' "code inspection threw: $($_.Exception.Message)"
