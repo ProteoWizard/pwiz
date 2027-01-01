@@ -375,7 +375,7 @@ public class BlibReaderTests
 
         // Cut anywhere, a blob is refused, and never read as peaks it does not hold.
         var random = new Random(1);
-        for (int count = 20; count < 200; count++)
+        foreach (int count in Enumerable.Range(20, 180))
         {
             byte[] blob = BlibWriter.EncodeIntensities(Enumerable.Range(0, count).Select(_ => (float)random.Next(1, 4000)).ToArray(), true);
             if (blob.Length == count * sizeof(float))
