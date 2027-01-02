@@ -43,7 +43,7 @@
     <ReferenceParquetNet>true</ReferenceParquetNet>
     <!-- Skyline ships as Skyline-daily.exe in the daily channel; honor the env
          override the build batch uses (PreBuildEvents.bat). -->
-    <MSBuildAssemblyName Condition="'$(MSBuildAssemblyName)' == ''">Skyline-daily</MSBuildAssemblyName>
+    <MSBuildAssemblyName Condition="'$(MSBuildAssemblyName)' == ''">Skyline</MSBuildAssemblyName>
     <AssemblyName>$(MSBuildAssemblyName)</AssemblyName>
     <StartupObject>pwiz.Skyline.Program</StartupObject>
   </PropertyGroup>
