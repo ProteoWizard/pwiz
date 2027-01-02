@@ -1,6 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2016 University of Washington - Seattle, WA
  * 
@@ -21,9 +22,11 @@ using System;
 using System.ComponentModel;
 using System.Deployment.Application;
 using System.Diagnostics;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -52,6 +55,24 @@ namespace pwiz.Skyline
         {
             get { return Settings.Default.UpdateCheckAtStartup; }
             set { Settings.Default.UpdateCheckAtStartup = value; }
+        }
+
+        /// <summary>
+        /// The window closed before the Inno Setup installer runs: the main Skyline window, or
+        /// null while only the start page is open. A test replaces this with a window of its own,
+        /// so that accepting the installer does not close the Skyline under test.
+        /// </summary>
+        public static Func<Form> GetMainWindow { get; set; } = () => Program.MainWindow;
+
+        /// <summary>
+        /// True if the Inno Setup installer can install on a computer with the given Windows
+        /// version: it installs only on 64-bit Windows 10 or later, while this ClickOnce Skyline
+        /// also runs on Windows 7 and 8.1. Its refusal would be silent, since it runs with
+        /// /SUPPRESSMSGBOXES after Skyline closes, so it is not offered where it would refuse.
+        /// </summary>
+        public static bool IsInnoInstallerSupported(Version windowsVersion, bool is64BitWindows)
+        {
+            return is64BitWindows && windowsVersion.Major >= 10;
         }
 
         private readonly Control _parentWindow;
@@ -100,6 +121,14 @@ namespace pwiz.Skyline
         {
             try
             {
+                // A newer Skyline published as an installer replaces this ClickOnce one. Until
+                // one is published, ClickOnce keeps updating as before.
+                var innoVersion = AppDeployment.GetAvailableInnoInstallerVersion();
+                if (innoVersion != null)
+                {
+                    e.Result = innoVersion;
+                    return;
+                }
                 e.Result = AppDeployment.CheckForDetailedUpdate();
             }
             catch (Exception x)
@@ -110,6 +139,12 @@ namespace pwiz.Skyline
 
         private void updateCheck_Complete(object sender, RunWorkerCompletedEventArgs e)
         {
+            if (e.Result is Version innoVersion)
+            {
+                if (ShowUpgradeForm(innoVersion, true, true))
+                    InstallInnoVersion(innoVersion);
+                return;
+            }
             var exTrust = e.Result as TrustNotGrantedException;
             if (exTrust != null)
             {
@@ -186,6 +221,56 @@ namespace pwiz.Skyline
             }
         }
 
+        /// <summary>
+        /// Replaces this ClickOnce Skyline with the published Inno Setup one: downloads and checks
+        /// its installer, closes Skyline, and runs the installer, which starts the new Skyline
+        /// when it is done.
+        /// </summary>
+        private void InstallInnoVersion(Version version)
+        {
+            string installerPath = AppDeployment.DownloadInnoInstaller(ParentWindow, version);
+            if (installerPath != null)
+                CloseAndRunInstaller(installerPath);
+        }
+
+        /// <summary>
+        /// Closes Skyline before the installer runs, so that the user can save a document first,
+        /// and the new Skyline never uninstalls this one while it is still open. The installer
+        /// starts as the main window closes, because the process ends with that window (see
+        /// SkylineWindow.OnHandleDestroyed), and not at all if the user cancels the close.
+        /// </summary>
+        private void CloseAndRunInstaller(string installerPath)
+        {
+            var mainWindow = GetMainWindow();
+            if (mainWindow == null || mainWindow.IsDisposed)
+            {
+                // Still on the start page, with no document to save.
+                if (TryRunInstaller(ParentWindow, installerPath))
+                    Application.Exit();
+                return;
+            }
+            void RunInstaller(object sender, FormClosedEventArgs e) => TryRunInstaller(null, installerPath);
+            mainWindow.FormClosed += RunInstaller;
+            mainWindow.Close();
+            if (!mainWindow.IsDisposed)
+                mainWindow.FormClosed -= RunInstaller;
+        }
+
+        private static bool TryRunInstaller(Control parent, string installerPath)
+        {
+            try
+            {
+                AppDeployment.RunInnoInstaller(installerPath);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageDlg.ShowWithException(parent,
+                    Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_, ex);
+                return false;
+            }
+        }
+
         private void BeginUpdate(ILongWaitBroker broker)
         {
             AppDeployment.UpdateAsync(ev => update_ProgressChanged(ev, broker), update_Complete);
@@ -253,8 +338,16 @@ namespace pwiz.Skyline
             }
         }
 
+        /// <summary>
+        /// The ClickOnce deployment this Skyline runs from, and the two ways it can be upgraded:
+        /// by ClickOnce itself, or by the Inno Setup installer published in the InstallUrl folder,
+        /// which replaces ClickOnce. The installer is checked for first.
+        /// </summary>
         public interface IDeployment
         {
+            /// <summary>
+            /// Whether this Skyline was started through ClickOnce. Nothing is checked for otherwise.
+            /// </summary>
             bool IsNetworkDeployed { get; }
             Version CurrentVersion { get; }
 
@@ -265,6 +358,28 @@ namespace pwiz.Skyline
 
             Version GetVersionFromUpdateLocation();
             void OpenInstallLink(Control parentWindow);
+
+            /// <summary>
+            /// The version of the Inno Setup installer published in the InstallUrl folder, when it
+            /// is newer than this one, or null when none is published, it cannot be read, or it is
+            /// not newer.
+            /// </summary>
+            Version GetAvailableInnoInstallerVersion();
+
+            /// <summary>
+            /// Downloads the published Inno Setup installer, checks that it is from the publisher
+            /// of this Skyline, and leaves the new Skyline what it needs to take this one's
+            /// settings and uninstall it (see <see cref="InstallerHandoff"/>). Returns the
+            /// installer's path, or null when the download was canceled or failed, or the
+            /// installer was refused, after telling the user why.
+            /// </summary>
+            string DownloadInnoInstaller(Control parentWindow, Version version);
+
+            /// <summary>
+            /// Starts the downloaded installer. Called as this Skyline closes, so that it is gone
+            /// before the new one uninstalls it.
+            /// </summary>
+            void RunInnoInstaller(string installerPath);
         }
 
         public sealed class UpdateCheckDetails
@@ -396,6 +511,98 @@ namespace pwiz.Skyline
                     : (is64 ? @"skyline-daily64" : @"skyline-daily32"); // Keep -daily
 
                 WebHelpers.OpenSkylineShortLink(parentWindow, shorNameInstall);
+            }
+
+            public Version GetAvailableInnoInstallerVersion()
+            {
+                // On Windows 7 or 8.1 ClickOnce updates stay the only updates.
+                if (!IsInnoInstallerSupported(Environment.OSVersion.Version, Environment.Is64BitOperatingSystem))
+                    return null;
+                try
+                {
+                    // The manifest the installer build publishes beside the installer:
+                    // { "version": "26.1.1.300" }
+                    using var httpClient = new HttpClientWithProgress(new SilentProgressMonitor());
+                    var manifest = JObject.Parse(httpClient.DownloadString(
+                        GetPublishedUri(Settings.Default.ProductName + @".json")));
+                    string versionText = (string) manifest[@"version"] ?? string.Empty;
+                    if (!Version.TryParse(versionText, out var version))
+                        return null;
+                    return version > CurrentVersion ? version : null;
+                }
+                catch (Exception ex)
+                {
+                    // Not published yet, or unreachable: ClickOnce carries on as before.
+                    Debug.WriteLine($@"No published installer: {ex.Message}");
+                    return null;
+                }
+            }
+
+            public string DownloadInnoInstaller(Control parentWindow, Version version)
+            {
+                string installerFileName = Settings.Default.ProductName + @"-Setup-" + version + @".exe";
+                string installerPath = Path.Combine(Path.GetTempPath(), installerFileName);
+                try
+                {
+                    using (var longWaitDlg = new LongWaitDlg())
+                    {
+                        longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_updateCheck_Complete_Upgrading__0_, Program.Name);
+                        longWaitDlg.Message = string.Format(
+                            SkylineResources.UpgradeManager_InstallInnoVersion_Downloading_the__0__installer,
+                            Settings.Default.ProductName);
+                        var status = longWaitDlg.PerformWork(parentWindow, 500, progressMonitor =>
+                        {
+                            using var httpClient = new HttpClientWithProgress(progressMonitor);
+                            httpClient.DownloadFile(GetPublishedUri(installerFileName), installerPath);
+                        });
+                        if (status.IsCanceled)
+                            return null;
+                    }
+                    // Nothing downloaded is run unless it is from the publisher of this Skyline.
+                    // ClickOnce checked the publisher of its updates itself; this installer is not
+                    // a ClickOnce update. Refused, it leaves this ClickOnce installation as it was.
+                    if (!IsTrustedInstaller(installerPath))
+                    {
+                        throw new IOException(string.Format(
+                            SkylineResources.UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_,
+                            installerPath, Program.Name));
+                    }
+                    // Recorded while Skyline is still open, so that a failure is seen. A close the
+                    // user then cancels leaves it in place, for a Skyline installed later by hand.
+                    var handoff = new InstallerHandoff();
+                    handoff.Record(handoff.FindClickOnceUninstallCommand());
+                    return installerPath;
+                }
+                catch (Exception ex)
+                {
+                    MessageDlg.ShowWithException(parentWindow,
+                        Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_, ex);
+                    return null;
+                }
+            }
+
+            public void RunInnoInstaller(string installerPath)
+            {
+                // For the current user only, as the ClickOnce installation was, with no
+                // questions: /SILENT shows only the installer's progress, and /LAUNCH starts
+                // the new Skyline when it is done, since a silent install has no finish page.
+                // The installer replaces this Skyline, and the new one uninstalls it.
+                Process.Start(new ProcessStartInfo(installerPath,
+                    @"/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LAUNCH") { UseShellExecute = true });
+            }
+
+            private static bool IsTrustedInstaller(string installerPath)
+            {
+                using var process = Process.GetCurrentProcess();
+                return AuthenticodeSignature.IsTrustedInstaller(installerPath, process.MainModule?.FileName);
+            }
+
+            private static Uri GetPublishedUri(string fileName)
+            {
+                string folderUrl = Settings.Default.InstallUrl;
+                if (!folderUrl.EndsWith(@"/"))
+                    folderUrl += @"/";
+                return new Uri(folderUrl + Uri.EscapeDataString(fileName));
             }
         }
     }

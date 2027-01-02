@@ -914,5 +914,14 @@
     <Setting Name="MaxChromatogramGraphs" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">100</Value>
     </Setting>
+    <Setting Name="InstallUrl" Type="System.String" Scope="Application">
+      <Value Profile="(Default)">https://skyline.ms/_webdav/home/software/Skyline/installers/%40files/</Value>
+    </Setting>
+    <Setting Name="ProductName" Type="System.String" Scope="Application">
+      <Value Profile="(Default)">Skyline</Value>
+    </Setting>
+    <Setting Name="UninstallCommand" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
   </Settings>
 </SettingsFile>

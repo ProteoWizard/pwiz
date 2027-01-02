@@ -3407,7 +3407,25 @@ namespace pwiz.Skyline {
                 return ResourceManager.GetString("UpgradeManager_GetProgressMessage_Upgrading_to__0___downloading__1__of__2__", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading the {0} installer.
+        /// </summary>
+        public static string UpgradeManager_InstallInnoVersion_Downloading_the__0__installer {
+            get {
+                return ResourceManager.GetString("UpgradeManager_InstallInnoVersion_Downloading_the__0__installer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The downloaded installer {0} is not signed by the publisher of {1} and was not run..
+        /// </summary>
+        public static string UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Upgrading {0}.
         /// </summary>

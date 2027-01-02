@@ -1,6 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2016 University of Washington - Seattle, WA
  * 
@@ -19,14 +20,19 @@
 using System;
 using System.ComponentModel;
 using System.Deployment.Application;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Win32;
 using pwiz.Common.GUI;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Startup;
+using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -175,7 +181,7 @@ namespace pwiz.SkylineTestFunctional
             // Any other exception
             _deployment.UpdateCheckError = new Exception(errorText);
             var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
-            Assert.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
+            Assert.AreEqual(Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
             Assert.AreEqual(CommonAlertDlg.FormatExceptionDetailMessage(_deployment.UpdateCheckError), errorDlg.DetailMessage);
             RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
             {
@@ -191,7 +197,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(_deployment.UpdateVersion.ToString(), upgradeDlg.VersionText);
             RunDlg<MessageDlg>(upgradeDlg.AcceptButton.PerformClick, dlg =>
             {
-                Assert.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_, dlg.Message);
+                Assert.AreEqual(Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_, dlg.Message);
                 Assert.AreEqual(CommonAlertDlg.FormatExceptionDetailMessage(_deployment.UpdateError), errorDlg.DetailMessage);
                 dlg.OkDialog();
             });
@@ -207,7 +213,144 @@ namespace pwiz.SkylineTestFunctional
         }
     }
 
-    internal class TestDeployment : UpgradeManager.IDeployment
+    /// <summary>
+    /// A ClickOnce Skyline that finds a newer Skyline published as an installer: the startup
+    /// check offers that version, and accepting it closes Skyline and runs the installer instead
+    /// of updating through ClickOnce. A close the user cancels runs no installer. Then what the
+    /// installed Skyline is handed: the settings with this installation's uninstall command saved
+    /// in them, and their path in the registry.
+    /// </summary>
+    [TestClass]
+    public class UpgradeToInstallerTest : AbstractFunctionalTest
+    {
+        private const string UNINSTALL_COMMAND = "uninstall this installation";
+        private const string PRODUCT_NAME = "ExampleProductName";
+        private static readonly string HANDOFF_KEY_PATH = @"Software\MacCossLabUW\" + nameof(UpgradeToInstallerTest);
+
+        private TestDeployment _deployment;
+
+        [TestMethod]
+        public void UpgradeToInstallerFunctionalTest()
+        {
+            using (_deployment = UpgradeBasicTest.CreateDeployment())
+            {
+                _deployment.AvailableInnoInstallerVersion = new Version(3, 6, 1, 10200);
+                RunFunctionalTest();
+            }
+        }
+
+        protected override void InitializeSkylineSettings()
+        {
+            base.InitializeSkylineSettings();
+            UpgradeManager.CheckAtStartup = true;
+        }
+
+        protected override void DoTest()
+        {
+            TestSupportedWindows();
+            TestInstallClosesSkylineFirst();
+            TestCanceledCloseRunsNoInstaller();
+            TestHandoff();
+        }
+
+        /// <summary>
+        /// The installer is offered only where it installs: 64-bit Windows 10 or later.
+        /// </summary>
+        private static void TestSupportedWindows()
+        {
+            AssertEx.IsTrue(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 19045), true));
+            AssertEx.IsTrue(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 26100), true));
+            // Windows 8.1 and 7
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(6, 3, 9600), true));
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(6, 1, 7601), true));
+            // 32-bit Windows 10
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 19045), false));
+        }
+
+        /// <summary>
+        /// The startup offer, accepted: the installer runs as the main window closes, not before.
+        /// A stand-in takes the main window's place, so that the Skyline under test stays open.
+        /// </summary>
+        private void TestInstallClosesSkylineFirst()
+        {
+            var upgradeDlg = WaitForOpenForm<UpgradeDlg>();
+            Assert.IsTrue(upgradeDlg.UpdateFound);
+            Assert.AreEqual(_deployment.AvailableInnoInstallerVersion.ToString(), upgradeDlg.VersionText);
+
+            var getMainWindow = UpgradeManager.GetMainWindow;
+            Form mainWindow = null;
+            RunUI(() =>
+            {
+                mainWindow = new Form();
+                mainWindow.Show();
+                mainWindow.FormClosing += (sender, e) => AssertEx.AreEqual(0, _deployment.InstallersRun);
+            });
+            try
+            {
+                UpgradeManager.GetMainWindow = () => mainWindow;
+                OkDialog(upgradeDlg, upgradeDlg.AcceptButton.PerformClick);
+                WaitForCondition(() => _deployment.InstallersRun == 1);
+                RunUI(() => AssertEx.IsTrue(mainWindow.IsDisposed));
+            }
+            finally
+            {
+                UpgradeManager.GetMainWindow = getMainWindow;
+            }
+            Assert.AreEqual(_deployment.AvailableInnoInstallerVersion, _deployment.DownloadedInnoVersion);
+            Assert.AreEqual(TestDeployment.INSTALLER_PATH, _deployment.InstallerPathRun);
+            // Not updated through ClickOnce
+            Assert.AreNotEqual(_deployment.UpdateVersion, _deployment.CurrentVersion);
+        }
+
+        /// <summary>
+        /// With unsaved changes, accepting the upgrade asks to save them first. Canceling that
+        /// keeps Skyline open and runs no installer, so the new Skyline never uninstalls one
+        /// that is still running.
+        /// </summary>
+        private void TestCanceledCloseRunsNoInstaller()
+        {
+            RunUI(() => SkylineWindow.ModifyDocument("Change precursor charges", doc => doc.ChangeSettings(
+                doc.Settings.ChangeTransitionFilter(f => f.ChangePeptidePrecursorCharges(new[] { Adduct.TRIPLY_PROTONATED })))));
+            // As the startup offer finds it: Help > Check for Updates saves the document first.
+            var upgradeDlg = ShowDialog<UpgradeDlg>(() => UpgradeManager.CheckForUpdateAsync(SkylineWindow, false));
+            var saveChangesDlg = ShowDialog<MultiButtonMsgDlg>(upgradeDlg.AcceptButton.PerformClick);
+            AssertEx.AreEqual(SkylineResources.SkylineWindow_CheckSaveDocument_Do_you_want_to_save_changes, saveChangesDlg.Message);
+            OkDialog(saveChangesDlg, saveChangesDlg.BtnCancelClick);
+            RunUI(() =>
+            {
+                AssertEx.IsFalse(SkylineWindow.IsDisposed);
+                AssertEx.IsTrue(SkylineWindow.Dirty);
+                AssertEx.AreEqual(1, _deployment.InstallersRun);
+            });
+        }
+
+        private void TestHandoff()
+        {
+            var handoff = new InstallerHandoff { HandoffKeyPath = HANDOFF_KEY_PATH, ProductName = PRODUCT_NAME };
+            try
+            {
+                RunUI(() => handoff.Record(UNINSTALL_COMMAND));
+                Assert.AreEqual(UNINSTALL_COMMAND, Settings.Default.UninstallCommand);
+                string configFile;
+                using (var key = Registry.CurrentUser.OpenSubKey(HANDOFF_KEY_PATH))
+                {
+                    Assert.IsNotNull(key);
+                    configFile = key.GetValue(PRODUCT_NAME) as string;
+                }
+                // The settings file just saved, which the new Skyline reads the command from
+                Assert.IsNotNull(configFile);
+                Assert.AreEqual("user.config", Path.GetFileName(configFile));
+                AssertEx.FileExists(configFile);
+                AssertEx.Contains(File.ReadAllText(configFile), UNINSTALL_COMMAND);
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(HANDOFF_KEY_PATH, false);
+            }
+        }
+    }
+
+    internal class TestDeployment : UpgradeManager.IDeployment, IDisposable
     {
         public const string INSTALL_LINK_TEXT = "Install link";
 
@@ -280,6 +423,52 @@ namespace pwiz.SkylineTestFunctional
         public void OpenInstallLink(Control parentWindow)
         {
             MessageDlg.Show(parentWindow, INSTALL_LINK_TEXT);
+        }
+
+        /// <summary>
+        /// The installer version to report as published, or null for none, which leaves the
+        /// ClickOnce update path the other tests exercise.
+        /// </summary>
+        public Version AvailableInnoInstallerVersion { get; set; }
+
+        /// <summary>
+        /// The path <see cref="DownloadInnoInstaller"/> reports, with nothing downloaded.
+        /// </summary>
+        public const string INSTALLER_PATH = "downloaded installer";
+
+        /// <summary>
+        /// The version <see cref="DownloadInnoInstaller"/> was last asked for.
+        /// </summary>
+        public Version DownloadedInnoVersion { get; private set; }
+
+        /// <summary>
+        /// How many times <see cref="RunInnoInstaller"/> was called, instead of running an
+        /// installer, and with what path the last time.
+        /// </summary>
+        public int InstallersRun { get; private set; }
+        public string InstallerPathRun { get; private set; }
+
+        public Version GetAvailableInnoInstallerVersion()
+        {
+            return AvailableInnoInstallerVersion;
+        }
+
+        public string DownloadInnoInstaller(Control parentWindow, Version version)
+        {
+            DownloadedInnoVersion = version;
+            return INSTALLER_PATH;
+        }
+
+        public void RunInnoInstaller(string installerPath)
+        {
+            InstallersRun++;
+            InstallerPathRun = installerPath;
+        }
+
+        public void Dispose()
+        {
+            _progress = null;
+            _completed = null;
         }
     }
 }
