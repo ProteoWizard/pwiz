@@ -1,7 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Fable 5.2) <noreply .at. anthropic.com>
+ * AI assistance: Claude Code (Claude Fable 5.2, Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -34,15 +34,34 @@ namespace pwiz.Skyline.Util
         /// True if the installer may be run by the Skyline whose executable is given: it has a
         /// valid signature from the publisher that signed that executable. The publisher is
         /// compared by name, not by certificate, because the certificate is replaced every
-        /// year while its name stays. A Skyline that is not signed itself, as a developer's or
-        /// a test build is not, has no publisher to hold an installer to and accepts any.
+        /// year while its name stays. A Skyline that is not signed at all, as a developer's or
+        /// a test build is not, has no publisher to hold an installer to and accepts any. A
+        /// Skyline that is signed but whose signature does not verify on this computer accepts
+        /// none: its publisher is unknown, not absent.
         /// </summary>
         public static bool IsTrustedInstaller(string installerPath, string skylineExePath)
         {
             string publisher = GetPublisher(skylineExePath);
             if (publisher == null)
-                return true;
+                return !string.IsNullOrEmpty(skylineExePath) && !HasSignature(skylineExePath);
             return Equals(publisher, GetPublisher(installerPath));
+        }
+
+        /// <summary>
+        /// True if the file carries an embedded Authenticode signature, whether or not that
+        /// signature is valid.
+        /// </summary>
+        public static bool HasSignature(string filePath)
+        {
+            try
+            {
+                using (X509Certificate.CreateFromSignedFile(filePath))
+                    return true;
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
         }
 
         /// <summary>

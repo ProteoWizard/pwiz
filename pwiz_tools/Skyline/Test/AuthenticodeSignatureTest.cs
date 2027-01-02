@@ -72,16 +72,31 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestChangedSignedFileHasNoPublisher()
         {
-            string changedFile = TestContext.GetTestResultsPath(Path.GetFileName(SignedFile));
-            Directory.CreateDirectory(Path.GetDirectoryName(changedFile) ?? string.Empty);
-            var bytes = File.ReadAllBytes(SignedFile ?? string.Empty);
-            // In the middle of the file, well inside what the signature covers
-            bytes[bytes.Length / 2] ^= 0xFF;
-            File.WriteAllBytes(changedFile, bytes);
+            string changedFile = WriteChangedSignedFile();
 
             AssertEx.IsFalse(Wintrust.HasValidSignature(changedFile));
             AssertEx.IsNull(AuthenticodeSignature.GetPublisher(changedFile));
             AssertEx.IsFalse(AuthenticodeSignature.IsTrustedInstaller(changedFile, SignedFile));
+        }
+
+        /// <summary>
+        /// A Skyline that is signed but whose signature does not verify, as when this computer
+        /// cannot build the certificate chain, has a publisher that is unknown rather than none.
+        /// It must not fall back to accepting any installer, as an unsigned build does.
+        /// </summary>
+        [TestMethod]
+        public void TestSkylineWithUnverifiedSignatureTrustsNoInstaller()
+        {
+            string changedSkyline = WriteChangedSignedFile();
+
+            AssertEx.IsTrue(AuthenticodeSignature.HasSignature(SignedFile));
+            AssertEx.IsTrue(AuthenticodeSignature.HasSignature(changedSkyline));
+            AssertEx.IsFalse(AuthenticodeSignature.HasSignature(UnsignedFile));
+
+            AssertEx.IsFalse(AuthenticodeSignature.IsTrustedInstaller(SignedFile, changedSkyline));
+            AssertEx.IsFalse(AuthenticodeSignature.IsTrustedInstaller(UnsignedFile, changedSkyline));
+            // No executable path to check, as when the process module cannot be read
+            AssertEx.IsFalse(AuthenticodeSignature.IsTrustedInstaller(SignedFile, null));
         }
 
         [TestMethod]
@@ -95,6 +110,21 @@ namespace pwiz.SkylineTest
             // publisher to hold an installer to
             AssertEx.IsTrue(AuthenticodeSignature.IsTrustedInstaller(UnsignedFile, UnsignedFile));
             AssertEx.IsTrue(AuthenticodeSignature.IsTrustedInstaller(SignedFile, UnsignedFile));
+        }
+
+        /// <summary>
+        /// Writes a copy of <see cref="SignedFile"/> changed after signing: it still carries the
+        /// signature and the signer's certificate, but the signature no longer verifies.
+        /// </summary>
+        private string WriteChangedSignedFile()
+        {
+            string changedFile = TestContext.GetTestResultsPath(Path.GetFileName(SignedFile));
+            Directory.CreateDirectory(Path.GetDirectoryName(changedFile) ?? string.Empty);
+            var bytes = File.ReadAllBytes(SignedFile ?? string.Empty);
+            // In the middle of the file, well inside what the signature covers
+            bytes[bytes.Length / 2] ^= 0xFF;
+            File.WriteAllBytes(changedFile, bytes);
+            return changedFile;
         }
     }
 }
