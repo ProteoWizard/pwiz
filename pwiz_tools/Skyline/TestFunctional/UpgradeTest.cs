@@ -1,6 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2016 University of Washington - Seattle, WA
  * 
@@ -29,6 +30,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Startup;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
@@ -213,9 +215,10 @@ namespace pwiz.SkylineTestFunctional
 
     /// <summary>
     /// A ClickOnce Skyline that finds a newer Skyline published as an installer: the startup
-    /// check offers that version, and accepting it installs that instead of updating through
-    /// ClickOnce. Then what the installed Skyline is handed: the settings with this
-    /// installation's uninstall command saved in them, and their path in the registry.
+    /// check offers that version, and accepting it closes Skyline and runs the installer instead
+    /// of updating through ClickOnce. A close the user cancels runs no installer. Then what the
+    /// installed Skyline is handed: the settings with this installation's uninstall command saved
+    /// in them, and their path in the registry.
     /// </summary>
     [TestClass]
     public class UpgradeToInstallerTest : AbstractFunctionalTest
@@ -244,14 +247,85 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
+            TestSupportedWindows();
+            TestInstallClosesSkylineFirst();
+            TestCanceledCloseRunsNoInstaller();
+            TestHandoff();
+        }
+
+        /// <summary>
+        /// The installer is offered only where it installs: 64-bit Windows 10 or later.
+        /// </summary>
+        private static void TestSupportedWindows()
+        {
+            AssertEx.IsTrue(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 19045), true));
+            AssertEx.IsTrue(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 26100), true));
+            // Windows 8.1 and 7
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(6, 3, 9600), true));
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(6, 1, 7601), true));
+            // 32-bit Windows 10
+            AssertEx.IsFalse(UpgradeManager.IsInnoInstallerSupported(new Version(10, 0, 19045), false));
+        }
+
+        /// <summary>
+        /// The startup offer, accepted: the installer runs as the main window closes, not before.
+        /// A stand-in takes the main window's place, so that the Skyline under test stays open.
+        /// </summary>
+        private void TestInstallClosesSkylineFirst()
+        {
             var upgradeDlg = WaitForOpenForm<UpgradeDlg>();
             Assert.IsTrue(upgradeDlg.UpdateFound);
             Assert.AreEqual(_deployment.AvailableInnoInstallerVersion.ToString(), upgradeDlg.VersionText);
-            OkDialog(upgradeDlg, upgradeDlg.AcceptButton.PerformClick);
-            WaitForCondition(() => Equals(_deployment.AvailableInnoInstallerVersion, _deployment.InstalledInnoVersion));
+
+            var getMainWindow = UpgradeManager.GetMainWindow;
+            Form mainWindow = null;
+            RunUI(() =>
+            {
+                mainWindow = new Form();
+                mainWindow.Show();
+                mainWindow.FormClosing += (sender, e) => AssertEx.AreEqual(0, _deployment.InstallersRun);
+            });
+            try
+            {
+                UpgradeManager.GetMainWindow = () => mainWindow;
+                OkDialog(upgradeDlg, upgradeDlg.AcceptButton.PerformClick);
+                WaitForCondition(() => _deployment.InstallersRun == 1);
+                RunUI(() => AssertEx.IsTrue(mainWindow.IsDisposed));
+            }
+            finally
+            {
+                UpgradeManager.GetMainWindow = getMainWindow;
+            }
+            Assert.AreEqual(_deployment.AvailableInnoInstallerVersion, _deployment.DownloadedInnoVersion);
+            Assert.AreEqual(TestDeployment.INSTALLER_PATH, _deployment.InstallerPathRun);
             // Not updated through ClickOnce
             Assert.AreNotEqual(_deployment.UpdateVersion, _deployment.CurrentVersion);
+        }
 
+        /// <summary>
+        /// With unsaved changes, accepting the upgrade asks to save them first. Canceling that
+        /// keeps Skyline open and runs no installer, so the new Skyline never uninstalls one
+        /// that is still running.
+        /// </summary>
+        private void TestCanceledCloseRunsNoInstaller()
+        {
+            RunUI(() => SkylineWindow.ModifyDocument("Change precursor charges", doc => doc.ChangeSettings(
+                doc.Settings.ChangeTransitionFilter(f => f.ChangePeptidePrecursorCharges(new[] { Adduct.TRIPLY_PROTONATED })))));
+            // As the startup offer finds it: Help > Check for Updates saves the document first.
+            var upgradeDlg = ShowDialog<UpgradeDlg>(() => UpgradeManager.CheckForUpdateAsync(SkylineWindow, false));
+            var saveChangesDlg = ShowDialog<MultiButtonMsgDlg>(upgradeDlg.AcceptButton.PerformClick);
+            AssertEx.AreEqual(SkylineResources.SkylineWindow_CheckSaveDocument_Do_you_want_to_save_changes, saveChangesDlg.Message);
+            OkDialog(saveChangesDlg, saveChangesDlg.BtnCancelClick);
+            RunUI(() =>
+            {
+                AssertEx.IsFalse(SkylineWindow.IsDisposed);
+                AssertEx.IsTrue(SkylineWindow.Dirty);
+                AssertEx.AreEqual(1, _deployment.InstallersRun);
+            });
+        }
+
+        private void TestHandoff()
+        {
             var handoff = new InstallerHandoff { HandoffKeyPath = HANDOFF_KEY_PATH, ProductName = PRODUCT_NAME };
             try
             {
@@ -358,19 +432,37 @@ namespace pwiz.SkylineTestFunctional
         public Version AvailableInnoInstallerVersion { get; set; }
 
         /// <summary>
-        /// The version <see cref="InstallInnoVersion"/> was asked for, instead of downloading
-        /// and running an installer.
+        /// The path <see cref="DownloadInnoInstaller"/> reports, with nothing downloaded.
         /// </summary>
-        public Version InstalledInnoVersion { get; private set; }
+        public const string INSTALLER_PATH = "downloaded installer";
+
+        /// <summary>
+        /// The version <see cref="DownloadInnoInstaller"/> was last asked for.
+        /// </summary>
+        public Version DownloadedInnoVersion { get; private set; }
+
+        /// <summary>
+        /// How many times <see cref="RunInnoInstaller"/> was called, instead of running an
+        /// installer, and with what path the last time.
+        /// </summary>
+        public int InstallersRun { get; private set; }
+        public string InstallerPathRun { get; private set; }
 
         public Version GetAvailableInnoInstallerVersion()
         {
             return AvailableInnoInstallerVersion;
         }
 
-        public void InstallInnoVersion(Control parentWindow, Version version)
+        public string DownloadInnoInstaller(Control parentWindow, Version version)
         {
-            InstalledInnoVersion = version;
+            DownloadedInnoVersion = version;
+            return INSTALLER_PATH;
+        }
+
+        public void RunInnoInstaller(string installerPath)
+        {
+            InstallersRun++;
+            InstallerPathRun = installerPath;
         }
 
         public void Dispose()
